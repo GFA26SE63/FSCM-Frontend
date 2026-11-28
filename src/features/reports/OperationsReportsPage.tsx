@@ -15,12 +15,12 @@ export function OperationsReportsPage() {
   const { user } = useAuth();
   const { search } = useLocation();
   const requested = new URLSearchParams(search).get('kind');
-  const { kind, initialTab } = normalizeReportKind(requested, user?.role);
+  const { kind, initialTab } = normalizeReportKind(requested, user);
 
-  if (!canAccessReport(kind, user?.role)) {
+  if (!canAccessReport(kind, user)) {
     return (
       <Callout tone="danger">
-        Vai trò của bạn không có quyền xem báo cáo này.
+        Tài khoản của bạn không có quyền xem báo cáo này.
       </Callout>
     );
   }

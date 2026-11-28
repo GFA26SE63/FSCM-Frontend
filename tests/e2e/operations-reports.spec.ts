@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('operator reports filter, inspect tabs, switch kinds and export excel across all pages', async ({ page }) => {
+test('operator filters reports, opens redemption details, exports Excel and switches reports', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('fscm.portal.session.v1', JSON.stringify({
     id: 'report-session', remember: false, accessToken: 'test', accessTokenExpiresAt: '2099-01-01',
     refreshToken: 'test', refreshTokenExpiresAt: '2099-01-01',
@@ -8,7 +8,10 @@ test('operator reports filter, inspect tabs, switch kinds and export excel acros
   const requests: URL[] = [];
   await page.route('**/api/v1/**', async route => {
     const url = new URL(route.request().url());
-    if (url.pathname.endsWith('/auth/me')) return route.fulfill({ json: { id: 'op', email: 'op@test.local', fullName: 'Report Operator', role: 'Operator' } });
+    if (url.pathname.endsWith('/auth/me')) return route.fulfill({ json: {
+      id: 'op', email: 'op@test.local', fullName: 'Report Operator', role: 'Operator',
+      permissions: ['reports', 'api:BusinessReports.Loyalty', 'api:BusinessReports.Promotions'],
+    } });
     if (url.pathname.endsWith('/regions')) return route.fulfill({ json: [{ id: 'region-hcm', name: 'Hồ Chí Minh' }] });
     if (!url.pathname.startsWith('/api/v1/reports/')) return route.fulfill({ json: [] });
     requests.push(url);
@@ -66,17 +69,32 @@ test('operator reports filter, inspect tabs, switch kinds and export excel acros
     return route.fulfill({ json: {} });
   });
 
-  await page.goto('/reports?kind=loyalty');
-  await expect(page.getByRole('heading', { name: 'Báo cáo Loyalty & đổi quà' })).toBeVisible();
-  await page.getByRole('row', { name: /Bình nước/ }).click();
+  await page.goto('/reports?kind=financial');
+  await expect(page.getByText('Tài khoản của bạn không có quyền xem báo cáo này.')).toBeVisible();
+  const menu = page.getByRole('navigation', { name: 'Danh mục chức năng', exact: true });
+  await expect(menu.getByRole('link', { name: 'Báo cáo tài chính & dòng tiền', exact: true })).toHaveCount(0);
+  expect(requests).toHaveLength(0);
+
+  await page.goto('/reports');
+  await expect(menu.getByRole('link', { name: 'Báo cáo khuyến mãi & HSD', exact: true })).toHaveClass(/\bactive\b/);
+  await expect.poll(() => requests.at(-1)?.pathname).toBe('/api/v1/reports/promotions');
+  await menu.getByRole('link', { name: 'Báo cáo Loyalty & đổi quà', exact: true }).click();
+  await expect(page.locator('.page-title')).toHaveText('Báo cáo Loyalty & đổi quà');
+  await page.getByRole('button', { name: /Bình nước/ }).click();
   await expect(page.getByText('Nguyễn Văn Duyệt', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Đóng' }).click();
+  await page.getByLabel('Đóng', { exact: true }).click();
 
   await page.locator('label.lbl', { hasText: 'Khu vực' }).locator('select').selectOption('region-hcm');
   await expect.poll(() => requests.at(-1)?.searchParams.get('regionId')).toBe('region-hcm');
 
-  const menu = page.getByRole('navigation', { name: 'Danh mục chức năng', exact: true });
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Xuất Excel' }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
+  const exportedTabs = requests.filter(url => url.pathname.endsWith('/loyalty') && url.searchParams.get('pageSize') === '200');
+  expect(exportedTabs.map(url => url.searchParams.get('tab')).sort()).toEqual(['balances', 'ledger', 'redemptions']);
+  expect(exportedTabs.every(url => url.searchParams.get('regionId') === 'region-hcm')).toBe(true);
+
   await menu.getByRole('link', { name: 'Báo cáo khuyến mãi & HSD', exact: true }).click();
-  await expect.poll(() => requests.at(-1)?.pathname).toContain('/reports/promotions');
+  await expect(page).toHaveURL(/\/reports\?kind=promotions$/);
   await expect(page.getByRole('columnheader', { name: /Tổng giảm/ })).toBeVisible();
 });

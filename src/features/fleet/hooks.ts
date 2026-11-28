@@ -22,10 +22,14 @@ export function useFleetPage<T extends Vehicle | Driver>(q: FleetPageQuery) {
   const { ownerId, allowed } = useFleetAccess();
 
   return useQuery({
-    queryKey: ['fleet', ownerId, 'page', q],
+    queryKey: ['fleet', ownerId, 'page', q] as const,
     queryFn: () => fetchFleetPage<T>(q),
     enabled: allowed,
-    placeholderData: (prev) => prev,
+    placeholderData: (previous, previousQuery) => {
+      if (previousQuery && previousQuery.queryKey[1] === ownerId && previousQuery.queryKey[3].kind === q.kind) {
+        return previous;
+      }
+    },
     retry: false,
     staleTime: 15_000,
   });
