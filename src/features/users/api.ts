@@ -242,17 +242,35 @@ export async function getAssignmentNames(
   kind: ScopeKind,
   ids: string[],
 ): Promise<ScopeOption[]> {
-  const result: ScopeOption[] = [];
-
-  for (let offset = 0; offset < ids.length; offset += 20) {
-    const batch = ids.slice(offset, offset + 20);
-    const items = await Promise.all(
-      batch.map((id) =>
-        get<ScopeOption>(`/${kind}/${encodeURIComponent(id)}`),
-      ),
-    );
-    result.push(...items);
+  const unique = [...new Set(ids)];
+  const field = kind === 'sales-groups' ? 'salesGroups' : kind;
+  const rows = new Map<string, ScopeOption>();
+  for (let offset = 0; offset < unique.length; offset += 100) {
+    const batch = unique.slice(offset, offset + 100);
+    let after: string | null = null;
+    const cursors = new Set<string>();
+    for (;;) {
+      const data: { entities: Record<string, ScopeConnection> } = await graphql(`
+        query AssignmentNames($ids: [UUID!]!, $after: String) { entities {
+          ${field}(first: 100, after: $after, where: { id: { in: $ids } }, order: [{ id: ASC }]) {
+            nodes { id code name } pageInfo { hasNextPage endCursor }
+          }
+        } }`, { ids: batch, after });
+      const page = data.entities?.[field];
+      if (!Array.isArray(page?.nodes) || !page.pageInfo) throw new ApiError(502, 'Không tải được tên phân công.');
+      for (const row of page.nodes) {
+        if (!batch.includes(row.id) || rows.has(row.id)) throw new ApiError(502, 'Dữ liệu phân công không khớp.');
+        rows.set(row.id, row);
+      }
+      if (!page.pageInfo.hasNextPage) break;
+      const next = page.pageInfo.endCursor;
+      if (!next || cursors.has(next)) throw new ApiError(502, 'Phân trang phân công không hợp lệ.');
+      cursors.add(next); after = next;
+    }
   }
-
-  return result;
+  return unique.map(id => {
+    const row = rows.get(id);
+    if (!row) throw new ApiError(502, 'Không tải đầy đủ tên phân công.');
+    return row;
+  });
 }

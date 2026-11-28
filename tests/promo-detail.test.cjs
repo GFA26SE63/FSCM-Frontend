@@ -13,57 +13,56 @@ function load(file, mocks = {}) {
   const module = { exports: {} };
   new Function('require', 'module', 'exports', code)(name => Object.hasOwn(mocks, name)
     ? mocks[name]
+    : name === '@/shared/api/http' ? {}
     : name === '@/shared/api/graphql' ? { graphql: async () => ({ entities: { promotionReads: [] } }) } : require(name), module, module.exports);
   return module.exports;
 }
 
-test('promotion detail fetches each selected product, including inactive and rule-only IDs, without list paging', async () => {
+test('promotion detail batches exact selected product IDs, including inactive and rule-only IDs', async () => {
   const calls = [];
-  const { promoApi } = load('features/promos/api.ts', { '@/shared/api/http': {
-    get: async url => { calls.push(url); return { id: url.split('/').at(-1), status: 'Inactive' }; },
+  const { promoApi } = load('features/promos/api.ts', { '@/shared/api/graphql': {
+    graphql: async (query, variables) => { calls.push({ query, variables }); return { entities: { products: {
+      nodes: variables.ids.map(id => ({ id, status: 'Inactive' })), pageInfo: { hasNextPage: false }
+    } } }; },
   } });
   const rows = await promoApi.appliedProducts({ productIds: ['beyond-page-one', 'beyond-page-one'], productRules: [{ productId: 'rule-only' }] });
-  assert.deepEqual(calls, ['/products/beyond-page-one', '/products/rule-only']);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].variables.ids, ['beyond-page-one', 'rule-only']);
   assert.equal(rows.length, 2);
   assert.ok(rows.every(row => row.status === 'Inactive'));
 });
 
-test('selected customer scope uses exact IDs and does not broaden to all retailers on a lookup failure', async () => {
+test('selected customer scope uses exact IDs and does not broaden after an inaccessible lookup', async () => {
   const calls = [];
   const forbidden = new Error('Forbidden');
-  const { promoApi } = load('features/promos/api.ts', { '@/shared/api/http': {
-    get: async url => { calls.push(url); if (url.endsWith('/restricted')) throw forbidden; return { id: 'r1', contactName: 'Contact', status: 'Inactive' }; },
+  const { promoApi } = load('features/promos/api.ts', { '@/shared/api/graphql': {
+    graphql: async (_, vars) => { calls.push(vars.ids); if (vars.ids.includes('restricted')) throw forbidden;
+      return { entities: { retailerProfiles: { items: [{ id: 'r1', contactName: 'Contact', status: 'Inactive' }], totalCount: 1 } } }; },
   } });
   assert.equal((await promoApi.appliedRetailers(['r1']))[0].contactName, 'Contact');
   await assert.rejects(promoApi.appliedRetailers(['restricted']), error => error === forbidden);
-  assert.deepEqual(calls, ['/retailers/r1', '/retailers/restricted']);
+  assert.deepEqual(calls, [['r1'], ['restricted']]);
 });
 
-test('all-customer scope and promotion pickers load every page using the real pageSize parameter', async () => {
+test('all-customer pickers follow GraphQL pages and preserve active-only applied scope', async () => {
   const calls = [];
-  const { promoApi } = load('features/promos/api.ts', { '@/shared/api/http': {
-    get: async (url, params) => { calls.push({ url, params }); return { totalCount: 3,
-      items: params.page === 1 ? [{ id: '1' }, { id: '2' }] : [{ id: '3' }] }; },
+  const { promoApi } = load('features/promos/api.ts', { '@/shared/api/graphql': {
+    graphql: async (_, vars) => { calls.push(vars); return { entities: { retailerProfiles: { totalCount: 101,
+      items: vars.page === 1 ? Array.from({ length: 100 }, (_, i) => ({ id: String(i) })) : [{ id: 'last' }] } } }; },
   } });
-  assert.equal((await promoApi.appliedRetailers([])).length, 3);
-  assert.deepEqual(calls.map(call => call.params), [
-    { status: 'Active', page: 1, pageSize: 100 }, { status: 'Active', page: 2, pageSize: 100 },
-  ]);
-  calls.length = 0;
-  assert.equal((await promoApi.products()).length, 3);
-  assert.deepEqual(calls.map(call => call.params.page), [1, 2]);
-  assert.ok(calls.every(call => !('size' in call.params)));
+  assert.equal((await promoApi.appliedRetailers([])).length, 101);
+  assert.deepEqual(calls.map(call => call.page), [1, 2]);
+  assert.ok(calls.every(call => call.status === 'Active' && call.ids === null));
 });
 
-test('lookup pagination detects repeated or incomplete pages instead of silently returning a partial list', async () => {
-  for (const second of [[{ id: '1' }], []]) {
-    const { promoApi } = load('features/promos/api.ts', { '@/shared/api/http': {
-      get: async (_, params) => ({ totalCount: 2, items: params.page === 1 ? [{ id: '1' }] : second }),
+test('lookup pagination rejects duplicate rows and incomplete selected-ID responses', async () => {
+  for (const nodes of [[{ id: 'a' }, { id: 'a' }], []]) {
+    const { promoApi } = load('features/promos/api.ts', { '@/shared/api/graphql': {
+      graphql: async () => ({ entities: { products: { nodes, pageInfo: { hasNextPage: false } } } }),
     } });
-    await assert.rejects(promoApi.retailers(), /Vui lòng tải lại/);
+    await assert.rejects(promoApi.appliedProducts({ productIds: ['a'], productRules: [] }));
   }
 });
-
 const products = [
   { id: 'p1', sku: 'SKU001', name: 'Sữa tươi', categoryName: 'Sữa', unit: 'Thùng', status: 'Published' },
   { id: 'p2', sku: 'SKU002', name: 'Sữa chua', categoryName: 'Sữa', unit: 'Thùng', status: 'Inactive' },

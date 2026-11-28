@@ -1,4 +1,4 @@
-import { get, http, post, put } from '@/shared/api/http';
+import { http, post, put } from '@/shared/api/http';
 import { graphql } from '@/shared/api/graphql';
 import { ApiError, errorMessage } from '@/shared/api/errors';
 import type { Gift, GiftFilters, GiftInput, GiftPage, GiftProgram, GiftSaveResult } from './types';
@@ -10,8 +10,9 @@ interface RewardApi {
   imageUrl: string | null; requiredPoints: number; availableQuantity: number | null; isActive: boolean;
   rewardType: string; discountAmount: number | null; discountPercent: number | null;
   imageReference?: string | null;
+  resolvedImageUrl?: string | null;
 }
-const fields = 'id loyaltyProgramId code name description imageUrl requiredPoints availableQuantity isActive rewardType discountAmount discountPercent';
+const fields = 'id loyaltyProgramId code name description imageUrl resolvedImageUrl requiredPoints availableQuantity isActive rewardType discountAmount discountPercent';
 function normalize(x: RewardApi): Gift {
   if (!x?.id || !x.code || !x.loyaltyProgramId || !x.name || !x.rewardType ||
       !Number.isInteger(x.requiredPoints) || x.requiredPoints <= 0 || typeof x.isActive !== 'boolean' ||
@@ -91,48 +92,29 @@ export const giftApi = {
         (page.pageInfo.hasNextPage && !page.pageInfo.endCursor) || (page.pageInfo.hasPreviousPage && !page.pageInfo.startCursor)) {
       throw new ApiError(502, 'Thiếu thông tin phân trang danh mục quà.');
     }
-    const items = await Promise.all(page.nodes.map(async row => {
-      // Entity GraphQL returns the stored key. Resolve a signed image URL only
-      // for managed images on this page; collection filtering/paging stays GraphQL.
-      if (row.imageUrl?.startsWith('reward/')) {
-        const detail = await get<RewardApi>(`/loyalty/rewards/${row.id}`);
-        if (detail.id !== row.id || !detail.imageUrl || detail.imageUrl.startsWith('reward/')) {
-          throw new ApiError(502, 'Không tải được đường dẫn ảnh quà.');
-        }
-        return normalize(detail);
-      }
-      return normalize(row);
-    }));
+    const items = page.nodes.map(row => {
+      if (row.imageUrl?.startsWith('reward/') && (!row.resolvedImageUrl || row.resolvedImageUrl.startsWith('reward/')))
+        throw new ApiError(502, 'Không tải được đường dẫn ảnh quà.');
+      return normalize({ ...row, imageReference: row.imageUrl, imageUrl: row.resolvedImageUrl ?? row.imageUrl });
+    });
     if (items.length) {
       // Preserve the existing "Đã đổi" column using completed redemption quantities,
       // limited to rewards on this page; legacy rows without a snapshot stay unknown.
       const totals = new Map(items.map(item => [item.id, 0 as number | null]));
-      let after: string | null = null;
-      do {
-        const result: { entities: { rewardRedemptions: {
-          nodes: { loyaltyRewardId: string; quantity: number | null; requiredPointsSnapshot: number | null; redeemedPoints: number }[];
-          pageInfo: { hasNextPage: boolean; endCursor: string | null };
-        } } } = await graphql(`query GiftRedemptionTotals($ids: [UUID!]!, $after: String) {
-          entities { rewardRedemptions(first: 100, after: $after,
-            where: { loyaltyRewardId: { in: $ids }, status: { eq: "Completed" } }) {
-            nodes { loyaltyRewardId quantity requiredPointsSnapshot redeemedPoints }
-            pageInfo { hasNextPage endCursor }
-          } }
-        }`, { ids: items.map(item => item.id), after });
-        const connection = result.entities?.rewardRedemptions;
-        if (!connection || !Array.isArray(connection.nodes) || !connection.pageInfo ||
-            (connection.pageInfo.hasNextPage && (!connection.pageInfo.endCursor || connection.pageInfo.endCursor === after))) {
-          throw new ApiError(502, 'Không tải đủ dữ liệu số lượng quà đã đổi.');
-        }
-        for (const row of connection.nodes) {
-          if (!totals.has(row.loyaltyRewardId)) throw new ApiError(502, 'Dữ liệu quà đã đổi không khớp bộ lọc.');
-          const quantity = row.quantity ?? (row.requiredPointsSnapshot && row.requiredPointsSnapshot > 0
-            ? row.redeemedPoints / row.requiredPointsSnapshot : null);
-          const prior = totals.get(row.loyaltyRewardId);
-          totals.set(row.loyaltyRewardId, prior == null || quantity == null || !Number.isInteger(quantity) ? null : prior + quantity);
-        }
-        after = connection.pageInfo.hasNextPage ? connection.pageInfo.endCursor : null;
-      } while (after);
+      const result = await graphql<{ entities: { rewardRedemptionTotals: { loyaltyRewardId: string; quantity: number | null }[] } }>(`
+        query GiftRedemptionTotals($ids: [UUID!]!) { entities {
+          rewardRedemptionTotals(ids: $ids) { loyaltyRewardId quantity }
+        } }`, { ids: items.map(item => item.id) });
+      const rows = result.entities?.rewardRedemptionTotals;
+      if (!Array.isArray(rows)) throw new ApiError(502, 'Không tải đủ dữ liệu số lượng quà đã đổi.');
+      const seen = new Set<string>();
+      for (const row of rows) {
+        if (!totals.has(row.loyaltyRewardId) || seen.has(row.loyaltyRewardId) ||
+            (row.quantity !== null && (!Number.isInteger(row.quantity) || row.quantity < 0)))
+          throw new ApiError(502, 'Dữ liệu quà đã đổi không khớp bộ lọc.');
+        seen.add(row.loyaltyRewardId);
+        totals.set(row.loyaltyRewardId, row.quantity);
+      }
       for (const item of items) item.redeemed = totals.get(item.id) ?? null;
     }
     return { items, totalCount: page.totalCount, pageInfo: page.pageInfo };
