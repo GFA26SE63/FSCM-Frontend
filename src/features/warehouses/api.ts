@@ -1,5 +1,6 @@
 import { get, getAll, patch, post, put } from "@/shared/api/http";
 import { graphql } from "@/shared/api/graphql";
+import { ApiError } from "@/shared/api/errors";
 import type {
   CreateRegionInput,
   RetailerDistance,
@@ -166,18 +167,18 @@ export function normalizeRetailerDistanceKm(
 }
 
 // inventory field does NOT exist on WarehouseEntity — detail falls back to REST /batches.
-// HC0047: first/last must be literals in the query string, not variables.
-// Keep this conservative: the selection has eight warehouse fields, and larger
-// requests (for example 500 rows) exceed Hot Chocolate's field-cost limit.
+// Hot Chocolate 16.5 estimates variable filter inputs conservatively (HC0047).
+// Keep both the page bound and this fixed boolean filter literal in the document.
 const WAREHOUSES_GRAPHQL_PAGE_SIZE = 50;
 
-function buildWarehousesListQuery(first: number, hasAfter: boolean): string {
+function buildWarehousesListQuery(first: number, hasAfter: boolean, includeInactive: boolean): string {
   const afterArg = hasAfter ? ', after: $after' : '';
-  const afterDecl = hasAfter ? ', $after: String!' : '';
+  const afterDecl = hasAfter ? '($after: String!)' : '';
+  const whereArg = includeInactive ? '' : ', where: { isActive: { eq: true } }';
   return `
-    query WarehousesList($where: WarehouseEntityFilterInput${afterDecl}) {
+    query WarehousesList${afterDecl} {
       entities {
-        warehouses(first: ${first}${afterArg}, where: $where) {
+        warehouses(first: ${first}${afterArg}${whereArg}, order: [{ id: ASC }]) {
           nodes {
             id
             code
@@ -190,7 +191,6 @@ function buildWarehousesListQuery(first: number, hasAfter: boolean): string {
             updatedAt
           }
           pageInfo { hasNextPage endCursor }
-          totalCount
         }
       }
     }
@@ -475,41 +475,40 @@ export const warehouseApi = {
   },
 
   async list(includeInactive = true): Promise<Warehouse[]> {
-    try {
-      const where = includeInactive ? undefined : { isActive: { eq: true } };
-      const allNodes: RawWarehouse[] = [];
-      let after: string | undefined;
-      let hasNextPage = true;
+    const allNodes: RawWarehouse[] = [];
+    let after: string | undefined;
+    let hasNextPage = true;
+    const cursors = new Set<string>();
 
-      while (hasNextPage) {
-        const query = buildWarehousesListQuery(WAREHOUSES_GRAPHQL_PAGE_SIZE, !!after);
-        const vars: Record<string, unknown> = { where };
-        if (after) vars.after = after;
-        const data = await graphql<{
-          entities: {
-            warehouses: {
-              nodes: RawWarehouse[];
-              pageInfo: { hasNextPage: boolean; endCursor: string | null };
-              totalCount: number;
-            };
+    while (hasNextPage) {
+      const query = buildWarehousesListQuery(WAREHOUSES_GRAPHQL_PAGE_SIZE, !!after, includeInactive);
+      const vars: Record<string, unknown> = {};
+      if (after) vars.after = after;
+      const data = await graphql<{
+        entities: {
+          warehouses: {
+            nodes: RawWarehouse[];
+            pageInfo: { hasNextPage: boolean; endCursor: string | null };
           };
-        }>(query, vars);
-        const conn = data?.entities?.warehouses;
-        if (!conn || !Array.isArray(conn.nodes)) break;
-        allNodes.push(...conn.nodes);
-        hasNextPage = !!(conn.pageInfo?.hasNextPage && conn.pageInfo?.endCursor);
-        if (hasNextPage) after = conn.pageInfo.endCursor ?? undefined;
+        };
+      }>(query, vars);
+      const conn = data?.entities?.warehouses;
+      if (!conn || !Array.isArray(conn.nodes) || !conn.pageInfo) {
+        throw new ApiError(502, 'Không tải được danh sách kho', 'Phản hồi GraphQL không hợp lệ.');
       }
-
-      if (allNodes.length > 0) {
-        const items = allNodes.map(normalizeWarehouse).map(rememberWarehouse);
-        return enrichKeepersFromUsers(items);
+      allNodes.push(...conn.nodes);
+      hasNextPage = conn.pageInfo.hasNextPage;
+      if (hasNextPage) {
+        const next = conn.pageInfo.endCursor;
+        if (!next || cursors.has(next)) {
+          throw new ApiError(502, 'Không tải được danh sách kho', 'Con trỏ phân trang kho không hợp lệ.');
+        }
+        cursors.add(next);
+        after = next;
       }
-    } catch (err) {
-      console.warn('[warehouseApi.list] GraphQL failed, falling back to REST:', err);
     }
-    const res = await getAll<RawWarehouse>("/warehouses", { includeInactive });
-    const items = res.map(normalizeWarehouse).map(rememberWarehouse);
+
+    const items = allNodes.map(normalizeWarehouse).map(rememberWarehouse);
     return enrichKeepersFromUsers(items);
   },
 
