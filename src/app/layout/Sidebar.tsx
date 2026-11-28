@@ -1,14 +1,10 @@
 import { useState } from 'react';
 import { NavLink, useLocation } from '@/shared/router/compat';
 import { useAuth } from '@/shared/auth/AuthContext';
-import { isPortalRole, roleLabel, type PortalRole } from '@/shared/auth/roles';
+import { isPortalRole, roleLabel } from '@/shared/auth/roles';
+import { hasScreen } from '@/shared/auth/permissions';
+import { canAccessReport, normalizeReportKind } from '@/features/reports/reportLayout';
 import { APP_ROUTES, type AppRoute } from '../routes';
-
-function resolveMenuReportKind(requested: string | null, role: PortalRole) {
-  if (requested === 'redemptions') return 'loyalty';
-  if (requested === 'disposals') return 'inventory-risk';
-  return requested ?? (role === 'WarehouseKeeper' ? 'inventory-risk' : 'financial');
-}
 
 const FSCM_LOGO_URL = '/src/assets/branding/fscm-logo.png';
 
@@ -40,13 +36,13 @@ const isActivePath = (pathname: string, key: string) => pathname === `/${key}` |
 
 export function Sidebar() {
   const { user, logout } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const items = user
     ? APP_ROUTES.filter((r) => {
         if (r.hidden) return false;
         if (r.availableToAllPortalUsers) return isPortalRole(user.role);
-        if (user.role === 'Admin') return true;
-        return user.permissions?.includes(r.key) === true;
+        return hasScreen(user, r.key) &&
+          (!r.menuLinks || r.menuLinks.some(link => canAccessReport(link.kind, user)));
       })
     : [];
   const groups = buildGroups(items);
@@ -54,6 +50,7 @@ export function Sidebar() {
   // Accordion: only one topic is open at a time; starts with the topic of the current page.
   const [openGroup, setOpenGroup] = useState<string | null>(activeGroup);
   if (!user) return null;
+  const { kind: activeReport } = normalizeReportKind(new URLSearchParams(search).get('kind'), user);
 
   return (
     <aside className="sidebar">
@@ -93,12 +90,11 @@ export function Sidebar() {
               </button>
               {isOpen && (
                 <div className="menu-group-items">
-                  {g.items.flatMap((r) => (r.menuLinks ?? [{ key: r.key, label: r.label, to: `/${r.key}`, roles: undefined }])
-                    .filter((link) => !link.roles || link.roles.includes(user.role))
+                  {g.items.flatMap((r) => (r.menuLinks ?? [{ key: r.key, label: r.label, to: `/${r.key}`, kind: undefined }])
+                    .filter((link) => !link.kind || canAccessReport(link.kind, user))
                     .map(link => (
                     <NavLink key={link.key} to={link.to}
-                      isActive={(match, location) => !!match && (!r.menuLinks ||
-                        resolveMenuReportKind(new URLSearchParams(location.search).get('kind'), user.role) === new URLSearchParams(link.to.split('?')[1]).get('kind'))}
+                      isActive={(match) => !!match && (!link.kind || activeReport === link.kind)}
                       className={({ isActive }) => `menu menu-sub${isActive ? ' active' : ''}`}>
                       <span className="menu-dot" />
                       <span style={{ flex: 1 }}>{link.label}</span>
