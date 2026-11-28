@@ -1,5 +1,6 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import type { PortalRole } from '@/shared/auth/roles';
+import type { ReportKind } from '@/features/reports/types';
 
 type MenuBadgeKey = 'orders' | 'debts' | 'retailers' | 'redeem' | 'complaints' | 'disposal';
 
@@ -20,7 +21,7 @@ export interface AppRoute {
   /** Hidden from sidebar menu (e.g. preserved routes not in prototype prod sidebar). */
   hidden?: boolean;
   /** Separate sidebar entries sharing one page, selected by query string. */
-  menuLinks?: { key: string; label: string; to: string; roles?: PortalRole[] }[];
+  menuLinks?: { key: string; label: string; to: string; kind: ReportKind }[];
   list: LazyExoticComponent<ComponentType>;
   /** Extra sub-routes relative to /<key> (detail, create, scan …). */
   sub?: { path: string; element: LazyExoticComponent<ComponentType> }[];
@@ -79,13 +80,13 @@ export const APP_ROUTES: AppRoute[] = [
   { key: 'notifications', label: 'Thông báo', roles: [A, OP, WK, SM], availableToAllPortalUsers: true, list: page(notifications, 'NotificationsPage') },
   {
     key: 'reports', label: 'Báo cáo nghiệp vụ & tài chính', roles: [A, OP, SM, WK], list: page(reports, 'OperationsReportsPage'), menuLinks: [
-      { key: 'report-financial', label: 'Báo cáo tài chính & dòng tiền', to: '/reports?kind=financial', roles: [A, OP, SM] },
-      { key: 'report-receivables', label: 'Báo cáo công nợ & tuổi nợ', to: '/reports?kind=receivables', roles: [A, OP, SM] },
-      { key: 'report-promotions', label: 'Báo cáo khuyến mãi & HSD', to: '/reports?kind=promotions', roles: [A, OP, SM] },
-      { key: 'report-loyalty', label: 'Báo cáo Loyalty & đổi quà', to: '/reports?kind=loyalty', roles: [A, OP, SM] },
-      { key: 'report-claims', label: 'Báo cáo khiếu nại & hoàn tiền', to: '/reports?kind=claims', roles: [A, OP, SM] },
-      { key: 'report-fulfillment', label: 'Báo cáo giao nhận & SLA', to: '/reports?kind=fulfillment', roles: [A, OP, WK, SM] },
-      { key: 'report-inventory-risk', label: 'Báo cáo rủi ro tồn kho & hủy hàng', to: '/reports?kind=inventory-risk', roles: [A, OP, WK] },
+      { key: 'report-financial', label: 'Báo cáo tài chính & dòng tiền', to: '/reports?kind=financial', kind: 'financial' },
+      { key: 'report-receivables', label: 'Báo cáo công nợ & tuổi nợ', to: '/reports?kind=receivables', kind: 'receivables' },
+      { key: 'report-promotions', label: 'Báo cáo khuyến mãi & HSD', to: '/reports?kind=promotions', kind: 'promotions' },
+      { key: 'report-loyalty', label: 'Báo cáo Loyalty & đổi quà', to: '/reports?kind=loyalty', kind: 'loyalty' },
+      { key: 'report-claims', label: 'Báo cáo khiếu nại & hoàn tiền', to: '/reports?kind=claims', kind: 'claims' },
+      { key: 'report-fulfillment', label: 'Báo cáo giao nhận & SLA', to: '/reports?kind=fulfillment', kind: 'fulfillment' },
+      { key: 'report-inventory-risk', label: 'Báo cáo rủi ro tồn kho & hủy hàng', to: '/reports?kind=inventory-risk', kind: 'inventory-risk' },
     ]
   },
   { key: 'warehouse-report', label: 'Báo cáo kho vận', roles: [A, OP, WK], list: page(warehouseReport, 'WarehouseReportPage') },

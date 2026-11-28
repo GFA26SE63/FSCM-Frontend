@@ -34,7 +34,32 @@ async function setup(page: Page) {
     refreshToken: 'refresh', refreshTokenExpiresAt: '2099-01-01',
   })));
   await page.route('**/graphql', async (route) => {
-    const body = JSON.parse(route.request().postData() ?? '{}') as { query?: string; variables?: { after?: string; before?: string; st?: string } };
+    const body = JSON.parse(route.request().postData() ?? '{}') as {
+      query?: string; variables?: { after?: string; before?: string; st?: string; id?: string; search?: string };
+    };
+    if (body.query?.includes('userRead(')) {
+      const user = users.find(item => item.id === body.variables?.id);
+      const scope = { warehouseIds: [], regionIds: [], salesGroupIds: [], retailerIds: [] };
+      return route.fulfill({ json: { data: { entities: { userRead: user ? { ...user, scope } : null } } } });
+    }
+    if (body.query?.includes('auditLogs(')) {
+      return route.fulfill({ json: { data: { entities: { auditLogs: {
+        totalCount: 0, nodes: [], pageInfo: { hasNextPage: false, endCursor: null },
+      } } } } });
+    }
+    const fleetKind = body.query?.match(/\b(vehicles|drivers)\(/)?.[1];
+    if (fleetKind) {
+      const rows = fleetKind === 'vehicles' ? vehicles : drivers;
+      if (body.query?.includes('query FleetCount')) {
+        return route.fulfill({ json: { data: { entities: { [fleetKind]: { totalCount: rows.length } } } } });
+      }
+      const search = body.variables?.search?.toLocaleLowerCase('vi-VN') ?? '';
+      const nodes = rows.filter(row => ('plateNumber' in row ? row.plateNumber : row.fullName).toLocaleLowerCase('vi-VN').includes(search));
+      return route.fulfill({ json: { data: { entities: { page: {
+        nodes, totalCount: nodes.length,
+        pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null },
+      } } } } });
+    }
     if (body.query?.includes('userReads(')) {
       const variables = body.variables as undefined | {
         search?: string; role?: string; page?: number; pageSize?: number;
@@ -88,10 +113,6 @@ async function setup(page: Page) {
       const p = Number(q.get('page') ?? 1); const size = Number(q.get('pageSize') ?? 20);
       return route.fulfill({ json: { items: list.slice((p - 1) * size, p * size), page: p, pageSize: size, totalCount: list.length } });
     }
-    if (path.startsWith('/users/')) {
-      const u = users.find((x) => x.id === decodeURIComponent(path.split('/')[2]));
-      return route.fulfill({ json: { ...u, scope: { regionIds: [], warehouseIds: [], salesGroupIds: [], retailerIds: [] }, assignments: { regions: [], warehouses: [], salesGroups: [], retailers: [] } } });
-    }
     if (path === '/dashboard') {
       return route.fulfill({ json: {
         role: 'Admin', asOf: '2026-11-12T00:00:00Z', fromDate: q.get('fromDate'), toDate: q.get('toDate'),
@@ -100,8 +121,6 @@ async function setup(page: Page) {
         workItems: [], customers: [], health: null, unattributedRevenue: null, notes: [],
       } });
     }
-    if (path === '/deliveries/vehicles') return route.fulfill({ json: vehicles });
-    if (path === '/deliveries/drivers') return route.fulfill({ json: drivers });
     return route.fulfill({ json: [] });
   });
   return calls;
@@ -213,15 +232,19 @@ test('Users (server paging): debounced search, filters and page restored via "�
   expect(last.search.get('role')).toBe('Operator');
 });
 
-test('Fleet: active tab and per-tab table state are kept separately and survive refresh', async ({ page }) => {
+test('Fleet: active tab and filters survive refresh, with filters cleared when switching tabs', async ({ page }) => {
   await setup(page);
   await page.goto('/fleet');
   await label(page, 'Tìm kiếm').locator('input').fill('51C-001');
+  await expect.poll(() => params(page).get('q')).toBe('51C-001');
+  await expect(page.locator('table.tbl tbody tr')).toHaveCount(1);
   await page.getByRole('tab', { name: /Tài xế/ }).click();
+  await expect(label(page, 'Tìm kiếm').locator('input')).toHaveValue('');
+  expect(params(page).has('q')).toBe(false);
+  await expect(page.locator('table.tbl tbody tr')).toHaveCount(3);
   await label(page, 'Tìm kiếm').locator('input').fill('Tài xế 2');
+  await expect.poll(() => params(page).get('q')).toBe('Tài xế 2');
   expect(params(page).get('tab')).toBe('drivers');
-  expect(params(page).get('vehicles.q')).toBe('51C-001');
-  expect(params(page).get('drivers.q')).toBe('Tài xế 2');
 
   await page.reload();
   await expect(page.getByRole('tab', { name: /Tài xế/ })).toHaveAttribute('aria-selected', 'true');
@@ -229,8 +252,9 @@ test('Fleet: active tab and per-tab table state are kept separately and survive 
   await expect(page.locator('table.tbl tbody tr')).toHaveCount(1);
 
   await page.getByRole('tab', { name: /Xe giao hàng/ }).click();
-  await expect(label(page, 'Tìm kiếm').locator('input')).toHaveValue('51C-001');
-  await expect(page.locator('table.tbl tbody tr')).toHaveCount(1);
+  await expect(label(page, 'Tìm kiếm').locator('input')).toHaveValue('');
+  expect(params(page).has('q')).toBe(false);
+  await expect(page.locator('table.tbl tbody tr')).toHaveCount(3);
 });
 
 test('Scroll position of a long list is restored when returning from a detail; a new screen opens at the top', async ({ page }) => {

@@ -24,8 +24,11 @@ const layoutCode = ts.transpileModule(fs.readFileSync(layoutFile, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 const layout = { exports: {} };
-new Function('exports', layoutCode)(layout.exports);
-const { summaryColumns, REPORT_TITLES, normalizeReportKind, canAccessReport } = layout.exports;
+new Function('require', 'exports', layoutCode)(name => {
+  assert.equal(name, '@/shared/auth/permissions');
+  return { hasOperation: (user, operation) => user?.permissions.includes(operation) ?? false };
+}, layout.exports);
+const { summaryColumns, REPORT_TITLES, normalizeReportKind } = layout.exports;
 
 test('report Excel keeps Vietnamese text, numbers as numbers, formulas as plain text, styled header', async () => {
   const wb = excel.exports.buildWorkbook(new ExcelJS.Workbook(), [{
@@ -66,20 +69,17 @@ test('report export collects all filtered records across pages and refuses incon
   await assert.rejects(loadAllReportRows(async page => page === 1 ? { totalCount: 2, items: [{ id: 'a' }] } : { totalCount: 3, items: [{ id: 'b' }] }, 1), /Dữ liệu thay đổi/);
 });
 
-test('report architecture defines 7 cohesive kinds, normalizes legacy aliases, and guards role access', () => {
+test('report layout preserves legacy tabs and picks an available default report', () => {
   assert.equal(summaryColumns(6), 6);
   assert.equal(summaryColumns(7), 4);
   assert.equal(summaryColumns(0), 1);
   assert.deepEqual(Object.keys(REPORT_TITLES), ['financial', 'receivables', 'promotions', 'loyalty', 'claims', 'fulfillment', 'inventory-risk']);
 
-  assert.deepEqual(normalizeReportKind('redemptions', 'Admin'), { kind: 'loyalty', defaultTab: 'redemptions' });
-  assert.deepEqual(normalizeReportKind('disposals', 'WarehouseKeeper'), { kind: 'inventory-risk', defaultTab: 'disposals' });
-  assert.deepEqual(normalizeReportKind(null, 'WarehouseKeeper'), { kind: 'inventory-risk' });
-  assert.deepEqual(normalizeReportKind(null, 'SalesManager'), { kind: 'financial' });
-
-  assert.equal(canAccessReport('inventory-risk', 'WarehouseKeeper'), true);
-  assert.equal(canAccessReport('fulfillment', 'WarehouseKeeper'), true);
-  assert.equal(canAccessReport('financial', 'WarehouseKeeper'), false);
-  assert.equal(canAccessReport('inventory-risk', 'SalesManager'), false);
-  assert.equal(canAccessReport('fulfillment', 'SalesManager'), true);
+  const warehouse = { role: 'WarehouseKeeper', permissions: ['api:BusinessReports.Fulfillment', 'api:BusinessReports.InventoryRisk'] };
+  const limited = { role: 'Operator', permissions: ['api:BusinessReports.Loyalty'] };
+  assert.deepEqual(normalizeReportKind('redemptions', limited), { kind: 'loyalty', initialTab: 'redemptions' });
+  assert.deepEqual(normalizeReportKind('disposals', warehouse), { kind: 'inventory-risk', initialTab: 'disposals' });
+  assert.deepEqual(normalizeReportKind(null, warehouse), { kind: 'inventory-risk' });
+  assert.deepEqual(normalizeReportKind(null, limited), { kind: 'loyalty' });
+  assert.deepEqual(normalizeReportKind('constructor', limited), { kind: 'loyalty' });
 });
