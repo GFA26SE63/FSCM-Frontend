@@ -17,7 +17,7 @@ const historyModel = (() => {
   new Function('exports', 'module', code)(mod.exports, mod);
   return mod.exports;
 })();
-function page(states, docs = [], post = async () => ({ data: { document: { id: 'receipt', reason: 'Factory' } } }), { workflow = 'inbound', role = 'WarehouseKeeper', search = '?new=1', push = () => {}, factoryRequests = false } = {}) {
+function page(states, docs = [], post = async () => ({ data: { document: { id: 'receipt', reason: 'Factory' } } }), { workflow = 'inbound', role = 'WarehouseKeeper', search = '?new=1', push = () => {}, factoryRequests = false, queries = [] } = {}) {
   let stateIndex = 0;
   const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/features/warehouse-work/index.tsx'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
@@ -36,7 +36,7 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
     './warehouse-work.css': {},
     react: { useState: () => [states[stateIndex++], () => {}], useRef: value => ({ current: value }) },
     '@tanstack/react-query': {
-      useQuery: options => options.queryKey[0] === 'warehouse-documents' ? { data: docs } : { data: [] },
+      useQuery: options => { queries.push(options); return options.queryKey[0] === 'warehouse-documents' ? { data: docs } : { data: [] }; },
       useQueryClient: () => ({ invalidateQueries: async () => {} }),
     },
     '@/shared/auth/permissions': { hasOperation: (user, key) => user?.role === 'Admin' || user?.permissions?.includes(key) === true, hasScreen: (user, key) => user?.role === 'Admin' || user?.permissions?.includes(key) === true },
@@ -60,6 +60,37 @@ function all(node, predicate) {
   return [...(predicate(node) ? [node] : []), ...[node.props?.children].flat(Infinity).flatMap(child => all(child, predicate))];
 }
 function states(scan = '', tab = '') { return ['warehouse', '', [], [], 'delivery note', scan, false, '', '', false, '', '', '', '', tab, null]; }
+
+for (const scenario of [
+  { workflow: 'inbound', source: '', tab: 'todo' },
+  { workflow: 'inbound', source: 'Transfer', tab: 'todo' },
+  { workflow: 'inbound', source: 'Transfer', tab: 'history' },
+  { workflow: 'receipts', source: 'Transfer', tab: 'history' },
+  { workflow: 'outbound', source: '', tab: 'todo' },
+  { workflow: 'issues', source: '', tab: 'history' },
+  { workflow: 'transfer', source: '', tab: 'todo' },
+]) {
+  test(`${scenario.workflow}/${scenario.source || 'default'}/${scenario.tab} does not load factory integration data`, () => {
+    const values = states('', scenario.tab);
+    values[13] = scenario.source;
+    const queries = [];
+    page(values, [], undefined, { workflow: scenario.workflow, search: '', queries });
+    assert.equal(queries.find(q => q.queryKey[0] === 'factory-pending').enabled, false);
+    assert.equal(queries.find(q => q.queryKey[1] === 'factory-receipt-groups').enabled, false);
+  });
+}
+
+test('only the factory request queue loads pending dispatches; factory history loads only grouping', () => {
+  for (const scenario of [
+    { factoryRequests: true, tab: 'factory', pending: true, groups: false },
+    { factoryRequests: false, tab: 'history', pending: false, groups: true },
+  ]) {
+    const queries = [];
+    page(states('', scenario.tab), [], undefined, { search: '', queries, factoryRequests: scenario.factoryRequests });
+    assert.equal(queries.find(q => q.queryKey[0] === 'factory-pending').enabled, scenario.pending);
+    assert.equal(queries.find(q => q.queryKey[1] === 'factory-receipt-groups').enabled, scenario.groups);
+  }
+});
 
 test('a dispatch-note row opens one PNK for the whole note without sending a warehouse chosen by the keeper', async () => {
   const writes = [];
