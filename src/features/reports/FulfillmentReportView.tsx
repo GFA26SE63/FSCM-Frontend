@@ -11,7 +11,7 @@ import { defaultDashboardDates } from '@/features/dashboard/dashboardModel';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { loadAllReportRows } from './reportExport';
 import { labelOf, rangeError, REPORT_TITLES } from './reportLayout';
-import { ExportErrorCallout, ReportNotes, useDebounced } from './reportShared';
+import { ExportErrorCallout, ReportNotes, useDebounced, useWarehouseReportRegions } from './reportShared';
 import type {
   FulfillmentDriverItem,
   FulfillmentInboundItem,
@@ -47,11 +47,7 @@ export function FulfillmentReportView() {
   useEffect(() => { setPage(1); }, [tab, filters]);
 
   const invalid = rangeError(filters.fromDate, filters.toDate);
-  const regions = useQuery({
-    queryKey: ['report-regions', user?.id],
-    queryFn: () => getAll<{ id: string; name: string }>('/regions', { includeInactive: true }),
-    enabled: !!user,
-  });
+  const regions = useWarehouseReportRegions(user);
   const warehouses = useQuery({
     queryKey: ['report-warehouses', user?.id],
     queryFn: () => getAll<{ id: string; code: string; name: string; regionId: string }>('/warehouses'),
@@ -199,7 +195,7 @@ export function FulfillmentReportView() {
         <label className="lbl">Khu vực
           <select className="inp" value={draft.regionId} onChange={e => setDraft(f => ({ ...f, regionId: e.target.value, warehouseId: '' }))}>
             <option value="">Tất cả khu vực</option>
-            {regions.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+            {regions?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
         </label>
         {canWarehouseTabs && (

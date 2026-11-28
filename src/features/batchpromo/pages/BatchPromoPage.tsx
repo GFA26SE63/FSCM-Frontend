@@ -54,7 +54,7 @@ function History({ tables, loading }: { tables: ShelfLifeTable[]; loading: boole
 }
 
 function TierTable({ tiers }: { tiers: ShelfLifeTier[] }) {
-  const { products, categories } = usePromoLookups();
+  const { products, categories } = usePromoLookups(['products', 'categories']);
   return <SimpleTable rows={tiers} columns={[
     { header: 'Phạm vi', cell: (x) => x.scope === 'Sku' ? (products.data?.find((p) => p.id === x.productId) ? `${products.data.find((p) => p.id === x.productId)!.sku} · ${products.data.find((p) => p.id === x.productId)!.name}` : 'Sản phẩm đang tải…') : (categories.data?.find((c) => c.id === x.productCategoryId)?.name ?? 'Nhóm hàng đang tải…') },
     { header: 'HSD còn lại', cell: (x) => `${x.minRemainingPercent}% – < ${x.maxRemainingPercent}%` },
