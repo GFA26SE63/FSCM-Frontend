@@ -47,10 +47,10 @@ function DeliveryDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
   const lists = useQuery({
     queryKey: ['shipments', 'delivery-picking-orders'],
     queryFn: async () => {
-      const data = await graphql<{ entities: { deliveryPickingReads: DispatchPickingRead[] } }>(`
-        query DeliveryPickingOrders { entities { deliveryPickingReads { id orderId warehouseId items { sku productName requestedQuantity } } } }
+      const data = await graphql<{ entities: { deliveryDispatchPickingReads: DispatchPickingRead[] } }>(`
+        query DeliveryPickingOrders { entities { deliveryDispatchPickingReads { id orderId warehouseId items { sku productName requestedQuantity } } } }
       `);
-      return data.entities.deliveryPickingReads;
+      return data.entities.deliveryDispatchPickingReads;
     },
   });
   const orderIds = useMemo(() => [...new Set((lists.data ?? []).map(list => list.orderId))].sort(), [lists.data]);
@@ -255,8 +255,8 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
   const mayAssign = hasOperation(user, 'api:TransportDispatches.AssignTransfer');
   const client = useQueryClient();
   const transfers = useQuery({ queryKey: ['transport-dispatch', 'transfers'], queryFn: loadTransferDispatches });
-  const drivers = useQuery({ queryKey: ['transport-dispatch', 'drivers'], queryFn: shipmentsApi.drivers, enabled: mayAssign });
-  const vehicles = useQuery({ queryKey: ['transport-dispatch', 'vehicles'], queryFn: shipmentsApi.vehicles, enabled: mayAssign });
+  const drivers = useQuery({ queryKey: ['transport-dispatch', 'drivers'], queryFn: shipmentsApi.drivers, enabled: mayAssign && tab === 'requests', staleTime: 60000 });
+  const vehicles = useQuery({ queryKey: ['transport-dispatch', 'vehicles'], queryFn: shipmentsApi.vehicles, enabled: mayAssign && tab === 'requests', staleTime: 60000 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [driverId, setDriverId] = useState('');
   const [vehicleId, setVehicleId] = useState('');
