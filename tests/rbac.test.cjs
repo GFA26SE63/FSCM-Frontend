@@ -34,6 +34,7 @@ const permissions = source('shared/auth/permissions.ts', {
   '../api/errors': errors,
   '../lib/env': { env: { useMock: false } },
 });
+const reportLayout = source('features/reports/reportLayout.ts', { '@/shared/auth/permissions': permissions });
 const roles = ['Admin', 'Operator', 'WarehouseKeeper', 'SalesManager'];
 const user = (role) => ({ permissions: require('./authorization-fixtures.cjs').grantsFor(role, permissions), id: 'user-' + role, role, name: role, email: role + '@example.com' });
 
@@ -79,41 +80,43 @@ test('direct guards require the selected screen, resolve legacy aliases and reje
   assert.match(render('warehouse-inbound'), /403/);
 });
 
-test('overview offers three report links and highlights only the selected report for authorized roles', () => {
+test('overview shows reports granted by the server and highlights the active report', () => {
   const { MemoryRouter } = require('react-router-dom');
   const router = source('shared/router/compat.tsx');
   const routes = source('app/routes.tsx');
-  let role = 'Admin';
+  let current = user('Admin');
   const { Sidebar } = source('app/layout/Sidebar.tsx', {
     '@/shared/router/compat': router,
-    '@/shared/auth/permissions': { hasOperation: (user, key) => user?.role === 'Admin' || user?.permissions?.includes(key) === true, hasScreen: (user, key) => user?.role === 'Admin' || user?.permissions?.includes(key) === true },
-    '@/shared/auth/AuthContext': { useAuth: () => ({ user: user(role), logout() {} }) },
+    '@/shared/auth/permissions': permissions,
+    '@/features/reports/reportLayout': reportLayout,
+    '@/shared/auth/AuthContext': { useAuth: () => ({ user: current, logout() {} }) },
     '@/shared/auth/roles': source('shared/auth/roles.ts'),
     '../routes': routes,
   });
-  for (role of ['Admin', 'Operator']) {
-    for (const kind of ['financial', 'receivables', 'promotions', 'loyalty', 'claims', 'fulfillment', 'inventory-risk']) {
-      const html = renderToStaticMarkup(React.createElement(MemoryRouter, {
-        initialEntries: [`/reports?kind=${kind}`],
-      }, React.createElement(Sidebar)));
-      assert.match(html, /Tổng quan<\/span>/);
-      for (const report of ['financial', 'receivables', 'promotions', 'loyalty', 'claims', 'fulfillment', 'inventory-risk'])
-        assert.ok(html.includes(`href="/reports?kind=${report}"`));
-      assert.equal((html.match(/class="menu menu-sub active(?: active)?"/g) ?? []).length, 1);
-      assert.match(html, new RegExp(`class="menu menu-sub active(?: active)?"[^>]*href="/reports\\?kind=${kind}"`));
-      assert.ok(!html.includes('Báo cáo đổi quà &amp; chương trình'));
-    }
+  const render = (url) => renderToStaticMarkup(React.createElement(MemoryRouter, {
+    initialEntries: [url],
+  }, React.createElement(Sidebar)));
+  const kinds = Object.keys(reportLayout.REPORT_TITLES);
+  for (const kind of kinds) {
+    const html = render(`/reports?kind=${kind}`);
+    for (const report of kinds) assert.ok(html.includes(`href="/reports?kind=${report}"`));
+    assert.equal((html.match(/class="menu menu-sub active(?: active)?"/g) ?? []).length, 1);
+    assert.match(html, new RegExp(`class="menu menu-sub active(?: active)?"[^>]*href="/reports\\?kind=${kind}"`));
   }
-  for (role of ['WarehouseKeeper', 'SalesManager']) {
-    const html = renderToStaticMarkup(React.createElement(MemoryRouter, {
-      initialEntries: ['/reports'],
-    }, React.createElement(Sidebar)));
-    for (const report of ['financial', 'receivables', 'promotions', 'loyalty', 'claims']) {
-      assert.equal(html.includes(`href="/reports?kind=${report}"`), role === 'SalesManager');
-    }
-    assert.equal(html.includes('href="/reports?kind=fulfillment"'), true);
-    assert.equal(html.includes('href="/reports?kind=inventory-risk"'), role === 'WarehouseKeeper');
-  }
+
+  current = { ...user('Operator'), permissions: ['reports', 'api:BusinessReports.Claims'] };
+  const limited = render('/reports');
+  assert.deepEqual([...limited.matchAll(/href="\/reports\?kind=([^"]+)"/g)].map(match => match[1]), ['claims']);
+  assert.match(limited, /class="menu menu-sub active(?: active)?"[^>]*href="\/reports\?kind=claims"/);
+  assert.equal(reportLayout.canAccessReport('financial', current), false);
+  assert.deepEqual(reportLayout.normalizeReportKind('financial', current), { kind: 'financial' });
+
+  current = { ...user('WarehouseKeeper'), permissions: ['reports', 'api:BusinessReports.Financial'] };
+  assert.match(render('/reports'), /href="\/reports\?kind=financial"/);
+  current = { ...current, permissions: ['api:BusinessReports.Financial'] };
+  assert.doesNotMatch(render('/reports'), /href="\/reports\?kind=/);
+  current = { ...current, permissions: ['reports'] };
+  assert.doesNotMatch(render('/reports'), /href="\/reports\?kind=/);
 });
 
 test('Admin has every portal capability while delegated roles stay scoped', () => {
@@ -140,6 +143,7 @@ test('sidebar and direct URL guard handle all Portal roles, loading and anonymou
     Navigate: () => React.createElement('p', null, 'LOGIN') };
   const { Sidebar } = source('app/layout/Sidebar.tsx', {
     '@/shared/router/compat': router,
+    '@/features/reports/reportLayout': reportLayout,
     '@/shared/hooks': { useCurrentTime: () => Date.now() },
     '@/shared/auth/permissions': { hasOperation: (user, key) => user?.role === 'Admin' || user?.permissions?.includes(key) === true, hasScreen: (user, key) => user?.role === 'Admin' || user?.permissions?.includes(key) === true },
     '@/shared/auth/AuthContext': auth,

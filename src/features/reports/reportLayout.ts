@@ -1,4 +1,5 @@
-import type { PortalRole } from '@/shared/auth/roles';
+import type { CurrentUser } from '@/shared/auth/authApi';
+import { hasOperation } from '@/shared/auth/permissions';
 import type { ReportKind } from './types';
 
 export function summaryColumns(count: number, perRow = 6) {
@@ -16,35 +17,39 @@ export const REPORT_TITLES: Record<ReportKind, string> = {
   'inventory-risk': 'Báo cáo rủi ro tồn kho & hủy hàng',
 };
 
-export const REPORT_ROLES: Record<ReportKind, readonly PortalRole[]> = {
-  financial: ['Admin', 'Operator', 'SalesManager'],
-  receivables: ['Admin', 'Operator', 'SalesManager'],
-  promotions: ['Admin', 'Operator', 'SalesManager'],
-  loyalty: ['Admin', 'Operator', 'SalesManager'],
-  claims: ['Admin', 'Operator', 'SalesManager'],
-  fulfillment: ['Admin', 'Operator', 'WarehouseKeeper', 'SalesManager'],
-  'inventory-risk': ['Admin', 'Operator', 'WarehouseKeeper'],
+const REPORT_OPERATIONS: Record<ReportKind, string> = {
+  financial: 'api:BusinessReports.Financial',
+  receivables: 'api:BusinessReports.Receivables',
+  promotions: 'api:BusinessReports.Promotions',
+  loyalty: 'api:BusinessReports.Loyalty',
+  claims: 'api:BusinessReports.Claims',
+  fulfillment: 'api:BusinessReports.Fulfillment',
+  'inventory-risk': 'api:BusinessReports.InventoryRisk',
 };
 
-const ALIAS_MAP: Record<string, { kind: ReportKind; defaultTab?: string }> = {
+const ALIAS_MAP: Record<string, { kind: ReportKind; initialTab?: string }> = {
   financial: { kind: 'financial' },
   receivables: { kind: 'receivables' },
   promotions: { kind: 'promotions' },
   loyalty: { kind: 'loyalty' },
-  redemptions: { kind: 'loyalty', defaultTab: 'redemptions' },
+  redemptions: { kind: 'loyalty', initialTab: 'redemptions' },
   claims: { kind: 'claims' },
   fulfillment: { kind: 'fulfillment' },
   'inventory-risk': { kind: 'inventory-risk' },
-  disposals: { kind: 'inventory-risk', defaultTab: 'disposals' },
+  disposals: { kind: 'inventory-risk', initialTab: 'disposals' },
 };
 
-export function normalizeReportKind(requested: string | null, role?: PortalRole): { kind: ReportKind; initialTab?: string } {
-  if (requested && ALIAS_MAP[requested]) return ALIAS_MAP[requested];
-  return { kind: role === 'WarehouseKeeper' ? 'inventory-risk' : 'financial' };
+export function normalizeReportKind(requested: string | null, user: CurrentUser | null): { kind: ReportKind; initialTab?: string } {
+  if (requested && Object.prototype.hasOwnProperty.call(ALIAS_MAP, requested)) return ALIAS_MAP[requested];
+  const preferred = user?.role === 'WarehouseKeeper' ? 'inventory-risk' : 'financial';
+  if (canAccessReport(preferred, user)) return { kind: preferred };
+
+  const available = (Object.keys(REPORT_OPERATIONS) as ReportKind[]).find(kind => canAccessReport(kind, user));
+  return { kind: available ?? preferred };
 }
 
-export function canAccessReport(kind: ReportKind, role?: PortalRole): boolean {
-  return Boolean(role && REPORT_ROLES[kind].includes(role));
+export function canAccessReport(kind: ReportKind, user: CurrentUser | null): boolean {
+  return hasOperation(user, REPORT_OPERATIONS[kind]);
 }
 
 export const STATUS_LABELS: Record<string, string> = {
