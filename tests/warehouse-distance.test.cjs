@@ -14,6 +14,7 @@ function warehouseApi() {
   const requireStub = (id) => {
     if (id === '@/shared/api/http') return {};
     if (id === '@/shared/api/graphql') return {};
+    if (id === '@/shared/api/errors') return { ApiError: Error };
     return require(id);
   };
   new Function('require', 'module', 'exports', code)(requireStub, module, module.exports);
