@@ -78,7 +78,11 @@ export const loyaltyApi = {
   programRetailers: async (): Promise<ProgramRetailerOption[]> => {
     const result: ProgramRetailerOption[] = [];
     for (let page = 1; ; page += 1) {
-      const data = await get<{ items: ProgramRetailerOption[]; totalCount: number }>('/retailers', { page, pageSize: 100 });
+      const response = await graphql<{ entities: { retailerProfiles: { items: ProgramRetailerOption[]; totalCount: number } } }>(`
+        query ProgramRetailerOptions($page: Int!) { entities { retailerProfiles(page: $page, pageSize: 100) {
+          items { id code name status } totalCount
+        } } }`, { page });
+      const data = response.entities?.retailerProfiles;
       if (!data || !Array.isArray(data.items) || !Number.isInteger(data.totalCount) || data.totalCount < 0 ||
           data.items.some((r) => !r.id || !r.code || !r.name || typeof r.status !== 'string')) {
         throw new ApiError(502, 'Phản hồi danh sách nhà bán lẻ không hợp lệ.');

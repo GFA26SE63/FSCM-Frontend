@@ -12,7 +12,7 @@ const blank = (): RuleRow => ({ productId: '', minimumQuantity: '', discountPerc
 
 export function PromoFormPage() {
   const navigate = useNavigate();
-  const { products, retailers } = usePromoLookups();
+  const { products, retailers } = usePromoLookups(['products', 'retailers']);
   const create = useCreatePromo();
   const submission = useRef<{ signature: string; requestId: string } | null>(null);
   const today = vietnamDate();

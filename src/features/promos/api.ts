@@ -2,33 +2,74 @@ import { get, post } from '@/shared/api/http';
 import { graphql } from '@/shared/api/graphql';
 import type { CategoryOption, ProductOption, PromoDetail, PromoInput, PromoSummary, RetailerOption } from './types';
 
-async function allPages<T extends { id: string }>(url: string, filters: object = {}): Promise<T[]> {
+async function entityOptions<T extends { id: string }>(field: 'products' | 'productCategories', selection: string, ids?: string[]): Promise<T[]> {
+  const unique = ids ? [...new Set(ids)] : undefined;
+  if (unique?.length === 0) return [];
+  const groups = unique ? Array.from({ length: Math.ceil(unique.length / 100) }, (_, i) => unique.slice(i * 100, (i + 1) * 100)) : [undefined];
   const rows: T[] = [];
   const seen = new Set<string>();
-  for (let page = 1; ; page++) {
-    const result = await get<T[] | { items: T[]; totalCount: number }>(url, { ...filters, page, pageSize: 100 });
-    if (Array.isArray(result)) return result;
-    if (!result || !Array.isArray(result.items) || !Number.isInteger(result.totalCount) || result.totalCount < 0)
-      throw new Error('Máy chủ trả về danh sách không hợp lệ. Vui lòng tải lại.');
-    for (const row of result.items) {
-      if (seen.has(row.id)) throw new Error('Danh sách thay đổi khi tải. Vui lòng tải lại.');
-      seen.add(row.id); rows.push(row);
+  for (const group of groups) {
+    let after: string | null = null;
+    const cursors = new Set<string>();
+    for (;;) {
+      const data: { entities: Record<string, { nodes: T[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } }> } = await graphql(`
+        query PromotionOptions($after: String${group ? ', $ids: [UUID!]!' : ''}) { entities {
+          ${field}(first: 100, after: $after, ${group ? 'where: { id: { in: $ids } },' : ''} order: [{ id: ASC }]) {
+            nodes { ${selection} } pageInfo { hasNextPage endCursor }
+          }
+        } }`, { after, ...(group ? { ids: group } : {}) });
+      const page = data.entities?.[field];
+      if (!Array.isArray(page?.nodes) || !page.pageInfo) throw new Error('Danh sách không hợp lệ. Vui lòng tải lại.');
+      for (const row of page.nodes) {
+        if (!row.id || seen.has(row.id) || (group && !group.includes(row.id))) throw new Error('Danh sách thay đổi khi tải. Vui lòng tải lại.');
+        seen.add(row.id); rows.push(row);
+      }
+      if (!page.pageInfo.hasNextPage) break;
+      const next = page.pageInfo.endCursor;
+      if (!next || cursors.has(next)) throw new Error('Chưa tải đủ danh sách. Vui lòng tải lại.');
+      cursors.add(next); after = next;
     }
-    if (rows.length >= result.totalCount) return rows;
-    if (!result.items.length) throw new Error('Chưa tải đủ danh sách. Vui lòng tải lại.');
   }
-}
-
-async function selectedRecords<T>(url: string, ids: string[]): Promise<T[]> {
-  const distinct = [...new Set(ids)];
-  const rows: T[] = [];
-  // Bound concurrent requests while retrieving exact IDs, independent of catalog paging or status.
-  for (let i = 0; i < distinct.length; i += 8)
-    rows.push(...await Promise.all(distinct.slice(i, i + 8).map(id => get<T>(`${url}/${encodeURIComponent(id)}`))));
+  if (unique?.some(id => !seen.has(id))) throw new Error('Không tải được đầy đủ mục đã chọn.');
   return rows;
 }
 
-/** Product/retailer lists use pageSize (not size); detail scopes retrieve exact IDs. */
+async function products(ids?: string[]): Promise<ProductOption[]> {
+  const rows = await entityOptions<ProductOption & { productCategoryId?: string }>('products', 'id sku name status unit productCategoryId', ids);
+  const categoryIds = [...new Set(rows.flatMap(row => row.productCategoryId ? [row.productCategoryId] : []))];
+  const categories = await entityOptions<CategoryOption>('productCategories', 'id code name', categoryIds);
+  const byId = new Map(categories.map(c => [c.id, c]));
+  return rows.map(row => ({ ...row, categoryCode: byId.get(row.productCategoryId ?? '')?.code, categoryName: byId.get(row.productCategoryId ?? '')?.name }));
+}
+
+async function retailers(ids?: string[], status?: string): Promise<RetailerOption[]> {
+  const unique = ids ? [...new Set(ids)] : undefined;
+  if (unique?.length === 0) return [];
+  const groups = unique ? Array.from({ length: Math.ceil(unique.length / 100) }, (_, i) => unique.slice(i * 100, (i + 1) * 100)) : [undefined];
+  const rows: RetailerOption[] = [];
+  const seen = new Set<string>();
+  for (const group of groups) {
+    for (let page = 1; ; page++) {
+      const data = await graphql<{ entities: { retailerProfiles: { items: RetailerOption[]; totalCount: number } } }>(`
+        query PromotionRetailers($ids: [UUID!], $status: String, $page: Int!) { entities {
+          retailerProfiles(ids: $ids, status: $status, page: $page, pageSize: 100) {
+            items { id code name status contactName phone email address salesGroupCode creditTermDays } totalCount
+          }
+        } }`, { ids: group ?? null, status: status ?? null, page });
+      const result = data.entities?.retailerProfiles;
+      if (!Array.isArray(result?.items) || !Number.isInteger(result.totalCount)) throw new Error('Danh sách không hợp lệ. Vui lòng tải lại.');
+      for (const row of result.items) {
+        if (!row.id || seen.has(row.id) || (group && !group.includes(row.id))) throw new Error('Danh sách thay đổi khi tải. Vui lòng tải lại.');
+        seen.add(row.id); rows.push(row);
+      }
+      if (page * 100 >= result.totalCount) break;
+      if (!result.items.length) throw new Error('Chưa tải đủ danh sách. Vui lòng tải lại.');
+    }
+  }
+  if (unique?.some(id => !seen.has(id))) throw new Error('Không tải được đầy đủ mục đã chọn.');
+  return rows;
+}
+/** Scoped GraphQL lookups retain exact selected IDs and follow complete pagination. */
 export const promoApi = {
   list: async () => {
     const data = await graphql<{ entities: { promotionReads: PromoSummary[] } }>(`
@@ -52,14 +93,14 @@ export const promoApi = {
   /** The server calls it deactivate; the screen says "tạm dừng", which is what it means. */
   pause: (id: string) => post<PromoDetail>(`/promotions/${id}/deactivate`),
   activate: (id: string) => post<PromoDetail>(`/promotions/${id}/activate`),
-  products: () => allPages<ProductOption>('/products'),
-  categories: () => get<CategoryOption[]>('/categories', { includeInactive: true }),
-  retailers: () => allPages<RetailerOption>('/retailers'),
-  appliedProducts: (promotion: PromoDetail) => selectedRecords<ProductOption>('/products',
+  products: () => products(),
+  categories: () => entityOptions<CategoryOption>('productCategories', 'id code name'),
+  retailers: () => retailers(),
+  appliedProducts: (promotion: PromoDetail) => products(
     [...promotion.productIds, ...(promotion.productRules ?? []).map(rule => rule.productId)]),
   appliedRetailers: (ids: string[]) => ids.length
-    ? selectedRecords<RetailerOption>('/retailers', ids)
-    : allPages<RetailerOption>('/retailers', { status: 'Active' }),
+    ? retailers(ids)
+    : retailers(undefined, 'Active'),
   usage: async (programCode: string) => {
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
     const from = new Date(Date.parse(`${today}T00:00:00Z`) - 365 * 86_400_000).toISOString().slice(0, 10);
