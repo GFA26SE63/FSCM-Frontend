@@ -102,7 +102,14 @@ test('retailer picker loads all pages with pageSize 100 and propagates failed re
   const calls = [];
   let fail = false;
   const { loyaltyApi } = source('features/loyalty/api.ts', {
-    '@/shared/api/graphql': { graphql: () => { throw Error('Unexpected GraphQL query'); } },
+    '@/shared/api/graphql': { graphql: async (query, params) => {
+      calls.push({ query, params });
+      if (fail) throw new errors.ApiError(403, 'Forbidden');
+      const count = params.page === 1 ? 100 : 1;
+      return { entities: { retailerProfiles: { totalCount: 101, items: Array.from({ length: count }, (_, i) => ({
+        id: retailerId + '-' + params.page + '-' + i, code: String(i), name: 'Retailer', status: 'Active',
+      })) } } };
+    } },
     '@/shared/api/errors': errors,
     '@/shared/api/http': {
       get: async (url, params) => {
@@ -117,7 +124,8 @@ test('retailer picker loads all pages with pageSize 100 and propagates failed re
     },
   });
   assert.equal((await loyaltyApi.programRetailers()).length, 101);
-  assert.deepEqual(calls.map((c) => c.params), [{ page: 1, pageSize: 100 }, { page: 2, pageSize: 100 }]);
+  assert.deepEqual(calls.map((c) => c.params), [{ page: 1 }, { page: 2 }]);
+  assert.ok(calls.every(c => c.query.includes('pageSize: 100')));
   fail = true;
   await assert.rejects(loyaltyApi.programRetailers(), { status: 403 });
 });

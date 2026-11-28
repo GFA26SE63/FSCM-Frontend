@@ -16,10 +16,10 @@ export const usePromosPage = (q: PromosPageQuery) =>
   });
 export const usePromos = () => useQuery({ queryKey: ['promos', 'list'], queryFn: promoApi.list });
 export const usePromo = (id: string) => useQuery({ queryKey: ['promos', 'detail', id], queryFn: () => promoApi.get(id) });
-export const usePromoLookups = () => ({
-  products: useQuery({ queryKey: ['promos', 'products'], queryFn: promoApi.products }),
-  categories: useQuery({ queryKey: ['promos', 'categories'], queryFn: promoApi.categories }),
-  retailers: useQuery({ queryKey: ['promos', 'retailers'], queryFn: promoApi.retailers }),
+export const usePromoLookups = (requested: readonly ('products' | 'categories' | 'retailers')[] = ['products', 'categories', 'retailers']) => ({
+  products: useQuery({ queryKey: ['promos', 'products'], queryFn: promoApi.products, enabled: requested.includes('products'), staleTime: 60000 }),
+  categories: useQuery({ queryKey: ['promos', 'categories'], queryFn: promoApi.categories, enabled: requested.includes('categories'), staleTime: 60000 }),
+  retailers: useQuery({ queryKey: ['promos', 'retailers'], queryFn: promoApi.retailers, enabled: requested.includes('retailers'), staleTime: 60000 }),
 });
 export const usePromoTargets = (promotion: PromoDetail | undefined) => {
   const { user } = useAuth();
