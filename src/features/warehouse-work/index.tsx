@@ -262,9 +262,9 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     },
   });
   // One row per factory dispatch note (PXN) with all its pallets; the PNK opened from it receives them all.
-  const incoming = useQuery({ queryKey: ['factory-pending'], queryFn: () => get<FactoryInboundDispatch[]>(`${base}/factory-pending-dispatches`), enabled: isInbound });
+  const incoming = useQuery({ queryKey: ['factory-pending'], queryFn: () => get<FactoryInboundDispatch[]>(`${base}/factory-pending-dispatches`), enabled: factoryRequests && !selected && !creating });
   // PNK history: factory receipts grouped by dispatch note (read-only display grouping).
-  const receiptGroups = useQuery({ queryKey: ['warehouse-documents', 'factory-receipt-groups'], queryFn: () => get<FactoryReceiptGroup[]>(`${base}/factory-receipt-groups`), enabled: workflow === 'inbound' || workflow === 'receipts' });
+  const receiptGroups = useQuery({ queryKey: ['warehouse-documents', 'factory-receipt-groups'], queryFn: () => get<FactoryReceiptGroup[]>(`${base}/factory-receipt-groups`), enabled: isInbound && operationReason === 'Factory' && activeTab === 'history' && !selected && !creating });
   /** Pallet code for receipts opened from a single pallet (before dispatch notes existed); '' for dispatch-note PNKs. */
   const legacyPalletOf = (documentId: string) => {
     const group = incoming.data?.find(g => g.receiptDocumentId === documentId);
