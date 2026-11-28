@@ -175,7 +175,7 @@ export interface OrderDetail extends OrderSummary {
   serverReceivedAt: string;
   updatedAt: string;
   lines: OrderLine[];
-  history: { fromStatus: string | null; toStatus: string; reason: string | null; changedByUserId: string; changedAt: string }[];
+  history: { fromStatus: string | null; toStatus: string; reason: string | null; changedByUserId: string | null; changedAt: string }[];
   shipments: { id: string; status: string; dispatchedAt: string | null; deliveredAt: string | null }[];
   allocationRunCode: string | null;
   allocationPlanVersion: number | null;
