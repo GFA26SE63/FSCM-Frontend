@@ -28,132 +28,33 @@ function source(file, mocks = {}) {
 
 const errors = source('shared/api/errors.ts');
 
-test('Retailer Loading: retailerApi.get uses direct UUID path for GET /retailers/{retailerId}', async () => {
-  const mockHttp = {
-    getCalls: [],
-    get: async (url, config) => {
-      mockHttp.getCalls.push({ url, config });
-      if (url === '/retailers/a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11') {
-        return {
-          id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
-          code: '10000001',
-          name: 'Đại lý Sữa Tươi Hà Nội',
-          status: 'Active',
-          creditTermDays: 14,
-        };
-      }
-      throw new errors.ApiError(404, 'Không tìm thấy Retailer');
-    },
-    getAll: async () => [],
-    post: async () => {},
-    put: async () => {},
-    del: async () => {},
-  };
-
-  const apiModule = source('features/retailers/api.ts', {
-    '@/shared/api/http': mockHttp,
-    '@/shared/api/errors': errors,
-  });
-
-  const uuid = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
-  const retailer = await apiModule.retailerApi.get(uuid);
-
-  // Directly hits /retailers/{uuid} without calling list or constructing fake object
-  assert.equal(mockHttp.getCalls.length, 1);
-  assert.equal(mockHttp.getCalls[0].url, `/retailers/${uuid}`);
-  assert.equal(retailer.id, uuid);
-  assert.equal(retailer.code, '10000001');
-  assert.equal(retailer.name, 'Đại lý Sữa Tươi Hà Nội');
+test('Retailer detail reads through GraphQL and returns signed storefront image', async () => {
+  const calls = [];
+  const id = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
+  const retailer = { id, code: '10000001', name: 'Điểm bán', storefrontImageUrl: 'https://example.invalid/image?sas=test' };
+  const api = source('features/retailers/api.ts', {
+    '@/shared/api/http': {}, '@/shared/api/errors': errors,
+    '@/shared/api/graphql': { graphql: async (query, variables) => {
+      calls.push({query, variables});
+      if (query.includes('RetailerId')) return { entities: { retailers: { nodes: [{id, code: retailer.code}] } } };
+      return { entities: { retailerProfile: retailer } };
+    } },
+  }).retailerApi;
+  assert.equal((await api.get(id)).storefrontImageUrl, retailer.storefrontImageUrl);
+  assert.equal((await api.get('10000001')).id, id);
+  assert.match(calls[0].query, /storefrontImageUrl/);
+  assert.equal(calls[1].variables.code, '10000001');
+  assert.equal(calls[2].variables.id, id);
 });
 
-test('Retailer Loading: retailerApi.get resolves 8-digit code to UUID via backend search without fake object substitution', async () => {
-  const targetUuid = 'b1ffcd88-8b1a-4de7-aa5c-7aa8ac270b22';
-  const mockHttp = {
-    getCalls: [],
-    get: async (url, params) => {
-      mockHttp.getCalls.push({ url, params });
-      if (url === '/retailers' && params?.search === '10000002') {
-        return {
-          items: [
-            {
-              id: targetUuid,
-              code: '10000002',
-              name: 'Tạp hóa Bách Khoa',
-              status: 'Active',
-            },
-          ],
-          totalCount: 1,
-        };
-      }
-      if (url === `/retailers/${targetUuid}`) {
-        return {
-          id: targetUuid,
-          code: '10000002',
-          name: 'Tạp hóa Bách Khoa',
-          address: '123 Tạ Quang Bửu, Hà Nội',
-          contactName: 'Trần Văn B',
-          phone: '0987654321',
-          email: 'bachkhoa@example.com',
-          status: 'Active',
-          creditTermDays: 30,
-        };
-      }
-      throw new errors.ApiError(404, 'Not found');
-    },
-    getAll: async () => [],
-    post: async () => {},
-    put: async () => {},
-    del: async () => {},
-  };
-
-  const apiModule = source('features/retailers/api.ts', {
-    '@/shared/api/http': mockHttp,
-    '@/shared/api/errors': errors,
-  });
-
-  const result = await apiModule.retailerApi.get('10000002');
-
-  // Verify resolution flow: first searches by code, then fetches real detail with UUID
-  assert.equal(mockHttp.getCalls.length, 2);
-  assert.equal(mockHttp.getCalls[0].url, '/retailers');
-  assert.equal(mockHttp.getCalls[0].params.search, '10000002');
-  assert.equal(mockHttp.getCalls[1].url, `/retailers/${targetUuid}`);
-
-  // Returns full detail from the second request, not partial list-row object
-  assert.equal(result.id, targetUuid);
-  assert.equal(result.address, '123 Tạ Quang Bửu, Hà Nội');
-  assert.equal(result.creditTermDays, 30);
-});
-
-test('Retailer Loading: non-existent code throws user-friendly 404 ApiError', async () => {
-  const mockHttp = {
-    get: async (url) => {
-      if (url === '/retailers') {
-        return { items: [], totalCount: 0 };
-      }
-      throw new errors.ApiError(404, 'Not found');
-    },
-    getAll: async () => [],
-    post: async () => {},
-    put: async () => {},
-    del: async () => {},
-  };
-
-  const apiModule = source('features/retailers/api.ts', {
-    '@/shared/api/http': mockHttp,
-    '@/shared/api/errors': errors,
-  });
-
-  await assert.rejects(
-    async () => {
-      await apiModule.retailerApi.get('99999999');
-    },
-    (err) => {
-      assert.equal(err.status, 404);
-      assert.ok(err.message.includes('Không tìm thấy nhà bán lẻ này'));
-      return true;
-    },
-  );
+test('Retailer code lookup rejects a missing retailer without making a detail request', async () => {
+  let count = 0;
+  const api = source('features/retailers/api.ts', {
+    '@/shared/api/http': {}, '@/shared/api/errors': errors,
+    '@/shared/api/graphql': { graphql: async () => { count++; return { entities: { retailers: { nodes: [] } } }; } },
+  }).retailerApi;
+  await assert.rejects(api.get('99999999'), error => error.status === 404);
+  assert.equal(count, 1);
 });
 
 test('Navigation Integrity: RetailersPage always passes row.id to navigate to detail', () => {

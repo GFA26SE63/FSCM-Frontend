@@ -1,3 +1,4 @@
+import { ImagePreview } from '@/shared/ui/ImagePreview';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can, hasOperation } from '@/shared/auth/permissions';
 import { useState } from 'react';
@@ -263,6 +264,8 @@ function RetailerView({ r }: { r: Retailer }) {
             </div>
           </Card>
 
+          <Card title="Ảnh mặt tiền nhà bán lẻ"><ImagePreview src={r.storefrontImageUrl} alt="Mặt tiền nhà bán lẻ" /></Card>
+
           {/* C. Quy mô kinh doanh */}
           <Card title="C. Quy mô kinh doanh">
             <Fields
@@ -274,10 +277,6 @@ function RetailerView({ r }: { r: Retailer }) {
                   value: r.storeSizeSquareMeters != null ? `${r.storeSizeSquareMeters} m²` : (r.areaM2 != null ? `${r.areaM2} m²` : 'Chưa có thông tin'),
                 },
                 {
-                  label: 'Phân loại diện tích',
-                  value: r.storeSizeCategory || r.size || 'Chưa có thông tin',
-                },
-                {
                   label: 'Sức mua / tháng',
                   value: r.purchasingCapacity != null ? `${r.purchasingCapacity} thùng / tháng` : (r.monthlyCapacity != null ? `${r.monthlyCapacity} thùng / tháng` : 'Chưa có thông tin'),
                 },
@@ -286,10 +285,6 @@ function RetailerView({ r }: { r: Retailer }) {
                   value: r.purchaseFrequencyPerMonth
                     ? `${r.purchaseFrequencyPerMonth} lần/tháng`
                     : r.orderFrequency || 'Chưa có thông tin',
-                },
-                {
-                  label: 'Số tủ mát bảo quản',
-                  value: r.fridges != null ? `${r.fridges} tủ` : 'Chưa có thông tin',
                 },
               ]}
             />
@@ -303,10 +298,6 @@ function RetailerView({ r }: { r: Retailer }) {
                 {
                   label: 'Doanh thu dự báo / tháng',
                   value: r.forecastRevenue != null ? formatMoney(r.forecastRevenue) : 'Chưa có thông tin',
-                },
-                {
-                  label: 'Phân hạng tiềm năng',
-                  value: r.potentialClass ? <StatusChip value={r.potentialClass} /> : 'Chưa có thông tin',
                 },
                 {
                   label: 'Khả năng nộp duyệt',
@@ -324,20 +315,6 @@ function RetailerView({ r }: { r: Retailer }) {
                 {
                   label: 'Đánh giá / Ghi chú của nhân viên bán hàng',
                   value: r.assessmentNote || 'Chưa có thông tin',
-                },
-                {
-                  label: 'Ảnh mặt tiền nhà bán lẻ',
-                  value: r.storefrontImageUrl ? (
-                    <div>
-                      <img
-                        src={r.storefrontImageUrl}
-                        alt="Mặt tiền nhà bán lẻ"
-                        style={{ maxWidth: '180px', maxHeight: '120px', borderRadius: '6px', border: '1px solid #ddd' }}
-                      />
-                    </div>
-                  ) : (
-                    'Chưa có thông tin'
-                  ),
                 },
                 {
                   label: 'Nguồn khai báo',
