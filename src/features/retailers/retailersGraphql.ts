@@ -5,7 +5,7 @@
  * src/FSCM.Domain/Entities/Retailer.cs — generic entities.retailers resolver,
  * src/FSCM.API/GraphQL/EntityQuery.cs):
  *   id, code, name, address, status, retailerType, creditTermDays, creditLimit,
- *   forecastRevenue, potentialStatus, regionId, createdAt, updatedAt
+ *   forecastRevenue, regionId, createdAt, updatedAt
  *
  * NOT available via GraphQL (confirmed "Unexposed (REST Only)" in
  * FSCM_Backend_GraphQL_Entity_Capability_Audit.md, entity #71 RetailerDeclarationContact):
@@ -65,7 +65,6 @@ export interface RetailerListRow {
   creditTermDays: number;
   creditLimit: number;
   forecastRevenue: number | null;
-  potentialStatus: string | null;
   regionId: string;
   createdAt: string;
   updatedAt: string;
@@ -83,7 +82,6 @@ interface RawRetailerNode {
   creditTermDays: number;
   creditLimit: number;
   forecastRevenue: number | null;
-  potentialStatus: string | null;
   regionId: string;
   createdAt: string;
   updatedAt: string;
@@ -111,7 +109,6 @@ function mapNode(n: RawRetailerNode): RetailerListRow {
     creditTermDays: n.creditTermDays,
     creditLimit: n.creditLimit,
     forecastRevenue: n.forecastRevenue,
-    potentialStatus: n.potentialStatus,
     regionId: n.regionId,
     createdAt: n.createdAt,
     updatedAt: n.updatedAt,
@@ -187,7 +184,7 @@ export function buildRetailersPageQuery(q: RetailersPageQuery): {
       pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
       nodes {
         id code name address status retailerType
-        creditTermDays creditLimit forecastRevenue potentialStatus
+        creditTermDays creditLimit forecastRevenue
         regionId createdAt updatedAt
       }
     }

@@ -18,6 +18,7 @@ import { ProductActions } from '../components/ProductActions';
 import { lifeText, priceText } from '../utils';
 import { PRODUCTS_PAGE_SIZES, PRODUCTS_SORT_MAP, PRODUCTS_SORTABLE_FIELDS, type ProductPageSize, type ProductSortField } from '../productsGraphql';
 import type { Product } from '../types';
+import { ImagePreview } from '@/shared/ui/ImagePreview';
 
 const STATUS_VALUES = ['', 'Draft', 'Published', 'Inactive'] as const;
 type StatusValue = (typeof STATUS_VALUES)[number];
@@ -115,6 +116,7 @@ export function ProductsPage() {
   ];
 
   const columns: Column<Product>[] = [
+    { key: 'imageUrl', header: 'Ảnh', width: '76px', text: p => p.imageUrl ? 'Có ảnh' : 'Chưa có ảnh', render: p => <ImagePreview src={p.imageUrl} alt={p.name} size={56} onRetry={() => void query.refetch()} /> },
     {
       key: 'sku',
       header: 'SKU',
@@ -179,7 +181,7 @@ export function ProductsPage() {
         error={query.isPlaceholderData ? undefined : query.error}
         rowKey={(p) => p.id}
         columns={columns}
-        summaryColumns={['sku', 'name', 'categoryName', 'price', 'status']}
+        summaryColumns={['imageUrl', 'sku', 'name', 'categoryName', 'price', 'status']}
         searchPlaceholder="SKU, tên, danh mục…"
         cursor={pagingProps}
         serverSort={{ ...sortProps, sortableFields: PRODUCTS_SORTABLE_FIELDS }}

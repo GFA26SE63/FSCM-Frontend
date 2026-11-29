@@ -19,6 +19,7 @@ import { useProduct } from '../hooks';
 import { ProductActions } from '../components/ProductActions';
 
 import { lifeText, priceText } from '../utils';
+import { ProductImageEditor } from '../components/ProductImageEditor';
 
 export function ProductDetailPage() {
   const { sku: productId = '' } = useParams();
@@ -95,6 +96,8 @@ export function ProductDetailPage() {
                 .
               </Callout>
             )}
+
+            <ProductImageEditor key={p.id} product={p} onRefresh={() => void query.refetch()} />
 
             <Card title="Thông tin sản phẩm">
               <Fields
