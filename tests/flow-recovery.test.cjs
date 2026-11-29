@@ -47,7 +47,7 @@ test('shipment exception resolution sends current version and a trimmed result',
   assert.deepEqual(calls, [{ url: '/shipments/part/exception/resolve', body: { reason: 'Settled shortage', expectedVersion: 7 } }]);
 });
 
-test('allocation explanation shows rejected candidates and per-iteration scores from saved audit', () => {
+test('allocation explanation shows each batch at its last filter, with delivery values and rejection reasons', () => {
   const Container = ({ children }) => React.createElement('div', null, children);
   const { AllocationTraceDialog } = load('features/orders/components/AllocationTraceDialog.tsx', {
     '@/shared/ui': { Modal: Container, Callout: Container, Chip: Container, Tabs: () => null,
@@ -58,12 +58,27 @@ test('allocation explanation shows rejected candidates and per-iteration scores 
   const html = renderToStaticMarkup(React.createElement(AllocationTraceDialog, { open: true, onClose() {}, order: {
     orderCode: 'DH-001024', lines: [{ id: 'line', sku: 'SKU001', quantity: 10, allocationFragments: [], mlor: { sourceScope: 'Default', minimumLifeRatio: .25, minimumLifeHours: 42, sourceVersion: 1 } }],
     allocationAudit: { weights: { shelfLife: .7, distance: .2, coverage: .1, maximumDistanceMeters: 35000 }, lines: [
-      { lineId: 'line', filters: [{ warehouseCode: 'WH-A', batchCode: 'REJECTED-BATCH', stage: 'Delivery', passed: false, reason: 'BelowMlor', estimatedArrivalAt: 'ETA', remainingShelfLifeHours: 20, requiredShelfLifeHours: 42 }],
+      { lineId: 'line', filters: [
+        { batchId: 'stock', warehouseCode: 'WH-A', batchCode: 'NO-STOCK-BATCH', stage: 'Pool', passed: false, reason: 'NoRemainingQuantity' },
+        { batchId: 'delivery', warehouseCode: 'WH-A', batchCode: 'REJECTED-BATCH', stage: 'Pool', passed: true, reason: 'Eligible' },
+        { batchId: 'route', warehouseCode: 'WH-A', batchCode: 'NO-ROUTE-BATCH', stage: 'Pool', passed: true, reason: 'Eligible' },
+        { batchId: 'delivery', warehouseCode: 'WH-A', batchCode: 'REJECTED-BATCH', stage: 'Delivery', passed: false, reason: 'BelowMlor', estimatedArrivalAt: 'ETA', remainingShelfLifeHours: 0, requiredShelfLifeHours: 42 },
+        { batchId: 'delivery', warehouseCode: 'WH-A', batchCode: 'REJECTED-BATCH', stage: 'Distance', passed: true, reason: 'Eligible' },
+        { batchId: 'route', warehouseCode: 'WH-A', batchCode: 'NO-ROUTE-BATCH', stage: 'Distance', passed: false, reason: 'RouteUnavailable' },
+      ],
         scores: [{ iteration: 2, rank: 1, batchCode: 'SELECTED-BATCH', shelfLifeScore: .5, distanceScore: .4, coverageScore: 1, weightedScore: .53, selected: true, selectedQuantity: 4 }] },
     ] },
   } }));
-  assert.match(html, /REJECTED-BATCH/);
+  assert.equal([...html.matchAll(/REJECTED-BATCH/g)].length, 1);
+  assert.equal([...html.matchAll(/NO-ROUTE-BATCH/g)].length, 1);
+  assert.ok(html.indexOf('REJECTED-BATCH') < html.indexOf('NO-STOCK-BATCH'));
+  assert.match(html, /Giao hàng và HSD/);
+  assert.match(html, /ETA<\/span><span>0 \/ 42 giờ/);
   assert.match(html, /Không đạt yêu cầu HSD tối thiểu tại thời gian nhận dự kiến/);
+  assert.match(html, /Không có tuyến giao hợp lệ/);
+  assert.match(html, /Hết tồn khả dụng/);
+  assert.match(html, /Chưa kiểm tra giao hàng/);
+  assert.match(html, /Chưa kiểm tra HSD/);
   assert.match(html, /SELECTED-BATCH/);
   assert.match(html, /Cấp 4/);
   assert.match(html, /35 km/);

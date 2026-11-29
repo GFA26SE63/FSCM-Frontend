@@ -1,13 +1,30 @@
 import { useState } from 'react';
 import { Callout, Chip, Modal, SimpleTable, Tabs } from '@/shared/ui';
 import { formatDateTime, formatHours, formatMoney, formatNumber, formatPercent } from '@/shared/lib';
-import type { OrderDetail } from '../types';
+import type { OrderDetail, TraceCandidate, TraceStage } from '../types';
 
 const MLOR_SOURCE = {
   Sku: 'SKU riêng của nhà bán lẻ',
   Category: 'danh mục của nhà bán lẻ',
   Default: 'mặc định sản phẩm',
 } as const;
+
+const FILTER_STAGE = {
+  Pool: { label: 'Tồn khả dụng', order: 0 },
+  Distance: { label: 'Tuyến giao và khoảng cách', order: 1 },
+  Delivery: { label: 'Giao hàng và HSD', order: 2 },
+} satisfies Record<TraceStage, { label: string; order: number }>;
+
+function latestCandidateFilters(filters: TraceCandidate[]): TraceCandidate[] {
+  const latest = new Map<string, TraceCandidate>();
+  for (const filter of filters) {
+    const previous = latest.get(filter.batchId);
+    if (!previous || FILTER_STAGE[filter.stage].order > FILTER_STAGE[previous.stage].order) {
+      latest.set(filter.batchId, filter);
+    }
+  }
+  return [...latest.values()].sort((a, b) => FILTER_STAGE[b.stage].order - FILTER_STAGE[a.stage].order);
+}
 
 /** Explains the persisted real-time allocation outcome without inventing rejected candidates. */
 export function AllocationTraceDialog({ order, open, onClose }: {
@@ -68,15 +85,17 @@ export function AllocationTraceDialog({ order, open, onClose }: {
             <h3 style={{ marginTop: 0 }}>B2 · Lọc lô hàng đủ điều kiện</h3>
             <p className="muted small">
               Hệ thống loại lô hàng hết tồn, không có tuyến giao, ngoài vùng phục vụ, đến trễ hoặc không đạt yêu cầu HSD tối thiểu.
-              {audit ? 'Bảng ghi lại từng bước lọc của tất cả lô hàng tại thời điểm phân bổ.' : 'Đơn cũ chưa lưu trace ứng viên; bảng dưới chỉ có lô hàng đã chọn.'}
+              {' '}{audit ? 'Mỗi lô hiển thị bước lọc cuối cùng đã tới. ETA và HSD được ghi ở bước giao hàng.' : 'Đơn cũ chưa lưu trace ứng viên; bảng dưới chỉ có lô hàng đã chọn.'}
             </p>
-            {audit && <SimpleTable compact rows={audit.filters} empty="Không có ứng viên."
+            {audit && <SimpleTable compact rows={latestCandidateFilters(audit.filters)} empty="Không có ứng viên."
               columns={[
                 { header: 'Kho / lô hàng', cell: item => `${item.warehouseCode} / ${item.batchCode}` },
-                { header: 'Bước lọc', cell: item => item.stage },
-                { header: 'Kết quả / lý do', cell: item => <Chip tone={item.passed ? 'success' : 'danger'}>{reasons[item.reason]}</Chip> },
-                { header: 'Thời gian nhận dự kiến', cell: item => formatDateTime(item.estimatedArrivalAt) },
-                { header: 'Hạn còn lại / yêu cầu', cell: item => `${item.remainingShelfLifeHours ?? '—'} / ${item.requiredShelfLifeHours ?? '—'} giờ` },
+                { header: 'Bước lọc cuối', cell: item => FILTER_STAGE[item.stage].label },
+                { header: 'Kết quả / lý do', cell: item => <Chip tone={item.passed ? 'success' : 'danger'}>{item.passed && item.stage !== 'Delivery' ? 'Qua bước lọc' : reasons[item.reason]}</Chip> },
+                { header: 'Thời gian nhận dự kiến', cell: item => item.stage === 'Delivery' ? formatDateTime(item.estimatedArrivalAt) : 'Chưa kiểm tra giao hàng' },
+                { header: 'Hạn còn lại / yêu cầu', cell: item => item.stage === 'Delivery'
+                  ? `${formatNumber(item.remainingShelfLifeHours, 3)} / ${formatNumber(item.requiredShelfLifeHours, 3)} giờ`
+                  : 'Chưa kiểm tra HSD' },
               ]} />}
             <SimpleTable
               compact
