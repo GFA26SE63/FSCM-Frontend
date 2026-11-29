@@ -27,7 +27,7 @@ export function ExportOrderDetailModal({ order, pickingReads = [], readiness, lo
   open: boolean;
   onClose: () => void;
 }) {
-  const cartons = useOrderCartons(order.id, open);
+  const cartons = useOrderCartons(order.id, open && readiness?.parts.some(part => !!part.shipmentId) === true);
   const goods = useQuery({
     queryKey: ['dispatch-warehouse-goods', order.id], enabled: open,
     queryFn: async () => {
@@ -54,7 +54,7 @@ export function ExportOrderDetailModal({ order, pickingReads = [], readiness, lo
       });
     },
   });
-  const warehouseGoods = (warehouseId: string) => {
+  const warehouseGoods = ({ warehouseId, shipmentId }: OrderShipmentReadiness['parts'][number]) => {
     const items = goods.data?.filter(item => item.warehouseId === warehouseId) ?? pickingReads.filter(read => read.warehouseId === warehouseId).flatMap(read => read.items);
     const grouped = new Map<string, { sku: string; productName: string; quantity: number }>();
     for (const item of items) {
@@ -65,9 +65,10 @@ export function ExportOrderDetailModal({ order, pickingReads = [], readiness, lo
     return <>{goods.isLoading && <p>Đang tải hàng hóa…</p>}{goods.isError && <Callout tone="danger">Không tải được hàng hóa. <button onClick={() => void goods.refetch()}>Thử lại</button></Callout>}
       {grouped.size === 0 && !goods.isLoading && <p className="muted">Chưa có hàng hóa phân bổ cho kho này.</p>}
       {[...grouped.values()].map(item => <ExpandableRecord key={item.sku} title={item.productName} subtitle={item.sku} meta={`${item.quantity.toLocaleString('vi-VN')} thùng`} actionLabel="Danh sách thùng">
-        {cartons.isPending ? <p role="status">Đang tải danh sách thùng…</p>
+        {!shipmentId ? <p className="muted">Danh sách thùng sẽ có khi kho hoàn tất phiếu soạn và tạo chuyến giao.</p>
+          : cartons.isPending ? <p role="status">Đang tải danh sách thùng…</p>
           : cartons.isError ? <Callout tone="danger">Không tải được danh sách thùng. <button type="button" onClick={() => void cartons.refetch()}>Thử lại</button></Callout>
-            : <OrderCartonTable productContext cartons={cartons.data.filter(carton => carton.warehouseId === warehouseId && carton.sku === item.sku)} />}
+            : <OrderCartonTable productContext cartons={cartons.data.filter(carton => carton.shipmentId === shipmentId && carton.sku === item.sku)} />}
       </ExpandableRecord>)}
     </>;
   };
@@ -95,7 +96,7 @@ export function ExportOrderDetailModal({ order, pickingReads = [], readiness, lo
               <Chip tone={PART_STATUS[part.status]?.tone ?? 'neutral'}>{PART_STATUS[part.status]?.label ?? part.status}</Chip>
               <div className="dispatch-warehouse-shipment"><span className="dispatch-warehouse-caption">Phiếu giao hàng</span>{part.shipmentCode ? <strong>{part.shipmentCode}</strong> : <span className="muted small">chưa có — kho chưa đóng phiếu soạn</span>}</div>
             </header>
-            <div className="dispatch-warehouse-items">{warehouseGoods(part.warehouseId)}</div>
+            <div className="dispatch-warehouse-items">{warehouseGoods(part)}</div>
             <div className="dispatch-warehouse-transport"><h4>Xe và tài xế</h4><ShipmentOperations orderId={order.id} sort={sort} warehouseId={part.warehouseId} /></div>
             {part.exceptionReason && <div className="dispatch-warehouse-note"><b>Ghi chú:</b> {part.exceptionReason}</div>}
           </section>)}
