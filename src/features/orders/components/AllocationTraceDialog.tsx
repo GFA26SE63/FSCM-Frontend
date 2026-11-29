@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Callout, Chip, Modal, SimpleTable, Tabs } from '@/shared/ui';
 import { formatDateTime, formatHours, formatMoney, formatNumber, formatPercent } from '@/shared/lib';
-import type { OrderDetail, TraceCandidate, TraceStage } from '../types';
+import type { OrderDetail, OrderLineMlor, TraceCandidate, TraceStage } from '../types';
 
 const MLOR_SOURCE = {
   Sku: 'SKU riêng của nhà bán lẻ',
   Category: 'danh mục của nhà bán lẻ',
-  Default: 'mặc định sản phẩm',
-} as const;
+  CategoryDefault: 'mặc định danh mục',
+  Default: 'mặc định hệ thống',
+} satisfies Record<OrderLineMlor['sourceScope'], string>;
 
 const FILTER_STAGE = {
   Pool: { label: 'Tồn khả dụng', order: 0 },
@@ -70,19 +71,13 @@ export function AllocationTraceDialog({ order, open, onClose }: {
       {line && (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14 }}>
           <section className="card" style={{ padding: 16 }}>
-            <h3 style={{ marginTop: 0 }}>B1 · Nhận đơn bán hàng và đóng băng điều kiện</h3>
-            <div className="row-wrap">
-              <Chip tone="info">{line.sku}</Chip>
-              <span>Nhu cầu: <b>{formatNumber(line.quantity)}</b></span>
-              <span>Yêu cầu HSD tối thiểu: <b>{formatPercent(line.mlor.minimumLifeRatio * 100, 1)}</b></span>
-              {line.mlor.minimumLifeHours != null && <span>Tối thiểu: <b>{formatHours(line.mlor.minimumLifeHours)}</b></span>}
-              <span>Nguồn: <b>{MLOR_SOURCE[line.mlor.sourceScope]}</b></span>
-              <span>Phiên bản: <b>v{line.mlor.sourceVersion}</b></span>
-            </div>
-          </section>
-
-          <section className="card" style={{ padding: 16 }}>
-            <h3 style={{ marginTop: 0 }}>B2 · Lọc lô hàng đủ điều kiện</h3>
+            <h3 style={{ marginTop: 0 }}>B1 · Lọc lô hàng đủ điều kiện</h3>
+            <p className="muted small">
+              Yêu cầu HSD tối thiểu của đơn{' '}
+              <b>{formatPercent(line.mlor.minimumLifeRatio * 100, 1)}</b>
+              {line.mlor.minimumLifeHours != null && <> và <b>{formatHours(line.mlor.minimumLifeHours)}</b></>}
+              {' · '}{MLOR_SOURCE[line.mlor.sourceScope]} (v{line.mlor.sourceVersion})
+            </p>
             <p className="muted small">
               Hệ thống loại lô hàng hết tồn, không có tuyến giao, ngoài vùng phục vụ, đến trễ hoặc không đạt yêu cầu HSD tối thiểu.
               {' '}{audit ? 'Mỗi lô hiển thị bước lọc cuối cùng đã tới. ETA và HSD được ghi ở bước giao hàng.' : 'Đơn cũ chưa lưu trace ứng viên; bảng dưới chỉ có lô hàng đã chọn.'}
@@ -109,10 +104,7 @@ export function AllocationTraceDialog({ order, open, onClose }: {
                 { header: 'Kết quả', cell: () => <Chip tone="success">Đạt điều kiện</Chip> },
               ]}
             />
-          </section>
-
-          <section className="card" style={{ padding: 16 }}>
-            <h3 style={{ marginTop: 0 }}>B3 · Kiểm tra yêu cầu HSD tối thiểu tại lúc hàng tới</h3>
+            <h4>Kiểm tra yêu cầu HSD của lô được chọn</h4>
             <SimpleTable
               compact
               rows={fragments}
@@ -132,7 +124,7 @@ export function AllocationTraceDialog({ order, open, onClose }: {
           </section>
 
           <section className="card" style={{ padding: 16 }}>
-            <h3 style={{ marginTop: 0 }}>B4 · Xếp điểm, cấp hàng và chốt giá</h3>
+            <h3 style={{ marginTop: 0 }}>B2 · Xếp điểm, cấp hàng và chốt giá</h3>
             {order.allocationAudit && <p className="muted small">Trọng số lúc chạy: HSD {order.allocationAudit.weights.shelfLife}, khoảng cách {order.allocationAudit.weights.distance}, độ phủ {order.allocationAudit.weights.coverage}; bán kính {order.allocationAudit.weights.maximumDistanceMeters / 1000} km.</p>}
             {audit && <SimpleTable compact rows={audit.scores} empty="Không có ứng viên qua bước lọc."
               columns={[
