@@ -64,10 +64,7 @@ test('gift list uses server GraphQL filters/paging and derives redeemed quantiti
       } } };
     }
     assert.deepEqual(variables.ids, ['reward']);
-    return { entities: { rewardRedemptions: {
-      nodes: [{ loyaltyRewardId: 'reward', quantity: 3, requiredPointsSnapshot: 50, redeemedPoints: 150 }],
-      pageInfo: { hasNextPage: false, endCursor: null },
-    } } };
+    return { entities: { rewardRedemptionTotals: [{ loyaltyRewardId: 'reward', quantity: 3 }] } };
   } });
   const result = await gifts.list({ status: 'Active', search: 'Quà', sort: 'pointsAsc', after: 'cursor' });
   assert.equal(result.totalCount, 42);
@@ -229,7 +226,7 @@ test('editing an uploaded image sends its stable reference rather than the signe
   assert.equal(submitted.imageFile, null);
 });
 
-test('managed images on a GraphQL page resolve fresh read URLs through item reads', async () => {
+test('managed images resolve on the GraphQL page without per-item detail reads', async () => {
   let reads = 0;
   const gifts = api({
     get: async url => {
@@ -238,12 +235,12 @@ test('managed images on a GraphQL page resolve fresh read URLs through item read
       return { ...reward, imageReference: 'reward/key', imageUrl: 'https://blob.test/key?sig=fresh' };
     },
     graphql: async query => query.includes('GiftPage') ? { entities: { loyaltyRewards: {
-      nodes: [{ ...reward, imageUrl: 'reward/key' }], totalCount: 1,
+      nodes: [{ ...reward, imageUrl: 'reward/key', resolvedImageUrl: 'https://blob.test/key?sig=fresh' }], totalCount: 1,
       pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: 'a', endCursor: 'a' },
-    } } } : { entities: { rewardRedemptions: { nodes: [], pageInfo: { hasNextPage: false } } } },
+    } } } : { entities: { rewardRedemptionTotals: [] } },
   });
   const page = await gifts.list();
-  assert.equal(reads, 1);
+  assert.equal(reads, 0);
   assert.equal(page.items[0].imageReference, 'reward/key');
   assert.equal(page.items[0].imageUrl, 'https://blob.test/key?sig=fresh');
 });

@@ -76,6 +76,22 @@ async function transportLookup<T>(field: 'drivers' | 'vehicles', selection: stri
 
 export const shipmentsApi = {
   exportOrders,
+  readinessBatch: async (orderIds: string[]): Promise<OrderShipmentReadiness[]> => {
+    if (!orderIds.length) return [];
+    const ids = [...new Set(orderIds)];
+    const data = await graphql<{ entities: { shipmentReadinessBatchRead: OrderShipmentReadiness[] } }>(`
+      query ShipmentReadinessBatch($orderIds: [UUID!]!) {
+        entities { shipmentReadinessBatchRead(orderIds: $orderIds) {
+          salesOrderId orderCode isReady paymentSettled hasException dispatchStatus isHistory
+          blockingReasons parts { shipmentId shipmentCode warehouseId warehouseCode status exceptionReason }
+        } }
+      }
+    `, { orderIds: ids });
+    const rows = data.entities?.shipmentReadinessBatchRead;
+    if (!Array.isArray(rows) || rows.length !== ids.length || new Set(rows.map(row => row.salesOrderId)).size !== ids.length ||
+        rows.some(row => !ids.includes(row.salesOrderId))) throw new ApiError(502, 'Chưa tải đầy đủ trạng thái điều phối.');
+    return rows;
+  },
   /**
    * F93. Asked per order, because that is the unit the answer is about — there is no endpoint that
    * lists blocked orders, and inventing the verdict from the picking sheets would be wrong: an

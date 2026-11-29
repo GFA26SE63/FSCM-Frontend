@@ -17,7 +17,7 @@ const blank = (scope: 'Sku' | 'Category' = 'Sku'): ShelfLifeTier => ({
 });
 
 export function ShelfLifeDialog({ initial, currentFrom, onClose }: { initial: ShelfLifeTier[]; currentFrom?: string; onClose: () => void }) {
-  const { products, categories } = usePromoLookups();
+  const { products, categories } = usePromoLookups(['products', 'categories']);
   const publish = usePublishShelfLife();
   const [tiers, setTiers] = useState<ShelfLifeTier[]>(initial.length ? initial.map((tier) => ({ ...tier, id: undefined })) : [blank()]);
   const [date, setDate] = useState(minimumVersionDate(currentFrom));

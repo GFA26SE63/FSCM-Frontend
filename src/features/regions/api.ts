@@ -1,4 +1,5 @@
 import { del, get, getAll, patch, post, put } from '@/shared/api/http';
+import { graphql } from '@/shared/api/graphql';
 import type {
   Area,
   AreaInput,
@@ -74,16 +75,6 @@ interface UserSummary {
   fullName: string | null;
   role: string | null;
   isActive: boolean;
-}
-
-// OpenAPI AuthenticatedUser with scope
-interface UserWithScope extends UserSummary {
-  scope?: {
-    regionIds?: string[];
-    salesGroupIds?: string[];
-    warehouseIds?: string[];
-    retailerIds?: string[];
-  };
 }
 
 function isUuid(val: string): boolean {
@@ -636,8 +627,7 @@ export const regionApi = {
 
   /**
    * Real Sales Managers directory:
-   * GET /api/v1/users?role=SalesManager
-   * Also fetches scope for each manager to know which regions/groups they oversee.
+   * GraphQL manager metadata plus authoritative scopes in bounded batches.
    */
   async managers(): Promise<{
     id: string;
@@ -645,31 +635,41 @@ export const regionApi = {
     assignedRegionIds?: string[];
     assignedSalesGroupIds?: string[];
   }[]> {
-    const users = await getAll<UserSummary>('/users', { role: 'SalesManager' });
-
-    const results = await Promise.all(
-      users.map(async (u) => {
-        let assignedRegionIds: string[] = [];
-        let assignedSalesGroupIds: string[] = [];
-        try {
-          const detail = await get<UserWithScope>(`/users/${u.id}`);
-          if (detail?.scope) {
-            assignedRegionIds = detail.scope.regionIds ?? [];
-            assignedSalesGroupIds = detail.scope.salesGroupIds ?? [];
+    const users: Pick<UserSummary, 'id' | 'fullName' | 'email'>[] = [];
+    let after: string | null = null;
+    const cursors = new Set<string>();
+    for (;;) {
+      const data: { entities: { userAccounts: { nodes: typeof users; pageInfo: { hasNextPage: boolean; endCursor: string | null } } } } = await graphql(`
+        query RegionManagers($after: String) { entities {
+          userAccounts(first: 100, after: $after, where: { role: { eq: "SalesManager" } }, order: [{ id: ASC }]) {
+            nodes { id fullName email } pageInfo { hasNextPage endCursor }
           }
-        } catch {
-          // If detail call fails, proceed with empty scopes
-        }
-        return {
-          id: u.id,
-          name: u.fullName || u.email || '—',
-          assignedRegionIds,
-          assignedSalesGroupIds,
-        };
-      }),
-    );
-
-    return results;
+        } }`, { after });
+      const page = data.entities?.userAccounts;
+      if (!Array.isArray(page?.nodes) || !page.pageInfo) throw new Error('Không tải được danh sách quản lý.');
+      users.push(...page.nodes);
+      if (!page.pageInfo.hasNextPage) break;
+      const next = page.pageInfo.endCursor;
+      if (!next || cursors.has(next)) throw new Error('Phân trang quản lý không hợp lệ.');
+      cursors.add(next); after = next;
+    }
+    type ScopeRead = { userId: string; scope: { regionIds: string[]; salesGroupIds: string[] } };
+    const scopes = new Map<string, ScopeRead['scope']>();
+    for (let offset = 0; offset < users.length; offset += 100) {
+      const ids = users.slice(offset, offset + 100).map(u => u.id);
+      const data = await graphql<{ entities: { userScopeBatchReads: ScopeRead[] } }>(`
+        query ManagerScopes($ids: [UUID!]!) { entities { userScopeBatchReads(ids: $ids) {
+          userId scope { regionIds salesGroupIds }
+        } } }`, { ids });
+      const rows = data.entities?.userScopeBatchReads;
+      if (!Array.isArray(rows) || rows.length !== ids.length) throw new Error('Chưa tải đủ phạm vi quản lý.');
+      for (const row of rows) {
+        if (!ids.includes(row.userId) || scopes.has(row.userId) || !row.scope) throw new Error('Phạm vi quản lý không khớp.');
+        scopes.set(row.userId, row.scope);
+      }
+    }
+    return users.map(u => ({ id: u.id, name: u.fullName || u.email || '—',
+      assignedRegionIds: scopes.get(u.id)!.regionIds, assignedSalesGroupIds: scopes.get(u.id)!.salesGroupIds }));
   },
 
   /**

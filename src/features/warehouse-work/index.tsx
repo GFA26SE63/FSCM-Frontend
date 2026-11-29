@@ -26,7 +26,7 @@ import { WarehouseOutboundTabs } from './WarehouseOutboundTabs';
 import { WarehouseInboundTabs } from './WarehouseInboundTabs';
 
 interface Document { id: string; code: string; kind: 'Request' | 'Picking' | 'Issue' | 'Receipt'; reason: 'Transfer' | 'Order' | 'Factory'; warehouseId: string; destinationWarehouseId: string | null; sourceDocumentId: string | null; status: string; version: number; note: string | null; createdAt: string }
-interface Line { id: string; sku: string; productName: string; batchCode: string | null; sourceLotCode: string | null; orderCode: string | null; quantity: number; expirationDate: string }
+interface Line { id: string; pickingListId?: string | null; sku: string; productName: string; batchCode: string | null; sourceLotCode: string | null; orderCode: string | null; quantity: number; expirationDate: string }
 interface Carton { id: string; cartonId: string; lineId: string; scannedAt: string | null }
 interface Work { document: Document; lines: Line[]; cartons: Carton[]; transportStatus?: string | null; pallets?: { palletCode: string; cartonCode: string; unitsPerCarton: number }[] }
 interface TransferTransport { sourceIssueDocumentId: string; driverNameSnapshot: string | null; plateNumberSnapshot: string | null; dispatchedAt: string | null }
@@ -262,9 +262,9 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     },
   });
   // One row per factory dispatch note (PXN) with all its pallets; the PNK opened from it receives them all.
-  const incoming = useQuery({ queryKey: ['factory-pending'], queryFn: () => get<FactoryInboundDispatch[]>(`${base}/factory-pending-dispatches`), enabled: isInbound });
+  const incoming = useQuery({ queryKey: ['factory-pending'], queryFn: () => get<FactoryInboundDispatch[]>(`${base}/factory-pending-dispatches`), enabled: factoryRequests && !selected && !creating });
   // PNK history: factory receipts grouped by dispatch note (read-only display grouping).
-  const receiptGroups = useQuery({ queryKey: ['warehouse-documents', 'factory-receipt-groups'], queryFn: () => get<FactoryReceiptGroup[]>(`${base}/factory-receipt-groups`), enabled: workflow === 'inbound' || workflow === 'receipts' });
+  const receiptGroups = useQuery({ queryKey: ['warehouse-documents', 'factory-receipt-groups'], queryFn: () => get<FactoryReceiptGroup[]>(`${base}/factory-receipt-groups`), enabled: isInbound && operationReason === 'Factory' && activeTab === 'history' && !selected && !creating });
   /** Pallet code for receipts opened from a single pallet (before dispatch notes existed); '' for dispatch-note PNKs. */
   const legacyPalletOf = (documentId: string) => {
     const group = incoming.data?.find(g => g.receiptDocumentId === documentId);
@@ -276,7 +276,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
   const requiredPerm = workflow === 'transfer' ? 'warehouse-transfers' : 'warehouse-outbound';
   const hasWorkflowPerm = hasScreen(user, requiredPerm);
   const canCreate = hasWorkflowPerm && (workflow === 'outbound' && operationReason === 'Order' || workflow === 'transfer');
-  const pickings = useQuery({ queryKey: ['warehouse-work', 'picking', wh], queryFn: () => pickingApi.lists(wh), enabled: canCreate && workflow === 'outbound' && creating && !!wh });
+  const pickings = useQuery({ queryKey: ['warehouse-work', 'picking', wh], queryFn: () => pickingApi.lists(wh, 'Pending'), enabled: canCreate && workflow === 'outbound' && creating && !!wh });
   const batches = useQuery({ queryKey: ['warehouse-work', 'batches', wh], queryFn: () => get<BatchInventoryItem[]>('/inventory', { warehouseId: wh }), enabled: canCreate && creating && !!wh && reason === 'Transfer' });
   const active = docs.data?.find(x => (x.document.id === selected || x.document.code === selected) && belongsToWorkflow(x.document, workflow));
   const executionWarehouses = warehouses.data?.filter(w => w.isActive &&
@@ -343,7 +343,9 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
       }]);
     } finally { setExporting(false); }
   };
-  const selectable = (pickings.data ?? []).filter(p => p.status === 'Pending' && !docs.data?.some(d => d.document.kind === 'Request' && d.document.status !== 'Cancelled' && d.lines.some(l => l.orderCode === p.orderCode) && d.document.warehouseId === wh));
+  // Mirror the server rule: a picking list is blocked only by a non-cancelled Request holding that same list (not just the same order code).
+  const selectable = (pickings.data ?? []).filter(p => p.status === 'Pending' && p.items.every(i => i.pickedQuantity === 0)
+    && !docs.data?.some(d => d.document.kind === 'Request' && d.document.status !== 'Cancelled' && d.lines.some(l => l.pickingListId === p.id)));
   async function act(path: string, payload?: unknown, idempotent = false, sourcePallet?: string) {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -497,7 +499,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           { header: 'Chọn', cell: p => <input type="checkbox" aria-label={`Chọn đơn ${p.orderCode}`} checked={orderIds.includes(p.orderId)} onChange={e => setOrderIds(e.target.checked ? [...orderIds, p.orderId] : orderIds.filter(id => id !== p.orderId))} /> },
           { header: 'Đơn / khách hàng', cell: p => `${p.orderCode} · ${p.retailerName}` },
           { header: 'Lô hàng theo phân bổ', cell: p => p.items.map(i => `${i.sku}: ${i.batchCode} (${i.requestedQuantity} carton)`).join('; ') },
-        ]} /></>}
+        ]} empty={!wh ? 'Chọn kho xuất để xem đơn.' : pickings.isLoading ? 'Đang tải đơn…' : pickings.data?.length ? `Kho có ${pickings.data.length} đơn chờ soạn nhưng đều đã thuộc yêu cầu xuất khác hoặc đã bắt đầu soạn.` : 'Kho chưa có đơn thực hiện chờ soạn.'} /></>}
         {reason === 'Transfer' && <>{batches.isError && <p role="alert">{errorMessage(batches.error)}</p>}<SimpleTable paginate rows={(batches.data ?? []).filter(b => b.availableQuantity > 0 && b.expiryStatus !== 'Expired')} columns={[
           { header: 'SKU / lô hàng / HSD', cell: b => `${b.sku} · ${b.batchCode} · ${formatDate(b.expirationDate)}` },
           { header: 'Khả dụng', cell: b => b.availableQuantity },
