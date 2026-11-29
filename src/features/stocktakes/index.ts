@@ -1,0 +1,1 @@
+export { StocktakesPage } from './StocktakesPage';

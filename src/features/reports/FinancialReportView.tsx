@@ -201,7 +201,7 @@ export function FinancialReportView() {
 
                 <div className="report-tabs-row" role="tablist">
                   <Button size="sm" variant={tab === 'orders' ? 'primary' : 'default'} role="tab" aria-selected={tab === 'orders'} onClick={() => setTab('orders')}>
-                    Đơn hàng &amp; Doanh thu ({formatNumber(s.completedOrderCount + s.createdOrderCount)} kỳ)
+                    Đơn hàng &amp; Doanh thu
                   </Button>
                   <Button size="sm" variant={tab === 'receipts' ? 'primary' : 'default'} role="tab" aria-selected={tab === 'receipts'} onClick={() => setTab('receipts')}>
                     Biên nhận thực thu
@@ -229,7 +229,7 @@ export function FinancialReportView() {
                           { header: 'Doanh thu ghi nhận', align: 'right', cell: o => <strong>{formatMoney(o.netRecognizedAmount)}</strong> },
                           { header: 'Đã thu', align: 'right', cell: o => formatMoney(o.paidAmount) },
                           ...(isGlobal ? [{
-                            header: '', align: 'right' as const,
+                            header: 'Thao tác', width: '100px', align: 'right' as const,
                             cell: (o: FinancialOrderItem) => (
                               <div className="report-actions" onClick={e => e.stopPropagation()}>
                                 <Button size="sm" onClick={() => navigate(`/orders/${o.orderId}`)}>Đơn hàng</Button>
@@ -250,7 +250,7 @@ export function FinancialReportView() {
                           { header: 'Thực thu', align: 'right', cell: r => <strong>{formatMoney(r.receivedAmount)}</strong> },
                           { header: 'Đã gạch nợ', align: 'right', cell: r => formatMoney(r.allocatedAmount) },
                           { header: 'Tiền dư NBL', align: 'right', cell: r => formatMoney(r.unappliedCreditAmount) },
-                          { header: 'Người xác nhận', cell: r => r.confirmedByName ?? 'PayOS tự động' },
+                          { header: 'Người xác nhận', cell: r => r.confirmedByName ?? '—' },
                           { header: 'Tham chiếu', cell: r => r.reference ?? '—' },
                         ]}
                       />
@@ -268,7 +268,7 @@ export function FinancialReportView() {
                           { header: 'Ngày tạo', cell: r => formatInstantDateTime(r.createdAt) },
                           { header: 'Duyệt chi', cell: r => (r.verifiedAt ? formatInstantDateTime(r.verifiedAt) : '—') },
                           ...(isGlobal ? [{
-                            header: '', align: 'right' as const,
+                            header: 'Thao tác', width: '100px', align: 'right' as const,
                             cell: (r: FinancialRefundItem) => (
                               <div className="report-actions" onClick={e => e.stopPropagation()}>
                                 <Button size="sm" onClick={() => navigate(`/refunds/${r.refundId}`)}>Mở phiếu</Button>

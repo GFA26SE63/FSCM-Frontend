@@ -1,216 +1,103 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '@/shared/auth/AuthContext';
-import {
-  Button,
-  Callout,
-  FormField,
-  Input,
-  Modal,
-} from '@/shared/ui';
+import { Button, Callout, FormField, Input, Modal } from '@/shared/ui';
 import { errorMessage } from '@/shared/api/errors';
-
 import { canManageKpi, kpiApi } from '../api';
+import { kpiPercent } from '../filters';
 import type { KpiConfigPayload } from '../types';
 
-interface Props {
+const METRICS = [
+  { name: 'Đơn thành công', target: 'successfulOrdersTarget', weight: 'successfulOrdersWeight' },
+  { name: 'Điểm bán đã phục vụ', target: 'retailersServedTarget', weight: 'retailersServedWeight' },
+  { name: 'Điểm bán mới', target: 'newRetailersTarget', weight: 'newRetailersWeight' },
+  { name: 'Tỷ lệ khuyến mãi trên doanh thu', target: 'promotionRevenueRatioMaximum', weight: 'promotionRevenueRatioWeight' },
+] as const;
+
+export function KpiConfigDialog({ open, onClose, onSaved }: {
   open: boolean;
   onClose: () => void;
   onSaved: () => void;
-}
-
-export function KpiConfigDialog({ open, onClose, onSaved }: Props) {
+}) {
   const { user } = useAuth();
-  const [revWeight, setRevWeight] = useState<string>('70');
-  const [ordWeight, setOrdWeight] = useState<string>('15');
-  const [newWeight, setNewWeight] = useState<string>('15');
-  const [note, setNote] = useState<string>('');
-  const [loading, setLoading] = useState<boolean>(false);
-  const [submitting, setSubmitting] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const [draft, setDraft] = useState<KpiConfigPayload | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (!open || !user || !canManageKpi(user)) return;
-
     let active = true;
     setLoading(true);
-    setError(null);
-
-    kpiApi
-      .getKpiConfig(user)
-      .then((cfg) => {
-        if (!active) return;
-        if (cfg) {
-          setRevWeight(String(cfg.revenueWeight ?? '70'));
-          setOrdWeight(String(cfg.orderCountWeight ?? '15'));
-          setNewWeight(String(cfg.newRetailerWeight ?? '15'));
-          setNote(cfg.note ?? '');
-        }
-      })
-      .catch((err) => {
-        if (active) {
-          setError(errorMessage(err));
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
+    setError('');
+    setDraft(null);
+    void kpiApi.getKpiConfig(user)
+      .then(value => { if (active) setDraft(value); })
+      .catch(err => { if (active) setError(errorMessage(err)); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [open, user]);
 
-  const numRev = parseFloat(revWeight) || 0;
-  const numOrd = parseFloat(ordWeight) || 0;
-  const numNew = parseFloat(newWeight) || 0;
-  const totalWeight = Math.round((numRev + numOrd + numNew) * 10) / 10;
-  const isWeightValid = totalWeight === 100;
+  const totalWeight = draft ? METRICS.reduce((sum, metric) => sum + draft[metric.weight], 0) : 0;
+  const valid = !!draft && Math.abs(totalWeight - 1) < 0.000001 &&
+    METRICS.every(({ target, weight }) => draft[target] > 0 && draft[weight] >= 0 && draft[weight] <= 1) &&
+    draft.promotionRevenueRatioMaximum < 1;
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!user || !canManageKpi(user)) {
-      setError('Chỉ Quản trị viên mới có quyền cập nhật cấu hình KPI.');
-      return;
-    }
-
-    if (!isWeightValid) {
-      setError(`Tổng trọng số phải bằng 100% (hiện tại: ${totalWeight}%).`);
-      return;
-    }
-
-    setSubmitting(true);
-    setError(null);
-
-    const payload: KpiConfigPayload = {
-      revenueWeight: numRev,
-      orderCountWeight: numOrd,
-      newRetailerWeight: numNew,
-      note: note.trim() || undefined,
-    };
-
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!user || !draft || !valid) return;
+    setSaving(true);
+    setError('');
     try {
-      await kpiApi.saveKpiConfig(payload, user);
+      await kpiApi.saveKpiConfig(draft, user);
       onSaved();
       onClose();
     } catch (err) {
-      setError(errorMessage(err) || 'Không thể lưu cấu hình mục tiêu và trọng số KPI. Vui lòng thử lại sau.');
+      setError(errorMessage(err));
     } finally {
-      setSubmitting(false);
+      setSaving(false);
     }
   }
 
-  if (!canManageKpi(user)) {
-    return (
-      <Modal open={open} title="Phân quyền cấu hình" onClose={onClose}>
-        <Callout tone="danger">
-          Bạn không có quyền thực hiện chức năng này. Chỉ Quản trị viên mới có thể cấu hình KPI.
-        </Callout>
-      </Modal>
-    );
-  }
-
   return (
-    <Modal
-      open={open}
-      title="Cấu hình chỉ tiêu & trọng số KPI"
-      subtitle="Thiết lập trọng số tính điểm KPI cho đội ngũ bán hàng"
-      onClose={onClose}
-      width={560}
-      footer={
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-          <Button type="button" onClick={onClose} disabled={submitting}>
-            Hủy
-          </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            form="kpi-config-form"
-            disabled={loading || submitting || !isWeightValid}
-          >
-            {submitting ? 'Đang lưu…' : 'Lưu cấu hình'}
-          </Button>
-        </div>
-      }
+    <Modal open={open} onClose={onClose} title="Cấu hình chỉ tiêu & trọng số KPI" width={620}
+      footer={<div className="row-wrap">
+        <Button onClick={onClose} disabled={saving}>Hủy</Button>
+        <Button type="submit" form="kpi-config-form" variant="primary" loading={saving} disabled={loading || !valid}>
+          Lưu cấu hình
+        </Button>
+      </div>}
     >
-      <form id="kpi-config-form" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {error && <Callout tone="danger">{error}</Callout>}
-
-        <Callout tone="info">
-          Điểm KPI tổng thể được tổng hợp theo công thức:
-          <br />
-          <strong>
-            Điểm KPI = (% Doanh thu × Trọng số DT) + (% Số đơn × Trọng số đơn) + (% Điểm mới × Trọng số mới)
-          </strong>
-        </Callout>
-
-        <FormField label="Trọng số Doanh thu (%)" required>
-          <Input
-            type="number"
-            min="0"
-            max="100"
-            step="1"
-            value={revWeight}
-            disabled={loading || submitting}
-            placeholder="Nhập trọng số doanh thu (VD: 70)"
-            onChange={(e) => setRevWeight(e.target.value)}
-          />
-        </FormField>
-
-        <FormField label="Trọng số Số lượng đơn hàng (%)" required>
-          <Input
-            type="number"
-            min="0"
-            max="100"
-            step="1"
-            value={ordWeight}
-            disabled={loading || submitting}
-            placeholder="Nhập trọng số số đơn (VD: 15)"
-            onChange={(e) => setOrdWeight(e.target.value)}
-          />
-        </FormField>
-
-        <FormField label="Trọng số Phát triển nhà bán lẻ mới (%)" required>
-          <Input
-            type="number"
-            min="0"
-            max="100"
-            step="1"
-            value={newWeight}
-            disabled={loading || submitting}
-            placeholder="Nhập trọng số nhà bán lẻ mới (VD: 15)"
-            onChange={(e) => setNewWeight(e.target.value)}
-          />
-        </FormField>
-
-        <div
-          style={{
-            padding: '10px 14px',
-            borderRadius: 6,
-            backgroundColor: isWeightValid ? '#F0FDF4' : '#FEF2F2',
-            border: `1px solid ${isWeightValid ? '#BBF7D0' : '#FECACA'}`,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            fontSize: 13,
-          }}
-        >
-          <span>Tổng trọng số:</span>
-          <strong style={{ color: isWeightValid ? '#15803D' : '#DC2626' }}>
-            {totalWeight}% {isWeightValid ? '✓ (Hợp lệ)' : '✗ (Phải bằng 100%)'}
-          </strong>
-        </div>
-
-        <FormField label="Ghi chú áp dụng">
-          <Input
-            type="text"
-            value={note}
-            disabled={loading || submitting}
-            placeholder="Ghi chú kỳ áp dụng (VD: Áp dụng từ Quý 4/2026)"
-            onChange={(e) => setNote(e.target.value)}
-          />
-        </FormField>
-      </form>
+      {error && <Callout tone="danger">{error}</Callout>}
+      {loading && <p role="status">Đang tải cấu hình KPI…</p>}
+      {!loading && draft && (
+        <form id="kpi-config-form" onSubmit={save}>
+          <p className="muted small">Báo cáo chọn phiên bản cấu hình theo ngày kết thúc kỳ. Tổng trọng số phải bằng 100%.</p>
+          {METRICS.map(({ name, target, weight }) => {
+            const isRatio = target === 'promotionRevenueRatioMaximum';
+            return (
+              <fieldset key={target} className="kpi-config-metric" disabled={saving}>
+                <legend>{name}</legend>
+                <FormField label={isRatio ? 'Mức tối đa (%)' : 'Mục tiêu'} required>
+                  <Input type="number" min={isRatio ? 0.01 : 1} max={isRatio ? 99.99 : undefined} step={isRatio ? 0.01 : 1}
+                    value={(isRatio ? kpiPercent(draft[target]) : draft[target]) || ''}
+                    onChange={event => {
+                      const value = Number(event.target.value);
+                      setDraft(current => current && ({ ...current, [target]: isRatio ? value / 100 : value }));
+                    }} />
+                </FormField>
+                <FormField label="Trọng số (%)" required>
+                  <Input type="number" min={0} max={100} step={0.01} value={kpiPercent(draft[weight])}
+                    onChange={event => {
+                      const value = Number(event.target.value);
+                      setDraft(current => current && ({ ...current, [weight]: value / 100 }));
+                    }} />
+                </FormField>
+              </fieldset>
+            );
+          })}
+          <p aria-live="polite">Tổng trọng số <strong>{kpiPercent(totalWeight).toLocaleString('vi-VN')}%</strong></p>
+        </form>
+      )}
     </Modal>
   );
 }
-

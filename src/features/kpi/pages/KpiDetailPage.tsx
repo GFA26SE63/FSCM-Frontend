@@ -11,10 +11,10 @@ import {
   QueryState,
   type Column,
 } from '@/shared/ui';
-import { formatDate, formatMoney, formatNumber, formatPercent } from '@/shared/lib';
+import { formatDate, formatMoney, formatNumber } from '@/shared/lib';
 
 import { canReadRankings } from '../api';
-import { completionTone, formatCompletion, reportSearch } from '../filters';
+import { completionTone, formatKpiRate, kpiPercent, reportSearch } from '../filters';
 import { listHref } from '@/shared/router/listState';
 import {
   useRankingFilters,
@@ -106,19 +106,13 @@ function SalesKpiDetail() {
           );
         }
 
-        const completionFormatted = formatCompletion(row.overallCompletionRate);
-        const completionToneVal = completionTone(row.overallCompletionRate);
+        const completionFormatted = formatKpiRate(row.overallCompletionRate);
+        const completionToneVal = completionTone(kpiPercent(row.overallCompletionRate));
         const orders = row.orders ?? [];
         const metrics = row.metrics ?? [];
         const totalRecognized = row.recognizedRevenue;
 
         const metricColumns: Column<SalesKpiMetric>[] = [
-          {
-            key: 'code',
-            header: 'Mã chỉ tiêu',
-            width: '130px',
-            render: (m) => <span className="mono bold">{m.code || '—'}</span>,
-          },
           {
             key: 'name',
             header: 'Tên chỉ tiêu',
@@ -128,26 +122,20 @@ function SalesKpiDetail() {
             key: 'target',
             header: 'Chỉ tiêu giao',
             align: 'right',
-            render: (m) =>
-              m.unit?.toLowerCase().includes('đ') || m.code.toLowerCase().includes('rev')
-                ? formatMoney(m.target)
-                : `${formatNumber(m.target)} ${m.unit || ''}`,
+            render: (m) => m.unit === 'ratio' ? `≤ ${formatKpiRate(m.target)}` : formatNumber(m.target),
           },
           {
             key: 'actual',
             header: 'Thực tế đạt',
             align: 'right',
-            render: (m) =>
-              m.unit?.toLowerCase().includes('đ') || m.code.toLowerCase().includes('rev')
-                ? formatMoney(m.actual)
-                : `${formatNumber(m.actual)} ${m.unit || ''}`,
+            render: (m) => m.unit === 'ratio' ? formatKpiRate(m.actual) : formatNumber(m.actual),
           },
           {
             key: 'weight',
             header: 'Trọng số',
             align: 'right',
             width: '100px',
-            render: (m) => formatPercent(m.weight),
+            render: (m) => formatKpiRate(m.weight),
           },
           {
             key: 'rate',
@@ -155,14 +143,20 @@ function SalesKpiDetail() {
             align: 'right',
             width: '150px',
             render: (m) => {
-              const formatted = formatCompletion(m.completionRate);
-              const tone = completionTone(m.completionRate);
+              const formatted = formatKpiRate(m.completionRate);
+              const tone = completionTone(kpiPercent(m.completionRate));
               return (
                 <Chip tone={tone}>
                   {formatted}
                 </Chip>
               );
             },
+          },
+          {
+            key: 'weightedScore',
+            header: 'Điểm đóng góp',
+            align: 'right',
+            text: (m) => formatNumber(kpiPercent(m.weightedScore), 2),
           },
         ];
 
@@ -252,7 +246,7 @@ function SalesKpiDetail() {
               const pct = (o.recognizedRevenue / totalRecognized) * 100;
               return (
                 <span className="mono">
-                  {pct > 0 ? `${pct.toFixed(1)}%` : '0%'}
+                  {formatKpiRate(pct / 100)}
                 </span>
               );
             },
@@ -276,7 +270,7 @@ function SalesKpiDetail() {
             />
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-              <Card title={row.salesUserName}>
+              <Card title="Kết quả trong kỳ">
                 <Fields
                   cols={3}
                   items={[
@@ -289,8 +283,8 @@ function SalesKpiDetail() {
                       value: `${row.salesGroupCode} · ${row.salesGroupName}`,
                     },
                     {
-                      label: 'Vùng hoạt động',
-                      value: row.regionId || '—',
+                      label: 'Cấu hình KPI',
+                      value: `v${report.configurationVersion} · Hiệu lực ${formatDate(report.configurationEffectiveFrom)}`,
                     },
                     {
                       label: 'Doanh thu ghi nhận',

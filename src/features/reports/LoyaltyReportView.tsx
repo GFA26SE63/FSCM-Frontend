@@ -182,7 +182,7 @@ export function LoyaltyReportView({ initialTab = 'redemptions' }: { initialTab?:
               <>
                 <div className="report-summary" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
                   <Stat label="Đổi quà (Hoàn tất / Đang chờ)" value={`${formatNumber(s.totalRedemptions)} (${formatNumber(s.completedRedemptions)} / ${formatNumber(s.pendingRedemptions)})`} note={s.overdueRedemptions > 0 ? `Quá 3 ngày: ${formatNumber(s.overdueRedemptions)}` : undefined} color={s.overdueRedemptions > 0 ? 'var(--c-danger, #b42318)' : undefined} />
-                  <Stat label="Quà đã giao / Điểm đổi" value={`${formatNumber(s.giftsDeliveredQuantity)} phần · ${formatNumber(s.redeemedPointsCompleted)} đ`} />
+                  <Stat label="Quà đã giao" value={`${formatNumber(s.giftsDeliveredQuantity)} phần`} note={`Đã trừ ${formatNumber(s.redeemedPointsCompleted)} điểm`} />
                   <Stat label="Biến động điểm trong kỳ" value={signed(s.periodNetPointChange)} note={`Tăng +${formatNumber(s.periodEarnedPoints)} · Giảm −${formatNumber(s.periodUsedPoints)}`} />
                   <Stat label="Điểm khả dụng toàn thẻ" value={formatNumber(s.currentAvailablePoints)} note={`${formatNumber(s.activeCardCount)} thẻ · Đang giữ ${formatNumber(s.currentHeldPoints)}`} color="var(--c-primary, #14655b)" />
                 </div>
@@ -214,7 +214,7 @@ export function LoyaltyReportView({ initialTab = 'redemptions' }: { initialTab?:
                           { header: 'Điểm đổi', align: 'right', cell: r => formatNumber(r.redeemedPoints) },
                           { header: 'Trạng thái', cell: r => <StatusChip value={labelOf(r.status)} /> },
                           ...(isGlobal ? [{
-                            header: '', align: 'right' as const,
+                            header: 'Thao tác', width: '100px', align: 'right' as const,
                             cell: (r: LoyaltyRedemptionItem) => (
                               <div className="report-actions" onClick={e => e.stopPropagation()}>
                                 <Button size="sm" onClick={() => navigate(`/redeem/${r.id}`)}>Yêu cầu</Button>
@@ -250,7 +250,7 @@ export function LoyaltyReportView({ initialTab = 'redemptions' }: { initialTab?:
                           { header: 'Quà đang chờ', align: 'right', cell: b => (b.pendingRedemptionsCount > 0 ? <Chip tone="warn">{b.pendingRedemptionsCount}</Chip> : '0') },
                           { header: 'Hạn điểm gần nhất', cell: b => (b.earliestProgramExpiryAt ? formatInstantDateTime(b.earliestProgramExpiryAt) : '—') },
                           ...(isGlobal ? [{
-                            header: '', align: 'right' as const,
+                            header: 'Thao tác', width: '100px', align: 'right' as const,
                             cell: (b: LoyaltyBalanceItem) => (
                               <Button size="sm" onClick={() => navigate(`/loyalty/${encodeURIComponent(b.retailerCode)}`)}>Thẻ điểm</Button>
                             ),

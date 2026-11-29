@@ -11,6 +11,8 @@ import { formatDate, formatNumber } from '@/shared/lib';
 import { formatInstantDateTime } from '@/shared/lib/dates';
 import { downloadExcel } from '@/shared/lib/excel';
 import { defaultDashboardDates } from '@/features/dashboard/dashboardModel';
+import { canAccessReport } from '@/features/reports/reportLayout';
+import { useWarehouseReportRegions } from '@/features/reports/reportShared';
 import {
   DEFAULT_TOP,
   GROUP_LABELS,
@@ -76,11 +78,7 @@ export function WarehouseReportPage() {
   const [exportError, setExportError] = useState('');
 
   const invalid = rangeError(filters.fromDate, filters.toDate);
-  const regions = useQuery({
-    queryKey: ['warehouse-report-regions', user?.id],
-    queryFn: () => getAll<{ id: string; name: string }>('/regions'),
-    enabled: !!user,
-  });
+  const regions = useWarehouseReportRegions(user);
   const warehouseList = useQuery({
     queryKey: ['warehouse-report-warehouses', user?.id],
     queryFn: () => getAll<WarehouseOption>('/warehouses'),
@@ -140,12 +138,12 @@ export function WarehouseReportPage() {
         title="Báo cáo kho vận"
         actions={
           <div className="wr-chips">
-            <Button onClick={() => history.push('/reports?kind=inventory-risk')}>
+            {canAccessReport('inventory-risk', user) && <Button onClick={() => history.push('/reports?kind=inventory-risk')}>
               Rủi ro &amp; Cận hạn
-            </Button>
-            <Button onClick={() => history.push('/reports?kind=fulfillment')}>
+            </Button>}
+            {canAccessReport('fulfillment', user) && <Button onClick={() => history.push('/reports?kind=fulfillment')}>
               SLA Giao nhận
-            </Button>
+            </Button>}
             {canCreateTransfer && (
               <Button variant="primary" onClick={() => history.push('/warehouse-transfers/new')}>
                 Tạo phiếu điều chuyển
@@ -267,6 +265,12 @@ export function WarehouseReportPage() {
 
             return (
               <>
+                <p className="muted small">
+                  {formatNumber(data.warehouses.length)} kho · {selectedProductId
+                    ? comparisons.find(item => item.productId === selectedProductId)?.sku
+                    : filters.allSkus ? 'Tất cả SKU' : `Top ${data.top} SKU`}
+                  {' · Đơn vị thùng. Số tồn tại thời điểm lập báo cáo, số xuất bán theo kỳ đã chọn.'}
+                </p>
                 <div className="wr-summary">
                   <Stat label="Tổng tồn khả dụng (Còn hạn)" value={formatNumber(totalValid)} note={totalNear > 0 ? `Cận hạn cần đẩy: ${formatNumber(totalNear)}` : undefined} />
                   <Stat label="Tổng xuất bán trong kỳ" value={formatNumber(totalSales)} />
