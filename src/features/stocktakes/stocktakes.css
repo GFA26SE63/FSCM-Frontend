@@ -1,0 +1,26 @@
+.stocktakes-page { display: flex; flex-direction: column; gap: 16px; }
+.stocktake-form { display: flex; flex-direction: column; gap: 14px; }
+.stocktake-form p { margin: 0; line-height: 1.6; }
+.stocktake-metadata summary { cursor: pointer; font-weight: 600; }
+.stocktake-metadata[open] summary { margin-bottom: 14px; }
+.stocktake-filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; padding: 16px; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; background: var(--surface, #fff); }
+.stocktake-filters .lbl { min-width: 200px; flex: 1; }
+.stocktake-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; width: 100%; }
+.stocktake-line, .stocktake-scanner { padding: 16px; border: 1px solid var(--border, #e2e8f0); border-radius: 10px; display: flex; flex-direction: column; gap: 12px; }
+.stocktake-line h3 { font-size: 15px; margin: 0; overflow-wrap: anywhere; }
+.stocktake-line-metrics { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; }
+.stocktake-line .lbl { max-width: 100%; }
+.stocktake-labels, .stocktake-candidates { display: flex; flex-direction: column; gap: 12px; max-height: 300px; overflow-y: auto; }
+.stocktake-labels { padding: 8px 0; }
+.stocktake-labels .check, .stocktake-candidates .check { align-items: flex-start; overflow-wrap: anywhere; }
+.stocktake-candidate { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-bottom: 1px solid var(--border, #e2e8f0); }
+.stocktake-warning { padding: 10px 14px; border-radius: 8px; background: #fffbeb; color: #854d0e; font-size: 13px; }
+.stocktake-error { padding: 10px 14px; border-radius: 8px; background: #fef2f2; color: #b91c1c; }
+.stocktake-difference { color: #b91c1c; }
+.stocktake-scanner .row { align-items: flex-end; flex-wrap: wrap; gap: 10px; }
+.stocktake-scanner .row .lbl { flex: 1; min-width: 220px; }
+@media (max-width: 640px) {
+  .stocktake-filters .lbl { min-width: 100%; }
+  .stocktake-line, .stocktake-scanner { padding: 12px; }
+  .stocktake-actions .btn { flex: 1 1 auto; }
+}

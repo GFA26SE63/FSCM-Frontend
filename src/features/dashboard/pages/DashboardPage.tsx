@@ -1,7 +1,9 @@
 import { useState, type CSSProperties } from 'react';
 import { useAuth } from '@/shared/auth/AuthContext';
 import type { PortalRole } from '@/shared/auth/roles';
-import { useNavigate } from '@/shared/router/compat';
+import { Link, useNavigate } from '@/shared/router/compat';
+import { hasOperation, hasScreen } from '@/shared/auth/permissions';
+import { reportSearch } from '@/features/kpi/filters';
 import { Button, Callout, Card, Chip, DateInput, PageHeader, QueryState, SimpleTable, Stat, StatusChip, Tabs } from '@/shared/ui';
 import { formatMoney, formatNumber, statusLabel } from '@/shared/lib';
 import { formatDate, formatInstantDateTime } from '@/shared/lib/dates';
@@ -21,12 +23,13 @@ export function DashboardPage() {
 function DashboardSession({ role }: { role: PortalRole }) {
   const [filters, setFilters] = useState<DashboardFilters>(() => defaultDashboardDates());
   const [tab, setTab] = useState('overview');
-  const query = useDashboard(filters);
+  const days = (Date.parse(filters.toDate) - Date.parse(filters.fromDate)) / 86_400_000;
+  const dateError = !Number.isFinite(days) || days < 0 || days > 365 || filters.toDate > defaultDashboardDates().toDate;
+  const query = useDashboard(filters, !dateError);
   const options = query.data?.scope;
-  const dateError = !filters.fromDate || !filters.toDate || filters.toDate < filters.fromDate || filters.toDate > defaultDashboardDates().toDate;
   return <div className="dashboard-page">
     <PageHeader title={DASHBOARD_TITLES[role]}
-      actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Làm mới dữ liệu</Button>} />
+      actions={<Button disabled={dateError} loading={query.isFetching} onClick={() => void query.refetch()}>Làm mới dữ liệu</Button>} />
     <section className="card dashboard-filters" style={{ padding: 16 }} aria-label="Bộ lọc báo cáo">
       <label className="lbl">Từ ngày<DateInput value={filters.fromDate} max={filters.toDate}
         onChange={fromDate => setFilters(f => ({ ...f, fromDate }))} /></label>
@@ -50,7 +53,7 @@ function DashboardSession({ role }: { role: PortalRole }) {
         Lưu ý: Bộ lọc <strong>Kho</strong> áp dụng cho Tồn kho, Hạn dùng và Công việc kho; Doanh thu, Đơn hàng và Công nợ được tổng hợp theo Khu vực / Nhóm bán hàng.
       </p>
     )}
-    {dateError ? <Callout tone="danger">Chọn khoảng ngày hợp lệ, không vượt hôm nay.</Callout> :
+    {dateError ? <Callout tone="danger">Chọn khoảng ngày hợp lệ, tối đa 366 ngày và không vượt hôm nay.</Callout> :
       <QueryState query={query}>{data => <DashboardContent data={data} tab={tab} onTabChange={setTab} />}</QueryState>}
   </div>;
 }
@@ -59,6 +62,8 @@ export function DashboardContent({ data, tab, onTabChange }: {
   data: DashboardResponse; tab: string; onTabChange: (tab: string) => void;
 }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const canReadKpi = hasScreen(user, 'kpi') && hasOperation(user, 'api:Reports.SalesKpis');
   const tabs = dashboardTabs(data.role);
   const allowed = tabs.some(t => t.key === tab) ? tab : 'overview';
   const cards = visibleCards(data.cards, data.role, allowed).map(dashboardCardCopy);
@@ -136,12 +141,18 @@ export function DashboardContent({ data, tab, onTabChange }: {
     </>}
     {sections.sales && <>
       <Card title="Nhân viên bán hàng · gồm người chưa có đơn hoàn tất">
-        <SimpleTable rows={data.salesTeam} onRowClick={s => navigate(`/kpi/sales/${s.id}/${s.groupId}`)} empty="Chưa có nhân viên bán hàng trong phạm vi này." columns={[
+        <SimpleTable rows={data.salesTeam} empty="Chưa có nhân viên bán hàng trong phạm vi này." columns={[
           { header: 'Thành viên / nhóm', cell: s => <>{s.name}<br /><span className="muted small">{s.groupCode}</span></> },
           { header: 'Đơn hoàn tất', align: 'right', cell: s => formatNumber(s.completedOrders) },
           { header: 'Nhà bán lẻ phục vụ', align: 'right', cell: s => formatNumber(s.retailersServed) },
           { header: 'Doanh thu', align: 'right', cell: s => formatMoney(s.revenue) },
-          { header: 'KPI tổng', align: 'right', cell: s => s.kpiCompletion == null ? 'Chưa cấu hình' : `${s.kpiCompletion.toFixed(1)}%` },
+          { header: 'KPI tổng', align: 'right', cell: s => {
+            if (s.kpiCompletion == null) return 'Chưa có điểm';
+            const score = `${formatNumber(s.kpiCompletion, 2)}%`;
+            return canReadKpi ? <Link to={`/kpi/sales/${s.id}/${s.groupId}` + reportSearch({
+              fromDate: data.fromDate, toDate: data.toDate, salesGroupId: s.groupId, salesUserId: s.id, criterion: 'Quantity',
+            }, 'kpi')} aria-label={`KPI của ${s.name} · ${score}`}>{score}</Link> : score;
+          } },
         ]} />
         {!!data.unattributedRevenue && <p className="dashboard-note">Doanh thu đơn tự đặt / chưa quy về thành viên đang quản lý: {formatMoney(data.unattributedRevenue)}.</p>}
       </Card>

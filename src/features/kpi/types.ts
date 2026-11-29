@@ -73,10 +73,14 @@ export interface SalesKpiResponse {
 }
 
 export interface KpiConfigPayload {
-  revenueWeight: number;
-  orderCountWeight: number;
-  newRetailerWeight: number;
-  note?: string;
+  successfulOrdersTarget: number;
+  retailersServedTarget: number;
+  newRetailersTarget: number;
+  promotionRevenueRatioMaximum: number;
+  successfulOrdersWeight: number;
+  retailersServedWeight: number;
+  newRetailersWeight: number;
+  promotionRevenueRatioWeight: number;
 }
 
 export interface SalesRankingEntry {

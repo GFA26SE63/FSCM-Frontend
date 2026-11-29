@@ -45,7 +45,7 @@ export interface ScreenGroup {
 }
 
 // ----------------------------------------------------
-// 1. CỔNG WEB (WEB PORTAL - 32 màn hình)
+// 1. CỔNG WEB (WEB PORTAL - 33 màn hình)
 // ----------------------------------------------------
 export const WEB_SCREEN_GROUPS: ScreenGroup[] = [
   {
@@ -81,6 +81,7 @@ export const WEB_SCREEN_GROUPS: ScreenGroup[] = [
       { key: 'warehouse-outbound', name: 'Xuất kho (PXK)', description: 'Lập và kiểm duyệt chứng từ xuất hàng ra khỏi kho' },
       { key: 'warehouse-transfers', name: 'Luân chuyển kho', description: 'Quản lý phiếu chuyển kho nội bộ giữa các chi nhánh' },
       { key: 'batches', name: 'Quản lý lô hàng', description: 'Theo dõi thông tin chi tiết lô, HSD và in mã QR thùng hàng' },
+      { key: 'stocktakes', name: 'Kiểm kê & đối soát kho', description: 'Kiểm đếm tồn vật lý theo kho và lô; gửi xét duyệt điều chỉnh tồn kho' },
       { key: 'warehouse-trace', name: 'Tra cứu kiện / thùng', description: 'Quét mã QR tra cứu lịch sử luân chuyển kiện thùng hàng' },
       { key: 'readiness', name: 'Điều phối vận tải', description: 'Điều phối giao hàng và luân chuyển, phân bổ phương tiện và tài xế' },
       { key: 'batchpromo', name: 'Giảm giá theo HSD', description: 'Thiết lập chính sách giảm giá cho các lô hàng cận date' },
@@ -205,6 +206,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
     'warehouse-outbound',
     'warehouse-transfers',
     'batches',
+    'stocktakes',
     'warehouse-trace',
     'disposal',
     ...ALL_MOBILE_WK_KEYS,

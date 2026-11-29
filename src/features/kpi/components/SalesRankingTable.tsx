@@ -62,6 +62,7 @@ export function SalesRankingTable({ rows, filters }: Props) {
     <DataTable
       stateKey="sales"
       title="Xếp hạng nhân viên bán hàng"
+      excelFileName={null}
       rows={rows}
       columns={columns}
       rowKey={(row) => `${row.salesUserId}:${row.salesGroupId}`}

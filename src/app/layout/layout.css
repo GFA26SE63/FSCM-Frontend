@@ -495,3 +495,53 @@
     grid-template-columns: 1fr;
   }
 }
+
+.report-menu-toggle.btn {
+  display: none;
+}
+@media (max-width: 740px) {
+  .app-shell-report {
+    position: relative;
+  }
+  .app-shell-report > .sidebar {
+    display: none;
+  }
+  .app-shell-report.report-menu-open > .sidebar {
+    display: flex;
+    position: absolute;
+    inset: 60px auto 0 0;
+    max-width: 100%;
+    z-index: 15;
+  }
+  .app-shell-report .report-menu-toggle.btn {
+    display: inline-flex;
+  }
+  .app-shell-report .topbar {
+    padding-inline: 12px;
+    gap: 8px;
+  }
+  .app-shell-report .topbar-breadcrumbs {
+    min-width: 0;
+  }
+  .app-shell-report .breadcrumbs {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+  .app-shell-report .breadcrumb-item {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app-shell-report .breadcrumb-item:first-child,
+  .app-shell-report .breadcrumb-item:nth-child(2) .breadcrumb-separator {
+    display: none;
+  }
+  .app-shell-report .fields,
+  .app-shell-report .fields.cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+  :where(.app-shell-report .tbl-wrap.table-fit) > .tbl:has(thead th:nth-child(7)) {
+    min-width: 740px;
+  }
+}

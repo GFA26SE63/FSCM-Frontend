@@ -158,7 +158,7 @@ export function ClaimsReportView() {
               <>
                 <div className="report-summary" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
                   <Stat label="Tổng yêu cầu (Đang mở / Chờ thu hồi)" value={`${formatNumber(s.totalClaims)} (${formatNumber(s.openClaims)} / ${formatNumber(s.physicalCollectionPendingCount)})`} color={s.openClaims > 0 ? 'var(--c-warn, #8a3b09)' : undefined} />
-                  <Stat label="SLA xử lý trung bình" value={`${formatNumber(s.averageResolutionHours)} giờ`} note={`Đã xử lý: ${formatNumber(s.resolvedClaims)}`} />
+                  <Stat label="Thời gian xử lý trung bình" value={s.resolvedClaims ? `${formatNumber(s.averageResolutionHours, 1)} giờ` : '—'} note={`Đã xử lý ${formatNumber(s.resolvedClaims)} yêu cầu`} />
                   <Stat label="Cấn trừ công nợ" value={formatMoney(s.totalDebtOffsetAmount)} />
                   <Stat label="Hoàn tiền (Đã hoàn)" value={`${formatMoney(s.totalRefundAmount)} (${formatMoney(s.completedRefundAmount)})`} color={s.totalRefundAmount > 0 ? 'var(--c-danger, #b42318)' : undefined} />
                 </div>
@@ -191,12 +191,12 @@ export function ClaimsReportView() {
                         { header: 'Nhà bán lẻ', cell: c => `${c.retailerCode} · ${c.retailerName}` },
                         { header: 'Kho', cell: c => c.warehouseCode },
                         { header: 'Loại YC', cell: c => labelOf(c.requestType) },
-                        { header: 'SL duyệt', align: 'right', cell: c => formatNumber(c.approvedQuantity ?? c.requestedQuantity) },
+                        { header: 'SL yêu cầu / duyệt', align: 'right', cell: c => `${formatNumber(c.requestedQuantity)} / ${formatNumber(c.approvedQuantity)}` },
                         { header: 'Cấn trừ nợ', align: 'right', cell: c => formatMoney(c.debtOffsetAmount) },
                         { header: 'Hoàn tiền', align: 'right', cell: c => formatMoney(c.refundAmount) },
                         { header: 'Trạng thái', cell: c => <StatusChip value={labelOf(c.status)} /> },
                         ...(isGlobal ? [{
-                          header: '', align: 'right' as const,
+                          header: 'Thao tác', width: '158px', align: 'right' as const,
                           cell: (c: ClaimReportItem) => (
                             <div className="report-actions" onClick={e => e.stopPropagation()}>
                               <Button size="sm" onClick={() => navigate(`/complaints/${encodeURIComponent(c.claimCode)}`)}>Xử lý</Button>

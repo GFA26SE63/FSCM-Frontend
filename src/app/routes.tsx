@@ -75,6 +75,7 @@ export const APP_ROUTES: AppRoute[] = [
   { key: 'warehouse-issues', label: 'Phiếu xuất kho (PXK)', roles: [A, WK], hidden: true, list: page(() => import('@/features/warehouse-work'), 'WarehouseIssuesPage'), sub: [{ path: 'new', element: page(() => import('@/features/warehouse-work'), 'WarehouseIssuesPage') }, { path: ':documentId', element: page(() => import('@/features/warehouse-work'), 'WarehouseIssuesPage') }] },
   { key: 'warehouse-transfers', label: 'Luân chuyển kho', roles: [A, WK], list: page(() => import('@/features/warehouse-work'), 'WarehouseTransferPage'), sub: [{ path: 'new', element: page(() => import('@/features/warehouse-work'), 'WarehouseTransferPage') }, { path: ':documentId', element: page(() => import('@/features/warehouse-work'), 'WarehouseTransferPage') }] },
   { key: 'warehouse-trace', label: 'Tra cứu thùng', roles: [A, WK], list: page(() => import('@/features/warehouse-work'), 'WarehouseTracePage') },
+  { key: 'stocktakes', label: 'Kiểm kê & đối soát kho', roles: [A, WK], list: page(() => import('@/features/stocktakes'), 'StocktakesPage') },
   { key: 'warehouse-work', label: 'Chứng từ kho', roles: [A, WK], hidden: true, list: page(() => import('@/features/warehouse-work'), 'WarehouseWorkPage') },
   { key: 'dashboard', label: 'Tổng quan & báo cáo', roles: [A, OP, WK, SM], list: page(dashboard, 'DashboardPage') },
   { key: 'notifications', label: 'Thông báo', roles: [A, OP, WK, SM], availableToAllPortalUsers: true, list: page(notifications, 'NotificationsPage') },

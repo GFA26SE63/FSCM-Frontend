@@ -55,7 +55,8 @@ const MLOR_SOURCES:
   > = {
     Sku: 'SKU riêng của nhà bán lẻ',
     Category: 'Danh mục của nhà bán lẻ',
-    Default: 'Mặc định sản phẩm',
+    CategoryDefault: 'Mặc định danh mục',
+    Default: 'Mặc định hệ thống',
   };
 
 function PriceBreakdown({

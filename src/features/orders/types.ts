@@ -51,12 +51,9 @@ export interface OrderSummary {
  */
 export interface OrderLineMlor {
   /**
-   * The order side spells these `Sku` / `Category` / `Default` (SALES_ORDER_LINE.MlorSourceScope).
-   * The allocation run side spells the same three `RetailerProduct` / `RetailerCategory` /
-   * `ProductDefault`. Two vocabularies for one concept, so do not reuse either set on the other
-   * screen: the label simply comes out blank.
+   * The order uses the source recorded in SALES_ORDER_LINE.MlorSourceScope.
    */
-  sourceScope: 'Sku' | 'Category' | 'Default';
+  sourceScope: 'Sku' | 'Category' | 'CategoryDefault' | 'Default';
   sourceRuleId: string | null;
   sourceVersion: number;
   productCategoryId: string | null;

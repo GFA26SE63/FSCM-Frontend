@@ -150,7 +150,7 @@ export function InventoryRiskReportView({ initialTab = 'expiry' }: { initialTab?
         <label className="lbl">Khu vực
           <select className="inp" value={draft.regionId} onChange={e => setDraft(f => ({ ...f, regionId: e.target.value, warehouseId: '' }))}>
             <option value="">Tất cả khu vực</option>
-            {regions?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+            {regions.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
         </label>
         <label className="lbl">Kho
@@ -209,7 +209,7 @@ export function InventoryRiskReportView({ initialTab = 'expiry' }: { initialTab?
                           { header: 'Giá trị rủi ro', align: 'right', cell: e => <strong>{formatMoney(e.estimatedAtRiskValue)}</strong> },
                           { header: 'Trạng thái', cell: e => <StatusChip value={labelOf(e.expiryStatus)} /> },
                           {
-                            header: '', align: 'right',
+                            header: 'Thao tác', width: '100px', align: 'right',
                             cell: e => e.expiryStatus === 'Expired'
                               ? <Button size="sm" onClick={() => navigate('/disposal/new')}>Hủy hàng</Button>
                               : <Button size="sm" onClick={() => navigate(`/batches/${encodeURIComponent(e.batchCode)}`)}>Xem lô</Button>,
@@ -246,7 +246,7 @@ export function InventoryRiskReportView({ initialTab = 'expiry' }: { initialTab?
                           { header: 'Tổn thất (đ)', align: 'right', cell: d => <strong style={{ color: 'var(--c-danger, #b42318)' }}>{formatMoney(d.lossAmount)}</strong> },
                           { header: 'Hình thức', cell: d => d.disposalMethod },
                           {
-                            header: '', align: 'right',
+                            header: 'Thao tác', width: '100px', align: 'right',
                             cell: d => <Button size="sm" onClick={() => navigate(`/disposal/${encodeURIComponent(d.writeOffCode)}`)}>Phiếu hủy</Button>,
                           },
                         ]}
