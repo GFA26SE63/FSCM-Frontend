@@ -12,7 +12,7 @@ export function useWarehouseReportRegions(user: CurrentUser | null) {
     enabled: !!user && !isWarehouseKeeper,
   });
 
-  return isWarehouseKeeper ? user.scopeLabels?.regions : regions.data;
+  return { ...regions, data: isWarehouseKeeper ? user.scopeLabels?.regions : regions.data };
 }
 
 export function useDebounced<T>(value: T, delayMs = 350): T {

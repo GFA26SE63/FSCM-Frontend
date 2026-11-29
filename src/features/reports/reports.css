@@ -1,6 +1,6 @@
 .report-filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
   gap: 12px 16px;
   align-items: end;
   padding: 16px;
@@ -17,27 +17,35 @@
 .report-summary > .stat {
   min-width: 0;
   height: 100%;
+  overflow-wrap: anywhere;
 }
-@media (max-width: 900px) {
+@media (max-width: 1280px) {
   .report-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)) !important;
   }
 }
-.report-table td, .report-table th {
-  white-space: nowrap;
+.report-table {
+  min-width: 0;
 }
-.report-table td {
-  max-width: 260px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.report-table .tbl {
+  table-layout: auto;
+}
+.report-table .tbl:has(thead th:nth-child(7)) {
+  min-width: 740px;
+}
+.report-table .tbl:has(thead th:nth-child(10)) {
+  min-width: 920px;
+}
+.report-table .tbl th,
+.report-table .tbl td {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .report-actions {
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
-}
-.report-table td:last-child {
-  max-width: none;
-  overflow: visible;
 }
 .report-tabs-row {
   display: flex;

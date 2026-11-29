@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { useNavigate } from '@/shared/router/compat';
 import { downloadExcel } from '@/shared/lib/excel';
+import { formatDate } from '@/shared/lib';
+import { errorMessage } from '@/shared/api/errors';
 import {
   Button,
   Callout,
@@ -23,8 +25,9 @@ import { SalesRankingTable } from '../components/SalesRankingTable';
 import { ProductRankingTable } from '../components/ProductRankingTable';
 import { KpiOrderBreakdownDialog } from '../components/KpiOrderBreakdownDialog';
 import { KpiConfigDialog } from '../components/KpiConfigDialog';
-import { reportSearch } from '../filters';
+import { kpiPercent, reportSearch } from '../filters';
 import type { SalesKpiEntry } from '../types';
+import '../kpi.css';
 
 export function KpiPage() {
   const { user } = useAuth();
@@ -60,6 +63,8 @@ function RankingPageContent() {
 
   const [selectedEntry, setSelectedEntry] = useState<SalesKpiEntry | null>(null);
   const [configOpen, setConfigOpen] = useState<boolean>(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
 
   const kpi = useSalesKpi(filters, tab === 'kpi');
   const sales = useSalesRanking(filters, tab === 'sales');
@@ -70,10 +75,16 @@ function RankingPageContent() {
 
   async function handleExportExcel() {
     if (tab === 'kpi' && kpi.data) {
+      const report = kpi.data;
+      const info = [
+        `Kỳ ${filters.fromDate} – ${filters.toDate}`,
+        `Phạm vi ${report.scope}`,
+        `Cấu hình KPI v${report.configurationVersion} · Hiệu lực ${formatDate(report.configurationEffectiveFrom)}`,
+      ];
       await downloadExcel(`bao-cao-kpi-${filters.fromDate}-${filters.toDate}.xlsx`, [{
         name: 'KPI Bán hàng',
         title: 'Báo cáo chỉ tiêu KPI bán hàng',
-        info: [`Kỳ: ${filters.fromDate} – ${filters.toDate}`, `Phạm vi: ${kpi.data.scope}`],
+        info,
         blocks: [{
           columns: [
             { header: 'Nhân viên', width: 24 },
@@ -82,15 +93,37 @@ function RankingPageContent() {
             { header: 'Số đơn', numeric: true },
             { header: 'Doanh thu ghi nhận (đ)', numeric: true, width: 20 },
             { header: 'Hoàn thành KPI (%)', numeric: true, width: 16 },
+            { header: 'Kết quả', width: 14 },
           ],
-          rows: kpi.data.entries.map((e) => [
+          rows: report.entries.map((e) => [
             e.salesUserName,
             e.salesGroupCode,
             e.salesGroupName,
             e.orders?.length ?? 0,
             e.recognizedRevenue,
-            Math.round(e.overallCompletionRate * 10000) / 100,
+            kpiPercent(e.overallCompletionRate),
+            e.overallCompletionRate >= 1 ? 'Đạt' : 'Chưa đạt',
           ]),
+        }],
+      }, {
+        name: 'Chỉ tiêu KPI',
+        title: 'Chi tiết chỉ tiêu và trọng số KPI',
+        info,
+        blocks: [{
+          columns: [
+            { header: 'Nhân viên', width: 24 }, { header: 'Mã nhóm', width: 14 },
+            { header: 'Chỉ tiêu', width: 32 }, { header: 'Đơn vị', width: 12 },
+            { header: 'Mục tiêu / Mức tối đa', numeric: true, width: 20 },
+            { header: 'Thực tế', numeric: true }, { header: 'Hoàn thành (%)', numeric: true },
+            { header: 'Trọng số (%)', numeric: true }, { header: 'Điểm đóng góp', numeric: true },
+          ],
+          rows: report.entries.flatMap(e => (e.metrics ?? []).map(m => [
+            e.salesUserName, e.salesGroupCode, m.name,
+            m.unit === 'ratio' ? '%' : m.unit === 'order' ? 'Đơn' : 'Điểm bán',
+            m.unit === 'ratio' ? kpiPercent(m.target) : m.target,
+            m.unit === 'ratio' ? kpiPercent(m.actual) : m.actual,
+            kpiPercent(m.completionRate), kpiPercent(m.weight), kpiPercent(m.weightedScore),
+          ])),
         }],
       }]);
     } else if (tab === 'sales' && sales.data) {
@@ -141,10 +174,16 @@ function RankingPageContent() {
       <PageHeader
         title="Quản lý KPI & Xếp hạng kinh doanh"
         actions={
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div className="row-wrap">
             <Button
               disabled={Boolean(validationError) || !activeQuery.data || activeQuery.isFetching}
-              onClick={() => void handleExportExcel()}
+              loading={exporting}
+              onClick={() => {
+                setExporting(true);
+                setExportError('');
+                void handleExportExcel().catch(error => setExportError(errorMessage(error)))
+                  .finally(() => setExporting(false));
+              }}
             >
               Xuất Excel
             </Button>
@@ -164,6 +203,8 @@ function RankingPageContent() {
           </div>
         }
       />
+
+      {exportError && <Callout tone="danger">{exportError}</Callout>}
 
       <RankingFilters
         value={filters}
@@ -187,9 +228,11 @@ function RankingPageContent() {
           <QueryState query={kpi}>
             {(report) => (
               <>
+                <p className="muted small">
+                  {report.scope} · Cấu hình KPI v{report.configurationVersion} · Hiệu lực {formatDate(report.configurationEffectiveFrom)}
+                </p>
                 <SalesKpiTable
                   rows={report.entries}
-                  filters={filters}
                   onOpenOrders={(entry) => setSelectedEntry(entry)}
                   onOpenDetail={(entry) =>
                     navigate(

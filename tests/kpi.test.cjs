@@ -230,7 +230,7 @@ const mockClient = {
         fromDate: config?.params?.fromDate,
         toDate: config?.params?.toDate,
         scope: 'PortalWide',
-        configurationVersion: 'v1.0',
+        configurationVersion: 1,
         configurationEffectiveFrom: '2026-01-01',
         recognitionRule: 'Doanh thu ghi nhận = Tiền trước KM - Khuyến mãi + Tiền điều chỉnh',
         entries: [
@@ -241,17 +241,18 @@ const mockClient = {
             salesGroupCode: 'SG01',
             salesGroupName: 'Nhóm Miền Bắc',
             regionId: 'reg-north',
-            overallCompletionRate: 95.5,
+            overallCompletionRate: 0.955,
             recognizedRevenue: 95500000,
             metrics: [
               {
-                code: 'REV',
-                name: 'Doanh thu thuần',
-                target: 100000000,
-                actual: 95500000,
-                unit: 'đ',
-                weight: 70,
-                completionRate: 95.5,
+                code: 'promotionRevenueRatio',
+                name: 'Tỷ lệ khuyến mãi trên doanh thu',
+                target: 0.05,
+                actual: 0.0524,
+                unit: 'ratio',
+                weight: 0.2,
+                completionRate: 0.9542,
+                weightedScore: 0.1908,
               },
             ],
             orders: [
@@ -286,14 +287,20 @@ const mockClient = {
         { salesUserId: 'e1344584-bd39-45a0-b9f4-eb4f3510f3bb', salesUserCode: 'NV02', salesUserName: 'Trần Thị B', salesGroupId: 'e1344584-bd39-45a0-b9f4-eb4f3510f3a2' },
       ];
     }
-    if (url.includes('/configurations/kpi.weights')) {
-      return {
+    if (url === '/configurations') {
+      return [{
+        key: 'reporting.sales_kpi',
         value: {
-          revenueWeight: 70,
-          ordersWeight: 15,
-          newRetailersWeight: 15,
+          successfulOrdersTarget: 100,
+          retailersServedTarget: 50,
+          newRetailersTarget: 10,
+          promotionRevenueRatioMaximum: 0.05,
+          successfulOrdersWeight: 0.4,
+          retailersServedWeight: 0.2,
+          newRetailersWeight: 0.2,
+          promotionRevenueRatioWeight: 0.2,
         },
-      };
+      }];
     }
     return {};
   },
@@ -371,7 +378,11 @@ test('kpiApi.kpi fetches reports/sales-kpis and correctly parses entries and ord
   assert.equal(report.entries.length, 1);
   const entry = report.entries[0];
   assert.equal(entry.salesUserName, 'Nguyễn Văn A');
-  assert.equal(entry.overallCompletionRate, 95.5);
+  assert.equal(entry.overallCompletionRate, 0.955);
+  assert.equal(filters.formatKpiRate(entry.overallCompletionRate), '95,5%');
+  assert.equal(filters.formatKpiRate(1), '100%');
+  assert.equal(filters.formatKpiRate(0.9999), '99,99%');
+  assert.equal(filters.formatKpiRate(entry.metrics[0].target), '5%');
   assert.equal(entry.orders.length, 1);
 
   // Business formula verification
@@ -382,31 +393,24 @@ test('kpiApi.kpi fetches reports/sales-kpis and correctly parses entries and ord
   assert.equal(order.recognizedRevenue, 95500000);
 });
 
-test('Admin can configure KPI weights and validate total weight = 100', async () => {
+test('Admin reads and writes the versioned KPI setting used by the report', async () => {
   mockCalls = [];
   const cfg = await api.kpiApi.getKpiConfig(user('Admin'));
-  assert.equal(cfg.revenueWeight, 70);
-  assert.equal(cfg.ordersWeight, 15);
-  assert.equal(cfg.newRetailersWeight, 15);
+  assert.equal(mockCalls[0].url, '/configurations');
+  assert.equal(cfg.successfulOrdersWeight, 0.4);
+  assert.equal(cfg.promotionRevenueRatioMaximum, 0.05);
 
-  await api.kpiApi.saveKpiConfig(
-    {
-      revenueWeight: 60,
-      ordersWeight: 20,
-      newRetailersWeight: 20,
-      note: 'Điều chỉnh quý 2',
-    },
-    user('Admin'),
-  );
+  const next = { ...cfg, successfulOrdersWeight: 0.3, promotionRevenueRatioWeight: 0.3 };
+  await api.kpiApi.saveKpiConfig(next, user('Admin'));
 
   assert.equal(mockCalls[mockCalls.length - 1].method, 'PUT');
-  assert.equal(mockCalls[mockCalls.length - 1].url, '/configurations/kpi.weights');
-  assert.equal(mockCalls[mockCalls.length - 1].data.value.revenueWeight, 60);
+  assert.equal(mockCalls[mockCalls.length - 1].url, '/configurations/reporting.sales_kpi');
+  assert.deepEqual(mockCalls[mockCalls.length - 1].data.value, next);
 
   // Non-admin save attempt rejects
   await assert.rejects(
     api.kpiApi.saveKpiConfig(
-      { revenueWeight: 60, ordersWeight: 20, newRetailersWeight: 20 },
+      next,
       user('SalesManager'),
     ),
     /quyền/i,

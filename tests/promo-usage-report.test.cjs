@@ -53,7 +53,8 @@ test('PromotionsReportView contains promotion-grouping tabs and program summary 
   assert.ok(source.includes('Tổng hợp theo khuyến mãi'));
   assert.ok(source.includes('Chi tiết các đơn hàng áp dụng'));
   assert.ok(source.includes('Hiệu quả từng chương trình khuyến mãi'));
-  assert.ok(source.includes('Tổng giảm (% Gross)'));
+  assert.ok(source.includes("header: 'Tổng giảm'"));
+  assert.ok(source.includes('formatNumber(p.discountRatePercent, 1)}% trước giảm'));
   assert.ok(source.includes('Xem đơn'));
 });
 

@@ -81,20 +81,22 @@ export function FulfillmentReportView() {
       const drivers = await loadAllReportRows<FulfillmentDriverItem>(async (p, size) => (await load('drivers', p, size)).drivers);
       const sheets = [
         {
-          name: 'Giao hàng OTIF',
-          title: 'Báo cáo giao hàng & OTIF',
+          name: 'Giao hàng',
+          title: 'Báo cáo giao hàng & đúng hạn ETA',
           info,
           blocks: [{
             columns: [
               { header: 'Mã shipment', width: 16 }, { header: 'Đơn hàng', width: 16 }, { header: 'Kho', width: 14 },
               { header: 'Nhà bán lẻ', width: 26 }, { header: 'Tài xế', width: 20 }, { header: 'Biển số', width: 14 },
               { header: 'Trạng thái', width: 16 }, { header: 'SL xuất', numeric: true }, { header: 'SL nhận', numeric: true },
-              { header: 'Thiếu', numeric: true }, { header: 'Đúng hạn', width: 12 }, { header: 'Thời gian giao (giờ)', numeric: true },
+              { header: 'Thiếu', numeric: true }, { header: 'ETA', width: 20 }, { header: 'Nhận lúc', width: 20 },
+              { header: 'Đúng hạn', width: 12 }, { header: 'Thời gian giao (giờ)', numeric: true },
             ],
             rows: shipments.map(s => [
               s.shipmentCode, s.orderCode, s.warehouseCode, `${s.retailerCode} · ${s.retailerName}`,
               s.driverName ?? '—', s.plateNumber ?? '—', labelOf(s.status), s.totalQuantity, s.receivedQuantity,
-              s.shortageQuantity, s.isOnTime === true ? 'Đúng hạn' : s.isOnTime === false ? 'Trễ ETA' : '—', s.transitHours,
+              s.shortageQuantity, s.estimatedArrivalAt ? formatInstantDateTime(s.estimatedArrivalAt) : '—', s.receivedAt ? formatInstantDateTime(s.receivedAt) : '—',
+              s.isOnTime === true ? 'Đúng hạn' : s.isOnTime === false ? 'Trễ ETA' : '—', s.transitHours,
             ]),
           }],
         },
@@ -195,7 +197,7 @@ export function FulfillmentReportView() {
         <label className="lbl">Khu vực
           <select className="inp" value={draft.regionId} onChange={e => setDraft(f => ({ ...f, regionId: e.target.value, warehouseId: '' }))}>
             <option value="">Tất cả khu vực</option>
-            {regions?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+            {regions.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
         </label>
         {canWarehouseTabs && (
@@ -224,17 +226,17 @@ export function FulfillmentReportView() {
               : data.transfers;
             return (
               <>
-                <div className="report-summary" style={{ gridTemplateColumns: `repeat(${canWarehouseTabs ? 6 : 4}, minmax(0, 1fr))` }}>
+                <div className="report-summary" style={{ gridTemplateColumns: `repeat(${canWarehouseTabs ? 6 : 3}, minmax(0, 1fr))` }}>
                   <Stat label="Chuyến giao (Đã giao / Ngoại lệ)" value={`${formatNumber(s.shipmentCount)} (${formatNumber(s.deliveredShipmentCount)} / ${formatNumber(s.exceptionShipmentCount)})`} color={s.exceptionShipmentCount > 0 ? 'var(--c-danger, #b42318)' : undefined} />
-                  <Stat label="Tỷ lệ giao đủ (Fill Rate)" value={`${formatNumber(s.fillRatePercent)}%`} note={s.shortageCartons > 0 ? `Thiếu ${formatNumber(s.shortageCartons)} thùng` : undefined} />
-                  <Stat label="Giao đúng hạn ETA (OTIF)" value={`${formatNumber(s.onTimeRatePercent)}%`} color={s.onTimeRatePercent < 90 ? 'var(--c-warn, #8a3b09)' : '#15703a'} />
+                  <Stat label="Tỷ lệ thùng nhận / xuất" value={s.shipmentCount ? `${formatNumber(s.fillRatePercent, 1)}%` : '—'} note={s.shortageCartons > 0 ? `Thiếu ${formatNumber(s.shortageCartons)} thùng` : undefined} />
+                  <Stat label="Tỷ lệ giao đúng ETA" value={s.deliveredShipmentCount ? `${formatNumber(s.onTimeRatePercent, 1)}%` : '—'} note="Tính trên chuyến đã giao có ETA" />
                   {canWarehouseTabs && <Stat label="Nhập kho nhà máy" value={`${formatNumber(s.goodsReceiptCount ?? 0)} phiếu`} note={`${formatNumber(s.goodsReceiptCartons ?? 0)} thùng`} />}
                   {canWarehouseTabs && <Stat label="Soạn hàng (Ngoại lệ)" value={`${formatNumber(s.pickingCount ?? 0)} (${formatNumber(s.pickingExceptionCount ?? 0)})`} />}
                   {canWarehouseTabs && <Stat label="Luân chuyển (Đang đi)" value={`${formatNumber(s.transferCount ?? 0)} (${formatNumber(s.transferInTransitCount ?? 0)})`} />}
                 </div>
 
                 <div className="report-tabs-row" role="tablist">
-                  <Button size="sm" variant={tab === 'shipments' ? 'primary' : 'default'} onClick={() => setTab('shipments')}>Giao hàng &amp; OTIF</Button>
+                  <Button size="sm" variant={tab === 'shipments' ? 'primary' : 'default'} onClick={() => setTab('shipments')}>Giao hàng &amp; ETA</Button>
                   <Button size="sm" variant={tab === 'drivers' ? 'primary' : 'default'} onClick={() => setTab('drivers')}>Tài xế &amp; Phương tiện</Button>
                   {canWarehouseTabs && <Button size="sm" variant={tab === 'picking' ? 'primary' : 'default'} onClick={() => setTab('picking')}>Soạn hàng (Picking SLA)</Button>}
                   {canWarehouseTabs && <Button size="sm" variant={tab === 'inbound' ? 'primary' : 'default'} onClick={() => setTab('inbound')}>Nhập kho Nhà máy</Button>}
@@ -260,11 +262,11 @@ export function FulfillmentReportView() {
                           { header: 'Nhà bán lẻ', cell: x => `${x.retailerCode} · ${x.retailerName}` },
                           { header: 'Tài xế / Xe', cell: x => (x.driverName ? `${x.driverName} (${x.plateNumber ?? ''})` : '—') },
                           { header: 'Xuất / Nhận', align: 'right', cell: x => `${formatNumber(x.totalQuantity)} / ${formatNumber(x.receivedQuantity)}` },
-                          { header: 'OTIF', cell: x => (x.isOnTime === true ? <Chip tone="ok">Đúng hạn</Chip> : x.isOnTime === false ? <Chip tone="danger">Trễ ETA</Chip> : '—') },
+                          { header: 'Đúng ETA', cell: x => (x.isOnTime === true ? <Chip tone="ok">Đúng hạn</Chip> : x.isOnTime === false ? <Chip tone="danger">Trễ ETA</Chip> : '—') },
                           { header: 'Thời gian giao', align: 'right', cell: x => (x.transitHours != null ? `${formatNumber(x.transitHours)}h` : '—') },
                           { header: 'Trạng thái', cell: x => <StatusChip value={labelOf(x.status)} /> },
                           ...(isGlobal ? [{
-                            header: '', align: 'right' as const,
+                            header: 'Thao tác', width: '100px', align: 'right' as const,
                             cell: (x: FulfillmentShipmentItem) => <Button size="sm" onClick={() => navigate(`/orders/${x.orderId}`)}>Đơn</Button>,
                           }] : []),
                         ]}
@@ -296,7 +298,7 @@ export function FulfillmentReportView() {
                           { header: 'Người soạn', cell: p => p.assigneeName ?? '—' },
                           { header: 'Trạng thái', cell: p => <StatusChip value={labelOf(p.status)} /> },
                           {
-                            header: '', align: 'right',
+                            header: 'Thao tác', width: '100px', align: 'right',
                             cell: p => <Button size="sm" onClick={() => navigate(`/runpicking?code=${encodeURIComponent(p.pickingCode)}`)}>Mở phiếu</Button>,
                           },
                         ]}
@@ -326,10 +328,7 @@ export function FulfillmentReportView() {
                           { header: 'YC / Xuất / Nhận', align: 'right', cell: t => `${formatNumber(t.requestedQuantity)} / ${formatNumber(t.dispatchedQuantity)} / ${formatNumber(t.receivedQuantity)}` },
                           { header: 'Thời gian VC', align: 'right', cell: t => (t.inTransitHours != null ? `${formatNumber(t.inTransitHours)}h` : '—') },
                           { header: 'Trạng thái', cell: t => <StatusChip value={labelOf(t.status)} /> },
-                          {
-                            header: '', align: 'right',
-                            cell: () => <Button size="sm" onClick={() => navigate('/warehouse-transfers')}>Mở màn điều chuyển</Button>,
-                          },
+                          { header: 'Ngày yêu cầu', cell: t => formatInstantDateTime(t.requestedAt) },
                         ]}
                       />
                     )}
@@ -350,7 +349,7 @@ export function FulfillmentReportView() {
                   />
                 </Card>
 
-                <ReportNotes scope={data.scope} notes={data.notes} />
+                <ReportNotes scope={data.scope} notes={data.notes?.filter(note => !note.startsWith('OTIF (On-Time In-Full)'))} />
               </>
             );
           }}

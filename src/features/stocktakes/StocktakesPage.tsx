@@ -1,0 +1,66 @@
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@/shared/auth/AuthContext';
+import { errorMessage } from '@/shared/api/errors';
+import { Button, DataTable, FormField, PageHeader, Select, type Column } from '@/shared/ui';
+import { stocktakeAccess } from './access';
+import { stocktakesApi } from './api';
+import { CreateStocktake } from './CreateStocktake';
+import { StocktakeDetail } from './StocktakeDetail';
+import { stocktakeStatusLabels } from './model';
+import type { Stocktake, StocktakeStatus } from './types';
+import './stocktakes.css';
+
+export function StocktakesPage() {
+  const { user } = useAuth();
+  const access = stocktakeAccess(user);
+  const client = useQueryClient();
+  const [warehouseId, setWarehouseId] = useState('');
+  const [status, setStatus] = useState<StocktakeStatus | ''>('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [creating, setCreating] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const warehouses = useQuery({ queryKey: ['stocktakes', 'warehouses'], queryFn: stocktakesApi.warehouses,
+    enabled: access.warehouses, retry: false });
+  const documents = useQuery({ queryKey: ['stocktakes', 'list', warehouseId, status, page, pageSize],
+    queryFn: () => stocktakesApi.list({ warehouseId: warehouseId || undefined, status: status || undefined, page, pageSize }),
+    enabled: access.list, retry: false });
+  const changed = () => { void client.invalidateQueries({ queryKey: ['stocktakes', 'list'] }); };
+  const columns: Column<Stocktake>[] = [
+    { key: 'code', header: 'Mã phiếu', render: row => access.get ? <Button size="sm" variant="ghost" aria-label={`Xem ${row.code}`} onClick={() => setSelected(row.id)}>{row.code}</Button> : row.code },
+    { key: 'warehouseName', header: 'Kho', text: row => row.warehouseName },
+    { key: 'status', header: 'Trạng thái', text: row => stocktakeStatusLabels[row.status] },
+    { key: 'lineCount', header: 'Số lô', text: row => row.lineCount, align: 'right' },
+    { key: 'differenceCount', header: 'Lô chênh lệch', text: row => row.differenceCount, align: 'right' },
+    { key: 'createdByName', header: 'Người tạo', text: row => row.createdByName },
+    { key: 'createdAt', header: 'Ngày tạo', text: row => new Date(row.createdAt).toLocaleString('vi-VN') },
+  ];
+  return <div className="stocktakes-page">
+    <PageHeader title="Kiểm kê & đối soát kho" actions={access.create && <Button variant="primary"
+      disabled={!access.warehouses || !access.candidates || warehouses.isPending || !!warehouses.error || !warehouses.data?.length}
+      onClick={() => setCreating(true)}>Tạo phiếu kiểm kê</Button>} />
+    {warehouses.error && <div role="alert" className="stocktake-error">{errorMessage(warehouses.error)} <Button onClick={() => void warehouses.refetch()}>Thử tải kho lại</Button></div>}
+    {access.warehouses && warehouses.isPending && <p role="status">Đang tải kho được phân công…</p>}
+    {access.warehouses && warehouses.data?.length === 0 && <p>Chưa có kho được phân công để kiểm kê.</p>}
+    {!access.list ? <p role="alert">Bạn chưa được cấp quyền xem danh sách kiểm kê.</p> : <>
+      <div className="stocktake-filters">
+        {access.warehouses && <FormField label="Kho"><Select aria-label="Lọc theo kho" value={warehouseId}
+          options={[{ value: '', label: 'Tất cả kho được phân công' }, ...(warehouses.data ?? []).map(item => ({ value: item.id, label: `${item.code} · ${item.name}` }))]}
+          onChange={event => { setWarehouseId(event.target.value); setPage(1); }} /></FormField>}
+        <FormField label="Trạng thái"><Select aria-label="Lọc theo trạng thái" value={status}
+          options={[{ value: '', label: 'Tất cả trạng thái' }, ...Object.entries(stocktakeStatusLabels).map(([value, label]) => ({ value, label }))]}
+          onChange={event => { setStatus(event.target.value as StocktakeStatus | ''); setPage(1); }} /></FormField>
+        <Button disabled={documents.isFetching} onClick={() => void documents.refetch()}>Tải lại danh sách</Button>
+      </div>
+      <DataTable title="Danh sách phiếu kiểm kê" columns={columns} summaryColumns={columns.map(column => column.key)} rows={documents.data?.items}
+        rowKey={row => row.id} loading={documents.isFetching} error={documents.error} searchable={false} excelFileName={null}
+        emptyText="Chưa có phiếu kiểm kê phù hợp." onRowClick={access.get ? row => setSelected(row.id) : undefined}
+        server={{ page, size: pageSize, total: documents.data?.totalCount ?? 0, onPageChange: setPage,
+          onPageSizeChange: size => { setPageSize(size); setPage(1); } }} />
+    </>}
+    <CreateStocktake open={creating} warehouses={warehouses.data ?? []} onClose={() => setCreating(false)}
+      onCreated={document => { setCreating(false); setSelected(document.id); changed(); }} />
+    {selected && access.get && <StocktakeDetail key={selected} id={selected} onClose={() => setSelected(null)} onChanged={changed} />}
+  </div>;
+}

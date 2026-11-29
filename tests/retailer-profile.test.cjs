@@ -216,7 +216,9 @@ test('Source Code Integrity: RetailerDetailPage implements 4-group Thông tin ch
   assert.ok(detailCode.includes('Phiên bản vị trí'));
   assert.ok(detailCode.includes('Mở trên Google Maps'));
   assert.ok(detailCode.includes('google.com/maps/search'));
-  assert.ok(detailCode.includes('Phân loại diện tích'));
+  assert.ok(!detailCode.includes('Phân loại diện tích'));
+  assert.ok(!detailCode.includes('Phân hạng tiềm năng'));
+  assert.ok(!detailCode.includes('Số tủ mát bảo quản'));
   assert.ok(detailCode.includes('Tần suất mua hàng'));
   assert.ok(detailCode.includes('Khả năng nộp duyệt'));
   assert.ok(detailCode.includes('Ảnh mặt tiền nhà bán lẻ'));

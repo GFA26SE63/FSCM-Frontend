@@ -7,6 +7,7 @@ import {
   type Column,
 } from '@/shared/ui';
 import { formatDate, formatMoney } from '@/shared/lib';
+import { formatKpiRate } from '../filters';
 
 import type {
   SalesKpiEntry,
@@ -151,8 +152,8 @@ export function KpiOrderBreakdownDialog({
           />
           <Stat
             label="Hoàn thành chỉ tiêu"
-            value={`${entry.overallCompletionRate}%`}
-            color={entry.overallCompletionRate >= 100 ? '#15803d' : '#d97706'}
+            value={formatKpiRate(entry.overallCompletionRate)}
+            color={entry.overallCompletionRate >= 1 ? '#15803d' : '#d97706'}
           />
         </div>
 

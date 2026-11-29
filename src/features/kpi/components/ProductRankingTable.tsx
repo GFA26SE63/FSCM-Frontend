@@ -56,6 +56,7 @@ export function ProductRankingTable({
   return (
     <DataTable
       stateKey="products"
+      excelFileName={null}
       title="Sản phẩm bán chạy"
       rows={rows}
       columns={columns}
