@@ -101,6 +101,7 @@ test('price API rejects stale Published/Inactive products without sending a pric
   let writes = 0;
   let status = 'Published';
   const { productApi } = source('features/products/api.ts', {
+    './productsGraphql': { fetchProductDetail: async () => ({ ...fixture, status: typeof status === 'undefined' ? 'Draft' : status }) },
     '@/shared/api/errors': errors,
     '@/shared/api/http': {
       get: async () => ({ ...fixture, status }),
@@ -119,6 +120,7 @@ test('price API rejects stale Published/Inactive products without sending a pric
 test('new version uses replacement contract instead of independent clone', async () => {
   let request;
   const { productApi } = source('features/products/api.ts', {
+    './productsGraphql': { fetchProductDetail: async () => ({ ...fixture, status: typeof status === 'undefined' ? 'Draft' : status }) },
     '@/shared/api/errors': errors,
     '@/shared/api/http': { post: async (url, payload) => { request = { url, payload }; }, get() {}, del() {}, put() {} },
   });
@@ -130,6 +132,7 @@ test('new version uses replacement contract instead of independent clone', async
 test('independent clone sends edited master data and price in one clone request', async () => {
   const requests = [];
   const { productApi } = source('features/products/api.ts', {
+    './productsGraphql': { fetchProductDetail: async () => ({ ...fixture, status: typeof status === 'undefined' ? 'Draft' : status }) },
     '@/shared/api/errors': errors,
     '@/shared/api/http': {
       post: async (url, payload) => { requests.push({ url, payload }); return { ...fixture, ...payload, id: 'p2', status: 'Draft', replacesProductId: null }; },
@@ -211,4 +214,37 @@ test('new-version form is a full page prefilled from source; Published edit URL 
     assert.match(clone, /bản nháp độc lập/);
     assert.ok(!clone.includes('khi đăng bán bản mới, bản nguồn sẽ ngừng bán'));
   }
+});
+
+
+test('product image reads preserve signed URLs and missing images through GraphQL mapping', async () => {
+  const { fetchProductsPage } = source('features/products/productsGraphql.ts', {
+    '@/shared/api/graphql': { graphql: async (query) => {
+      assert.match(query, /imageUrl/);
+      return { entities: { page: { totalCount: 2, pageInfo: { hasNextPage: false, hasPreviousPage: false },
+        nodes: [{ ...fixture, imageUrl: 'https://private.invalid/product/test.png?sig=read' },
+                { ...fixture, id: 'p2', imageUrl: null }] } } };
+    } }, '@/shared/api/errors': errors,
+  });
+  const page = await fetchProductsPage({ size: 10 });
+  assert.equal(page.rows[0].imageUrl, 'https://private.invalid/product/test.png?sig=read');
+  assert.equal(page.rows[1].imageUrl, null);
+});
+
+test('image update is a multipart command and never saves a SAS URL into product fields', async () => {
+  let request;
+  const { productApi } = source('features/products/api.ts', {
+    './productsGraphql': { fetchProductDetail: async () => fixture },
+    '@/shared/api/errors': errors,
+    '@/shared/api/http': { http: { post: async (url, body, config) => {
+      request = { url, body, config }; return { data: { ...fixture, imageUrl: 'signed-new' } };
+    } } },
+  });
+  const file = new File([new Uint8Array([137, 80, 78, 71])], 'photo.png', { type: 'image/png' });
+  const result = await productApi.uploadImage({ id: 'p1', file });
+  assert.equal(request.url, '/products/p1/image');
+  assert.equal(request.body.get('file').name, 'photo.png');
+  assert.equal(request.config.headers['Content-Type'], undefined);
+  assert.equal(request.body.has('imageUrl'), false);
+  assert.equal(result.imageUrl, 'signed-new');
 });

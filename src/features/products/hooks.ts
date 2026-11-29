@@ -22,6 +22,7 @@ export const useProductsPage = (q: ProductsPageQuery) =>
   useQuery({
     queryKey: ['products', 'page', q],
     queryFn: () => fetchProductsPage(q),
+    refetchInterval: 45_000,
     placeholderData: (prev) => prev,
     retry: false,
     staleTime: 15_000,
@@ -47,8 +48,13 @@ export const useProduct = (id: string) =>
   useQuery({
     queryKey: ['products', 'detail', id],
     queryFn: () => productApi.get(id),
+    refetchInterval: 45_000,
     enabled: Boolean(id),
   });
+
+export const useUploadProductImage = () => useApiMutation(productApi.uploadImage, {
+  permission: 'products.image', success: 'Đã cập nhật ảnh sản phẩm.',
+});
 
 export const useCategoryOptions = (enabled = true) =>
   useQuery({

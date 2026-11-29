@@ -38,8 +38,8 @@ export const useRetailerRows = () =>
       const [retailers, regs] = await Promise.all([retailerApi.listAll(), retailerApi.registrations()]);
       const regRows: RetailerRow[] = regs
         .filter((x) => x.status !== 'Approved')
-        .map((x) => ({ code: x.code, name: x.name, address: x.address, areaName: x.areaName, contact: x.contact, phone: x.phone, kind: 'Registration', status: x.status, statusDomain: 'registration', potentialClass: x.potentialClass, source: `Sales ${x.salesName} khai báo` }));
-      const rows: RetailerRow[] = retailers.map((r) => ({ code: r.code, name: r.name, address: r.address, areaName: r.areaName, contact: r.contact, phone: r.phone, kind: 'Retailer', status: r.status, statusDomain: 'active', potentialClass: r.potentialClass, source: r.source }));
+        .map((x) => ({ code: x.code, name: x.name, address: x.address, areaName: x.areaName, contact: x.contact, phone: x.phone, kind: 'Registration', status: x.status, statusDomain: 'registration', source: `Sales ${x.salesName} khai báo` }));
+      const rows: RetailerRow[] = retailers.map((r) => ({ code: r.code, name: r.name, address: r.address, areaName: r.areaName, contact: r.contact, phone: r.phone, kind: 'Retailer', status: r.status, statusDomain: 'active', source: r.source }));
       return [...regRows, ...rows];
     },
   });

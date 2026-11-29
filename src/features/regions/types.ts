@@ -74,7 +74,5 @@ export interface GroupRetailerItem {
   contact: string;
   phone: string;
   kind?: string;
-  size?: string;
-  potentialClass?: string;
   status: 'Active' | 'Locked';
 }

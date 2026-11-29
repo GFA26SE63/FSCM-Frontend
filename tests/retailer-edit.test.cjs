@@ -68,6 +68,10 @@ test('Retailer Edit: retailerApi.updateDeclaration calls PUT /api/v1/retailers/{
 
   const apiModule = source('features/retailers/api.ts', {
     '@/shared/api/http': mockHttp,
+    '@/shared/api/graphql': { graphql: async (query, variables) => {
+      if (query.includes('RetailerId')) { const page = await mockHttp.get('/retailers', {search: variables.code}); return { entities: { retailers: { nodes: page.items } } }; }
+      return { entities: { retailerProfile: await mockHttp.get(`/retailers/${variables.id}`) } };
+    } },
     '@/shared/api/errors': errors,
   });
 
@@ -134,6 +138,10 @@ test('Retailer Edit: retailerApi.updateDeclaration resolves 8-digit code to UUID
 
   const apiModule = source('features/retailers/api.ts', {
     '@/shared/api/http': mockHttp,
+    '@/shared/api/graphql': { graphql: async (query, variables) => {
+      if (query.includes('RetailerId')) { const page = await mockHttp.get('/retailers', {search: variables.code}); return { entities: { retailers: { nodes: page.items } } }; }
+      return { entities: { retailerProfile: await mockHttp.get(`/retailers/${variables.id}`) } };
+    } },
     '@/shared/api/errors': errors,
   });
 
@@ -173,6 +181,10 @@ test('Retailer Lookups: retailerApi.areas calls /regions and retailerApi.groups 
 
   const apiModule = source('features/retailers/api.ts', {
     '@/shared/api/http': mockHttp,
+    '@/shared/api/graphql': { graphql: async (query, variables) => {
+      if (query.includes('RetailerId')) { const page = await mockHttp.get('/retailers', {search: variables.code}); return { entities: { retailers: { nodes: page.items } } }; }
+      return { entities: { retailerProfile: await mockHttp.get(`/retailers/${variables.id}`) } };
+    } },
     '@/shared/api/errors': errors,
   });
 
@@ -228,6 +240,7 @@ test('Admin profile update uses a separate endpoint and preserves the Sales decl
   const calls = [];
   const api = source('features/retailers/api.ts', {
     '@/shared/api/http': { put: async (url, body) => { calls.push({ url, body }); return body; } },
+    '@/shared/api/graphql': { graphql: async () => { throw new Error('Unexpected GraphQL lookup'); } },
     '@/shared/api/errors': errors,
   }).retailerApi;
   const id = 'b1a2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d';

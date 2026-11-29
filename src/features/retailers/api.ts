@@ -1,4 +1,5 @@
 import { del, get, getAll, patch, post, put } from '@/shared/api/http';
+import { graphql } from '@/shared/api/graphql';
 import { ApiError } from '@/shared/api/errors';
 import type {
   AreaOption,
@@ -27,39 +28,26 @@ export const retailerApi = {
     }),
   listAll: () => getAll<Retailer>('/retailers'),
   get: async (identifier: string): Promise<Retailer> => {
-    if (!identifier) {
-      throw new ApiError(400, 'Mã nhà bán lẻ không hợp lệ.');
-    }
-
+    if (!identifier) throw new ApiError(400, 'Mã nhà bán lẻ không hợp lệ.');
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identifier);
-
-    // Nếu identifier là UUID hợp lệ, gọi trực tiếp endpoint chuẩn GET /api/v1/retailers/{retailerId}
-    if (isUuid) {
-      return get<Retailer>(`/retailers/${encodeURIComponent(identifier)}`);
+    let id = identifier;
+    if (!isUuid) {
+      const found = await graphql<{ entities: { retailers: { nodes: { id: string; code: string }[] } } }>(
+        `query RetailerId($code: String!) { entities { retailers(first: 1, where: { code: { eq: $code } }) { nodes { id code } } } }`, { code: identifier });
+      id = found.entities.retailers.nodes[0]?.id;
+      if (!id) throw new ApiError(404, 'Không tìm thấy nhà bán lẻ.');
     }
-
-    // Nếu identifier là code (ví dụ mã 8 chữ số 10000001):
-    // Tra cứu ID thực tế từ API danh sách thật: GET /api/v1/retailers?search=...
-    const page = await get<{ items: Retailer[]; totalCount: number }>('/retailers', {
-      search: identifier,
-      pageSize: 50,
-    });
-
-    const match = page.items?.find(
-      (r) =>
-        r.code?.toLowerCase() === identifier.toLowerCase() ||
-        r.id === identifier,
-    );
-
-    if (!match?.id) {
-      throw new ApiError(
-        404,
-        'Không tìm thấy nhà bán lẻ này. Thông tin có thể đã được thay đổi hoặc không còn tồn tại.',
-      );
-    }
-
-    // Luôn tải chi tiết thực tế từ endpoint chuẩn GET /api/v1/retailers/{retailerId}
-    return get<Retailer>(`/retailers/${encodeURIComponent(match.id)}`);
+    const data = await graphql<{ entities: { retailerProfile: Retailer } }>(`query RetailerProfile($id: UUID!) {
+      entities { retailerProfile(retailerId: $id) {
+        id code name contactName phone email address latitude longitude locationVersion status retailerType
+        regionId salesGroupId salesGroupCode forecastRevenue storeSizeSquareMeters
+        purchasingCapacity purchaseFrequencyPerMonth creditTermDays creditLimit requestedCreditTermDays
+        assessmentNote declaredByUserId userAccountId reviewedByUserId reviewedAt reviewReason
+        createdAt updatedAt storefrontImageUrl canSubmitForReview
+        mlorDeclarations { id retailerId scope productCategoryId categoryCode categoryName productId productSku productName minimumLifeRatio minimumLifeHours version updatedByUserId effectiveFrom effectiveTo isActive }
+      } }
+    }`, { id });
+    return data.entities.retailerProfile;
   },
   create: (v: RetailerInput) => post<Retailer>('/retailers', v),
   /** PATCH /retailers/{id}/status — Admin only. Active ⇄ Inactive. */

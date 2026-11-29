@@ -22,17 +22,13 @@ export interface Retailer {
   source: string;
   retailerType?: string;
   kind: string;
-  size: 'S' | 'M' | 'L' | string;
-  storeSizeCategory?: string | null;
   storeSizeSquareMeters?: number;
   areaM2: number;
-  fridges: number;
   forecastRevenue: number;
   monthlyCapacity: number;
   purchasingCapacity?: number;
   orderFrequency: string;
   purchaseFrequencyPerMonth?: number;
-  potentialClass: 'A' | 'B' | 'C' | string;
   assessmentNote?: string | null;
   creditTermDays: 0 | 7 | 14 | 30 | number;
   creditLimit?: number;
@@ -50,17 +46,17 @@ export interface Retailer {
   mlorDeclarations?: RetailerMlorDeclarationResult[];
 }
 export interface Registration {
-  code: string; name: string; address: string; phone: string; contact: string; areaCode: string; areaName: string; kind: string; size: 'S' | 'M' | 'L';
+  code: string; name: string; address: string; phone: string; contact: string; areaCode: string; areaName: string; kind: string;
   forecastRevenue: number; monthlyCapacity: number; salesName: string; createdAt: string; status: 'Pending' | 'Approved' | 'Rejected';
-  retailerCode: string | null; rejectReason: string | null; potentialClass: 'A' | 'B' | 'C';
+  retailerCode: string | null; rejectReason: string | null;
 }
 /** Unified list row: a retailer, or a Sales registration (KB-xxxx) still waiting for / rejected by review. */
 export interface RetailerRow {
   code: string; name: string; address: string; areaName: string; contact: string; phone: string; kind: 'Retailer' | 'Registration';
-  status: string; statusDomain: 'active' | 'registration'; potentialClass: 'A' | 'B' | 'C' | string; source: string;
+  status: string; statusDomain: 'active' | 'registration'; source: string;
 }
 export interface MlorRow { sku: string; productName: string; shelfLifeDays: number; defaultMlor: number; mlor: number; overridden: boolean }
-export interface RetailerInput extends Partial<Omit<Retailer, 'areaName' | 'potentialClass' | 'source'>> { code?: string }
+export interface RetailerInput extends Partial<Omit<Retailer, 'areaName' | 'source'>> { code?: string }
 export interface AreaOption { id?: string; code: string; name: string }
 export interface GroupOption { id?: string; code: string; name?: string; areaCode: string; regionId?: string }
 export interface RetailerReceivable {
