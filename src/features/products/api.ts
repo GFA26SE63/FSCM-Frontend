@@ -1,4 +1,4 @@
-import { del, get, post, put } from '@/shared/api/http';
+import { http, del, get, post, put } from '@/shared/api/http';
 import { ApiError } from '@/shared/api/errors';
 
 import type {
@@ -9,6 +9,8 @@ import type {
   ProductPage,
   ProductPrice,
 } from './types';
+
+import { fetchProductDetail } from './productsGraphql';
 
 const path = (id: string) =>
   '/products/' + encodeURIComponent(id);
@@ -57,26 +59,14 @@ export const productApi = {
   listAll,
   listPage,
 
-  get: async (identifier: string): Promise<Product> => {
-    let id = identifier;
+  get: fetchProductDetail,
 
-    // Giữ tương thích các link cũ từ màn danh mục.
-    if (/^SKU[0-9]{3}$/i.test(identifier)) {
-      const product = (await listAll()).find(
-        (p) => p.sku === identifier.toUpperCase(),
-      );
-
-      if (!product) {
-        throw new ApiError(
-          404,
-          'Không tìm thấy sản phẩm',
-        );
-      }
-
-      id = product.id;
-    }
-
-    return get<Product>(path(id));
+  uploadImage: async ({ id, file }: { id: string; file: File }): Promise<Product> => {
+    const body = new FormData();
+    body.append('file', file);
+    const response = await http.post<Product>(path(id) + '/image', body,
+      { headers: { 'Content-Type': undefined }, timeout: 60_000 });
+    return response.data;
   },
 
   categories: () =>

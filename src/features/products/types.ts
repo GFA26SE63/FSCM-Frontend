@@ -13,6 +13,7 @@ export interface Product {
   nearDateThresholdHours: number;
   status: ProductStatus;
   currentUnitPrice: number | null;
+  imageUrl?: string | null;
   publishedAt: string | null;
   inactivatedAt: string | null;
   createdAt: string;

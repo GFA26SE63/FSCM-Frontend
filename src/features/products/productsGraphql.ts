@@ -64,6 +64,7 @@ interface RawProductNode {
   nearDateThresholdHours: number;
   createdAt: string;
   updatedAt: string;
+  imageUrl: string | null;
 }
 
 interface ProductsConnection {
@@ -91,6 +92,7 @@ function mapNode(n: RawProductNode): Product {
     shelfLifeHours: n.shelfLifeHours,
     nearDateThresholdHours: n.nearDateThresholdHours,
     currentUnitPrice: null,
+    imageUrl: n.imageUrl,
     publishedAt: null,
     inactivatedAt: null,
     createdAt: n.createdAt,
@@ -170,7 +172,7 @@ export function buildProductsPageQuery(q: ProductsPageQuery): {
       pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
       nodes {
         id sku name unit status productCategoryId replacesProductId
-        shelfLifeHours nearDateThresholdHours createdAt updatedAt
+        shelfLifeHours nearDateThresholdHours createdAt updatedAt imageUrl
       }
     }
   }
@@ -277,4 +279,34 @@ export async function fetchProductsPage(q: ProductsPageQuery): Promise<ProductsP
   } catch (err) {
     throw friendlyError(err);
   }
+}
+
+/** Product detail uses the same authorized GraphQL read model as the list. */
+export async function fetchProductDetail(identifier: string): Promise<Product> {
+  const byId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identifier);
+  const data = await graphql<{ entities: { products: { nodes: (RawProductNode & {
+    publishedAt: string | null; inactivatedAt: string | null;
+  })[] } } }>(`query ProductDetail($value: ${byId ? 'UUID!' : 'String!'}) {
+    entities { products(first: 1, where: { ${byId ? 'id' : 'sku'}: { eq: $value } }) {
+      nodes { id sku name unit status productCategoryId replacesProductId
+        shelfLifeHours nearDateThresholdHours createdAt updatedAt imageUrl publishedAt inactivatedAt }
+    } }
+  }`, { value: !byId && /^SKU[0-9]{3}$/i.test(identifier) ? identifier.toUpperCase() : identifier });
+  const n = data.entities.products.nodes[0];
+  if (!n) throw new ApiError(404, 'Không tìm thấy sản phẩm');
+  const related = await graphql<{ entities: {
+    productCategories: { nodes: { code: string; name: string }[] };
+    productPrices: { nodes: RawPriceNode[] };
+  } }>(`query ProductDetailRelated($categoryId: UUID!, $productId: UUID!) {
+    entities {
+      productCategories(first: 1, where: { id: { eq: $categoryId } }) { nodes { code name } }
+      productPrices(first: 1, where: { and: [{ productId: { eq: $productId } }, { isActive: { eq: true } }] }) {
+        nodes { productId unitPrice isActive }
+      }
+    }
+  }`, { categoryId: n.productCategoryId, productId: n.id });
+  const category = related.entities.productCategories.nodes[0];
+  return { ...mapNode(n), categoryCode: category?.code ?? '', categoryName: category?.name ?? '',
+    currentUnitPrice: related.entities.productPrices.nodes[0]?.unitPrice ?? null,
+    publishedAt: n.publishedAt, inactivatedAt: n.inactivatedAt };
 }
