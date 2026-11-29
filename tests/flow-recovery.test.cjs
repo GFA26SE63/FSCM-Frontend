@@ -56,7 +56,7 @@ test('allocation explanation shows each batch at its last filter, with delivery 
     }, '@/shared/lib': { formatDateTime: v => v ?? '—', formatHours: String, formatMoney: String, formatNumber: String, formatPercent: String },
   });
   const html = renderToStaticMarkup(React.createElement(AllocationTraceDialog, { open: true, onClose() {}, order: {
-    orderCode: 'DH-001024', lines: [{ id: 'line', sku: 'SKU001', quantity: 10, allocationFragments: [], mlor: { sourceScope: 'Default', minimumLifeRatio: .25, minimumLifeHours: 42, sourceVersion: 1 } }],
+    orderCode: 'DH-001024', lines: [{ id: 'line', sku: 'SKU001', quantity: 10, allocationFragments: [], mlor: { sourceScope: 'CategoryDefault', minimumLifeRatio: .25, minimumLifeHours: 42, sourceVersion: 1 } }],
     allocationAudit: { weights: { shelfLife: .7, distance: .2, coverage: .1, maximumDistanceMeters: 35000 }, lines: [
       { lineId: 'line', filters: [
         { batchId: 'stock', warehouseCode: 'WH-A', batchCode: 'NO-STOCK-BATCH', stage: 'Pool', passed: false, reason: 'NoRemainingQuantity' },
@@ -69,6 +69,9 @@ test('allocation explanation shows each batch at its last filter, with delivery 
         scores: [{ iteration: 2, rank: 1, batchCode: 'SELECTED-BATCH', shelfLifeScore: .5, distanceScore: .4, coverageScore: 1, weightedScore: .53, selected: true, selectedQuantity: 4 }] },
     ] },
   } }));
+  assert.match(html, /B1 · Lọc lô hàng đủ điều kiện/);
+  assert.match(html, /mặc định danh mục \(v1\)/);
+  assert.match(html, /B2 · Xếp điểm, cấp hàng và chốt giá/);
   assert.equal([...html.matchAll(/REJECTED-BATCH/g)].length, 1);
   assert.equal([...html.matchAll(/NO-ROUTE-BATCH/g)].length, 1);
   assert.ok(html.indexOf('REJECTED-BATCH') < html.indexOf('NO-STOCK-BATCH'));
