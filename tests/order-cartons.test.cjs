@@ -52,6 +52,34 @@ test('permission failures, missing payloads and mismatched shipments stay errors
   await assert.rejects(wrongWarehouse.fetchOrderCartons(orderId), /không khớp chuyến giao/);
 });
 
+test('only an older GraphQL schema uses the previous scoped reads during rollout', async () => {
+  const requested = [];
+  const page = (field, nodes) => ({ entities: { [field]: { nodes, pageInfo: { hasNextPage: false, endCursor: null } } } });
+  const api = load(async query => {
+    requested.push(query);
+    if (query.includes('orderShipmentCartonsRead(')) {
+      throw Object.assign(new Error('The field `orderShipmentCartonsRead` does not exist on the type `EntityQuery`.'), { status: 400 });
+    }
+    if (query.includes('shipments(')) return page('shipments', [{ id: 's1', warehouseId: 'w1', shipmentCode: 'SHIP-1' }]);
+    if (query.includes('warehouseDocumentLines(')) return page('warehouseDocumentLines', [{ id: 'l1', documentId: 'd1', sku: 'A', productName: 'A' }]);
+    if (query.includes('warehouseDocuments(')) return page('warehouseDocuments', [{ id: 'd1', warehouseId: 'w1', code: 'PXK-1' }]);
+    return page('warehouseDocumentCartons', [{ id: 'c1', documentId: 'd1', lineId: 'l1', cartonId: 'CID-1', scannedAt: null }]);
+  });
+  const [group] = await api.fetchOrderCartonGroups(orderId);
+  assert.equal(group.shipmentCode, 'SHIP-1');
+  assert.equal(group.cartons[0].cartonId, 'CID-1');
+  assert.equal(group.cartons[0].quantity, 1);
+  assert.match(requested[1], /salesOrderId:/);
+  assert.match(requested[2], /salesOrderId:/);
+  assert.match(requested[3], /kind: \{ eq: "Issue" \}/);
+  assert.match(requested[4], /lineId: \{ in: \["l1"\]/);
+
+  let deniedCalls = 0;
+  const denied = load(async () => { deniedCalls++; throw Object.assign(new Error('Access denied.'), { status: 403 }); });
+  await assert.rejects(denied.fetchOrderCartons(orderId), /Access denied/);
+  assert.equal(deniedCalls, 1);
+});
+
 test('invalid order identity never reaches the backend', async () => {
   const api = load(async () => assert.fail('must not request'));
   await assert.rejects(api.fetchOrderCartons('invalid'), /không hợp lệ/);
