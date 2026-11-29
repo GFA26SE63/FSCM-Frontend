@@ -47,16 +47,21 @@ test('shipment exception resolution sends current version and a trimmed result',
   assert.deepEqual(calls, [{ url: '/shipments/part/exception/resolve', body: { reason: 'Settled shortage', expectedVersion: 7 } }]);
 });
 
-test('allocation explanation shows each batch at its last filter, with delivery values and rejection reasons', () => {
+test('allocation explanation opens on the saved result and keeps filter and scoring records in closed details', () => {
   const Container = ({ children }) => React.createElement('div', null, children);
   const { AllocationTraceDialog } = load('features/orders/components/AllocationTraceDialog.tsx', {
     '@/shared/ui': { Modal: Container, Callout: Container, Chip: Container, Tabs: () => null,
       SimpleTable: ({ rows, columns }) => React.createElement('div', null, rows.map((row, i) =>
         React.createElement('div', { key: i }, columns.map((c, j) => React.createElement('span', { key: j }, c.cell(row)))))),
-    }, '@/shared/lib': { formatDateTime: v => v ?? '—', formatHours: String, formatMoney: String, formatNumber: String, formatPercent: String },
+    }, '@/shared/lib': { formatDateTime: v => v ?? '—', formatHours: v => v == null ? '—' : `${v} giờ`, formatMoney: String, formatNumber: String, formatPercent: String },
+    './AllocationTraceDialog.css': {},
   });
-  const html = renderToStaticMarkup(React.createElement(AllocationTraceDialog, { open: true, onClose() {}, order: {
-    orderCode: 'DH-001024', lines: [{ id: 'line', sku: 'SKU001', quantity: 10, allocationFragments: [], mlor: { sourceScope: 'CategoryDefault', minimumLifeRatio: .25, minimumLifeHours: 42, sourceVersion: 1 } }],
+  const order = {
+    orderCode: 'DH-001024', lines: [{ id: 'line', sku: 'SKU001', productName: 'Bánh tươi', quantity: 10, allocationFragments: [
+      { allocationId: 'allocation', batchId: 'selected', batchCode: 'CHOSEN-LOT', warehouseCode: 'WH-A', sequence: 1, quantity: 10,
+        estimatedArrivalAt: 'SELECTED-ETA', remainingLifeHoursAtArrival: 54, distanceMeters: 10000,
+        weightedScore: .6, baseUnitPrice: 221, shelfLifeDiscountPerUnit: 11, finalUnitPrice: 210 },
+    ], mlor: { sourceScope: 'CategoryDefault', minimumLifeRatio: .25, minimumLifeHours: 42, sourceVersion: 1 } }],
     allocationAudit: { weights: { shelfLife: .7, distance: .2, coverage: .1, maximumDistanceMeters: 35000 }, lines: [
       { lineId: 'line', filters: [
         { batchId: 'stock', warehouseCode: 'WH-A', batchCode: 'NO-STOCK-BATCH', stage: 'Pool', passed: false, reason: 'NoRemainingQuantity' },
@@ -68,21 +73,40 @@ test('allocation explanation shows each batch at its last filter, with delivery 
       ],
         scores: [{ iteration: 2, rank: 1, batchCode: 'SELECTED-BATCH', shelfLifeScore: .5, distanceScore: .4, coverageScore: 1, weightedScore: .53, selected: true, selectedQuantity: 4 }] },
     ] },
-  } }));
-  assert.match(html, /B1 · Lọc lô hàng đủ điều kiện/);
+  };
+  const render = order => renderToStaticMarkup(React.createElement(AllocationTraceDialog, { open: true, onClose() {}, order }));
+  const html = render(order);
+  assert.equal([...html.matchAll(/<details\b[^>]*>/g)].length, 2);
+  assert.doesNotMatch(html, /<details\b[^>]*\bopen\b/);
+  const result = html.slice(0, html.indexOf('<details'));
+  assert.match(result, /Kết quả phân bổ/);
+  assert.match(result, /CHOSEN-LOT/);
+  assert.equal([...html.matchAll(/CHOSEN-LOT/g)].length, 1);
+  assert.match(result, /SELECTED-ETA/);
+  assert.match(result, /54 giờ/);
+  assert.match(result, /210/);
+  assert.doesNotMatch(result, /REJECTED-BATCH/);
+  assert.match(html, /Lọc lô hàng/);
   assert.match(html, /mặc định danh mục \(v1\)/);
-  assert.match(html, /B2 · Xếp điểm, cấp hàng và chốt giá/);
+  assert.match(html, /Chấm điểm theo lượt/);
   assert.equal([...html.matchAll(/REJECTED-BATCH/g)].length, 1);
   assert.equal([...html.matchAll(/NO-ROUTE-BATCH/g)].length, 1);
   assert.ok(html.indexOf('REJECTED-BATCH') < html.indexOf('NO-STOCK-BATCH'));
   assert.match(html, /Giao hàng và HSD/);
   assert.match(html, /ETA<\/span><span>0 \/ 42 giờ/);
-  assert.match(html, /Không đạt yêu cầu HSD tối thiểu tại thời gian nhận dự kiến/);
-  assert.match(html, /Không có tuyến giao hợp lệ/);
+  assert.match(html, /HSD dưới ngưỡng/);
+  assert.match(html, /Không có tuyến giao/);
   assert.match(html, /Hết tồn khả dụng/);
-  assert.match(html, /Chưa kiểm tra giao hàng/);
-  assert.match(html, /Chưa kiểm tra HSD/);
   assert.match(html, /SELECTED-BATCH/);
-  assert.match(html, /Cấp 4/);
+  assert.match(html, /Chọn 4 thùng/);
   assert.match(html, /35 km/);
+
+  const legacy = render({ ...order, allocationAudit: null });
+  assert.match(legacy, /CHOSEN-LOT/);
+  assert.match(legacy, /Chưa có nhật ký lọc và chấm điểm/);
+  assert.doesNotMatch(legacy, /<details/);
+
+  const unallocated = render({ ...order, lines: [{ ...order.lines[0], allocationFragments: [] }] });
+  assert.match(unallocated, /Chưa có lô được cấp cho dòng này/);
+  assert.doesNotMatch(unallocated, /CHOSEN-LOT/);
 });
