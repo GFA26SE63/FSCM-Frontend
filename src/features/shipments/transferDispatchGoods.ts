@@ -1,11 +1,11 @@
 import { graphql } from '@/shared/api/graphql';
-import type { OrderCarton } from '@/features/orders/orderCartons';
+import type { CartonTableRow } from '@/features/orders/orderCartons';
 
 interface Connection<T> { nodes: T[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } }
 interface Line { id: string; productId: string; sku: string; productName: string; quantity: number }
 interface Carton { id: string; documentId: string; lineId: string; cartonId: string; scannedAt: string | null }
 export interface TransferDispatchProduct {
-  productId: string; sku: string; productName: string; quantity: number; cartons: OrderCarton[];
+  productId: string; sku: string; productName: string; quantity: number; cartons: CartonTableRow[];
 }
 
 async function pages<T>(field: string, selection: string, where: string): Promise<T[]> {
@@ -51,7 +51,7 @@ export async function fetchTransferDispatchGoods(issueDocumentId: string): Promi
   for (const carton of cartons) {
     const line = lineById.get(carton.lineId);
     if (!line || carton.documentId !== issueDocumentId) throw new Error('Dữ liệu thùng không khớp phiếu xuất luân chuyển.');
-    groups.get(line.productId)!.cartons.push({ ...carton, sku: line.sku, productName: line.productName, warehouseId: document.warehouseId, documentCode: document.code });
+    groups.get(line.productId)!.cartons.push({ ...carton, quantity: 1, sku: line.sku, productName: line.productName, warehouseId: document.warehouseId, documentCode: document.code });
   }
   for (const product of groups.values()) product.cartons.sort((a, b) => a.cartonId.localeCompare(b.cartonId, 'vi', { numeric: true }));
   return [...groups.values()].sort((a, b) => a.sku.localeCompare(b.sku, 'vi', { numeric: true }));

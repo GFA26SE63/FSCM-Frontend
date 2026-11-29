@@ -61,6 +61,7 @@ test('issued, delivering and partially received dispatches remain actionable unt
 });
 
 test('export row opens a popup retaining warehouse, pending picking, payment and operation details', () => {
+  const cartonQueriesEnabled = [];
   const ui = {
     Chip: ({ children }) => React.createElement('span', null, children),
     Callout: ({ children }) => React.createElement('div', null, children),
@@ -75,11 +76,14 @@ test('export row opens a popup retaining warehouse, pending picking, payment and
     '@/shared/ui': ui,
     '@/shared/ui/ExpandableRecord': source('shared/ui/ExpandableRecord.tsx', { './ExpandableRecord.css': {} }),
     '@/features/orders/components/OrderCartons': {
-      useOrderCartons: () => ({ data: [
-        { warehouseId: 'w-a', sku: 'SKU-A', cartonId: 'CID-MATCH' },
-        { warehouseId: 'w-b', sku: 'SKU-A', cartonId: 'CID-OTHER-WAREHOUSE' },
-        { warehouseId: 'w-a', sku: 'SKU-B', cartonId: 'CID-OTHER-PRODUCT' },
-      ] }),
+      useOrderCartons: (_, enabled) => {
+        cartonQueriesEnabled.push(enabled);
+        return { data: [
+          { warehouseId: 'w-a', shipmentId: 'ship-a', sku: 'SKU-A', cartonId: 'CID-MATCH' },
+          { warehouseId: 'w-b', shipmentId: 'ship-b', sku: 'SKU-A', cartonId: 'CID-OTHER-WAREHOUSE' },
+          { warehouseId: 'w-a', shipmentId: 'ship-a', sku: 'SKU-B', cartonId: 'CID-OTHER-PRODUCT' },
+        ] };
+      },
       OrderCartonTable: ({ cartons }) => React.createElement('div', null, cartons.map(carton => carton.cartonId).join(',')),
     },
     '../types': { HAS_LEFT: ['Issued', 'Delivering', 'Received'] },
@@ -89,7 +93,7 @@ test('export row opens a popup retaining warehouse, pending picking, payment and
   const props = {
     order: { id: 'order', orderCode: 'DH-100' }, loading: false, failed: false, sort: 'asc', retry() {},
     readiness: { isReady: false, hasException: false, paymentSettled: false, blockingReasons: ['Warehouse B still picking'],
-      parts: [ { warehouseId: 'w-a', warehouseCode: 'WH-A', shipmentCode: 'SHIP-1', status: 'Issued' }, { warehouseId: 'w-b', warehouseCode: 'WH-B', shipmentCode: null, status: 'WaitingToPick' } ] },
+      parts: [ { warehouseId: 'w-a', warehouseCode: 'WH-A', shipmentId: 'ship-a', shipmentCode: 'SHIP-1', status: 'Issued' }, { warehouseId: 'w-b', warehouseCode: 'WH-B', shipmentId: null, shipmentCode: null, status: 'WaitingToPick' } ] },
   };
   const html = renderToStaticMarkup(React.createElement(ExportOrderDetailModal, {
     ...props,
@@ -113,6 +117,15 @@ test('export row opens a popup retaining warehouse, pending picking, payment and
   assert.doesNotMatch(html, /<details[^>]*\bopen/);
   assert.match(html, /CID-MATCH/);
   assert.doesNotMatch(html, /CID-OTHER-WAREHOUSE|CID-OTHER-PRODUCT/);
+
+  const pendingHtml = renderToStaticMarkup(React.createElement(ExportOrderDetailModal, {
+    ...props, open: true, onClose() {}, readiness: { ...props.readiness, parts: [
+      { warehouseId: 'w-a', warehouseCode: 'WH-A', shipmentId: null, shipmentCode: null, status: 'WaitingToPick' },
+    ] },
+  }));
+  assert.deepEqual(cartonQueriesEnabled, [true, false]);
+  assert.match(pendingHtml, /Danh sách thùng sẽ có khi kho hoàn tất phiếu soạn và tạo chuyến giao/);
+  assert.doesNotMatch(pendingHtml, /CID-MATCH|Không tải được danh sách thùng/);
 });
 
 test('export metadata requests lightweight scoped entities and refuses missing dates/orders', async () => {

@@ -13,84 +13,74 @@ function load(mockGraphql) {
   new Function('require', 'exports', 'module', code)(() => ({ graphql: mockGraphql }), mod.exports, mod);
   return mod.exports;
 }
+
 const orderId = '11111111-1111-1111-1111-111111111111';
-const page = (field, nodes, hasNextPage = false, endCursor = null) => ({
-  entities: { [field]: { nodes, pageInfo: { hasNextPage, endCursor } } },
-});
+const read = (shipments, cartons) => ({ entities: { orderShipmentCartonsRead: { shipments, cartons } } });
 
-test('cartons use order-scoped issue lines, excluding picking copies and unrelated lines', async () => {
-  const calls = [];
+test('dispatch carton lookup uses the order-scoped shipment read; waiting orders return an empty list', async () => {
   const api = load(async (query, variables) => {
-    calls.push({ query, variables });
-    if (query.includes('warehouseDocumentLines(')) return page('warehouseDocumentLines', [
-      { id: 'picking-line', documentId: 'picking', sku: 'A', productName: 'Product A' },
-      { id: 'issue-line', documentId: 'issue', sku: 'A', productName: 'Product A' },
-    ]);
-    if (query.includes('warehouseDocuments(')) return page('warehouseDocuments', [{ id: 'issue', code: 'PXK-1', warehouseId: 'WH-1' }]);
-    return page('warehouseDocumentCartons', [{ id: 'c', documentId: 'issue', lineId: 'issue-line', cartonId: 'CID-1', scannedAt: null }]);
+    assert.match(query, /orderShipmentCartonsRead\(orderId: \$orderId\)/);
+    assert.doesNotMatch(query, /warehouseDocumentLines|warehouseDocumentCartons/);
+    assert.deepEqual(variables, { orderId });
+    return read([], []);
   });
-  const rows = await api.fetchOrderCartons(orderId);
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].warehouseId, 'WH-1');
-  assert.equal(rows[0].sku, 'A');
-  assert.match(calls[0].query, new RegExp(`salesOrderId: \\{ eq: "${orderId}"`));
-  assert.match(calls[1].query, /kind: \{ eq: "Issue" \}/);
-  assert.match(calls[1].query, /status: \{ neq: "Cancelled" \}/);
-  assert.match(calls[2].query, /lineId: \{ in: \["issue-line"\]/);
-  assert.doesNotMatch(calls[2].query, /picking-line/);
-});
-
-test('all carton pages are loaded and sorted', async () => {
-  const api = load(async (query, variables) => {
-    if (query.includes('warehouseDocumentLines(')) return page('warehouseDocumentLines', [{ id: 'l', documentId: 'd', sku: 'A', productName: 'A' }]);
-    if (query.includes('warehouseDocuments(')) return page('warehouseDocuments', [{ id: 'd', code: 'PXK', warehouseId: 'w' }]);
-    const carton = { documentId: 'd', lineId: 'l', scannedAt: null };
-    return variables.after === null
-      ? page('warehouseDocumentCartons', [{ ...carton, id: 'c2', cartonId: 'CID-2' }], true, 'next')
-      : page('warehouseDocumentCartons', [{ ...carton, id: 'c1', cartonId: 'CID-1' }]);
-  });
-  assert.deepEqual((await api.fetchOrderCartons(orderId)).map(row => row.cartonId), ['CID-1', 'CID-2']);
-});
-
-test('empty order stops before querying documents and cartons', async () => {
-  let count = 0;
-  const api = load(async () => { count++; return page('warehouseDocumentLines', []); });
   assert.deepEqual(await api.fetchOrderCartons(orderId), []);
-  assert.equal(count, 1);
+  assert.deepEqual(await api.fetchOrderCartonGroups(orderId), []);
 });
 
-test('provider failures and broken cursors are surfaced instead of partial results', async () => {
+test('order details group identical SKUs by shipment, keep legacy quantities and sort carton codes', async () => {
+  const shipment = n => ({ id: `s${n}`, warehouseId: `w${n}`, shipmentCode: `SHIP-${n}` });
+  const carton = (s, n, code, qty) => ({ id: `c${n}`, shipmentId: `s${s}`, warehouseId: `w${s}`,
+    sku: 'SAME-SKU', productName: 'Product', cartonId: `CID-${n}`, documentCode: code, quantity: qty });
+  const api = load(async () => read([shipment(2), shipment(1), shipment(3)], [
+    carton(1, 10, 'PXK-1', 1), carton(2, 1, 'PSC-2', 3), carton(1, 2, 'PXK-1', 1),
+  ]));
+  const groups = await api.fetchOrderCartonGroups(orderId);
+  assert.deepEqual(groups.map(group => group.shipmentCode), ['SHIP-1', 'SHIP-2', 'SHIP-3']);
+  assert.deepEqual(groups[0].cartons.map(row => row.cartonId), ['CID-2', 'CID-10']);
+  assert.equal(groups[1].cartons[0].quantity, 3);
+  assert.deepEqual(groups[1].documentCodes, ['PSC-2']);
+  assert.deepEqual(groups[2].cartons, []);
+});
+
+test('permission failures, missing payloads and mismatched shipments stay errors', async () => {
   const denied = load(async () => { throw new Error('Forbidden'); });
   await assert.rejects(denied.fetchOrderCartons(orderId), /Forbidden/);
-  const repeated = load(async () => page('warehouseDocumentLines', [], true, 'same'));
-  await assert.rejects(repeated.fetchOrderCartons(orderId), /Phân trang/);
   const invalid = load(async () => ({ entities: {} }));
   await assert.rejects(invalid.fetchOrderCartons(orderId), /Không tải/);
+  const wrongWarehouse = load(async () => read([{ id: 's1', warehouseId: 'w1' }], [{ shipmentId: 's1', warehouseId: 'w2' }]));
+  await assert.rejects(wrongWarehouse.fetchOrderCartons(orderId), /không khớp chuyến giao/);
+});
+
+test('only an older GraphQL schema uses the previous scoped reads during rollout', async () => {
+  const requested = [];
+  const page = (field, nodes) => ({ entities: { [field]: { nodes, pageInfo: { hasNextPage: false, endCursor: null } } } });
+  const api = load(async query => {
+    requested.push(query);
+    if (query.includes('orderShipmentCartonsRead(')) {
+      throw Object.assign(new Error('The field `orderShipmentCartonsRead` does not exist on the type `EntityQuery`.'), { status: 400 });
+    }
+    if (query.includes('shipments(')) return page('shipments', [{ id: 's1', warehouseId: 'w1', shipmentCode: 'SHIP-1' }]);
+    if (query.includes('warehouseDocumentLines(')) return page('warehouseDocumentLines', [{ id: 'l1', documentId: 'd1', sku: 'A', productName: 'A' }]);
+    if (query.includes('warehouseDocuments(')) return page('warehouseDocuments', [{ id: 'd1', warehouseId: 'w1', code: 'PXK-1' }]);
+    return page('warehouseDocumentCartons', [{ id: 'c1', documentId: 'd1', lineId: 'l1', cartonId: 'CID-1', scannedAt: null }]);
+  });
+  const [group] = await api.fetchOrderCartonGroups(orderId);
+  assert.equal(group.shipmentCode, 'SHIP-1');
+  assert.equal(group.cartons[0].cartonId, 'CID-1');
+  assert.equal(group.cartons[0].quantity, 1);
+  assert.match(requested[1], /salesOrderId:/);
+  assert.match(requested[2], /salesOrderId:/);
+  assert.match(requested[3], /kind: \{ eq: "Issue" \}/);
+  assert.match(requested[4], /lineId: \{ in: \["l1"\]/);
+
+  let deniedCalls = 0;
+  const denied = load(async () => { deniedCalls++; throw Object.assign(new Error('Access denied.'), { status: 403 }); });
+  await assert.rejects(denied.fetchOrderCartons(orderId), /Access denied/);
+  assert.equal(deniedCalls, 1);
 });
 
 test('invalid order identity never reaches the backend', async () => {
   const api = load(async () => assert.fail('must not request'));
   await assert.rejects(api.fetchOrderCartons('invalid'), /không hợp lệ/);
-});
-
-test('order detail separates identical SKUs by shipment warehouse and preserves unmatched cartons', async () => {
-  const api = load(async query => {
-    if (query.includes('shipments(')) {
-      assert.match(query, new RegExp(`salesOrderId: \\{ eq: "${orderId}"`));
-      return page('shipments', [
-        { id: 's1', warehouseId: 'w1', shipmentCode: 'SHIP-1' },
-        { id: 's2', warehouseId: 'w2', shipmentCode: 'SHIP-2' },
-        { id: 's3', warehouseId: 'w3', shipmentCode: 'SHIP-3' },
-      ]);
-    }
-    if (query.includes('warehouseDocumentLines(')) return page('warehouseDocumentLines', [1, 2, 4].map(i => ({ id: `l${i}`, documentId: `d${i}`, sku: 'SAME-SKU', productName: 'Product' })));
-    if (query.includes('warehouseDocuments(')) return page('warehouseDocuments', [1, 2, 4].map(i => ({ id: `d${i}`, code: `PXK-${i}`, warehouseId: `w${i}` })));
-    return page('warehouseDocumentCartons', [1, 2, 4].map(i => ({ id: `c${i}`, documentId: `d${i}`, lineId: `l${i}`, cartonId: `CID-${i}`, scannedAt: null })));
-  });
-  const groups = await api.fetchOrderCartonGroups(orderId);
-  assert.deepEqual(groups.find(group => group.shipmentCode === 'SHIP-1').cartons.map(carton => carton.cartonId), ['CID-1']);
-  assert.deepEqual(groups.find(group => group.shipmentCode === 'SHIP-2').cartons.map(carton => carton.cartonId), ['CID-2']);
-  assert.deepEqual(groups.find(group => group.shipmentCode === 'SHIP-3').cartons, []);
-  assert.deepEqual(groups.find(group => group.shipmentCode === null).documentCodes, ['PXK-4']);
-  assert.equal(groups.flatMap(group => group.cartons).length, 3);
 });
