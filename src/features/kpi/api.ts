@@ -14,6 +14,8 @@ import type {
   SalesStaffOption,
 } from './types';
 
+const SALES_KPI_CONFIGURATION = 'reporting.sales_kpi';
+
 export function canReadRankings(
   user: CurrentUser | null,
 ): boolean {
@@ -192,18 +194,15 @@ export const kpiApi = {
     return result.sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi'));
   },
 
-  getKpiConfig: async (user: CurrentUser): Promise<KpiConfigPayload | null> => {
+  getKpiConfig: async (user: CurrentUser): Promise<KpiConfigPayload> => {
     if (!canManageKpi(user)) {
       throw new ApiError(403, 'Chỉ quản trị viên mới có quyền cấu hình KPI.');
     }
 
-    try {
-      const result = await get<{ value?: KpiConfigPayload }>('/configurations/kpi.weights');
-      return result?.value ?? null;
-    } catch {
-      // Endpoint cấu hình có thể chưa được seed trên backend; trả về null để form mở với giá trị trống
-      return null;
-    }
+    const configs = await get<{ key: string; value: KpiConfigPayload }[]>('/configurations');
+    const config = configs.find(item => item.key === SALES_KPI_CONFIGURATION);
+    if (!config) throw new ApiError(404, 'Không tìm thấy cấu hình KPI bán hàng hiện hành.');
+    return config.value;
   },
 
   saveKpiConfig: async (
@@ -214,7 +213,7 @@ export const kpiApi = {
       throw new ApiError(403, 'Chỉ quản trị viên mới có quyền lưu cấu hình KPI.');
     }
 
-    await put('/configurations/kpi.weights', {
+    await put(`/configurations/${SALES_KPI_CONFIGURATION}`, {
       value: payload,
     });
   },

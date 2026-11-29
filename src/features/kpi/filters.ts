@@ -214,6 +214,15 @@ export function formatCompletion(rate?: number | null): string {
   return Number.isInteger(rounded) ? `${rounded}%` : `${rounded.toFixed(1)}%`;
 }
 
+/** The sales KPI API returns rates and weights as ratios (1 = 100%). */
+export function kpiPercent(ratio: number): number {
+  return Math.round(ratio * 10000) / 100;
+}
+
+export function formatKpiRate(ratio: number): string {
+  return Number.isFinite(ratio) ? `${kpiPercent(ratio).toLocaleString('vi-VN')}%` : '—';
+}
+
 export function safeCompletion(actual?: number | null, target?: number | null): number | null {
   if (typeof actual !== 'number' || typeof target !== 'number' || target <= 0) {
     return null;

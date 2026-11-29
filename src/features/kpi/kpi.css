@@ -1,0 +1,51 @@
+.kpi-table {
+  min-width: 0;
+}
+.kpi-table .tbl {
+  min-width: 740px;
+}
+.kpi-metrics {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kpi-metrics li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.kpi-metrics strong,
+.kpi-result strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.kpi-result {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+.kpi-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-primary);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.kpi-name:hover {
+  text-decoration: underline;
+}
+.kpi-config-metric {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+  margin-block: 12px;
+  border: 1px solid var(--c-border);
+  border-radius: 8px;
+}

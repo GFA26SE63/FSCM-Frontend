@@ -1,7 +1,7 @@
 /* Warehouse logistics report: filters, comparison charts, and actionable tables. */
 .wr-filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
   gap: 12px 14px;
   align-items: end;
   padding: 16px;
@@ -22,6 +22,7 @@
 .wr-summary > .stat {
   min-width: 0;
   height: 100%;
+  overflow-wrap: anywhere;
 }
 .wr-charts {
   display: grid;
@@ -36,7 +37,7 @@
 }
 @media (max-width: 900px) {
   .wr-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
   }
 }
 .wr-chart-box {
@@ -78,7 +79,7 @@
 }
 .wr-picker {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
   gap: 8px;
   max-height: 320px;
   overflow: auto;

@@ -14,7 +14,7 @@ const initials = (name: string) => name.split(' ').slice(-2).map((s) => s[0]).jo
 const MENU_GROUPS: { key: string; label: string; keys: string[] }[] = [
   { key: 'overview', label: 'Tổng quan', keys: ['dashboard', 'reports', 'warehouse-report', 'kpi'] },
   { key: 'sales', label: 'Bán hàng & Tài chính', keys: ['orders', 'allocation', 'debts', 'refunds', 'complaints'] },
-  { key: 'warehouse', label: 'Kho vận', keys: ['warehouse-factory-requests', 'warehouse-inbound', 'warehouse-outbound', 'warehouse-transfers', 'readiness', 'fleet', 'batches', 'warehouse-trace', 'batchpromo', 'disposal'] },
+  { key: 'warehouse', label: 'Kho vận', keys: ['warehouse-factory-requests', 'warehouse-inbound', 'warehouse-outbound', 'warehouse-transfers', 'readiness', 'fleet', 'batches', 'stocktakes', 'warehouse-trace', 'batchpromo', 'disposal'] },
   { key: 'customer', label: 'Khách hàng & Khuyến mãi', keys: ['retailers', 'promos', 'loyalty', 'redeem', 'gifts'] },
   { key: 'catalog', label: 'Danh mục', keys: ['regions', 'cats', 'catmlor', 'skus', 'whs'] },
   { key: 'system', label: 'Hệ thống', keys: ['notifications', 'users', 'roles', 'config'] },
@@ -34,7 +34,7 @@ function buildGroups(items: AppRoute[]) {
 
 const isActivePath = (pathname: string, key: string) => pathname === `/${key}` || pathname.startsWith(`/${key}/`);
 
-export function Sidebar() {
+export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
   const { user, logout } = useAuth();
   const { pathname, search } = useLocation();
   const items = user
@@ -53,8 +53,8 @@ export function Sidebar() {
   const { kind: activeReport } = normalizeReportKind(new URLSearchParams(search).get('kind'), user);
 
   return (
-    <aside className="sidebar">
-      <NavLink to="/" exact className="brand" aria-label="Về trang mặc định">
+    <aside className="sidebar" id="portal-sidebar">
+      <NavLink to="/" exact className="brand" aria-label="Về trang mặc định" onClick={onNavigate}>
         <div className="brand-logo">
           <img
             src={FSCM_LOGO_URL}
@@ -93,7 +93,7 @@ export function Sidebar() {
                   {g.items.flatMap((r) => (r.menuLinks ?? [{ key: r.key, label: r.label, to: `/${r.key}`, kind: undefined }])
                     .filter((link) => !link.kind || canAccessReport(link.kind, user))
                     .map(link => (
-                    <NavLink key={link.key} to={link.to}
+                    <NavLink key={link.key} to={link.to} onClick={onNavigate}
                       isActive={(match) => !!match && (!link.kind || activeReport === link.kind)}
                       className={({ isActive }) => `menu menu-sub${isActive ? ' active' : ''}`}>
                       <span className="menu-dot" />

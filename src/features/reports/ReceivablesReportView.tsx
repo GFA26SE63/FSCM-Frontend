@@ -160,7 +160,7 @@ export function ReceivablesReportView() {
                   <Stat label="Tổng công nợ còn phải thu" value={formatMoney(s.totalReceivable)} note={`${formatNumber(s.openInvoiceCount)} đơn · ${formatNumber(s.debtorRetailerCount)} điểm bán`} />
                   <Stat label="Chưa đến hạn" value={formatMoney(s.currentAmount)} />
                   <Stat label="Tổng nợ quá hạn" value={formatMoney(s.totalOverdueAmount)} color={s.totalOverdueAmount > 0 ? 'var(--c-danger, #b42318)' : undefined} />
-                  <Stat label="Quá hạn > 30 ngày (Nợ xấu)" value={formatMoney(s.overdue31PlusAmount)} color={s.overdue31PlusAmount > 0 ? 'var(--c-danger, #b42318)' : undefined} />
+                  <Stat label="Quá hạn trên 30 ngày" value={formatMoney(s.overdue31PlusAmount)} color={s.overdue31PlusAmount > 0 ? 'var(--c-danger, #b42318)' : undefined} />
                 </div>
 
                 <div className="report-bucket-strip" role="group" aria-label="Lọc nhanh theo nhóm tuổi nợ">
@@ -207,7 +207,7 @@ export function ReceivablesReportView() {
                           { header: 'Quá hạn', align: 'right', cell: i => (i.daysOverdue > 0 ? <Chip tone="danger">{formatNumber(i.daysOverdue)} ngày</Chip> : '0 ngày') },
                           { header: 'Còn phải thu', align: 'right', cell: i => <strong>{formatMoney(i.outstandingAmount)}</strong> },
                           ...(isGlobal ? [{
-                            header: '', align: 'right' as const,
+                            header: 'Thao tác', width: '100px', align: 'right' as const,
                             cell: (i: ReceivableInvoiceItem) => (
                               <div className="report-actions" onClick={e => e.stopPropagation()}>
                                 <Button size="sm" onClick={() => navigate(`/orders/${i.orderId}`)}>Đơn hàng</Button>

@@ -161,7 +161,7 @@ export function PromotionsReportView() {
                 <div className="report-summary" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
                   <Stat label="Đơn áp dụng (Hoàn tất)" value={`${formatNumber(s.appliedOrderCount)} (${formatNumber(s.completedOrderCount)})`} />
                   <Stat label="Giảm chiến dịch / Giảm HSD" value={`${formatMoney(s.campaignDiscountAmount)} / ${formatMoney(s.shelfLifeDiscountAmount)}`} />
-                  <Stat label="Tổng tiền giảm (% trên Gross)" value={`${formatMoney(s.totalDiscountAmount)} (${formatNumber(s.effectiveDiscountRatePercent)}%)`} color="var(--c-danger, #b42318)" />
+                  <Stat label="Tổng tiền giảm" value={formatMoney(s.totalDiscountAmount)} note={`${formatNumber(s.effectiveDiscountRatePercent, 1)}% trên doanh thu trước giảm`} color="var(--c-danger, #b42318)" />
                   <Stat label="Doanh thu sau giảm (Hoàn tất)" value={`${formatMoney(s.netAmount)} (${formatMoney(s.completedNetAmount)})`} color="var(--c-primary, #14655b)" />
                 </div>
 
@@ -187,10 +187,10 @@ export function PromotionsReportView() {
                           { header: 'Sản lượng', align: 'right', cell: p => formatNumber(p.totalQuantity) },
                           { header: 'Giảm CTKM', align: 'right', cell: p => formatMoney(p.campaignDiscountAmount) },
                           { header: 'Giảm HSD', align: 'right', cell: p => formatMoney(p.shelfLifeDiscountAmount) },
-                          { header: 'Tổng giảm (% Gross)', align: 'right', cell: p => <strong style={{ color: 'var(--c-danger, #b42318)' }}>{formatMoney(p.discountAmount)} ({p.discountRatePercent}%)</strong> },
+                          { header: 'Tổng giảm', align: 'right', cell: p => <><strong>{formatMoney(p.discountAmount)}</strong><div className="muted small">{formatNumber(p.discountRatePercent, 1)}% trước giảm</div></> },
                           { header: 'Sau giảm', align: 'right', cell: p => formatMoney(p.netAmount) },
                           {
-                            header: '', align: 'right',
+                            header: 'Thao tác', width: '100px', align: 'right',
                             cell: p => <Button size="sm" onClick={() => { setDraft(f => ({ ...f, program: p.programCode })); setViewMode('orders'); }}>Xem đơn</Button>,
                           },
                         ]}
@@ -215,7 +215,7 @@ export function PromotionsReportView() {
                           { header: 'Tiền giảm', align: 'right', cell: i => <strong style={{ color: 'var(--c-danger, #b42318)' }}>{formatMoney(i.totalDiscountAmount)}</strong> },
                           { header: 'Sau giảm', align: 'right', cell: i => formatMoney(i.netAmount) },
                           ...(isGlobal ? [{
-                            header: '', align: 'right' as const,
+                            header: 'Thao tác', width: '100px', align: 'right' as const,
                             cell: (i: PromotionUsageItem) => (
                               <div className="report-actions" onClick={e => e.stopPropagation()}>
                                 <Button size="sm" onClick={() => navigate(`/orders/${i.orderId}`)}>Đơn hàng</Button>
