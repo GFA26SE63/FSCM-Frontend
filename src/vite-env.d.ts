@@ -6,7 +6,6 @@ interface ImportMetaEnv {
   /** VietMap Maps API key – Street Map tiles. */
   readonly VITE_VIETMAP_MAPS_API_KEY?: string;
   /** VietMap Services API key – search, place, reverse geocoding. */
-  readonly VITE_VIETMAP_SEARCH_API_KEY?: string;
 }
 
 interface ImportMeta {

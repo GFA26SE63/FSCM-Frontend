@@ -26,7 +26,7 @@ export function DiscountDialog({ items, onClose }: { items: DiscountSuggestion[]
       onClose={onClose}
       onSubmit={async (v) => {
         await create.mutateAsync({
-          items: items.map((i) => ({ batchCode: i.batchCode, discountPct: single ? Number(v.discountPct) : i.suggestedPct || 10 })),
+          items: items.map((i) => ({ batchId: i.batchId, discountPct: single ? Number(v.discountPct) : i.suggestedPct || 10 })),
           validFrom: v.validFrom,
           validTo: v.validTo,
         });

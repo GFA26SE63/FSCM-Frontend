@@ -1,9 +1,9 @@
+import { loadQrInventory } from './inventoryGraphql';
 import { hasScreen } from '@/shared/auth/permissions';
 import './inventory.css';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { get } from '@/shared/api/http';
 import { errorMessage } from '@/shared/api/errors';
 import { Card, Drawer, PageHeader, Pagination, QueryState, SimpleTable } from '@/shared/ui';
 import { receiptApi } from '@/features/receipts/api';
@@ -14,16 +14,6 @@ import { formatDate, formatInstantDateTime } from '@/shared/lib/dates';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { statusLabel } from '@/shared/lib/status';
 
-interface QrStock {
-  cartonCode: string; palletCode: string; productionBatchCode: string;
-  stockBatchId: string; stockBatchCode: string;
-  warehouseId: string; warehouseCode: string; warehouseName: string;
-  sku: string; productName: string; status: string;
-  productionDate: string; expirationDate: string; unitsPerCarton: number;
-  receiptCode: string | null; receivedAt: string | null;
-  syncedAt: string | null; hasAcknowledgement: boolean; syncAttempts: number; syncError: string | null;
-}
-interface QrPage { items: QrStock[]; totalCount: number; page: number; pageSize: number }
 
 export function InventoryPage() {
   const { user } = useAuth();
@@ -33,7 +23,7 @@ export function InventoryPage() {
   const warehouses = useQuery({ queryKey: ['qr-inventory', 'warehouses'], queryFn: receiptApi.warehouses });
   const inventory = useQuery({
     queryKey: ['qr-inventory', filters],
-    queryFn: () => get<QrPage>('/inventory/qr-codes', filters),
+    queryFn: () => loadQrInventory(filters),
     refetchInterval: 15000,
   });
   const detail = useQuery({

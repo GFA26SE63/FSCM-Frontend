@@ -1,7 +1,7 @@
 import { can } from '@/shared/auth/permissions';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { get } from '@/shared/api/http';
+import { graphql } from '@/shared/api/graphql';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { Button, Chip, DataTable, FormDialog, PageHeader, type Column } from '@/shared/ui';
 import { formatDate } from '@/shared/lib';
@@ -41,7 +41,7 @@ export function CategoryMlorPage() {
   const system = useQuery({
     queryKey: ['configurations', 'mlor.default_ratio'],
     queryFn: async () => {
-      const rows = await get<{ key: string; value: unknown }[]>('/configurations');
+      const rows = await graphql<{ businessConfigurations: { key: string; value: unknown }[] }>(`query BusinessConfigurations { businessConfigurations { key value } }`).then(data => data.businessConfigurations);
       const raw = rows.find((r) => r.key === 'mlor.default_ratio')?.value;
       return raw == null ? null : Number(raw);
     },

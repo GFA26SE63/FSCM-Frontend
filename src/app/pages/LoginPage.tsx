@@ -4,9 +4,6 @@ import {
   useState,
 } from 'react';
 import {
-  GoogleLogin,
-} from '@react-oauth/google';
-import {
   Eye,
   EyeOff,
 } from 'lucide-react';
@@ -18,6 +15,7 @@ import {
 import {
   useAuth,
 } from '@/shared/auth/AuthContext';
+import { GoogleSignInButton } from '@/shared/auth/GoogleSignInButton';
 import {
   authApi,
 } from '@/shared/auth/authApi';
@@ -472,35 +470,16 @@ export function LoginPage() {
           <span>hoặc</span>
         </div>
 
-        {env.google.clientId &&
-          !isBusy && (
-            <div className="google-login-button">
-              <GoogleLogin
-                text="signin_with"
-                width="368"
-                onSuccess={(
-                  response,
-                ) => {
-                  if (
-                    response.credential
-                  ) {
-                    void submitGoogle(
-                      response.credential,
-                    );
-                  } else {
-                    setError(
-                      'Google không trả về ID token. Hãy thử lại.',
-                    );
-                  }
-                }}
-                onError={() =>
-                  setError(
-                    'Đăng nhập Google thất bại. Hãy thử lại.',
-                  )
-                }
-              />
-            </div>
-          )}
+        {env.google.clientId && (
+          <div className="google-login-button">
+            <GoogleSignInButton
+              clientId={env.google.clientId}
+              disabled={isBusy}
+              onCredential={(credential) => void submitGoogle(credential)}
+              onError={() => setError('Đăng nhập Google thất bại. Hãy thử lại.')}
+            />
+          </div>
+        )}
 
         {busy === 'google' && (
           <p

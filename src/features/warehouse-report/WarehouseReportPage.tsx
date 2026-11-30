@@ -1,9 +1,11 @@
+import { PagedRows } from '@/shared/pagination/components/PagedRows';
+import { listWarehouseOptions } from '@/shared/api/directoryReads';
 import { hasOperation } from '@/shared/auth/permissions';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useHistory } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { get, getAll } from '@/shared/api/http';
+import { graphql } from '@/shared/api/graphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { Button, Callout, Card, Chip, DateInput, EmptyState, Fields, Modal, PageHeader, QueryState, Stat } from '@/shared/ui';
@@ -27,7 +29,6 @@ import {
   rangeError,
   selectableWarehouses,
   sortProducts,
-  toReportParams,
   warehouseReportSheets,
   type MetricGroup,
   type MetricSort,
@@ -41,7 +42,26 @@ import {
 } from './warehouseReportModel';
 import './warehouseReport.css';
 
-const loadReport = (f: WarehouseReportFilters) => get<WarehouseReport>('/reports/warehouse-logistics', toReportParams(f));
+const loadReport = async (filters: WarehouseReportFilters): Promise<WarehouseReport> => {
+    const data = await graphql<{ warehouseLogistics: WarehouseReport }>(`
+      query WarehouseLogistics($query: WarehouseLogisticsReportQueryInput!) {
+        warehouseLogistics(query: $query) {
+          fromDate toDate regionId top
+          topProducts {
+            productId sku name rank soldQuantity
+          }
+          warehouses {
+            id code name regionId regionName driverCount vehicleCount
+            products {
+              productId sku name rank onHand valid nearExpiry expired locked disposed factoryReceipt
+              transferReceipt salesIssue transferIssue disposedInPeriod
+            }
+          }
+        }
+      }
+    `, { query: { ...filters, regionId: filters.regionId || undefined } });
+    return data.warehouseLogistics;
+  };
 const DEFAULT_PICKED_WAREHOUSES = 8;
 
 const HEALTH_BADGE: Record<WarehouseHealthStatus, { label: string; tone: 'danger' | 'warn' | 'success' | 'neutral' }> = {
@@ -81,7 +101,7 @@ export function WarehouseReportPage() {
   const regions = useWarehouseReportRegions(user);
   const warehouseList = useQuery({
     queryKey: ['warehouse-report-warehouses', user?.id],
-    queryFn: () => getAll<WarehouseOption>('/warehouses'),
+    queryFn: () => listWarehouseOptions<WarehouseOption>(),
     enabled: !!user,
   });
 
@@ -367,7 +387,8 @@ export function WarehouseReportPage() {
                     {warehouseHealth.length === 0 ? (
                       <EmptyState title="Chưa có dữ liệu kho trong kỳ đã chọn." />
                     ) : (
-                      <div tabIndex={0} role="region" aria-labelledby="wr-health-caption" className="wr-table-wrap">
+                      <PagedRows rows={warehouseHealth}>{pageRows => (
+<div tabIndex={0} role="region" aria-labelledby="wr-health-caption" className="wr-table-wrap">
                         <table className="tbl compact wr-grid">
                           <caption id="wr-health-caption" className="wr-sr-only">
                             Bảng xếp hạng tình trạng tồn kho và sức bán theo từng kho
@@ -386,7 +407,7 @@ export function WarehouseReportPage() {
                             </tr>
                           </thead>
                           <tbody>
-                            {warehouseHealth.map((row) => {
+                            {pageRows.map((row) => {
                               const badge = HEALTH_BADGE[row.status];
                               return (
                                 <tr key={row.warehouse.id}>
@@ -460,6 +481,7 @@ export function WarehouseReportPage() {
                           </tbody>
                         </table>
                       </div>
+)}</PagedRows>
                     )}
                   </Card>
                 ) : activeTab === 'compare' ? (
@@ -475,7 +497,8 @@ export function WarehouseReportPage() {
                     {filteredComparisons.length === 0 ? (
                       <EmptyState title="Chưa có dữ liệu SKU trong kỳ đã chọn." />
                     ) : (
-                      <div tabIndex={0} role="region" aria-labelledby="wr-compare-caption" className="wr-table-wrap">
+                      <PagedRows rows={filteredComparisons}>{pageRows => (
+<div tabIndex={0} role="region" aria-labelledby="wr-compare-caption" className="wr-table-wrap">
                         <table className="tbl compact wr-grid">
                           <caption id="wr-compare-caption" className="wr-sr-only">
                             So sánh tồn kho và sức bán theo từng SKU giữa các kho
@@ -492,7 +515,7 @@ export function WarehouseReportPage() {
                             </tr>
                           </thead>
                           <tbody>
-                            {filteredComparisons.map((row) => (
+                            {pageRows.map((row) => (
                               <tr key={row.productId}>
                                 <td className="wr-center">{row.rank}</td>
                                 <th scope="row" className="wr-product" title={`${row.sku} · ${row.name}`}>
@@ -561,6 +584,7 @@ export function WarehouseReportPage() {
                           </tbody>
                         </table>
                       </div>
+)}</PagedRows>
                     )}
                   </Card>
                 ) : (
@@ -586,7 +610,8 @@ export function WarehouseReportPage() {
                     {detailRows.length === 0 ? (
                       <EmptyState title="Chưa có dữ liệu tồn kho hoặc xuất nhập." />
                     ) : (
-                      <div tabIndex={0} role="region" aria-labelledby="wr-detail-caption" className="wr-table-wrap">
+                      <PagedRows rows={detailRows}>{pageRows => (
+<div tabIndex={0} role="region" aria-labelledby="wr-detail-caption" className="wr-table-wrap">
                         <table className="tbl compact wr-grid">
                           <caption id="wr-detail-caption" className="wr-sr-only">
                             Chi tiết tồn kho và xuất nhập theo từng kho và SKU
@@ -626,7 +651,7 @@ export function WarehouseReportPage() {
                             </tr>
                           </thead>
                           <tbody>
-                            {detailRows.map(({ warehouse, product }) => (
+                            {pageRows.map(({ warehouse, product }) => (
                               <tr key={`${warehouse.id}-${product.productId}`} className="clickable" onClick={() => setSelectedCell({ warehouse, product })}>
                                 <th scope="row">
                                   <span className="bold">{warehouse.code}</span>
@@ -644,6 +669,7 @@ export function WarehouseReportPage() {
                           </tbody>
                         </table>
                       </div>
+)}</PagedRows>
                     )}
                   </Card>
                 )}
@@ -712,7 +738,8 @@ export function WarehouseReportPage() {
         }
       >
         {selectedSkuRow && (
-          <table className="tbl compact">
+          <PagedRows rows={selectedSkuRow.slices}>{pageRows => (
+<table className="tbl compact">
             <thead>
               <tr>
                 <th>Kho</th>
@@ -724,7 +751,7 @@ export function WarehouseReportPage() {
               </tr>
             </thead>
             <tbody>
-              {selectedSkuRow.slices.map((s) => (
+              {pageRows.map((s) => (
                 <tr key={s.warehouseId}>
                   <td><b>{s.code}</b> · {s.name}</td>
                   <td className="wr-right"><Qty value={s.valid} tone="valid" /></td>
@@ -736,6 +763,7 @@ export function WarehouseReportPage() {
               ))}
             </tbody>
           </table>
+)}</PagedRows>
         )}
       </Modal>
 

@@ -1,4 +1,6 @@
-import { get, getAll, patch, post, put } from "@/shared/api/http";
+import { loadBatchInventory, loadWarehousePalletCount } from '@/features/inventory/inventoryGraphql';
+import { getRegionRead, listUserOptions, listRegionReads, listRetailerLocations } from '@/shared/api/directoryReads';
+import { patch, post, put } from "@/shared/api/http";
 import { graphql } from "@/shared/api/graphql";
 import { ApiError } from "@/shared/api/errors";
 import type {
@@ -197,25 +199,6 @@ function buildWarehousesListQuery(first: number, hasAfter: boolean, includeInact
   `;
 }
 
-const WAREHOUSE_DETAIL_QUERY = `
-  query WarehouseDetailById($id: UUID!) {
-    entities {
-      warehouses(first: 1, where: { id: { eq: $id } }) {
-        nodes {
-          id
-          code
-          name
-          address
-          minimumStockThresholdCartons
-          isActive
-          regionId
-          createdAt
-          updatedAt
-        }
-      }
-    }
-  }
-`;
 
 
 function isUuid(value: string): boolean {
@@ -485,15 +468,14 @@ export async function listWarehouseKeeperNames(): Promise<Map<string, string[]>>
 
 export const warehouseApi = {
   /** Distinct pallets with ≥1 Available carton in the warehouse (GET /inventory/pallet-count, scope enforced server-side). */
-  palletCount: async (warehouseId: string): Promise<number> =>
-    (await get<{ currentPalletCount: number }>('/inventory/pallet-count', { warehouseId })).currentPalletCount,
+  palletCount: loadWarehousePalletCount,
   async listRegions(includeInactive = true): Promise<WarehouseRegion[]> {
-    const res = await getAll<RawRegion>("/regions", { includeInactive });
+    const res = await listRegionReads<RawRegion>(includeInactive);
     return res.map(normalizeRegion);
   },
 
   async getRegion(id: string): Promise<WarehouseRegion> {
-    const res = await get<RawRegion>(`/regions/${id}`);
+    const res = await getRegionRead<RawRegion>(id);
     return normalizeRegion(res);
   },
 
@@ -562,48 +544,12 @@ export const warehouseApi = {
     idOrCode: string,
     canViewInventory = true,
   ): Promise<WarehouseDetail> {
-    let rawDetail: RawWarehouse | null = null;
-
     const targetId = await resolveWarehouseId(idOrCode);
-    if (isUuid(targetId)) {
-      try {
-        const data = await graphql<{ entities: { warehouses: { nodes: RawWarehouse[] } } }>(
-          WAREHOUSE_DETAIL_QUERY,
-          { id: targetId },
-        );
-        const node = data?.entities?.warehouses?.nodes?.[0];
-        if (node) rawDetail = node;
-      } catch (err) {
-        console.warn('[warehouseApi.get] GraphQL detail failed:', err);
-      }
-      // GraphQL `warehouses` has no coordinates (they live on WarehouseResult); take them from REST.
-      if (rawDetail) {
-        try {
-          const rest = await get<RawWarehouse>(`/warehouses/${targetId}`);
-          // Keeper assignments (WarehouseResult.Keepers) are REST-only as well.
-          rawDetail = { ...rawDetail, latitude: rest.latitude ?? rest.lat, longitude: rest.longitude ?? rest.lng, keepers: rest.keepers };
-        } catch {
-          // Coordinates stay unknown; the page shows the placeholder.
-        }
-      }
-    }
-    if (!rawDetail) {
-      try {
-        rawDetail = await get<RawWarehouse>(`/warehouses/${targetId}`);
-      } catch {
-        const all = await warehouseApi.list();
-        const matched = all.find(
-          (w) =>
-            w.code.toUpperCase() === idOrCode.toUpperCase() ||
-            w.id === idOrCode,
-        );
-        if (matched) rawDetail = matched;
-      }
-    }
-
-    if (!rawDetail) {
-      throw new Error(`Không tìm thấy kho ${idOrCode}`);
-    }
+    if (!isUuid(targetId)) throw new ApiError(404, 'Không tìm thấy kho.');
+    const { entities: { warehouseProfile: rawDetail } } = await graphql<{ entities: { warehouseProfile: RawWarehouse } }>(
+      'query WarehouseProfile($id: UUID!) { entities { warehouseProfile(warehouseId: $id) { id code name regionId address latitude longitude providerPlaceId minimumStockThresholdCartons isActive createdAt updatedAt keepers { userId fullName email } } } }',
+      { id: targetId },
+    );
 
     const baseList = await enrichKeepersFromUsers([
       rememberWarehouse(normalizeWarehouse(rawDetail)),
@@ -621,10 +567,7 @@ export const warehouseApi = {
 
     if (inventory.length === 0 && canViewInventory) {
       try {
-        // Backend has no GET /batches; batch stock per warehouse is GET /inventory?warehouseId= (BatchInventoryResult[], unpaged).
-        const batchRes = await get<RawInventoryItem[]>("/inventory", {
-          warehouseId: base.id,
-        });
+        const batchRes = await loadBatchInventory({ warehouseId: base.id });
         inventory = batchRes.map(normalizeInventoryItem);
       } catch {
         // Ignore if batches endpoint is not available for role
@@ -642,22 +585,10 @@ export const warehouseApi = {
     ];
 
     try {
-      let ttRes: {
-        version?: number;
-        maxServingDistanceMeters?: number;
-        bands?: {
-          minDistanceMeters: number;
-          maxDistanceMeters: number;
-          transitMinutes: number;
-          estimatedCostAmount: number;
-        }[];
-      } | null = null;
-
-      try {
-        ttRes = await get("/transit-tables/current");
-      } catch {
-        ttRes = await get("/transit-tables/active");
-      }
+      const { currentTransitTable: ttRes } = await graphql<{
+        currentTransitTable: { version: number; maxServingDistanceMeters: number;
+          bands: { minDistanceMeters: number; maxDistanceMeters: number; transitMinutes: number; estimatedCostAmount: number }[] };
+      }>('query WarehouseTransit { currentTransitTable { version maxServingDistanceMeters bands { minDistanceMeters maxDistanceMeters transitMinutes estimatedCostAmount } } }');
 
       if (ttRes) {
         if (ttRes.version) transitTableVersion = ttRes.version;
@@ -708,24 +639,15 @@ export const warehouseApi = {
       });
     } else {
       try {
-        const retailers = await getAll<{
-          id?: string;
-          code?: string;
-          retailerCode?: string;
-          name?: string;
-          lat?: number;
-          lng?: number;
-          latitude?: number;
-          longitude?: number;
-        }>("/retailers");
+        const retailers = await listRetailerLocations();
         retailerDistances = retailers.map((r) => {
-          const rLat = Number(r.lat ?? r.latitude ?? 10.87);
-          const rLng = Number(r.lng ?? r.longitude ?? 106.65);
+          const rLat = Number(r.latitude ?? 10.87);
+          const rLng = Number(r.longitude ?? 106.65);
           const km = estimateRoadKm(base.lat, base.lng, rLat, rLng);
           const quote = quoteRetailerTransit(km, dmaxRetailerKm, bands);
           return {
             retailerId: r.id,
-            retailerCode: String(r.code ?? r.retailerCode ?? ""),
+            retailerCode: String(r.code),
             retailerName: String(r.name ?? ""),
             lat: rLat,
             lng: rLng,
@@ -855,7 +777,7 @@ export const warehouseApi = {
 
   async listKeepers(): Promise<WarehouseKeeperOption[]> {
     try {
-      const users = await getAll<{
+      const users = await listUserOptions<{
         id?: string;
         userId?: string;
         name?: string;
@@ -865,7 +787,7 @@ export const warehouseApi = {
         role?: string;
         roles?: string[];
         scope?: string;
-      }>("/users");
+      }>("WarehouseKeeper");
       const keepers = users
         .filter((u) => {
           const role = u.role ?? (Array.isArray(u.roles) ? u.roles[0] : "");
@@ -899,23 +821,14 @@ export const warehouseApi = {
     { code: string; name: string; address: string; lat: number; lng: number }[]
   > {
     try {
-      const retailers = await getAll<{
-        code?: string;
-        retailerCode?: string;
-        name?: string;
-        address?: string;
-        lat?: number;
-        lng?: number;
-        latitude?: number;
-        longitude?: number;
-      }>("/retailers");
+      const retailers = await listRetailerLocations();
       return retailers.map((r) => ({
-        code: String(r.code ?? r.retailerCode ?? ""),
+        code: String(r.code),
         name: String(r.name ?? ""),
         address: String(r.address ?? ""),
         // Retailer chưa có tọa độ → NaN, bản đồ bỏ qua (không gán vị trí thay thế).
-        lat: Number(r.lat ?? r.latitude ?? Number.NaN),
-        lng: Number(r.lng ?? r.longitude ?? Number.NaN),
+        lat: Number(r.latitude ?? Number.NaN),
+        lng: Number(r.longitude ?? Number.NaN),
       }));
     } catch {
       return [];

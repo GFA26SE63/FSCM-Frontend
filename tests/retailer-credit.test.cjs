@@ -141,7 +141,7 @@ test('Source Code Integrity: CreditTermsCard, RetailerDetailPage, and OrderDetai
   assert.ok(!orderDetailCode.includes('Quy tắc công nợ áp dụng cho đơn:'));
 
   // 4. API handles review/update credit terms and eligibility
-  assert.ok(retailerApiCode.includes('order-eligibility'));
+  assert.ok(retailerApiCode.includes('orderEligibility(retailerId: $retailerId)'));
   assert.ok(retailerApiCode.includes('updateCreditTerms'));
   assert.ok(retailerApiCode.includes('creditLimit: v.creditLimit'));
 });

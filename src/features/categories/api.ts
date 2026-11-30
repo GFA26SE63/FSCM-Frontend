@@ -1,4 +1,5 @@
-import { del, get, patch, post, put } from "@/shared/api/http";
+import { graphql } from '@/shared/api/graphql';
+import { del, patch, post, put } from "@/shared/api/http";
 import type {
   Category,
   CategoryDetail,
@@ -292,9 +293,9 @@ export const categoryApi = {
     return updated;
   },
 
-  getFmcgCatalog: () => get<FmcgCategoryCatalog>("/fmcg-category-catalog"),
+  getFmcgCatalog: () => graphql<{ fmcgCategoryCatalog: FmcgCategoryCatalog }>(`query FmcgCategoryCatalog { fmcgCategoryCatalog { version updatedAt document { categories { name description } } } }`).then(data => data.fmcgCategoryCatalog),
   getFmcgCatalogHistory: () =>
-    get<FmcgCategoryCatalogVersion[]>("/fmcg-category-catalog/history"),
+    graphql<{ fmcgCategoryCatalogHistory: FmcgCategoryCatalogVersion[] }>(`query FmcgCategoryCatalogHistory { fmcgCategoryCatalogHistory { version updatedAt updatedByUserId isActive } }`).then(data => data.fmcgCategoryCatalogHistory),
   saveFmcgCatalog: (document: {
     categories: Array<{ name: string; description: string }>;
   }) => put<FmcgCategoryCatalogVersion>("/fmcg-category-catalog", document),

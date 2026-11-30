@@ -1,6 +1,7 @@
+import { listRegionReads } from '@/shared/api/directoryReads';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { get, getAll } from '@/shared/api/http';
+import { loadFinancialReport } from './reportsGraphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useNavigate } from '@/shared/router/compat';
 import { Button, Callout, Card, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SimpleTable, Stat, StatusChip } from '@/shared/ui';
@@ -12,7 +13,7 @@ import { useAuth } from '@/shared/auth/AuthContext';
 import { loadAllReportRows } from './reportExport';
 import { labelOf, rangeError, REPORT_TITLES, summaryColumns } from './reportLayout';
 import { ExportErrorCallout, ReportNotes, useDebounced } from './reportShared';
-import type { FinancialOrderItem, FinancialReceiptItem, FinancialRefundItem, FinancialReportResult } from './types';
+import type { FinancialOrderItem, FinancialReceiptItem, FinancialRefundItem } from './types';
 
 type Tab = 'orders' | 'receipts' | 'refunds';
 
@@ -42,11 +43,11 @@ export function FinancialReportView() {
   const invalid = rangeError(filters.fromDate, filters.toDate);
   const regions = useQuery({
     queryKey: ['report-regions', user?.id],
-    queryFn: () => getAll<{ id: string; name: string }>('/regions', { includeInactive: true }),
+    queryFn: () => listRegionReads<{ id: string; name: string }>(true),
     enabled: !!user,
   });
 
-  const load = (t: Tab, p: number, ps: number) => get<FinancialReportResult>('/reports/financial', {
+  const load = (t: Tab, p: number, ps: number) => loadFinancialReport({
     fromDate: filters.fromDate,
     toDate: filters.toDate,
     tab: t,

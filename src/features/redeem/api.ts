@@ -1,9 +1,12 @@
-import { get, post } from '@/shared/api/http';
+import { graphql } from '@/shared/api/graphql';
+import { post } from '@/shared/api/http';
 import { fetchRedemptionById } from './redeemGraphql';
 import type { RedeemStep, Redemption, RedemptionApi, RedemptionStatus } from './types';
 
+export const loadRedemptionReads = () => graphql<{ entities: { redemptionReads: RedemptionApi[] } }>(`query RedemptionReads { entities { redemptionReads { id retailerId rewardId rewardCode rewardName quantity redeemedPoints status balanceAfter clientRequestId createdAt updatedAt retailerCode retailerName heldPoints quantityIsEstimated regionId salesGroupIds } } }`, {}).then(data => data.entities.redemptionReads);
+
 export const redeemApi = {
-  list: () => get<RedemptionApi[]>('/loyalty/redemptions').then((items) => items.map(normalize)),
+  list: () => loadRedemptionReads().then((items) => items.map(normalize)),
   /** By-id read via GraphQL (one row + bounded enrichment); REST has no by-id read. */
   get: (id: string) => fetchRedemptionById(id).then(normalize),
   step: (v: { code: string; step: RedeemStep }) =>

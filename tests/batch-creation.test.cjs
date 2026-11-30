@@ -177,6 +177,8 @@ test('5. Real API Integration: receiptApi.create attaches Idempotency-Key header
   };
 
   const receiptsApi = source('features/receipts/api.ts', {
+    '@/features/promos/api': {},
+    '@/shared/api/directoryReads': {},
     '@/shared/api/http': {
       http: mockHttp,
       get: () => Promise.resolve({}),

@@ -221,12 +221,14 @@ test('generation capacity comes from the authorized batch API, not a sum of hist
   const calls = [];
   const capacity = { batchId: 'batch-q7', physicalQuantity: 20, labelledQuantity: 0, unlabelledQuantity: 20 };
   const { qrLabelApi } = source('features/qr-labels/api.ts', {
-    '@/shared/api/http': { http: {}, get: async (...args) => { calls.push(args); return capacity; } },
+    '@/shared/api/graphql': { graphql: async (...args) => { calls.push(args); return { qrGenerationCapacity: capacity }; } },
+    '@/shared/api/http': { http: {} },
     '@/shared/api/errors': errors, './types': qrTypes,
     './printLayout': { applyLabelPrintLayout: value => value },
   });
   assert.deepEqual(await qrLabelApi.generationCapacity('batch-q7'), capacity);
-  assert.equal(calls[0][0], '/qr-labels/batches/batch-q7/generation-capacity');
+  assert.match(calls[0][0], /qrGenerationCapacity\(batchId: \$batchId\)/);
+  assert.deepEqual(calls[0][1], { batchId: 'batch-q7' });
 });
 
 test('RBAC: qr.view, qr.generate and qr.print conform to warehouse authorization matrix', () => {
@@ -263,6 +265,7 @@ test('QR API Contract: qrLabelApi.generate calls POST /api/v1/qr-labels with Ide
   };
 
   const apiModule = source('features/qr-labels/api.ts', {
+    '@/shared/api/graphql': {},
     '@/shared/api/http': {
       http: mockHttp,
       get: async (url, params) => mockHttp.get(url, { params }).then(r => r.data),
@@ -285,31 +288,23 @@ test('QR API Contract: qrLabelApi.generate calls POST /api/v1/qr-labels with Ide
   assert.ok(postCalls[0].config?.headers?.['Idempotency-Key']);
 });
 
-test('QR API Contract: qrLabelApi.list queries /qr-labels with optional batchId/warehouseId', async () => {
-  const getCalls = [];
-  const mockHttp = {
-    get: async (url, config) => {
-      getCalls.push({ url, config });
-      return { data: [{ id: 'qr-1', qrCode: 'QR-B1-01', batchId: 'b-1', quantity: 20 }] };
-    },
-  };
-
-  const apiModule = source('features/qr-labels/api.ts', {
-    '@/shared/api/http': {
-      http: mockHttp,
-      get: async (url, params) => mockHttp.get(url, { params }).then(r => r.data),
-    },
+test('QR API Contract: qrLabelApi.list passes batchId and warehouseId to GraphQL', async () => {
+  const calls = [];
+  const api = source('features/qr-labels/api.ts', {
+    '@/shared/api/http': { http: {} },
+    '@/shared/api/graphql': { graphql: async (query, variables) => {
+      calls.push({ query, variables });
+      return { qrLabelReads: [{ id: 'qr-1', qrCode: 'QR-B1-01' }] };
+    } },
     '@/shared/api/errors': errors,
     './types': qrTypes,
     './printLayout': printLayout,
-  });
-
-  const labels = await apiModule.qrLabelApi.list({ batchId: 'b-1' });
-  assert.equal(labels.length, 1);
+  }).qrLabelApi;
+  const labels = await api.list({ batchId: 'b-1', warehouseId: 'w-1' });
   assert.equal(labels[0].qrCode, 'QR-B1-01');
-  assert.equal(getCalls.length, 1);
-  assert.equal(getCalls[0].url, '/qr-labels');
-  assert.deepEqual(getCalls[0].config.params, { batchId: 'b-1' });
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].query, /qrLabelReads\(warehouseId: \$warehouseId, batchId: \$batchId\)/);
+  assert.deepEqual(calls[0].variables, { batchId: 'b-1', warehouseId: 'w-1' });
 });
 
 test('Batch Detail Page: displays "Mã QR lô hàng" section and passes batch data to QrLabelsPanel', () => {

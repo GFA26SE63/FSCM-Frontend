@@ -350,6 +350,8 @@ test('approvedBy: never returns a raw UUID', () => {
 
 test('batch: mapReceiptListItem derives batchCount and totalQty from lines', () => {
   const { mapReceiptListItem } = source('features/receipts/api.ts', {
+    '@/features/promos/api': {},
+    '@/shared/api/directoryReads': {},
     '@/shared/api/http': { http: {}, get: () => {}, getAll: () => {} },
     '@/shared/api/errors': { ApiError: class {} },
     './receiptsGraphql': { findReceiptIdByCode: async () => null },
@@ -371,6 +373,8 @@ test('batch: mapReceiptListItem derives batchCount and totalQty from lines', () 
 
 test('batch: receipt with zero lines gives batchCount=0 and totalQty=0', () => {
   const { mapReceiptListItem } = source('features/receipts/api.ts', {
+    '@/features/promos/api': {},
+    '@/shared/api/directoryReads': {},
     '@/shared/api/http': { http: {}, get: () => {}, getAll: () => {} },
     '@/shared/api/errors': { ApiError: class {} },
     './receiptsGraphql': { findReceiptIdByCode: async () => null },

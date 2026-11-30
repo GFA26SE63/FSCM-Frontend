@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApiMutation } from '@/shared/hooks';
 import { retailerApi } from './api';
 import { fetchRetailersPage, type RetailersPageQuery } from './retailersGraphql';
-import type { RetailerRow, SetMlorPayload, UpdateRetailerDeclarationPayload, UpdateRetailerProfilePayload } from './types';
+import type { SetMlorPayload, UpdateRetailerDeclarationPayload, UpdateRetailerProfilePayload } from './types';
 
 /** Server-side cursor-paginated retailers via GraphQL entities.retailers. */
 export const useRetailersPage = (q: RetailersPageQuery) =>
@@ -14,27 +14,12 @@ export const useRetailersPage = (q: RetailersPageQuery) =>
     staleTime: 15_000,
   });
 
-/** Retailers + pending/rejected registrations merged into one list (Approved registrations already exist as retailers). */
-export const useRetailerRows = () =>
-  useQuery({
-    queryKey: ['retailers', 'rows'],
-    queryFn: async (): Promise<RetailerRow[]> => {
-      const [retailers, regs] = await Promise.all([retailerApi.listAll(), retailerApi.registrations()]);
-      const regRows: RetailerRow[] = regs
-        .filter((x) => x.status !== 'Approved')
-        .map((x) => ({ code: x.code, name: x.name, address: x.address, areaName: x.areaName, contact: x.contact, phone: x.phone, kind: 'Registration', status: x.status, statusDomain: 'registration', source: `Sales ${x.salesName} khai báo` }));
-      const rows: RetailerRow[] = retailers.map((r) => ({ code: r.code, name: r.name, address: r.address, areaName: r.areaName, contact: r.contact, phone: r.phone, kind: 'Retailer', status: r.status, statusDomain: 'active', source: r.source }));
-      return [...regRows, ...rows];
-    },
-  });
 export const useRetailer = (identifier: string, enabled = true) =>
   useQuery({
     queryKey: ['retailers', 'detail', identifier],
     queryFn: () => retailerApi.get(identifier),
     enabled: Boolean(identifier && enabled),
   });
-export const useRegistration = (code: string, enabled = true) => useQuery({ queryKey: ['retailers', 'registration', code], queryFn: () => retailerApi.registration(code), enabled });
-export const useRetailerMlor = (code: string, enabled = true) => useQuery({ queryKey: ['retailers', 'mlor', code], queryFn: () => retailerApi.mlor(code), enabled });
 export const useRetailerMlorConfigs = (retailerId: string, enabled = true) =>
   useQuery({
     queryKey: ['retailers', 'mlor-configs', retailerId],
@@ -133,9 +118,6 @@ export const useSetRetailerStatus = () =>
         : `Đã chuyển nhà bán lẻ ${r.code} sang ngừng hoạt động.`,
   });
 export const useUpdateRetailer = () => useApiMutation(retailerApi.update, { permission: 'retailers.edit', success: (r) => `Đã cập nhật nhà bán lẻ ${r.code}.` });
-export const useApproveRegistration = () => useApiMutation(retailerApi.approve, { permission: 'retailers.review', success: (r) => `Đã duyệt ${r.registration.code}: cấp mã nhà bán lẻ ${r.retailer.code} và báo nhân viên bán hàng.` });
-export const useRejectRegistration = () => useApiMutation(retailerApi.reject, { permission: 'retailers.review', success: (r) => `Đã từ chối ${r.code}.` });
-export const useSaveMlor = () => useApiMutation(retailerApi.saveMlor, { permission: 'mlor.manage', success: 'Đã lưu yêu cầu HSD tối thiểu của nhà bán lẻ.' });
 export const useRetailerEligibility = (retailerId: string, enabled = true) =>
   useQuery({
     queryKey: ['retailers', 'eligibility', retailerId],

@@ -1,6 +1,7 @@
+import { graphql } from '@/shared/api/graphql';
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { get, http } from '@/shared/api/http';
+import { http } from '@/shared/api/http';
 import { errorMessage } from '@/shared/api/errors';
 import { ConfirmDialog, SimpleTable } from '@/shared/ui';
 import { PalletCamera } from './PalletCamera';
@@ -36,10 +37,10 @@ export function PalletReceiving({ documentId, version, editable, receivedCount =
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const path = `/warehouse-documents/${documentId}`;
-  const reports = useQuery({ queryKey: ['receipt-inspection', documentId], queryFn: () => get<Report[]>(`${path}/receipt-reports`) });
-  const scans = useQuery({ queryKey: ['receipt-scans', documentId], queryFn: () => get<Scan[]>(`${path}/pallet-scans`) });
+  const reports = useQuery({ queryKey: ['receipt-inspection', documentId], queryFn: () => graphql<{ warehouseReceiptReports: Report[] }>(`query WarehouseReceiptReports($id: UUID!) { warehouseReceiptReports(id: $id) { palletCode cartons { cartonCode disposition reason quarantineLocation } } }`, { id: documentId }).then(data => data.warehouseReceiptReports) });
+  const scans = useQuery({ queryKey: ['receipt-scans', documentId], queryFn: () => graphql<{ warehousePalletScans: Scan[] }>(`query WarehousePalletScans($id: UUID!) { warehousePalletScans(id: $id) { id palletCode scannedByUserId scannedByName scannedAt source documentVersion manifest { pallet { code } sku cartons { code } } } }`, { id: documentId }).then(data => data.warehousePalletScans) });
   // Dispatch-note PNK: the pallets to receive (204 / empty for receipts opened from a single pallet).
-  const expected = useQuery({ queryKey: ['receipt-expected', documentId], queryFn: () => get<Expectation | ''>(`${path}/expected-pallets`) });
+  const expected = useQuery({ queryKey: ['receipt-expected', documentId], queryFn: () => graphql<{ warehouseExpectedPallets: Expectation | null }>(`query WarehouseExpectedPallets($id: UUID!) { warehouseExpectedPallets(id: $id) { dispatchNoteId dispatchCode vehicleNumber driverName pallets { palletId palletCode batchCode sku productName cartonCount expirationDate received receivedAt missing } } }`, { id: documentId }).then(data => data.warehouseExpectedPallets) });
   const expectation = asExpectation(expected.data);
   const remaining = expectation?.pallets.filter(p => !p.received) ?? [];
   const allReceived = !!expectation && expectation.pallets.length > 0 && remaining.length === 0;

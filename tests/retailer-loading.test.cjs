@@ -33,6 +33,7 @@ test('Retailer detail reads through GraphQL and returns signed storefront image'
   const id = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
   const retailer = { id, code: '10000001', name: 'Điểm bán', storefrontImageUrl: 'https://example.invalid/image?sas=test' };
   const api = source('features/retailers/api.ts', {
+    '@/features/debts/api': {}, '@/shared/api/directoryReads': {},
     '@/shared/api/http': {}, '@/shared/api/errors': errors,
     '@/shared/api/graphql': { graphql: async (query, variables) => {
       calls.push({query, variables});
@@ -50,6 +51,7 @@ test('Retailer detail reads through GraphQL and returns signed storefront image'
 test('Retailer code lookup rejects a missing retailer without making a detail request', async () => {
   let count = 0;
   const api = source('features/retailers/api.ts', {
+    '@/features/debts/api': {}, '@/shared/api/directoryReads': {},
     '@/shared/api/http': {}, '@/shared/api/errors': errors,
     '@/shared/api/graphql': { graphql: async () => { count++; return { entities: { retailers: { nodes: [] } } }; } },
   }).retailerApi;

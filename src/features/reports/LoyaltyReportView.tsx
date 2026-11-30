@@ -1,6 +1,7 @@
+import { listRegionReads } from '@/shared/api/directoryReads';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { get, getAll } from '@/shared/api/http';
+import { loadLoyaltyReport } from './reportsGraphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useNavigate } from '@/shared/router/compat';
 import { Button, Callout, Card, Chip, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SimpleTable, Stat, StatusChip } from '@/shared/ui';
@@ -12,7 +13,7 @@ import { useAuth } from '@/shared/auth/AuthContext';
 import { loadAllReportRows } from './reportExport';
 import { labelOf, rangeError, REPORT_TITLES } from './reportLayout';
 import { ExportErrorCallout, ReportNotes, useDebounced } from './reportShared';
-import type { LoyaltyBalanceItem, LoyaltyLedgerItem, LoyaltyRedemptionItem, LoyaltyReportResult } from './types';
+import type { LoyaltyBalanceItem, LoyaltyLedgerItem, LoyaltyRedemptionItem } from './types';
 
 type Tab = 'redemptions' | 'ledger' | 'balances';
 
@@ -51,11 +52,11 @@ export function LoyaltyReportView({ initialTab = 'redemptions' }: { initialTab?:
   const invalid = rangeError(filters.fromDate, filters.toDate);
   const regions = useQuery({
     queryKey: ['report-regions', user?.id],
-    queryFn: () => getAll<{ id: string; name: string }>('/regions', { includeInactive: true }),
+    queryFn: () => listRegionReads<{ id: string; name: string }>(true),
     enabled: !!user,
   });
 
-  const load = (t: Tab, p: number, ps: number) => get<LoyaltyReportResult>('/reports/loyalty', {
+  const load = (t: Tab, p: number, ps: number) => loadLoyaltyReport({
     fromDate: filters.fromDate,
     toDate: filters.toDate,
     tab: t,

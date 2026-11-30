@@ -75,10 +75,14 @@ test('scheduled, inactive and expired are separate states; enabled does not mean
 test('list includes inactive programs; create/update use UUID and separate state endpoints', async () => {
   const calls = [];
   const { loyaltyApi } = source('features/loyalty/api.ts', {
-    '@/shared/api/graphql': { graphql: () => { throw Error('Unexpected GraphQL query'); } },
+    '@/features/redeem/api': {},
+    '@/shared/api/graphql': { graphql: async (query, variables) => {
+      assert.match(query, /loyaltyProgramReads\(includeInactive: \$includeInactive\)/);
+      calls.push({ method: 'GRAPHQL', variables });
+      return { loyaltyProgramReads: [program] };
+    } },
     '@/shared/api/errors': errors,
     '@/shared/api/http': {
-      get: async (url, params) => { calls.push({ method: 'GET', url, params }); return [program]; },
       post: async (url, body) => { calls.push({ method: 'POST', url, body }); return program; },
       put: async (url, body) => { calls.push({ method: 'PUT', url, body }); return program; },
     },
@@ -89,7 +93,7 @@ test('list includes inactive programs; create/update use UUID and separate state
   await loyaltyApi.updateProgram({ ...payload, id: program.id });
   await loyaltyApi.setProgramActive({ id: program.id, active: true });
   await loyaltyApi.setProgramActive({ id: program.id, active: false });
-  assert.deepEqual(calls[0], { method: 'GET', url: '/loyalty/programs', params: { includeInactive: true } });
+  assert.deepEqual(calls[0], { method: 'GRAPHQL', variables: { includeInactive: true } });
   assert.deepEqual(calls[1], { method: 'POST', url: '/loyalty/programs', body: payload });
   assert.deepEqual(calls[2], { method: 'PUT', url: '/loyalty/programs/' + program.id, body: payload });
   assert.equal(calls[3].url, '/loyalty/programs/' + program.id + '/activate');
@@ -102,6 +106,7 @@ test('retailer picker loads all pages with pageSize 100 and propagates failed re
   const calls = [];
   let fail = false;
   const { loyaltyApi } = source('features/loyalty/api.ts', {
+    '@/features/redeem/api': {},
     '@/shared/api/graphql': { graphql: async (query, params) => {
       calls.push({ query, params });
       if (fail) throw new errors.ApiError(403, 'Forbidden');
@@ -132,9 +137,10 @@ test('retailer picker loads all pages with pageSize 100 and propagates failed re
 
 test('missing program audience is not treated as an empty business result', async () => {
   const { loyaltyApi } = source('features/loyalty/api.ts', {
-    '@/shared/api/graphql': { graphql: () => { throw Error('Unexpected GraphQL query'); } },
+    '@/features/redeem/api': {},
+    '@/shared/api/graphql': { graphql: async () => ({ loyaltyProgramReads: [{ ...program, retailerIds: undefined }] }) },
     '@/shared/api/errors': errors,
-    '@/shared/api/http': { get: async () => [{ ...program, retailerIds: undefined }] },
+    '@/shared/api/http': {},
   });
   await assert.rejects(loyaltyApi.programs(), { status: 502 });
 });

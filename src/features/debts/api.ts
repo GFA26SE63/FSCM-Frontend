@@ -2,16 +2,41 @@ import { http } from '@/shared/api/http';
 import { graphql } from '@/shared/api/graphql';
 import type { Receivable } from './types';
 
+export interface ReceivablesPageQuery {
+  page: number;
+  pageSize: number;
+  status: string;
+  search: string;
+  oldestFirst: boolean;
+}
+
+interface ReceivablesPage {
+  items: Receivable[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totals: { unpaidAmount: number; overdueAmount: number; overdueCount: number; paidCount: number };
+}
+
+const fields = 'id orderId orderCode retailerId retailerCode retailerName salesUserId status amount adjustedAmount confirmedAmount outstandingAmount pendingRefundAmount refundedAmount refundDueAmount creditTermDays deliveredDate dueDate paidDate collectionMethod confirmedByUserId version';
+
 export const debtApi = {
+  page: async (query: ReceivablesPageQuery): Promise<ReceivablesPage> => {
+    const data = await graphql<{ receivablesPage: ReceivablesPage }>(`
+      query ReceivablesPage($page: Int!, $pageSize: Int!, $status: String, $search: String, $oldestFirst: Boolean!) {
+        receivablesPage(page: $page, pageSize: $pageSize, status: $status, search: $search, oldestFirst: $oldestFirst) {
+          items { ${fields} }
+          page pageSize totalCount
+          totals { unpaidAmount overdueAmount overdueCount paidCount }
+        }
+      }
+    `, { ...query });
+    return data.receivablesPage;
+  },
   list: async () => {
     const data = await graphql<{ receivables: Receivable[] }>(`
       query Receivables {
-        receivables {
-          id orderId orderCode retailerId retailerCode retailerName salesUserId
-          status amount adjustedAmount confirmedAmount outstandingAmount
-          pendingRefundAmount refundedAmount refundDueAmount creditTermDays
-          deliveredDate dueDate paidDate collectionMethod confirmedByUserId version
-        }
+        receivables { ${fields} }
       }
     `);
     return data.receivables;

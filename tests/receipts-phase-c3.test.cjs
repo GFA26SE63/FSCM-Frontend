@@ -32,11 +32,12 @@ test('page no longer loads the REST full collection; approve (REST write) kept',
   assert.ok(read('src/features/receipts/api.ts').includes("'/goods-receipts'"));
 });
 
-test('detail code lookup no longer downloads all receipts; detail + writes stay REST', () => {
+test('detail code lookup no longer downloads all receipts; detail uses GraphQL and writes stay REST', () => {
   const api = read('src/features/receipts/api.ts');
   assert.ok(api.includes('findReceiptIdByCode(value)'));
   assert.ok(!api.includes("getAll<ReceiptDetail>('/goods-receipts')\n\n  const receipt"));
-  assert.ok(api.includes("get<ReceiptDetail>(`/goods-receipts/${encodeURIComponent(id)}`)"));
+  assert.ok(api.includes("fetchReceiptRead(id)"));
+  assert.match(gql, /goodsReceiptRead\(id: \$id\)/);
   assert.ok(api.includes("http.post<ReceiptDetail>('/goods-receipts'") && api.includes('/approve'));
   assert.ok(gql.includes('findReceiptIdByCode'));
 });
