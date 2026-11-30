@@ -103,7 +103,7 @@ export interface RetailerOrderEligibility {
 
 export interface ReviewCreditTermsInput {
   retailerId: string;
-  creditTermDays: 0 | 7 | 14 | 30;
+  creditTermDays: number;
   creditLimit?: number;
   reason?: string;
 }
