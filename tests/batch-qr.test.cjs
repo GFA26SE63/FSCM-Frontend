@@ -56,7 +56,7 @@ function statusPanel({ labels, status = 'all', role = 'WarehouseKeeper', query: 
     '../hooks': { useBatchQrLabels: (...args) => {
       state.requests.push(args);
       return { data: labels, isPending: false, isFetching: false, error: null, refetch() {}, ...overrides };
-    } },
+    }, useQrLabelDetails: (_owner, codes) => codes.map(() => ({ data: undefined })) },
     './LabelPrintDialog': { LabelPrintDialog: () => null },
     '@/shared/ui': {
       Modal: () => null,
@@ -129,6 +129,22 @@ test('unrecognized future statuses remain visible in All and Other', () => {
   panel.tabs.onChange('other');
   panel.render();
   assert.equal(panel.rows[0].label.id, 'label-2');
+});
+
+test('Missing label source: latest move into Missing decides delivery vs stocktake shortage', () => {
+  const ev = (eventType, toStatus, occurredAt) => ({ eventType, toStatus, occurredAt });
+  assert.equal(qrTypes.labelStatusText('Missing'), 'Thiếu');
+  assert.equal(qrTypes.missingSourceText([ev('Generated', 'Available', '2026-01-01T00:00:00Z')]), null);
+  assert.equal(qrTypes.missingSourceText([ev('Missing', 'Missing', '2026-01-02T00:00:00Z')]), 'Thiếu khi giao');
+  assert.equal(qrTypes.missingSourceText([
+    ev('StocktakeMissing', 'Missing', '2026-01-03T00:00:00Z'),
+    ev('Missing', 'Missing', '2026-01-02T00:00:00Z'),
+  ]), 'Thiếu khi kiểm kho');
+  assert.equal(qrTypes.missingSourceText([
+    ev('StocktakeMissing', 'Missing', '2026-01-02T00:00:00Z'),
+    ev('StocktakeFound', 'Available', '2026-01-03T00:00:00Z'),
+    ev('Missing', 'Missing', '2026-01-04T00:00:00Z'),
+  ]), 'Thiếu khi giao');
 });
 
 test('pending/failed QR requests do not manufacture zero-count tabs', () => {

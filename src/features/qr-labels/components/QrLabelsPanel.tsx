@@ -1,5 +1,4 @@
 import { Modal, SimpleTable, Tabs } from '@/shared/ui';
-import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { errorMessage } from '@/shared/api/errors';
@@ -7,8 +6,7 @@ import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/permissions';
 import { formatDate, formatDateTime } from '@/shared/lib';
 import { useEnumParam } from '@/shared/router/listState';
-import { qrLabelApi } from '../api';
-import { useBatchQrLabels } from '../hooks';
+import { useBatchQrLabels, useQrLabelDetails } from '../hooks';
 
 import { LabelPrintDialog } from './LabelPrintDialog';
 import type { BatchForQrGeneration } from './GenerateQrDialog';
@@ -49,12 +47,7 @@ function AuthorizedQrLabelsPanel({
 
   // The list has no event history, so fetch it only for Missing labels to tell delivery from stocktake shortage.
   const missingCodes = labels.filter(label => label.status === 'Missing').map(label => label.qrCode);
-  const missingDetails = useQueries({
-    queries: missingCodes.map(code => ({
-      queryKey: ['qr-labels', 'detail', ownerId, code],
-      queryFn: () => qrLabelApi.detail(code),
-    })),
-  });
+  const missingDetails = useQrLabelDetails(ownerId, missingCodes);
   const missingSource = new Map(missingCodes.map((code, index) => {
     const events = missingDetails[index]?.data?.events;
     return [code, events ? missingSourceText(events) : null];
