@@ -1,11 +1,11 @@
-import { get, post, put } from '@/shared/api/http';
+import { post, put } from '@/shared/api/http';
 import { graphql } from '@/shared/api/graphql';
 import type { Complaint, ComplaintEvidence } from './types';
 
 export type ComplaintDecision = 'requestEvidence' | 'approve' | 'reject';
 
 const findId = async (code: string, id?: string) => {
-  const resolved = id ?? (await get<Complaint[]>('/complaints')).find((x) => x.code === code)?.id;
+  const resolved = id ?? (await complaintApi.list()).find((x) => x.code === code)?.id;
   if (!resolved) throw new Error('Complaint not found');
   return resolved;
 };
@@ -17,7 +17,7 @@ export const complaintApi = {
     const id = await findId(v.code, v.id);
     return post<Complaint>(`/complaints/${id}/resolve`, { result: v.result, approved: v.approved });
   },
-  evidence: (id: string) => get<ComplaintEvidence[]>(`/complaints/${id}/evidence`),
+  evidence: (id: string) => graphql<{ complaintEvidenceReads: ComplaintEvidence[] }>(`query ComplaintEvidenceReads($id: UUID!) { complaintEvidenceReads(id: $id) { id fileName contentType url uploadedAt } }`, { id }).then(data => data.complaintEvidenceReads),
   /** F62: review actions. Admin approves/rejects; Admin or Operator requests more evidence. */
   decide: async (v: { code: string; decision: ComplaintDecision; text: string; id?: string;
     approvedQuantity?: number; settlementMethod?: string; expectedVersion?: number; waivePhysicalHandling?: boolean; waiverReason?: string }) => {

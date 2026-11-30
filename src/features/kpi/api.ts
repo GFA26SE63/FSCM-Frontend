@@ -1,5 +1,7 @@
+import { listSalesGroupReads, listSalesMembershipReads } from '@/shared/api/directoryReads';
 import { hasOperation } from '@/shared/auth/permissions';
-import { get, put } from '@/shared/api/http';
+import { graphql } from '@/shared/api/graphql';
+import { put } from '@/shared/api/http';
 import { ApiError } from '@/shared/api/errors';
 import type { CurrentUser } from '@/shared/auth/authApi';
 
@@ -64,6 +66,58 @@ function reportParams(filters: ReportFilters) {
   };
 }
 
+const loadSalesKpis = async (query: ReturnType<typeof reportParams>): Promise<SalesKpiResponse> => {
+    const data = await graphql<{ salesKpis: SalesKpiResponse }>(`
+      query SalesKpis($query: SalesKpiQueryInput!) {
+        salesKpis(query: $query) {
+          fromDate toDate scope configurationVersion configurationEffectiveFrom recognitionRule
+          entries {
+            salesUserId salesUserName salesGroupId salesGroupCode salesGroupName regionId overallCompletionRate
+            recognizedRevenue
+            metrics {
+              code name target actual completionRate weight weightedScore unit
+            }
+            orders {
+              orderId orderCode retailerId retailerCode retailerName recognitionDate revenueBeforePromotion
+              promotionAmount revenueAfterPromotion approvedAdjustmentAmount recognizedRevenue
+            }
+          }
+        }
+      }
+    `, { query: query });
+    return data.salesKpis;
+};
+
+const loadSalesRanking = async (query: Omit<ReturnType<typeof reportParams>, 'salesUserId'>): Promise<SalesRankingResponse> => {
+    const data = await graphql<{ salesRanking: SalesRankingResponse }>(`
+      query SalesRanking($query: SalesRankingQueryInput!) {
+        salesRanking(query: $query) {
+          fromDate toDate scope
+          entries {
+            rank salesUserId salesUserName salesGroupId salesGroupCode salesGroupName regionId orderCount
+            recognizedRevenue
+          }
+        }
+      }
+    `, { query: query });
+    return data.salesRanking;
+};
+
+const loadBestSellingProducts = async (query: Omit<ReturnType<typeof reportParams>, 'salesUserId'> & { criterion: ReportFilters['criterion'] }): Promise<ProductRankingResponse> => {
+    const data = await graphql<{ bestSellingProducts: ProductRankingResponse }>(`
+      query BestSellingProducts($query: ProductRankingQueryInput!) {
+        bestSellingProducts(query: $query) {
+          fromDate toDate criterion scope quantityUnit recognitionRule
+          entries {
+            rank productId sku productName normalizedSoldQuantity quantityUnit adjustedNetRevenue categoryName
+            orderCount grossRevenue discountAmount
+          }
+        }
+      }
+    `, { query: query });
+    return data.bestSellingProducts;
+};
+
 interface RawMembership {
   id: string;
   salesGroupId: string;
@@ -82,11 +136,7 @@ export const kpiApi = {
     user: CurrentUser,
   ): Promise<SalesKpiResponse> => {
     assertReportAccess(user, filters);
-
-    return get<SalesKpiResponse>(
-      '/reports/sales-kpis',
-      reportParams(filters),
-    );
+    return loadSalesKpis(reportParams(filters));
   },
 
   sales: (
@@ -94,15 +144,8 @@ export const kpiApi = {
     user: CurrentUser,
   ): Promise<SalesRankingResponse> => {
     assertReportAccess(user, filters);
-
-    return get<SalesRankingResponse>(
-      '/reports/sales-ranking',
-      {
-        fromDate: filters.fromDate,
-        toDate: filters.toDate,
-        salesGroupId: filters.salesGroupId || undefined,
-      },
-    );
+    const { fromDate, toDate, salesGroupId } = reportParams(filters);
+    return loadSalesRanking({ fromDate, toDate, salesGroupId });
   },
 
   products: (
@@ -110,16 +153,8 @@ export const kpiApi = {
     user: CurrentUser,
   ): Promise<ProductRankingResponse> => {
     assertReportAccess(user, filters);
-
-    return get<ProductRankingResponse>(
-      '/reports/best-selling-products',
-      {
-        fromDate: filters.fromDate,
-        toDate: filters.toDate,
-        salesGroupId: filters.salesGroupId || undefined,
-        criterion: filters.criterion,
-      },
-    );
+    const { fromDate, toDate, salesGroupId } = reportParams(filters);
+    return loadBestSellingProducts({ fromDate, toDate, salesGroupId, criterion: filters.criterion });
   },
 
   groups: async (
@@ -144,7 +179,7 @@ export const kpiApi = {
       });
     }
 
-    return get<SalesGroupOption[]>('/sales-groups', {
+    return listSalesGroupReads<SalesGroupOption>({
       includeInactive: true,
     });
   },
@@ -162,7 +197,7 @@ export const kpiApi = {
       throw new ApiError(403, 'Nhóm nằm ngoài phạm vi quản lý.');
     }
 
-    const memberships = await get<RawMembership[]>('/territory-assignments/sales', {
+    const memberships = await listSalesMembershipReads<RawMembership>({
       salesGroupId: salesGroupId || undefined,
       includeInactive: false,
     });
@@ -199,7 +234,9 @@ export const kpiApi = {
       throw new ApiError(403, 'Chỉ quản trị viên mới có quyền cấu hình KPI.');
     }
 
-    const configs = await get<{ key: string; value: KpiConfigPayload }[]>('/configurations');
+    const { businessConfigurations: configs } = await graphql<{ businessConfigurations: { key: string; value: KpiConfigPayload }[] }>(
+      'query KpiConfig { businessConfigurations { key value } }',
+    );
     const config = configs.find(item => item.key === SALES_KPI_CONFIGURATION);
     if (!config) throw new ApiError(404, 'Không tìm thấy cấu hình KPI bán hàng hiện hành.');
     return config.value;

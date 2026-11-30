@@ -11,6 +11,7 @@ function source(file, mocks = {}) {
     compilerOptions: {
       module: ts.ModuleKind.CommonJS,
       target: ts.ScriptTarget.ES2020,
+      jsx: ts.JsxEmit.ReactJSX,
     },
   }).outputText;
   const module = { exports: {} };
@@ -18,7 +19,9 @@ function source(file, mocks = {}) {
     if (Object.hasOwn(mocks, name)) return mocks[name];
     throw new Error('Missing boundary mock: ' + name + ' in ' + file);
   };
-  new Function('require', 'module', 'exports', code)(imports, module, module.exports);
+  new Function('require', 'module', 'exports', 'window', code)(
+    imports, module, module.exports, mocks.window,
+  );
   return module.exports;
 }
 
@@ -34,6 +37,7 @@ test('forgot-password submits only the normalized email to the backend contract'
     axios: { __esModule: true, default: { isAxiosError: () => false } },
   });
   const { authApi } = source('shared/auth/authApi.ts', {
+    '../api/graphql': {},
     axios: { __esModule: true, default: { create: () => identityHttp } },
     '../api/http': { get: async () => ({}) },
     '../api/errors': errors,
@@ -60,12 +64,48 @@ test('remember-login UI never persists the password', () => {
   assert.doesNotMatch(loginSource, /localStorage\.setItem\([^,]+,\s*password/);
   assert.match(loginSource, /Quên mật khẩu\?/);
   assert.match(loginSource, /aria-label=\{showPassword \? 'Ẩn mật khẩu' : 'Hiện mật khẩu'\}/);
-  assert.match(loginSource, /width="368"/);
-  const mainSource = fs.readFileSync(
-    path.resolve(__dirname, '../src/app/main.tsx'),
-    'utf8',
-  );
-  assert.match(mainSource, /GoogleOAuthProvider clientId=\{env\.google\.clientId\} locale="vi"/);
+});
+
+test('Google sign-in initializes once when the login button is remounted', async () => {
+  const credentials = [];
+  const initializeCalls = [];
+  const renderCalls = [];
+  const cleanups = [];
+  const errors = [];
+  const identity = {
+    initialize(options) { initializeCalls.push(options); },
+    renderButton(host, options) { renderCalls.push(options); },
+  };
+  const { GoogleSignInButton } = source('shared/auth/GoogleSignInButton.tsx', {
+    window: { google: { accounts: { id: identity } } },
+    react: {
+      useRef: (initial) => ({ current: initial ?? { replaceChildren() {} } }),
+      useEffect: (effect) => cleanups.push(effect()),
+    },
+    'react/jsx-runtime': { jsx: () => null },
+  });
+  const mount = (name) => GoogleSignInButton({
+    clientId: 'test-client',
+    onCredential: (credential) => credentials.push([name, credential]),
+    onError: () => errors.push(name),
+  });
+
+  mount('first');
+  await Promise.resolve();
+  assert.equal(initializeCalls.length, 1);
+  const callback = initializeCalls[0].callback;
+  cleanups.splice(0).forEach((cleanup) => cleanup?.());
+  callback({ credential: 'unmounted' });
+
+  mount('second');
+  await Promise.resolve();
+  callback({ credential: 'token' });
+  callback({});
+
+  assert.equal(initializeCalls.length, 1);
+  assert.deepEqual(renderCalls.map(({ locale, width }) => [locale, width]), [['vi', 368], ['vi', 368]]);
+  assert.deepEqual(credentials, [['second', 'token']]);
+  assert.deepEqual(errors, ['second']);
 });
 
 test('successful login uses the user returned with the session without a second me request', () => {

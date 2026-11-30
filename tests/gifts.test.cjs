@@ -276,9 +276,14 @@ test('loyalty card mapping preserves negative balance, balance after adjustment 
       note: 'Financial adjustment', createdAt: '2026-11-16T00:00:00Z', salesOrderId: 'order', orderCode: 'DH-1',
       redemptionId: null, redemptionStatus: null }] };
   const { loyaltyApi } = source('features/loyalty/api.ts', {
-    '@/shared/api/graphql': { graphql: () => { throw Error('Unexpected GraphQL query'); } },
+    '@/features/redeem/api': { loadRedemptionReads: async () => [] },
+    '@/shared/api/graphql': { graphql: async (query, variables) => {
+      assert.match(query, /loyaltyCardReadByCode\(code: \$code\)/);
+      assert.deepEqual(variables, { code: 'R-1' });
+      return { loyaltyCardReadByCode: card };
+    } },
     '@/shared/api/errors': { ApiError },
-    '@/shared/api/http': { get: async url => url.startsWith('/loyalty/cards/') ? card : [], post() {}, put() {} },
+    '@/shared/api/http': { post() {}, put() {} },
   });
   const result = await loyaltyApi.retailer('R-1');
   assert.equal(result.available, -20);

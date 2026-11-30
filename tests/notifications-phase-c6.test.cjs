@@ -25,9 +25,9 @@ test('bell uses server counts, no client-side unread filtering of a full dataset
   assert.ok(bell.includes('data?.unread.totalCount') && bell.includes('Xem thêm'));
   assert.ok(!bell.includes('data.filter('));
 });
-test('mark-read, mark-all-read and badges stay REST', () => {
+test('mark-read and mark-all-read use REST while badges use GraphQL', () => {
   assert.ok(api.includes("patch<AppNotification>(`/notifications/${id}/read`)"));
-  assert.ok(api.includes("'/notifications/read-all'") && api.includes("'/notifications/badges'"));
+  assert.ok(api.includes("'/notifications/read-all'") && api.includes("notificationBadges { unreadCount hasUnread }"));
 });
 test('limit is validated (bounded window)', () => {
   assert.ok(gql.includes("throw new Error('invalid limit')") && gql.includes('NOTIFICATIONS_MAX_LIMIT'));

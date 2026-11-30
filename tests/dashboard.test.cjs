@@ -84,9 +84,10 @@ test('period comparison wording', () => {
 });
 test('API forwards real dates and scope filters without accepting actor or role from the client', async () => {
   let request;
-  const {dashboardApi}=source('features/dashboard/api.ts',{'@/shared/api/http':{get:async (...args)=>{request=args;return {};}}});
+  const {dashboardApi}=source('features/dashboard/api.ts',{'@/shared/api/graphql':{graphql:async (...args)=>{request=args;return {dashboard:{}};}}});
   await dashboardApi.get({fromDate:'2026-11-01',toDate:'2026-11-11',regionId:'r',warehouseId:'w',salesGroupId:'g',role:'Admin',userId:'forged'});
-  assert.deepEqual(request,['/dashboard',{fromDate:'2026-11-01',toDate:'2026-11-11',regionId:'r',warehouseId:'w',salesGroupId:'g'}]);
+  assert.match(request[0], /dashboard\(query: \$query\)/);
+  assert.deepEqual(request[1],{query:{fromDate:'2026-11-01',toDate:'2026-11-11',regionId:'r',warehouseId:'w',salesGroupId:'g'}});
 });
 test('query cache is isolated by user and role and polls only while visible', async () => {
   let user={id:'keeper-a',role:'WarehouseKeeper'};let options;

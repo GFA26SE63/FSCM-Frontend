@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useApiMutation } from '@/shared/hooks';
-import { debtApi } from './api';
+import { debtApi, type ReceivablesPageQuery } from './api';
 
-export const useReceivables = () =>
+export const useReceivables = (query: ReceivablesPageQuery) =>
   useQuery({
-    queryKey: ['debts', 'list'],
-    queryFn: debtApi.list,
+    queryKey: ['debts', 'list', query],
+    queryFn: () => debtApi.page(query),
   });
 
 export const useCollectReceivable = () =>

@@ -69,6 +69,8 @@ test('RBAC: Only Admin and WarehouseKeeper can create or approve Goods Receipts'
 
 test('mapReceiptListItem calculates batchCount and totalQty accurately', () => {
   const receiptsApi = source('features/receipts/api.ts', {
+    '@/features/promos/api': {},
+    '@/shared/api/directoryReads': {},
     '@/shared/api/http': {
       http: { post: () => Promise.resolve({ data: {} }), get: () => Promise.resolve({ data: {} }) },
       get: () => Promise.resolve({}),
@@ -188,6 +190,8 @@ test('Validation: reject negative quantity, missing product or expiration date w
 
 test('normalizeWarehouseOption correctly parses backend WarehouseResult with isActive boolean and keepers', () => {
   const receiptsApi = source('features/receipts/api.ts', {
+    '@/features/promos/api': {},
+    '@/shared/api/directoryReads': {},
     '@/shared/api/http': {
       http: { post: () => Promise.resolve({ data: {} }), get: () => Promise.resolve({ data: {} }) },
       get: () => Promise.resolve({}),

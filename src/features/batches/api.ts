@@ -1,4 +1,6 @@
-import { get, post } from '@/shared/api/http';
+import { graphql } from '@/shared/api/graphql';
+import { loadBatchInventory, loadBatchInventoryDetail, loadQrInventory } from '@/features/inventory/inventoryGraphql';
+import { post } from '@/shared/api/http';
 import { daysBetween } from '@/shared/lib/dates';
 import type {
   BatchDetail,
@@ -88,7 +90,7 @@ function normalizeBatch(raw: Record<string, unknown>): BatchInventoryItem {
 export const batchApi = {
   list: async (filters?: BatchFilters): Promise<BatchInventoryItem[]> => {
     // 100% Real API call to Backend
-    const rawList = await get<Record<string, unknown>[]>('/inventory', {
+    const rawList = await loadBatchInventory({
       warehouseId: isUuid(filters?.warehouseId) ? filters?.warehouseId : undefined,
       productId: isUuid(filters?.productId) ? filters?.productId : undefined,
       includeExpired: filters?.includeExpired ?? false,
@@ -136,9 +138,7 @@ export const batchApi = {
     // 100% Real API call to Backend
     if (isUuid(batchIdOrCode)) {
       try {
-        const raw = await get<Record<string, unknown>>(
-          `/inventory/batches/${encodeURIComponent(batchIdOrCode)}`,
-        );
+        const raw = await loadBatchInventoryDetail(batchIdOrCode);
         if (raw && (raw.batchId || raw.id || raw.batchCode || raw.code)) {
           base = normalizeBatch(raw);
         }
@@ -193,10 +193,10 @@ export const batchApi = {
     warehouseId?: string,
   ): Promise<InventoryHistoryItem[]> => {
     // 100% Real API call to Backend
-    const raw = await get<InventoryHistoryItem[]>('/inventory/history', {
+    const raw = await graphql<{ inventoryHistoryReads: InventoryHistoryItem[] }>(`query InventoryHistoryReads($batchId: UUID, $warehouseId: UUID) { inventoryHistoryReads(batchId: $batchId, warehouseId: $warehouseId) { id batchId batchCode warehouseCode sku transactionType sourceType sourceId referenceCode onHandDelta reservedDelta onHandAfter reservedAfter availableAfter note createdByUserId occurredAt } }`, {
       batchId: isUuid(batchId) ? batchId : undefined,
       warehouseId: isUuid(warehouseId) ? warehouseId : undefined,
-    });
+    }).then(data => data.inventoryHistoryReads);
     return Array.isArray(raw) ? raw : [];
   },
 
@@ -206,11 +206,11 @@ export const batchApi = {
     status?: string;
   }): Promise<InventoryLockItem[]> => {
     // 100% Real API call to Backend
-    const raw = await get<InventoryLockItem[]>('/inventory-locks', {
+    const raw = await graphql<{ inventoryLockReads: InventoryLockItem[] }>(`query InventoryLockReads($batchId: UUID, $warehouseId: UUID, $status: String) { inventoryLockReads(batchId: $batchId, warehouseId: $warehouseId, status: $status) { id batchId batchCode warehouseId warehouseCode productId sku lockedQuantity status reason requiresResolution lockedByUserId releasedByUserId releasedAt note version createdAt updatedAt } }`, {
       batchId: isUuid(params?.batchId) ? params?.batchId : undefined,
       warehouseId: isUuid(params?.warehouseId) ? params?.warehouseId : undefined,
       status: params?.status || undefined,
-    });
+    }).then(data => data.inventoryLockReads);
     return Array.isArray(raw) ? raw : [];
   },
 
@@ -219,7 +219,7 @@ export const batchApi = {
     const pageSize = 100;
     const out: BatchCarton[] = [];
     for (let page = 1; page <= 10; page++) {
-      const res = await get<{ items?: BatchCarton[]; totalCount?: number }>('/inventory/qr-codes', {
+      const res = await loadQrInventory({
         search: batchCode,
         page,
         pageSize,
@@ -233,7 +233,7 @@ export const batchApi = {
   },
 
   getLock: (lockId: string): Promise<InventoryLockItem> =>
-    get<InventoryLockItem>(`/inventory-locks/${encodeURIComponent(lockId)}`),
+    graphql<{ inventoryLockRead: InventoryLockItem }>(`query InventoryLockRead($id: UUID!) { inventoryLockRead(id: $id) { id batchId batchCode warehouseId warehouseCode productId sku lockedQuantity status reason requiresResolution lockedByUserId releasedByUserId releasedAt note version createdAt updatedAt } }`, { id: lockId }).then(data => data.inventoryLockRead),
 
   createLock: (input: CreateInventoryLockInput): Promise<void> =>
     post<void>('/inventory-locks', input),

@@ -1,6 +1,7 @@
+import { listRegionReads } from '@/shared/api/directoryReads';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { get, getAll } from '@/shared/api/http';
+import { loadReceivablesReport } from './reportsGraphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useNavigate } from '@/shared/router/compat';
 import { Button, Callout, Card, Chip, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SimpleTable, Stat, StatusChip } from '@/shared/ui';
@@ -10,7 +11,7 @@ import { useAuth } from '@/shared/auth/AuthContext';
 import { loadAllReportRows } from './reportExport';
 import { labelOf, REPORT_TITLES } from './reportLayout';
 import { ExportErrorCallout, ReportNotes, useDebounced } from './reportShared';
-import type { ReceivableCustomerItem, ReceivableInvoiceItem, ReceivablesReportResult } from './types';
+import type { ReceivableCustomerItem, ReceivableInvoiceItem } from './types';
 
 export function ReceivablesReportView() {
   const { user } = useAuth();
@@ -38,11 +39,11 @@ export function ReceivablesReportView() {
   const dateInvalid = Boolean(filters.dueFrom && filters.dueTo && filters.dueTo < filters.dueFrom);
   const regions = useQuery({
     queryKey: ['report-regions', user?.id],
-    queryFn: () => getAll<{ id: string; name: string }>('/regions', { includeInactive: true }),
+    queryFn: () => listRegionReads<{ id: string; name: string }>(true),
     enabled: !!user,
   });
 
-  const load = (v: 'invoices' | 'customers', p: number, ps: number) => get<ReceivablesReportResult>('/reports/receivables', {
+  const load = (v: 'invoices' | 'customers', p: number, ps: number) => loadReceivablesReport({
     dueFrom: filters.dueFrom || undefined,
     dueTo: filters.dueTo || undefined,
     view: v,

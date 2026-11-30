@@ -1,6 +1,7 @@
+import { listWarehouseOptions } from '@/shared/api/directoryReads';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { get, getAll } from '@/shared/api/http';
+import { loadInventoryRiskReport } from './reportsGraphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useNavigate } from '@/shared/router/compat';
 import { Button, Callout, Card, Chip, DateInput, PageHeader, Pagination, QueryState, SimpleTable, Stat, StatusChip } from '@/shared/ui';
@@ -12,7 +13,7 @@ import { useAuth } from '@/shared/auth/AuthContext';
 import { loadAllReportRows } from './reportExport';
 import { labelOf, rangeError, REPORT_TITLES } from './reportLayout';
 import { ExportErrorCallout, ReportNotes, useDebounced, useWarehouseReportRegions } from './reportShared';
-import type { DisposalReportItem, ExpiryActionBatchItem, InventoryLockReportItem, InventoryRiskReportResult } from './types';
+import type { DisposalReportItem, ExpiryActionBatchItem, InventoryLockReportItem } from './types';
 
 type Tab = 'expiry' | 'locks' | 'disposals';
 
@@ -42,11 +43,11 @@ export function InventoryRiskReportView({ initialTab = 'expiry' }: { initialTab?
   const regions = useWarehouseReportRegions(user);
   const warehouses = useQuery({
     queryKey: ['report-warehouses', user?.id],
-    queryFn: () => getAll<{ id: string; code: string; name: string; regionId: string }>('/warehouses'),
+    queryFn: () => listWarehouseOptions<{ id: string; code: string; name: string; regionId: string }>(),
     enabled: !!user,
   });
 
-  const load = (t: Tab, p: number, ps: number) => get<InventoryRiskReportResult>('/reports/inventory-risk', {
+  const load = (t: Tab, p: number, ps: number) => loadInventoryRiskReport({
     fromDate: filters.fromDate,
     toDate: filters.toDate,
     tab: t,

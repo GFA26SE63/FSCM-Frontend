@@ -1,13 +1,53 @@
-import { get, http } from '@/shared/api/http';
+import { http } from '@/shared/api/http';
 import { graphql } from '@/shared/api/graphql';
 import type { Refund, RefundEvidenceFile, RefundObligation } from './types';
 
 const withKey = (operationKey: string) => ({ headers: { 'Idempotency-Key': operationKey } });
 
+const refundFields = 'id paymentId salesOrderId orderCode amount recipient reason status transferredAt transactionReference evidenceReference createdByUserId submittedByUserId submittedAt verifiedByUserId verifiedAt verificationNote version finalApprovedAmount adjustedAmount confirmedAmount pendingRefundAmount refundedAmount refundDueAmount receiptDiscrepancyId createdAt updatedAt';
+
+interface RefundPage {
+  items: Refund[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+
 export const refundApi = {
-  list: (params?: { orderId?: string; status?: string }) => graphql<{ entities: { refundReads: Refund[] } }>(`query RefundReads($orderId: UUID, $status: String) { entities { refundReads(orderId: $orderId, status: $status) { id paymentId salesOrderId orderCode amount recipient reason status transferredAt transactionReference evidenceReference createdByUserId submittedByUserId submittedAt verifiedByUserId verifiedAt verificationNote version finalApprovedAmount adjustedAmount confirmedAmount pendingRefundAmount refundedAmount refundDueAmount receiptDiscrepancyId createdAt updatedAt } } }`, { orderId: params?.orderId, status: params?.status }).then(x => x.entities.refundReads),
-  get: (id: string) => get<Refund>(`/refunds/${id}`),
-  obligations: () => get<RefundObligation[]>('/refunds/obligations'),
+  list: async (params?: { orderId?: string; status?: string }): Promise<Refund[]> => {
+    const data = await graphql<{ entities: { refundReads: Refund[] } }>(`
+      query RefundReads($orderId: UUID, $status: String) {
+        entities { refundReads(orderId: $orderId, status: $status) { ${refundFields} } }
+      }
+    `, params);
+    return data.entities.refundReads;
+  },
+  page: async (params: { page: number; pageSize: number; search: string }): Promise<RefundPage> => {
+    const data = await graphql<{ entities: { refundPage: RefundPage } }>(`
+      query RefundPage($page: Int!, $pageSize: Int!, $search: String) {
+        entities { refundPage(page: $page, pageSize: $pageSize, search: $search) {
+          page pageSize totalCount
+          items { ${refundFields} }
+        } }
+      }
+    `, params);
+    return data.entities.refundPage;
+  },
+  get: async (id: string): Promise<Refund> => {
+    const data = await graphql<{ entities: { refundRead: Refund } }>(`
+      query RefundRead($id: UUID!) { entities { refundRead(id: $id) { ${refundFields} } } }
+    `, { id });
+    return data.entities.refundRead;
+  },
+  obligations: async (): Promise<RefundObligation[]> => {
+    const data = await graphql<{ entities: { refundObligationReads: RefundObligation[] } }>(`
+      query RefundObligations { entities { refundObligationReads {
+        paymentId salesOrderId orderCode retailerName confirmedAmount adjustedAmount refundedAmount
+        pendingRefundAmount unrequestedAmount claimIds
+      } } }
+    `);
+    return data.entities.refundObligationReads;
+  },
   create: (input: {
     salesOrderId: string;
     amount: number;
@@ -43,7 +83,7 @@ export const refundApi = {
       .then((response) => response.data);
   },
   evidenceUrl: (reference: string) =>
-    get<{ url: string | null }>('/refunds/evidence-files/url', { reference }).then((result) => result.url),
+    graphql<{ refundEvidenceReadUrl: string | null }>(`query RefundEvidenceReadUrl($reference: String!) { refundEvidenceReadUrl(reference: $reference) }`, { reference }).then(data => data.refundEvidenceReadUrl),
   submitEvidence: (input: {
     id: string;
     expectedVersion: number;

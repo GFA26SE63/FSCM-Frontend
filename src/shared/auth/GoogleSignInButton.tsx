@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 interface GoogleCredentialResponse {
-  credential: string;
+  credential?: string;
 }
 
 interface GoogleIdentityApi {
@@ -15,28 +15,32 @@ declare global {
   }
 }
 
-let googleScript: Promise<void> | null = null;
+let googleScript: Promise<GoogleIdentityApi> | null = null;
+let initializedClientId: string | undefined;
+let receiveCredential: ((response: GoogleCredentialResponse) => void) | undefined;
 
 function loadGoogleIdentity() {
-  googleScript ??= new Promise<void>((resolve, reject) => {
-    if (window.google) {
-      resolve();
-      return;
-    }
-    const existing = document.querySelector<HTMLScriptElement>('script[data-fscm-google-identity]');
-    if (existing) {
-      existing.addEventListener('load', () => resolve(), { once: true });
-      existing.addEventListener('error', () => reject(new Error('Không thể tải Google Identity Services.')), { once: true });
-      return;
-    }
+  const identity = window.google?.accounts?.id;
+  if (identity) return Promise.resolve(identity);
+
+  googleScript ??= new Promise<GoogleIdentityApi>((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
+    script.src = 'https://accounts.google.com/gsi/client?hl=vi';
     script.async = true;
-    script.defer = true;
-    script.dataset.fscmGoogleIdentity = 'true';
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error('Không thể tải Google Identity Services.'));
+    const fail = () => {
+      script.remove();
+      reject(new Error('Không thể tải Google Identity Services.'));
+    };
+    script.onload = () => {
+      const api = window.google?.accounts?.id;
+      if (api) resolve(api);
+      else fail();
+    };
+    script.onerror = fail;
     document.head.appendChild(script);
+  }).catch((error: unknown) => {
+    googleScript = null;
+    throw error;
   });
   return googleScript;
 }
@@ -50,26 +54,35 @@ export function GoogleSignInButton({
   clientId: string;
   disabled?: boolean;
   onCredential: (credential: string) => void;
-  onError: (error: unknown) => void;
+  onError: () => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
-  const credentialHandler = useRef(onCredential);
+  const handlers = useRef({ onCredential, onError });
 
   useEffect(() => {
-    credentialHandler.current = onCredential;
-  }, [onCredential]);
+    handlers.current = { onCredential, onError };
+  }, [onCredential, onError]);
 
   useEffect(() => {
     let active = true;
+    const handleCredential = ({ credential }: GoogleCredentialResponse) => {
+      if (credential) handlers.current.onCredential(credential);
+      else handlers.current.onError();
+    };
+
     void loadGoogleIdentity()
-      .then(() => {
-        if (!active || !host.current || !window.google) return;
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: (response) => credentialHandler.current(response.credential),
-        });
+      .then((identity) => {
+        if (!active || !host.current) return;
+        if (initializedClientId !== clientId) {
+          identity.initialize({
+            client_id: clientId,
+            callback: (response) => receiveCredential?.(response),
+          });
+          initializedClientId = clientId;
+        }
+        receiveCredential = handleCredential;
         host.current.replaceChildren();
-        window.google.accounts.id.renderButton(host.current, {
+        identity.renderButton(host.current, {
           type: 'standard',
           theme: 'outline',
           size: 'large',
@@ -79,11 +92,14 @@ export function GoogleSignInButton({
           locale: 'vi',
         });
       })
-      .catch(onError);
+      .catch(() => {
+        if (active) handlers.current.onError();
+      });
     return () => {
       active = false;
+      if (receiveCredential === handleCredential) receiveCredential = undefined;
     };
-  }, [clientId, onError]);
+  }, [clientId]);
 
-  return <div className="google-signin" ref={host} aria-disabled={disabled} style={disabled ? { pointerEvents: 'none', opacity: 0.6 } : undefined} />;
+  return <div className="google-signin" ref={host} inert={disabled} aria-disabled={disabled} />;
 }

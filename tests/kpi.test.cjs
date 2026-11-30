@@ -313,6 +313,21 @@ const mockClient = {
 const api = source('features/kpi/api.ts', {
   '@/shared/auth/permissions': permissions,
   '@/shared/api/http': mockClient,
+  '@/shared/api/directoryReads': {
+    listSalesGroupReads: async (params) => mockClient.get('/sales-groups', params),
+    listSalesMembershipReads: async (params) => mockClient.get('/territory-assignments/sales', params),
+  },
+  '@/shared/api/graphql': { graphql: async (query, variables) => {
+    if (query.includes('query SalesKpis')) {
+      const salesKpis = await mockClient.get('/reports/sales-kpis', variables.query);
+      mockCalls.at(-1).operation = 'SalesKpis';
+      return { salesKpis };
+    }
+    if (query.includes('query KpiConfig')) {
+      return { businessConfigurations: await mockClient.get('/configurations') };
+    }
+    throw new Error('Unexpected GraphQL operation');
+  } },
   '@/shared/api/errors': errors,
   './filters': filters,
 });
@@ -356,7 +371,7 @@ test('SalesManager is strictly scoped to assigned salesGroupIds', async () => {
   assert.equal(adminGroups.length, 3);
 });
 
-test('kpiApi.kpi fetches reports/sales-kpis and correctly parses entries and orders', async () => {
+test('kpiApi.kpi executes the SalesKpis GraphQL query and correctly parses entries and orders', async () => {
   mockCalls = [];
   const report = await api.kpiApi.kpi(
     {
@@ -370,7 +385,7 @@ test('kpiApi.kpi fetches reports/sales-kpis and correctly parses entries and ord
   );
 
   assert.equal(mockCalls.length, 1);
-  assert.equal(mockCalls[0].url, '/reports/sales-kpis');
+  assert.equal(mockCalls[0].operation, 'SalesKpis');
   assert.equal(mockCalls[0].config.fromDate, '2026-03-01');
   assert.equal(mockCalls[0].config.salesGroupId, 'e1344584-bd39-45a0-b9f4-eb4f3510f3a1');
   assert.equal(mockCalls[0].config.salesUserId, undefined); // empty string omitted

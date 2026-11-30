@@ -1,8 +1,20 @@
-import { get, post, put } from '@/shared/api/http';
+import { loadRedemptionReads } from '@/features/redeem/api';
+import { post, put } from '@/shared/api/http';
 import { graphql } from '@/shared/api/graphql';
 import { ApiError } from '@/shared/api/errors';
 import type { LoyaltyCardApi, LoyaltyProgram, ProgramInput, ProgramRetailerOption, RetailerLoyalty } from './types';
-import type { RedemptionApi } from '@/features/redeem/types';
+
+async function loadPrograms(includeInactive: boolean): Promise<LoyaltyProgram[]> {
+  const data = await graphql<{ loyaltyProgramReads: LoyaltyProgram[] }>(`
+    query LoyaltyProgramReads($includeInactive: Boolean!) {
+      loyaltyProgramReads(includeInactive: $includeInactive) {
+        id code name description spendAmountPerPoint minimumRedeemPoints startAt endAt pointsExpireAt
+        retailerIds isActive createdByUserId createdAt updatedAt
+      }
+    }
+  `, { includeInactive });
+  return data.loyaltyProgramReads;
+}
 
 const programBody = (v: ProgramInput): ProgramInput => ({
   name: v.name, description: v.description, spendAmountPerPoint: v.spendAmountPerPoint,
@@ -68,7 +80,7 @@ export const loyaltyApi = {
     }
   },
   programs: async (): Promise<LoyaltyProgram[]> => {
-    const data = await get<LoyaltyProgram[]>('/loyalty/programs', { includeInactive: true });
+    const data = await loadPrograms(true);
     if (!Array.isArray(data)) throw new ApiError(502, 'Thiếu danh sách chương trình tích điểm.');
     return data.map(requireProgram);
   },
@@ -94,15 +106,14 @@ export const loyaltyApi = {
       if (result.length >= data.totalCount) return result;
     }
   },
-  // Retain the existing active-program read used by GiftsPage until F72 is reviewed.
-  program: () => get<LoyaltyProgram[]>('/loyalty/programs').then((x) => x[0]),
+  program: () => loadPrograms(false).then((items) => items[0]),
   updateProgram: (v: ProgramInput & { id: string }) =>
     put<LoyaltyProgram>(`/loyalty/programs/${encodeURIComponent(v.id)}`, programBody(v)).then(requireProgram),
-  balances: () => get<LoyaltyCardApi[]>('/loyalty/cards').then((items) => items.map(toRetailerLoyalty)),
+  balances: () => graphql<{ loyaltyCardReads: LoyaltyCardApi[] }>(`query LoyaltyCardReads { loyaltyCardReads { retailerId retailerCode retailerName programId programCode programName availablePoints heldPoints pendingPoints expiredPoints pointsExpireAt ledger { transactionId transactionType points balanceAfter note createdAt salesOrderId orderCode redemptionId redemptionStatus } eligiblePrograms { id code name spendAmountPerPoint isActive startAt endAt pointsExpireAt } } }`).then(data => data.loyaltyCardReads).then((items) => items.map(toRetailerLoyalty)),
   retailer: async (code: string): Promise<RetailerLoyalty> => {
     const [card, redemptions] = await Promise.all([
-      get<LoyaltyCardApi>(`/loyalty/cards/by-code/${encodeURIComponent(code)}`),
-      get<RedemptionApi[]>('/loyalty/redemptions'),
+      graphql<{ loyaltyCardReadByCode: LoyaltyCardApi }>(`query LoyaltyCardReadByCode($code: String!) { loyaltyCardReadByCode(code: $code) { retailerId retailerCode retailerName programId programCode programName availablePoints heldPoints pendingPoints expiredPoints pointsExpireAt ledger { transactionId transactionType points balanceAfter note createdAt salesOrderId orderCode redemptionId redemptionStatus } eligiblePrograms { id code name spendAmountPerPoint isActive startAt endAt pointsExpireAt } } }`, { code }).then(data => data.loyaltyCardReadByCode),
+      loadRedemptionReads(),
     ]);
     return { ...toRetailerLoyalty(card), redemptions: redemptions.filter(x => x.retailerId === card.retailerId).map(x => ({
       code: x.id, giftCode: x.rewardCode, giftName: x.rewardName, points: x.redeemedPoints, requestedAt: x.createdAt,

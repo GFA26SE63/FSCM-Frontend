@@ -298,7 +298,7 @@ test('API & Hooks Integrity: retailerApi and hooks map to OpenAPI v1.0.2 contrac
 
   // MLOR Configurations API
   assert.ok(apiCode.includes("'/mlor-configurations'"));
-  assert.ok(apiCode.includes('/retailers/${encodeURIComponent(retailerId)}/mlor-resolution'));
+  assert.ok(apiCode.includes('retailerMlorResolution(retailerId: $retailerId, productId: $productId)'));
   assert.ok(apiCode.includes('/retailers/${encodeURIComponent(retailerId)}/declaration'));
 
   // Hooks coverage

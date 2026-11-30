@@ -36,30 +36,15 @@ const mockEnv = {
   },
 };
 
+let geocodingRead;
 const geocodingModule = source('shared/lib/geocoding.ts', {
-  './env': mockEnv,
+  '../api/graphql': { graphql: (...args) => geocodingRead(...args) },
 });
 
 const mapDocModule = source('shared/lib/mapDoc.ts', {
   './env': mockEnv,
   './geocoding': geocodingModule,
 });
-
-/** Minimal fetch stub returning VietMap-shaped JSON; records every request URL. */
-function stubFetch(routes) {
-  const calls = [];
-  const original = global.fetch;
-  global.fetch = async (url) => {
-    calls.push(String(url));
-    const u = new URL(String(url));
-    const handler = routes[u.pathname];
-    if (!handler) return { ok: false, status: 404, json: async () => ({}) };
-    const body = await handler(u.searchParams);
-    if (body instanceof Error) throw body;
-    return { ok: true, status: 200, json: async () => body };
-  };
-  return { calls, restore: () => { global.fetch = original; } };
-}
 
 test('Shared MapDoc: VietMap Street Map tiles with the Maps key only', () => {
   const doc = mapDocModule.buildMapDoc({
@@ -113,53 +98,35 @@ test('Shared MapDoc: labels are HTML-escaped inside the map document', () => {
   assert.ok(doc.includes('function esc('));
 });
 
-test('Shared Geocoding: forward geocoding uses VietMap Search v4 + Place v4 with the Search key', async () => {
-  const f = stubFetch({
-    '/api/search/v4': () => [{ ref_id: 'vm:1', display: '123 Nguyễn Huệ' }],
-    '/api/place/v4': (q) => (q.get('refid') === 'vm:1' ? { lat: 10.7742510838, lng: 106.7029080101 } : {}),
-  });
-  try {
-    const coords = await geocodingModule.forwardGeocode('123 Nguyễn Huệ, Quận 1');
-    assert.deepEqual(coords, { lat: 10.7743, lng: 106.7029 });
-    assert.ok(f.calls.every((u) => u.includes('apikey=test-search-key')));
-    // Same address again → served without another request.
-    await geocodingModule.forwardGeocode('123 Nguyễn Huệ, Quận 1');
-    assert.equal(f.calls.length, 2);
-  } finally {
-    f.restore();
-  }
+test('forward geocoding sends the address through GraphQL and caches the rounded coordinates', async () => {
+  let calls = 0;
+  geocodingRead = async (query, variables) => {
+    calls++;
+    assert.match(query, /addressCoordinates\(address: \$address\)/);
+    assert.deepEqual(variables, { address: '123 Nguyen Hue' });
+    return { addressCoordinates: { lat: 10.7742510838, lng: 106.7029080101 } };
+  };
+  assert.deepEqual(await geocodingModule.forwardGeocode('123 Nguyen Hue'), { lat: 10.7743, lng: 106.7029 });
+  await geocodingModule.forwardGeocode('123 Nguyen Hue');
+  assert.equal(calls, 1);
 });
 
-test('Shared Geocoding: no match returns null and service failure throws – never a made-up location', async () => {
-  const f = stubFetch({ '/api/search/v4': () => [] });
-  try {
-    assert.equal(await geocodingModule.forwardGeocode('Kho Hóc Môn'), null);
-  } finally {
-    f.restore();
-  }
-  const g = stubFetch({ '/api/search/v4': () => new Error('network') });
-  try {
-    await assert.rejects(geocodingModule.forwardGeocode('Địa chỉ khác'), { name: 'GeocodingError' });
-  } finally {
-    g.restore();
-  }
-  assert.equal(geocodingModule.KNOWN_LOCATIONS, undefined);
+test('no match returns null and service failure throws', async () => {
+  geocodingRead = async () => ({ addressCoordinates: null });
+  assert.equal(await geocodingModule.forwardGeocode('Kho Hoc Mon'), null);
+  geocodingRead = async () => { throw new Error('network'); };
+  await assert.rejects(geocodingModule.forwardGeocode('Other address'), { name: 'GeocodingError' });
 });
 
-test('Shared Geocoding: reverse geocoding uses VietMap Reverse v4 and reports failures', async () => {
-  const f = stubFetch({ '/api/reverse/v4': () => [{ display: '86 Lê Thánh Tôn, Phường Sài Gòn, TP. Hồ Chí Minh' }] });
-  try {
-    assert.equal(await geocodingModule.reverseGeocode(10.7769, 106.7009), '86 Lê Thánh Tôn, Phường Sài Gòn, TP. Hồ Chí Minh');
-    assert.ok(f.calls[0].includes('/api/reverse/v4') && f.calls[0].includes('apikey=test-search-key'));
-  } finally {
-    f.restore();
-  }
-  const g = stubFetch({ '/api/reverse/v4': () => new Error('down') });
-  try {
-    await assert.rejects(geocodingModule.reverseGeocode(10.5, 106.5), { name: 'GeocodingError' });
-  } finally {
-    g.restore();
-  }
+test('reverse geocoding sends rounded coordinates through GraphQL and reports failures', async () => {
+  geocodingRead = async (query, variables) => {
+    assert.match(query, /coordinateAddress\(lat: \$lat, lng: \$lng\)/);
+    assert.deepEqual(variables, { lat: 10.7769, lng: 106.7009 });
+    return { coordinateAddress: '86 Le Thanh Ton' };
+  };
+  assert.equal(await geocodingModule.reverseGeocode(10.77691, 106.70091), '86 Le Thanh Ton');
+  geocodingRead = async () => { throw new Error('network'); };
+  await assert.rejects(geocodingModule.reverseGeocode(10.5, 106.5), { name: 'GeocodingError' });
 });
 
 test('Shared Geocoding: latest-request guard rejects outdated responses', () => {

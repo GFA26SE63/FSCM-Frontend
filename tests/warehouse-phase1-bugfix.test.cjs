@@ -24,9 +24,9 @@ test('FE-15: single, multiple and no keepers; never IDs', () => {
   assert.deepEqual(keeperNamesOf([{ userId: 'u1', fullName: ' ' }]), []);
 });
 
-test('FE-15: detail merges REST keepers and shows all names; single batch/pallet field', () => {
+test('FE-15: detail requests GraphQL keepers and shows all names; single batch/pallet field', () => {
   const api = read('features/warehouses/api.ts');
-  assert.match(api, /keepers: rest\.keepers/);
+  assert.match(api, /keepers \{ userId fullName email \}/);
   const page = read('features/warehouses/pages/WarehouseDetailPage.tsx');
   assert.match(page, /keeperNames\.join\(', '\)/);
   assert.match(page, /— Chưa gán/);
@@ -52,9 +52,10 @@ test('FE-16: step filter semantics (combined with search/warehouse already appli
   assert.deepEqual(apply('Receipt'), []);
 });
 
-test('FE-15.1: pallet count from /inventory/pallet-count; real 0 vs missing data', () => {
+test('FE-15.1: warehouse pallet-count query; real 0 vs missing data', () => {
   const api = read('features/warehouses/api.ts');
-  assert.match(api, /'\/inventory\/pallet-count', \{ warehouseId \}/);
+  assert.match(api, /palletCount: loadWarehousePalletCount/);
+  assert.match(read('features/inventory/inventoryGraphql.ts'), /warehousePalletCount\(warehouseId: \$warehouseId\)/);
   const page = read('features/warehouses/pages/WarehouseDetailPage.tsx');
   const src = page.slice(page.indexOf('export function palletCountText'));
   const ts = require('typescript');
