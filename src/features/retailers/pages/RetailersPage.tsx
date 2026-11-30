@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { ClipboardCheck } from 'lucide-react';
 import { useNavigate } from '@/shared/router/compat';
 import { useEnumParam, useQueryParams } from '@/shared/router/listState';
 import { useCursorPagination } from '@/shared/pagination';
@@ -7,7 +6,6 @@ import { decodeSort, PAGINATION_PARAM_NAMES, PAGINATION_RESETS, parsePageSize } 
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/permissions';
 import {
-  ActionDropdown,
   Button,
   DataTable,
   PageHeader,
@@ -25,7 +23,6 @@ import {
   type RetailersPageSize,
 } from '../retailersGraphql';
 import { RetailerFormDialog } from '../components/RetailerFormDialog';
-import { RetailerReviewDialog } from '../components/RetailerReviewDialog';
 
 const statusLabel: Record<string, string> = {
   Draft: 'Bản nháp',
@@ -59,7 +56,6 @@ export function RetailersPage() {
   const { user } = useAuth();
   const { params } = useQueryParams();
   const [createOpen, setCreateOpen] = useState(false);
-  const [reviewing, setReviewing] = useState<{ id: string; code: string } | null>(null);
 
   const after = params.get('after') ?? undefined;
   const before = after ? undefined : (params.get('before') ?? undefined);
@@ -165,20 +161,7 @@ export function RetailersPage() {
             />
           </label>
         }
-        rowActionHeader="Thao tác"
-        rowActionsWidth="70px"
-        rowActions={(row) =>
-          row.status === 'PendingApproval' && can(user, 'retailers.review') ? (
-            <div className="table-actions-inline">
-              <ActionDropdown triggerTitle={`Thao tác nhà bán lẻ ${row.code}`} items={[{
-                key: 'review', label: 'Xét duyệt', icon: <ClipboardCheck size={16} />,
-                onClick: () => setReviewing({ id: row.id, code: row.code }),
-              }]} />
-            </div>
-          ) : null
-        }
       />
-      {reviewing && <RetailerReviewDialog retailer={reviewing} onClose={() => setReviewing(null)} />}
       {createOpen && <RetailerFormDialog open retailer={null} onClose={() => setCreateOpen(false)} />}
     </>
   );

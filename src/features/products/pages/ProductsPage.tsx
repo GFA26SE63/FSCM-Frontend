@@ -146,7 +146,7 @@ export function ProductsPage() {
       width: '130px',
       align: 'right',
       text: (p) => priceText(p.currentUnitPrice),
-      render: (p) => <>{priceText(p.currentUnitPrice)}<div className="muted small">/ {p.unit}</div></>,
+      render: (p) => <span style={{ whiteSpace: 'nowrap' }}>{priceText(p.currentUnitPrice)} <span className="muted small">/ {p.unit}</span></span>,
     },
     {
       key: 'life',
