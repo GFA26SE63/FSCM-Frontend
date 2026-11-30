@@ -8,7 +8,7 @@ import { errorMessage } from '@/shared/api/errors';
 import { Card, Drawer, PageHeader, Pagination, QueryState, SimpleTable } from '@/shared/ui';
 import { receiptApi } from '@/features/receipts/api';
 import { qrLabelApi } from '@/features/qr-labels/api';
-import { labelStatusText } from '@/features/qr-labels/types';
+import { labelStatusText, missingSourceText } from '@/features/qr-labels/types';
 import { TraceLookup } from '@/features/factory-traceability';
 import { formatDate, formatInstantDateTime } from '@/shared/lib/dates';
 import { useAuth } from '@/shared/auth/AuthContext';
@@ -71,7 +71,7 @@ export function InventoryPage() {
       <Card title={`Lịch sử QR · ${selectedCode}`}>
         <button className="btn" onClick={() => setSelectedCode('')}>Đóng chi tiết</button>
         <QueryState query={detail}>{data => <>
-          <p>{data.label.sku} · {data.label.warehouseCode} · {labelStatusText(data.label.status)}</p>
+          <p>{data.label.sku} · {data.label.warehouseCode} · {(data.label.status === 'Missing' && missingSourceText(data.events)) || labelStatusText(data.label.status)}</p>
           <SimpleTable rows={data.events} columns={[
             { header: 'Thời gian', cell: e => formatInstantDateTime(e.occurredAt) },
             { header: 'Kho / sự kiện', cell: e => `${e.warehouseCode} · ${statusLabel('qrEvent', e.eventType)}` },

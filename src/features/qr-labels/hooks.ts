@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { loadBatchInventory, loadBatchInventoryDetail } from '@/features/inventory/inventoryGraphql';
 import { useApiMutation } from '@/shared/hooks';
 import { useAuth } from '@/shared/auth/AuthContext';
@@ -87,6 +87,17 @@ export function useBatchQrLabels(
   });
 }
 
+/** Event history for a bounded set of labels (the panel passes only Missing ones). */
+export function useQrLabelDetails(ownerId: string, qrCodes: string[]) {
+  return useQueries({
+    queries: qrCodes.map(code => ({
+      queryKey: ['qr-labels', 'detail', ownerId, code],
+      queryFn: () => qrLabelApi.detail(code),
+      enabled: Boolean(ownerId),
+    })),
+  });
+}
+
 export function useAllQrLabels(warehouseId?: string) {
   return useQuery({
     queryKey: ['qr-labels', 'all', warehouseId],
@@ -140,6 +151,7 @@ export function useLabelPrintDocument(
       ownerId,
       target.kind,
       identifier,
+      target.kind === 'batch' ? target.qrCodes?.join(',') ?? '' : '',
     ],
     queryFn: () => qrLabelApi.printable(target),
     enabled: Boolean(ownerId && identifier),

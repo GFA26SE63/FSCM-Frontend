@@ -254,6 +254,7 @@ async function hydrate(lists: ListNode[]): Promise<PickingListRow[]> {
       warehouseId: list.warehouseId,
       warehouseCode: warehouse?.code ?? '',
       warehouseName: warehouse?.name ?? '',
+      orderId: order?.id ?? '',
       orderCode: order?.orderCode ?? '',
       retailerCode: order?.retailerCodeSnapshot ?? '',
       retailerName: order?.retailerNameSnapshot ?? '',

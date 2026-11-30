@@ -9,7 +9,7 @@ const toneByLabel: [string[], Tone][] = [
   [['Đã duyệt', 'Đã xuất kho', 'Đang chạy', 'Hoạt động', 'Bình thường', 'Còn hạn', 'Đã xuất', 'Đã nhập', 'Đã nhập kho', 'Đã xử lý', 'Đã tiêu hủy', 'Đã công bố', 'Đã nhận', 'Đang áp dụng', 'Đã thu đủ', 'Hoàn tất', 'Đạt', 'A'], 'ok'],
   [['Kho tổng'], 'deep'],
   [['B', 'Inactive', 'Ngừng hoạt động', 'Ngừng bán', 'Kho vùng', 'Bỏ qua', 'Online', 'Trực tuyến'], 'neutral'],
-  [['Đang giao', 'Đang soạn hàng', 'Đang vận chuyển', 'Luân chuyển cận hạn', 'Đang giao quà'], 'violet'],
+  [['Đang giao', 'Đang soạn hàng', 'Đang vận chuyển', 'Luân chuyển cận hạn', 'Đang giao quà', 'Chờ điểm bán xác nhận'], 'violet'],
   [['Đã giao', 'Đã giao quà'], 'success'],
   [['Bị từ chối', 'Hết hạn', 'Đã khóa', 'Quá hạn', 'Chưa đạt', 'Từ chối', 'Đã hủy'], 'danger'],
   [['Cận hạn', 'Tạm dừng', 'Chờ xử lý', 'Tạm ngừng', 'C', 'Hết hiệu lực', 'Gợi ý giảm giá', 'Không có kho đích', 'Bảo trì', 'Tạm nghỉ'], 'warn'],

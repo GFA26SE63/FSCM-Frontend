@@ -56,7 +56,7 @@ function statusPanel({ labels, status = 'all', role = 'WarehouseKeeper', query: 
     '../hooks': { useBatchQrLabels: (...args) => {
       state.requests.push(args);
       return { data: labels, isPending: false, isFetching: false, error: null, refetch() {}, ...overrides };
-    } },
+    }, useQrLabelDetails: (_owner, codes) => codes.map(() => ({ data: undefined })) },
     './LabelPrintDialog': { LabelPrintDialog: () => null },
     '@/shared/ui': {
       Modal: () => null,
@@ -101,15 +101,23 @@ test('an empty status tab is empty even when other statuses have labels', () => 
   assert.equal(panel.tabs.items.find(tab => tab.key === 'all').count, 1);
 });
 
-test('selecting split history does not change whole-batch printing or make split labels printable', () => {
+test('batch printing follows the status tab and never makes split labels printable', () => {
   const labels = [statusLabel('Available', 1), statusLabel('Split', 2)];
+  const all = statusPanel({ labels }).render();
+  const wholeBatch = all.match(/<button([^>]*)>Xem \/ in cả lô hàng<\/button>/);
+  assert.ok(wholeBatch);
+  assert.doesNotMatch(wholeBatch[1], /disabled/);
+
   const panel = statusPanel({ labels, status: 'Split' });
   const html = panel.render();
-  const batchButton = html.match(/<button([^>]*)>Xem \/ in cả lô hàng<\/button>/);
-  assert.ok(batchButton);
-  assert.doesNotMatch(batchButton[1], /disabled/);
+  const filtered = html.match(/<button([^>]*)>Xem \/ in 0 tem đang lọc<\/button>/);
+  assert.ok(filtered, 'Split tab offers only its own (unprintable) labels');
+  assert.match(filtered[1], /disabled/);
   assert.equal(panel.rows[0].printable, false);
   assert.equal(panel.rows[0].label.qrPayload, labels[1].qrPayload);
+
+  const available = statusPanel({ labels, status: 'Available' }).render();
+  assert.match(available, />Xem \/ in 1 tem đang lọc<\/button>/);
 });
 
 test('unrecognized future statuses remain visible in All and Other', () => {
@@ -121,6 +129,22 @@ test('unrecognized future statuses remain visible in All and Other', () => {
   panel.tabs.onChange('other');
   panel.render();
   assert.equal(panel.rows[0].label.id, 'label-2');
+});
+
+test('Missing label source: latest move into Missing decides delivery vs stocktake shortage', () => {
+  const ev = (eventType, toStatus, occurredAt) => ({ eventType, toStatus, occurredAt });
+  assert.equal(qrTypes.labelStatusText('Missing'), 'Thiếu');
+  assert.equal(qrTypes.missingSourceText([ev('Generated', 'Available', '2026-01-01T00:00:00Z')]), null);
+  assert.equal(qrTypes.missingSourceText([ev('Missing', 'Missing', '2026-01-02T00:00:00Z')]), 'Thiếu khi giao');
+  assert.equal(qrTypes.missingSourceText([
+    ev('StocktakeMissing', 'Missing', '2026-01-03T00:00:00Z'),
+    ev('Missing', 'Missing', '2026-01-02T00:00:00Z'),
+  ]), 'Thiếu khi kiểm kho');
+  assert.equal(qrTypes.missingSourceText([
+    ev('StocktakeMissing', 'Missing', '2026-01-02T00:00:00Z'),
+    ev('StocktakeFound', 'Available', '2026-01-03T00:00:00Z'),
+    ev('Missing', 'Missing', '2026-01-04T00:00:00Z'),
+  ]), 'Thiếu khi giao');
 });
 
 test('pending/failed QR requests do not manufacture zero-count tabs', () => {

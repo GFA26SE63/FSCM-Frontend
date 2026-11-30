@@ -54,3 +54,13 @@ export function applyLabelPrintLayout(html: string): string {
 
   return styleTag + html;
 }
+
+/** Drops every `.label` whose `.code` is not in `qrCodes`; the rest of the document is untouched. */
+export function keepLabels(html: string, qrCodes: string[]): string {
+  const keep = new Set(qrCodes);
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('.label').forEach((label) => {
+    if (!keep.has(label.querySelector('.code')?.textContent?.trim() ?? '')) label.remove();
+  });
+  return `<!DOCTYPE html>${doc.documentElement.outerHTML}`;
+}
