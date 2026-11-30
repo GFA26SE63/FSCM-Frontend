@@ -4,7 +4,7 @@ import type { PortalRole } from '@/shared/auth/roles';
 import { Link, useNavigate } from '@/shared/router/compat';
 import { hasOperation, hasScreen } from '@/shared/auth/permissions';
 import { reportSearch } from '@/features/kpi/filters';
-import { Button, Callout, Card, Chip, DateInput, PageHeader, QueryState, SimpleTable, Stat, StatusChip, Tabs } from '@/shared/ui';
+import { Button, Callout, Card, Chip, DateInput, PageHeader, QueryState, SearchSelect, SimpleTable, Stat, StatusChip, Tabs } from '@/shared/ui';
 import { formatMoney, formatNumber, statusLabel } from '@/shared/lib';
 import { formatDate, formatInstantDateTime } from '@/shared/lib/dates';
 import { useDashboard } from '../hooks';
@@ -35,18 +35,15 @@ function DashboardSession({ role }: { role: PortalRole }) {
         onChange={fromDate => setFilters(f => ({ ...f, fromDate }))} /></label>
       <label className="lbl">Đến ngày<DateInput value={filters.toDate} max={defaultDashboardDates().toDate}
         onChange={toDate => setFilters(f => ({ ...f, toDate }))} /></label>
-      <label className="lbl">Khu vực<select className="inp" value={filters.regionId ?? ''}
-        onChange={e => setFilters(f => ({ ...f, regionId: e.target.value, warehouseId: '', salesGroupId: '' }))}>
-        <option value="">Tất cả trong phạm vi</option>{options?.regions.map(r => <option key={r.id} value={r.id}>{r.code} · {r.name}</option>)}
-      </select></label>
-      {role !== 'SalesManager' && <label className="lbl">Kho<select className="inp" value={filters.warehouseId ?? ''}
-        onChange={e => setFilters(f => ({ ...f, warehouseId: e.target.value }))}>
-        <option value="">Tất cả kho được phép xem</option>{options?.warehouses.filter(w => !filters.regionId || w.regionId === filters.regionId).map(w => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}
-      </select></label>}
-      {role !== 'WarehouseKeeper' && <label className="lbl">Nhóm bán hàng<select className="inp" value={filters.salesGroupId ?? ''}
-        onChange={e => setFilters(f => ({ ...f, salesGroupId: e.target.value }))}>
-        <option value="">Tất cả nhóm được phép xem</option>{options?.salesGroups.filter(g => !filters.regionId || g.regionId === filters.regionId).map(g => <option key={g.id} value={g.id}>{g.code} · {g.name}</option>)}
-      </select></label>}
+      <label className="lbl">Khu vực<SearchSelect ariaLabel="Khu vực" placeholder="Tìm khu vực…" value={filters.regionId ?? ''}
+        onChange={regionId => setFilters(f => ({ ...f, regionId, warehouseId: '', salesGroupId: '' }))}
+        options={[{ value: '', label: 'Tất cả trong phạm vi' }, ...(options?.regions ?? []).map(r => ({ value: r.id, label: `${r.code} · ${r.name}` }))]} /></label>
+      {role !== 'SalesManager' && <label className="lbl">Kho<SearchSelect ariaLabel="Kho" placeholder="Tìm kho…" value={filters.warehouseId ?? ''}
+        onChange={warehouseId => setFilters(f => ({ ...f, warehouseId }))}
+        options={[{ value: '', label: 'Tất cả kho được phép xem' }, ...(options?.warehouses ?? []).filter(w => !filters.regionId || w.regionId === filters.regionId).map(w => ({ value: w.id, label: `${w.code} · ${w.name}` }))]} /></label>}
+      {role !== 'WarehouseKeeper' && <label className="lbl">Nhóm bán hàng<SearchSelect ariaLabel="Nhóm bán hàng" placeholder="Tìm nhóm bán hàng…" value={filters.salesGroupId ?? ''}
+        onChange={salesGroupId => setFilters(f => ({ ...f, salesGroupId }))}
+        options={[{ value: '', label: 'Tất cả nhóm được phép xem' }, ...(options?.salesGroups ?? []).filter(g => !filters.regionId || g.regionId === filters.regionId).map(g => ({ value: g.id, label: `${g.code} · ${g.name}` }))]} /></label>}
     </section>
     {role !== 'SalesManager' && role !== 'WarehouseKeeper' && !!filters.warehouseId && (
       <p className="muted small" style={{ margin: '4px 0 8px' }}>

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { loadPromotionsReport } from './reportsGraphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useLocation, useNavigate } from '@/shared/router/compat';
-import { Button, Callout, Card, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SimpleTable, Stat, StatusChip } from '@/shared/ui';
+import { Button, Callout, Card, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
 import { formatDate, formatMoney, formatNumber } from '@/shared/lib';
 import { formatInstantDateTime } from '@/shared/lib/dates';
 import { downloadExcel } from '@/shared/lib/excel';
@@ -130,20 +130,14 @@ export function PromotionsReportView() {
         <label className="lbl">Từ ngày<DateInput required value={draft.fromDate} onChange={fromDate => setDraft(f => ({ ...f, fromDate }))} /></label>
         <label className="lbl">Đến ngày<DateInput required min={draft.fromDate} value={draft.toDate} onChange={toDate => setDraft(f => ({ ...f, toDate }))} /></label>
         <label className="lbl">Khu vực
-          <select className="inp" value={draft.regionId} onChange={e => setDraft(f => ({ ...f, regionId: e.target.value }))}>
-            <option value="">Tất cả khu vực</option>
-            {regions.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
+          <SearchSelect placeholder="Gõ để tìm…" value={draft.regionId} onChange={v => setDraft(f => ({ ...f, regionId: v }))}
+            options={[{ value: '', label: 'Tất cả khu vực' }, ...(regions.data ?? []).map(r => ({ value: r.id, label: r.name }))]} />
         </label>
         <label className="lbl">Nhà bán lẻ<input className="inp" placeholder="Mã hoặc tên NBL..." value={draft.retailer} onChange={e => setDraft(f => ({ ...f, retailer: e.target.value }))} /></label>
         <label className="lbl">Chương trình / SKU<input className="inp" placeholder="Mã CTKM, HSD, SKU, đơn..." value={draft.program} onChange={e => setDraft(f => ({ ...f, program: e.target.value }))} /></label>
         <label className="lbl">Loại ưu đãi
-          <select className="inp" value={draft.discountType} onChange={e => setDraft(f => ({ ...f, discountType: e.target.value }))}>
-            <option value="">Tất cả</option>
-            <option value="Campaign">Chiến dịch KM</option>
-            <option value="ShelfLife">Giảm theo HSD</option>
-            <option value="Combined">Kết hợp CTKM + HSD</option>
-          </select>
+          <SearchSelect placeholder="Gõ để tìm…" value={draft.discountType} onChange={v => setDraft(f => ({ ...f, discountType: v }))}
+            options={[{ value: '', label: 'Tất cả' }, { value: 'Campaign', label: 'Chiến dịch KM' }, { value: 'ShelfLife', label: 'Giảm theo HSD' }, { value: 'Combined', label: 'Kết hợp CTKM + HSD' }]} />
         </label>
         <label className="lbl" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'center', paddingTop: 18 }}>
           <input type="checkbox" checked={draft.completedOnly} onChange={e => setDraft(f => ({ ...f, completedOnly: e.target.checked }))} />

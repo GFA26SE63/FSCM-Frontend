@@ -257,7 +257,7 @@ test('Source Code Integrity: RetailerMlorTab implements F22-FE Category & SKU ML
   assert.ok(mlorTabCode.includes('useRetailerMlorConfigs'));
   assert.ok(mlorTabCode.includes('useResolveMlor'));
   const dialogCode = fs.readFileSync(path.resolve(__dirname, '../src/features/retailers/components/MlorRuleDialog.tsx'), 'utf8');
-  assert.ok(mlorTabCode.includes('<MlorRuleDialog'));
+  assert.ok(mlorTabCode.includes('startEdit(r)') && mlorTabCode.includes('<MlorTargetPicker'));
   assert.ok(dialogCode.includes('useSetMlor'));
   assert.ok(mlorTabCode.includes('useDeleteMlor'));
 });

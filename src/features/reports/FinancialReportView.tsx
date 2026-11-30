@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { loadFinancialReport } from './reportsGraphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useNavigate } from '@/shared/router/compat';
-import { Button, Callout, Card, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SimpleTable, Stat, StatusChip } from '@/shared/ui';
+import { Button, Callout, Card, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
 import { formatDate, formatMoney, formatNumber } from '@/shared/lib';
 import { formatInstantDateTime } from '@/shared/lib/dates';
 import { downloadExcel } from '@/shared/lib/excel';
@@ -156,21 +156,16 @@ export function FinancialReportView() {
         <label className="lbl">Từ ngày<DateInput required value={draft.fromDate} onChange={fromDate => setDraft(f => ({ ...f, fromDate }))} /></label>
         <label className="lbl">Đến ngày<DateInput required min={draft.fromDate} value={draft.toDate} onChange={toDate => setDraft(f => ({ ...f, toDate }))} /></label>
         <label className="lbl">Khu vực
-          <select className="inp" value={draft.regionId} onChange={e => setDraft(f => ({ ...f, regionId: e.target.value }))}>
-            <option value="">Tất cả khu vực</option>
-            {regions.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
+          <SearchSelect placeholder="Gõ để tìm…" value={draft.regionId} onChange={v => setDraft(f => ({ ...f, regionId: v }))}
+            options={[{ value: '', label: 'Tất cả khu vực' }, ...(regions.data ?? []).map(r => ({ value: r.id, label: r.name }))]} />
         </label>
         <label className="lbl">Tìm kiếm
           <input className="inp" placeholder="Mã đơn, mã biên nhận, NBL, Sales..." value={draft.search} onChange={e => setDraft(f => ({ ...f, search: e.target.value }))} />
         </label>
         {tab === 'orders' && (
           <label className="lbl">Phương thức
-            <select className="inp" value={draft.paymentMethod} onChange={e => setDraft(f => ({ ...f, paymentMethod: e.target.value }))}>
-              <option value="">Tất cả</option>
-              <option value="Prepaid">Trả trước (Prepaid)</option>
-              <option value="Credit">Công nợ (Credit)</option>
-            </select>
+            <SearchSelect placeholder="Gõ để tìm…" value={draft.paymentMethod} onChange={v => setDraft(f => ({ ...f, paymentMethod: v }))}
+            options={[{ value: '', label: 'Tất cả' }, { value: 'Prepaid', label: 'Trả trước (Prepaid)' }, { value: 'Credit', label: 'Công nợ (Credit)' }]} />
           </label>
         )}
         <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Làm mới</Button>

@@ -55,6 +55,7 @@ export interface PickingListRow {
   warehouseId: string;
   warehouseCode: string;
   warehouseName: string;
+  orderId: string;
   orderCode: string;
   retailerCode: string;
   retailerName: string;

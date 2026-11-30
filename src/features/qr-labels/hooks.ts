@@ -140,6 +140,7 @@ export function useLabelPrintDocument(
       ownerId,
       target.kind,
       identifier,
+      target.kind === 'batch' ? target.qrCodes?.join(',') ?? '' : '',
     ],
     queryFn: () => qrLabelApi.printable(target),
     enabled: Boolean(ownerId && identifier),

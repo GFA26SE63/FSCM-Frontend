@@ -44,7 +44,9 @@ function AuthorizedQrLabelsPanel({
   const visibleLabels = labels.filter(label => status === 'all' || (status === 'other' ? !knownStatuses.has(label.status) : label.status === status));
   const otherCount = labels.filter(label => !knownStatuses.has(label.status)).length;
 
-  const printableCount = labels.filter(isPrintableLabel).length;
+  // Print follows the status tab in view; "Tất cả" prints the whole batch document.
+  const printableCodes = visibleLabels.filter(isPrintableLabel).map(label => label.qrCode);
+  const printableCount = printableCodes.length;
 
   // QR labels are generated automatically for every received carton when the goods receipt is
   // approved, so this panel only lists, prints and inspects them (no manual generation).
@@ -93,14 +95,14 @@ function AuthorizedQrLabelsPanel({
               }
               title={
                 printableCount === 0
-                  ? 'Chưa có tem QR có thể in'
-                  : 'Xem và in toàn bộ tem QR của lô hàng'
+                  ? 'Không có tem QR có thể in ở trạng thái đã chọn'
+                  : status === 'all' ? 'Xem và in toàn bộ tem QR của lô hàng' : 'Xem và in các tem QR ở trạng thái đã chọn'
               }
               onClick={() => {
-                setTarget({ kind: 'batch', batchId });
+                setTarget(status === 'all' ? { kind: 'batch', batchId } : { kind: 'batch', batchId, qrCodes: printableCodes });
               }}
             >
-              Xem / in cả lô hàng
+              {status === 'all' ? 'Xem / in cả lô hàng' : `Xem / in ${printableCount} tem đang lọc`}
             </button>
           )}
 
