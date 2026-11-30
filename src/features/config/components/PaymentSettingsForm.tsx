@@ -1,3 +1,4 @@
+import { useCreditTermOptions } from '../../retailers/useCreditTermOptions';
 import { useState } from 'react';
 import { Button, Callout, Card, FormField, Input, ToggleSwitch } from '@/shared/ui';
 import { useSaveConfigurationEntries } from '../hooks';
@@ -11,11 +12,16 @@ export function PaymentSettingsForm({ deadline, linkLifetime }: {
   const [pollMinutes, setPollMinutes] = useState(String(deadline.pollIntervalMinutes));
   const [windowDays, setWindowDays] = useState(String(deadline.prepaidPaymentWindowDays));
   const [linkMinutes, setLinkMinutes] = useState(String(linkLifetime));
+  const terms = useCreditTermOptions();
+  const [termDays, setTermDays] = useState<string | null>(null);
+  const days = (termDays ?? terms.data?.join(', ') ?? '').split(',').map(value => Number(value.trim()));
+  const termsValid = !!terms.data && days.length > 0 && days.length <= 100 && days.includes(0) && new Set(days).size === days.length && (termDays ?? terms.data?.join(', ') ?? '').split(',').every(value => value.trim() !== '') && days.every(day => Number.isInteger(day) && day >= 0 && day <= 3650);
   const save = useSaveConfigurationEntries();
-  const valid = integerInRange(pollMinutes, 1, 60) && integerInRange(windowDays, 1, 30) && integerInRange(linkMinutes, 0, 10080);
+  const valid = termsValid && integerInRange(pollMinutes, 1, 60) && integerInRange(windowDays, 1, 30) && integerInRange(linkMinutes, 0, 10080);
   const submit = () => {
     if (!valid || save.isPending) return;
     save.mutate([
+      { key: 'retailer.credit_term_days', value: days },
       { key: 'jobs.order_deadline', value: { enabled, pollIntervalMinutes: Number(pollMinutes), prepaidPaymentWindowDays: Number(windowDays) } },
       { key: 'payment.payos_link_lifetime_minutes', value: Number(linkMinutes) },
     ]);
@@ -23,6 +29,8 @@ export function PaymentSettingsForm({ deadline, linkLifetime }: {
   return <div className="config-sections">
     <Card title="Báo giá & Thanh toán">
       <div className="config-section-body">
+        <FormField label="Kỳ hạn công nợ (ngày)" hint="Nhập các số ngày cách nhau bằng dấu phẩy, gồm 0 = không công nợ. Từ 0 đến 3650 ngày; tối đa 100 giá trị khác nhau."><Input value={termDays ?? terms.data?.join(', ') ?? ''} onChange={e => setTermDays(e.target.value)} /></FormField>
+        {terms.error && <Callout tone="danger">Không tải được cấu hình kỳ hạn công nợ.</Callout>}
         <ToggleSwitch label="Tự động kiểm tra hạn báo giá và thanh toán trả trước" checked={enabled} onChange={setEnabled} />
         <div className="config-fields config-fields--three">
           <FormField label="Chu kỳ kiểm tra (phút)" hint="Từ 1 đến 60 phút."><Input inputMode="numeric" value={pollMinutes} onChange={e => setPollMinutes(e.target.value)} /></FormField>
