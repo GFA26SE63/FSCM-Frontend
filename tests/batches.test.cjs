@@ -199,8 +199,12 @@ test('Batch Detail Page: Transaction type column has sufficient width and preser
   assert.ok(detailCode.includes("background: '#FEF3E2', color: '#8A3B09'"));
   assert.ok(detailCode.includes("background: '#ECEEF1', color: '#374151'"));
 
-  // Verify raw transaction types (OrderReserve, AdjustmentDecrease, etc.) fall through untouched to h.transactionType
-  assert.ok(detailCode.includes(": h.transactionType;"));
+  // Every backend transaction type gets a Vietnamese label; raw English codes are never shown.
+  for (const label of ["OrderReserve: 'Giữ hàng cho đơn'", "OrderRelease: 'Trả giữ hàng'", "SalesIssue: 'Xuất kho'", "PurchaseReceipt: 'Nhập kho'", "WriteOff: 'Xuất hủy'", "CustomerReturnReceipt: 'Nhập hàng trả'"]) {
+    assert.ok(detailCode.includes(label), label);
+  }
+  assert.ok(detailCode.includes("?? 'Giao dịch khác'"));
+  assert.equal(detailCode.includes(': h.transactionType;'), false);
 });
 
 test('Batch Detail Page: Operator name column resolves through users.nameOf without raw user ID', () => {

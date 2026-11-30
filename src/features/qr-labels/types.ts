@@ -77,6 +77,8 @@ export type PrintTarget =
   | {
       kind: 'batch';
       batchId: string;
+      /** Only these labels are kept from the batch document (the status tab in view); all when omitted. */
+      qrCodes?: string[];
     };
 
 export function isPrintableLabel(label: QrLabel): boolean {
