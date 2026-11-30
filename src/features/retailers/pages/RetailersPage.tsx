@@ -1,5 +1,4 @@
-import { useMemo, useState } from 'react';
-import { ClipboardCheck } from 'lucide-react';
+import { useState } from 'react';
 import { useNavigate } from '@/shared/router/compat';
 import { useEnumParam, useQueryParams } from '@/shared/router/listState';
 import { useCursorPagination } from '@/shared/pagination';
@@ -7,7 +6,6 @@ import { decodeSort, PAGINATION_PARAM_NAMES, PAGINATION_RESETS, parsePageSize } 
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/permissions';
 import {
-  ActionDropdown,
   Button,
   DataTable,
   PageHeader,
@@ -15,7 +13,7 @@ import {
   StatusChip,
   type Column,
 } from '@/shared/ui';
-import { useRetailersPage, useRetailerSalesGroupsForPage } from '../hooks';
+import { useRetailersPage } from '../hooks';
 import {
   RETAILERS_PAGE_SIZES,
   RETAILERS_SORT_MAP,
@@ -25,7 +23,6 @@ import {
   type RetailersPageSize,
 } from '../retailersGraphql';
 import { RetailerFormDialog } from '../components/RetailerFormDialog';
-import { RetailerReviewDialog } from '../components/RetailerReviewDialog';
 
 const statusLabel: Record<string, string> = {
   Draft: 'Bản nháp',
@@ -46,20 +43,11 @@ const STATUS_FILTER_OPTIONS = [
 
 const PAGE_RESETS = PAGINATION_RESETS;
 
-/**
- * Retailer list — migrated to GraphQL cursor pagination (entities.retailers), Phase C.1.
- *
- * Note: the former "Liên hệ" (contact/phone) column is not reproducible via GraphQL —
- * RetailerDeclarationContact has no entities.* resolver (confirmed REST-only in the
- * Backend capability audit). Full contact info remains available on the Detail page,
- * which stays on REST. See docs/audits/FSCM_Phase_C1_Retailers_Migration_Report.md.
- */
 export function RetailersPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { params } = useQueryParams();
   const [createOpen, setCreateOpen] = useState(false);
-  const [reviewing, setReviewing] = useState<{ id: string; code: string } | null>(null);
 
   const after = params.get('after') ?? undefined;
   const before = after ? undefined : (params.get('before') ?? undefined);
@@ -97,24 +85,13 @@ export function RetailersPage() {
     urlState: true,
   });
 
-  const pageRetailerIds = useMemo(
-    () => (query.data?.rows ?? []).map((r) => r.id),
-    [query.data?.rows],
-  );
-  const salesGroupsQuery = useRetailerSalesGroupsForPage(pageRetailerIds);
-
-  const rows = useMemo(() => {
-    const groups = salesGroupsQuery.data;
-    return (query.data?.rows ?? []).map((r) => ({
-      ...r,
-      salesGroupCode: groups?.get(r.id) ?? null,
-    }));
-  }, [query.data?.rows, salesGroupsQuery.data]);
+  const rows = query.data?.rows ?? [];
 
   const columns: Column<RetailerListRow>[] = [
     { key: 'code', header: 'Mã', width: '120px', sortable: true, text: (row) => row.code },
     { key: 'name', header: 'Điểm bán', sortable: true, text: (row) => row.name },
-    { key: 'salesGroup', header: 'Nhóm bán hàng', width: '130px', text: (row) => row.salesGroupCode ?? '—' },
+    { key: 'phone', header: 'Số điện thoại', width: '140px', text: (row) => row.phone ?? '—' },
+    { key: 'address', header: 'Địa chỉ', text: (row) => row.address ?? '—' },
     { key: 'type', header: 'Loại hình', text: (row) => row.retailerType },
     {
       key: 'credit',
@@ -150,9 +127,9 @@ export function RetailersPage() {
         error={query.isPlaceholderData ? undefined : query.error}
         rowKey={(row) => row.id}
         columns={columns}
-        summaryColumns={['code', 'name', 'salesGroup', 'type', 'status']}
+        summaryColumns={['code', 'name', 'phone', 'address', 'type', 'status']}
         onRowClick={(row) => navigate(`/retailers/${row.id}`)}
-        searchPlaceholder="Mã, tên điểm bán, địa chỉ..."
+        searchPlaceholder="Mã, tên điểm bán, địa chỉ, số điện thoại..."
         cursor={pagingProps}
         serverSort={{ ...sortProps, sortableFields: RETAILERS_SORTABLE_FIELDS }}
         filterExtra={
@@ -165,20 +142,7 @@ export function RetailersPage() {
             />
           </label>
         }
-        rowActionHeader="Thao tác"
-        rowActionsWidth="70px"
-        rowActions={(row) =>
-          row.status === 'PendingApproval' && can(user, 'retailers.review') ? (
-            <div className="table-actions-inline">
-              <ActionDropdown triggerTitle={`Thao tác nhà bán lẻ ${row.code}`} items={[{
-                key: 'review', label: 'Xét duyệt', icon: <ClipboardCheck size={16} />,
-                onClick: () => setReviewing({ id: row.id, code: row.code }),
-              }]} />
-            </div>
-          ) : null
-        }
       />
-      {reviewing && <RetailerReviewDialog retailer={reviewing} onClose={() => setReviewing(null)} />}
       {createOpen && <RetailerFormDialog open retailer={null} onClose={() => setCreateOpen(false)} />}
     </>
   );

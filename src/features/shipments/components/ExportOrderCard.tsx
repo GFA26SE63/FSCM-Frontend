@@ -16,8 +16,9 @@ export const PART_STATUS: Record<ShipmentPartStatus, { tone: Tone; label: string
   Exception: { tone: 'danger', label: 'Ngoại lệ' },
 };
 
-export function ExportOrderDetailModal({ order, pickingReads = [], readiness, loading, failed, sort, retry, open, onClose }: {
+export function ExportOrderDetailModal({ order, shipmentId, pickingReads = [], readiness, loading, failed, sort, retry, open, onClose }: {
   order: ExportOrder;
+  shipmentId?: string;
   pickingReads?: { warehouseId: string; items: { sku: string; productName: string; requestedQuantity: number }[] }[];
   readiness?: OrderShipmentReadiness;
   loading: boolean;
@@ -76,7 +77,7 @@ export function ExportOrderDetailModal({ order, pickingReads = [], readiness, lo
     tone: failed ? 'danger' as const : 'info' as const,
     label: failed ? 'Chưa tải được trạng thái' : 'Đang kiểm tra',
   };
-  const parts = readiness ? [...readiness.parts].sort((a, b) => {
+  const parts = readiness ? readiness.parts.filter(part => !shipmentId || part.shipmentId === shipmentId).sort((a, b) => {
     if (!a.shipmentCode !== !b.shipmentCode) return a.shipmentCode ? -1 : 1;
     return (sort === 'asc' ? 1 : -1) * (a.shipmentCode ?? a.warehouseCode)
       .localeCompare(b.shipmentCode ?? b.warehouseCode, 'vi', { numeric: true });
@@ -90,14 +91,14 @@ export function ExportOrderDetailModal({ order, pickingReads = [], readiness, lo
       {readiness && <>
         <div className="dispatch-warehouse-list">
           {parts.length === 0 && <p className="muted">Đơn này chưa có phần hàng theo kho nào.</p>}
-          {parts.map(part => <section className="dispatch-warehouse-card" key={part.warehouseId}>
+          {parts.map(part => <section className="dispatch-warehouse-card" key={part.shipmentId ?? part.warehouseId}>
             <header className="dispatch-warehouse-header">
               <div className="dispatch-warehouse-identity"><span className="dispatch-warehouse-caption">Kho xuất</span><strong>{part.warehouseCode}</strong></div>
               <Chip tone={PART_STATUS[part.status]?.tone ?? 'neutral'}>{PART_STATUS[part.status]?.label ?? part.status}</Chip>
               <div className="dispatch-warehouse-shipment"><span className="dispatch-warehouse-caption">Phiếu giao hàng</span>{part.shipmentCode ? <strong>{part.shipmentCode}</strong> : <span className="muted small">chưa có — kho chưa đóng phiếu soạn</span>}</div>
             </header>
             <div className="dispatch-warehouse-items">{warehouseGoods(part)}</div>
-            <div className="dispatch-warehouse-transport"><h4>Xe và tài xế</h4><ShipmentOperations orderId={order.id} sort={sort} warehouseId={part.warehouseId} /></div>
+            <div className="dispatch-warehouse-transport"><h4>Xe và tài xế</h4><ShipmentOperations orderId={order.id} sort={sort} warehouseId={part.warehouseId} shipmentId={shipmentId} /></div>
             {part.exceptionReason && <div className="dispatch-warehouse-note"><b>Ghi chú:</b> {part.exceptionReason}</div>}
           </section>)}
         </div>

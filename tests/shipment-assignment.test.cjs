@@ -81,6 +81,9 @@ test('assignment offers only active same-warehouse vehicles with enough capacity
   assert.match(html, /ENOUGH · 60 thùng/);
   assert.doesNotMatch(html, /TOO-SMALL|OTHER-WAREHOUSE|INACTIVE/);
   assert.doesNotMatch(html, /<button disabled/);
+  const ready = renderToStaticMarkup(React.createElement(mod.exports.ShipmentActionRow, { shipment: { ...shipment, status: 'Ready' }, mayDispatch: true, drivers: [driver], vehicles: [vehicle] }));
+  assert.match(ready, /Gán xe &amp; tài xế/);
+  assert.doesNotMatch(ready, /Bắt đầu giao/);
 });
 
 test('assignment is disabled when the warehouse has no suitable vehicle', () => {

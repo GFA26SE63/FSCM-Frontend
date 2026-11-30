@@ -437,6 +437,52 @@ async function enrichKeepersFromUsers(
   }
 }
 
+type KeeperAccount = { id: string; fullName: string };
+type KeeperAssignment = { userAccountId: string; warehouseId: string };
+type KeeperConnection<T> = { nodes: T[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } };
+
+async function readKeeperPages<T>(field: 'userAccounts' | 'userWarehouseAssignments', selection: string): Promise<T[]> {
+  const rows: T[] = [];
+  const cursors = new Set<string>();
+  let after: string | null = null;
+  for (;;) {
+    const where = field === 'userAccounts'
+      ? 'where: { role: { eq: "WarehouseKeeper" }, isActive: { eq: true } }'
+      : 'where: { isActive: { eq: true } }';
+    const data: { entities: Record<string, KeeperConnection<T>> } = await graphql(`
+      query WarehouseKeepers($after: String) { entities {
+        ${field}(first: 50, after: $after, ${where}, order: [{ id: ASC }]) {
+          nodes { ${selection} } pageInfo { hasNextPage endCursor }
+        }
+      } }`, { after });
+    const page = data.entities?.[field];
+    if (!page || !Array.isArray(page.nodes) || !page.pageInfo) throw new Error('Không tải được thông tin thủ kho.');
+    rows.push(...page.nodes);
+    if (!page.pageInfo.hasNextPage) return rows;
+    const next = page.pageInfo.endCursor;
+    if (!next || cursors.has(next)) throw new Error('Phân trang thủ kho không hợp lệ.');
+    cursors.add(next);
+    after = next;
+  }
+}
+
+export async function listWarehouseKeeperNames(): Promise<Map<string, string[]>> {
+  const [users, assignments] = await Promise.all([
+    readKeeperPages<KeeperAccount>('userAccounts', 'id fullName'),
+    readKeeperPages<KeeperAssignment>('userWarehouseAssignments', 'userAccountId warehouseId'),
+  ]);
+  const names = new Map(users.map(user => [user.id, user.fullName.trim()]));
+  const result = new Map<string, string[]>();
+  for (const assignment of assignments) {
+    const name = names.get(assignment.userAccountId);
+    if (!name) continue;
+    const existing = result.get(assignment.warehouseId) ?? [];
+    if (!existing.includes(name)) existing.push(name);
+    result.set(assignment.warehouseId, existing);
+  }
+  return result;
+}
+
 export const warehouseApi = {
   /** Distinct pallets with ≥1 Available carton in the warehouse (GET /inventory/pallet-count, scope enforced server-side). */
   palletCount: async (warehouseId: string): Promise<number> =>

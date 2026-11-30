@@ -66,10 +66,6 @@ function PriceBreakdown({
 }) {
   return (
     <details
-      open={
-        line.allocationFragments
-          .length > 0
-      }
       style={{
         borderTop:
           '1px solid var(--c-border)',

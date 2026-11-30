@@ -19,7 +19,7 @@ const PART_STATUS: Record<ShipmentPartStatus, { tone: Tone; label: string }> = {
   Exception: { tone: 'danger', label: 'Ngoại lệ' },
 };
 
-export function ShipmentOperations({ orderId, sort, warehouseId }: { orderId: string; sort: ShipmentSort; warehouseId?: string }) {
+export function ShipmentOperations({ orderId, sort, warehouseId, shipmentId }: { orderId: string; sort: ShipmentSort; warehouseId?: string; shipmentId?: string }) {
   const { user } = useAuth();
   const mayDispatch = hasOperation(user, 'api:Shipments.Assign');
   const mayStart = hasOperation(user, 'api:Shipments.Dispatch');
@@ -42,7 +42,7 @@ export function ShipmentOperations({ orderId, sort, warehouseId }: { orderId: st
 
   if (shipments.isPending) return <p className="muted small">Đang tải thao tác vận hành…</p>;
   if (shipments.isError) return <Callout tone="danger">Không tải được phiếu giao hàng của đơn.\n{errorMessage(shipments.error)}</Callout>;
-  const visibleShipments = (shipments.data ?? []).filter(item => !warehouseId || item.warehouseId === warehouseId);
+  const visibleShipments = (shipments.data ?? []).filter(item => (!warehouseId || item.warehouseId === warehouseId) && (!shipmentId || item.id === shipmentId));
   if (!visibleShipments.length) return <p className="muted small">Chưa có phiếu giao hàng được tạo cho đơn này.</p>;
 
   return (
@@ -110,7 +110,7 @@ export function ShipmentActionRow({
   const assign = useApiMutation(async (input: Parameters<typeof shipmentsApi.assign>[0]) => {
     const assigned = await shipmentsApi.assign(input);
     return mayStartDelivery && assigned.status === 'Issued' ? shipmentsApi.dispatch(assigned) : assigned;
-  }, { success: mayStartDelivery ? 'Đã điều phối xe, tài xế và bắt đầu giao hàng.' : 'Đã gán tài xế và xe.' });
+  }, { success: shipment.status === 'Issued' && mayStartDelivery ? 'Đã điều phối xe, tài xế và bắt đầu giao hàng.' : 'Đã gán tài xế và xe.' });
   const dispatch = useApiMutation(shipmentsApi.dispatch, { success: 'Phiếu giao hàng đã bắt đầu giao; tem đã chuyển InTransit.' });
 
   return (
@@ -136,7 +136,7 @@ export function ShipmentActionRow({
       )}
 
 
-      {shipment.status === 'Issued' && mayDispatch && (
+      {(shipment.status === 'Ready' || shipment.status === 'Issued') && mayDispatch && (
         <div className="row-wrap" style={{ gap: 8, marginTop: 8 }}>
           <Select
             value={selectedDriver?.id ?? ''}
@@ -188,7 +188,7 @@ export function ShipmentActionRow({
             <div><dt>Xe</dt><dd>{pendingAssignment.vehicle.plateNumber} · {formatNumber(pendingAssignment.vehicle.capacity)} thùng</dd></div>
             <div><dt>Số lượng giao</dt><dd>{formatNumber(pendingAssignment.shipment.totalQuantity)} thùng</dd></div>
           </dl>
-          {mayStartDelivery && <p className="muted small">Sau khi gán thành công, phiếu giao hàng sẽ bắt đầu giao.</p>}
+          {mayStartDelivery && pendingAssignment.shipment.status === 'Issued' && <p className="muted small">Sau khi gán thành công, phiếu giao hàng sẽ bắt đầu giao.</p>}
         </div>}
       />}
 
