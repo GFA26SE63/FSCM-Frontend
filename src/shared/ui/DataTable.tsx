@@ -408,6 +408,15 @@ export function DataTable<T>({
             ))}
             {filterExtra}
             {sortSlot}
+            {hasSecondaryColumns && serverSort && !sortSlot && (
+              <label className="lbl">Sắp xếp danh sách
+                <Select value={serverSort.field && serverSort.direction ? `${serverSort.field}:${serverSort.direction}` : ''}
+                  onChange={e => { const [field, direction] = e.target.value.split(':'); serverSort.onChange(field || serverSort.field || columns[0].key, direction as SortDirection | undefined); }}
+                  options={[{ value: '', label: 'Mặc định' }, ...columns.filter(c => c.sortable || serverSort.sortableFields?.includes(c.key)).flatMap(c => [
+                    { value: `${c.key}:asc`, label: `${c.header} · tăng dần` }, { value: `${c.key}:desc`, label: `${c.header} · giảm dần` },
+                  ])]} />
+              </label>
+            )}
             <div>
               <Button onClick={clear}>Xóa lọc</Button>
             </div>
@@ -417,13 +426,6 @@ export function DataTable<T>({
 
       {!titleAboveFilters && titleRow}
 
-      {hasSecondaryColumns && serverSort && !sortSlot && <label className="lbl" style={{ marginBottom: 12 }}>Sắp xếp danh sách
-        <Select value={serverSort.field && serverSort.direction ? `${serverSort.field}:${serverSort.direction}` : ''}
-          onChange={e => { const [field, direction] = e.target.value.split(':'); serverSort.onChange(field || serverSort.field || columns[0].key, direction as SortDirection | undefined); }}
-          options={[{ value: '', label: 'Mặc định' }, ...columns.filter(c => c.sortable || serverSort.sortableFields?.includes(c.key)).flatMap(c => [
-            { value: `${c.key}:asc`, label: `${c.header} · tăng dần` }, { value: `${c.key}:desc`, label: `${c.header} · giảm dần` },
-          ])]} />
-      </label>}
       {beforeTable}
       <section className={`card tbl-wrap table-fit${nowrap ? ' table-fit-requested-nowrap' : ''}`} style={{ minHeight: 120 }}>
         <table className="tbl">

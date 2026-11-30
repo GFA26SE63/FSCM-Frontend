@@ -13,7 +13,7 @@ import { useOrdersReadiness } from '../hooks';
 import { ExportOrderDetailModal, PART_STATUS } from '../components/ExportOrderCard';
 import { TransferDispatchGoods } from '../components/TransferDispatchGoods';
 import { exportStatus, isDispatchInTab, sortExportOrders, type ExportOrderSort } from '../exportList';
-import { type ExportOrder } from '../types';
+import { type ExportOrder, type ShipmentReadinessPart } from '../types';
 import { useAuth } from '@/shared/auth/AuthContext';
 
 export function OrderReadinessPage() {
@@ -78,7 +78,7 @@ function ExportOrders({ orders, pickingCount, pickingReads, tab }: { orders: Exp
   const { data: regionList = [] } = useRegions(true, hasOperation(user, 'api:Regions.List'));
   // Region names come from the Regions API; the ID is only the filter value.
   const regionNameById = new Map(regionList.map(r => [r.id, r.name]));
-  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [selectedShipmentId, setSelectedShipmentId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const sorted = useMemo(() => sortExportOrders(orders, sort), [orders, sort]);
@@ -92,34 +92,31 @@ function ExportOrders({ orders, pickingCount, pickingReads, tab }: { orders: Exp
   const warehouses = usedCodes.filter(code => !regionFilter || regionOfCode.get(code)?.id === regionFilter).sort((a, b) => a.localeCompare(b, 'vi'));
   const hasFilters = !!(sort !== 'newest' || search || warehouseFilter || regionFilter || statusFilter !== 'all');
   const term = search.trim().toLocaleLowerCase('vi');
-  const matchesStatus = (order: ExportOrder) => {
+  const rows = sorted.flatMap(order => {
     const current = byId.get(order.id);
-    if (!current || statusFilter === 'all') return true;
-    const status = exportStatus(current).label;
-    return statusFilter === 'held' ? ['Đang bị giữ', 'Ngoại lệ'].includes(status)
-      : statusFilter === 'ready' ? status === 'Được xuất'
-        : ['Chờ vận tải', 'Đang giao hàng', 'Đã giao'].includes(status);
-  };
-  const filtered = sorted.filter(order => {
-    const current = byId.get(order.id);
-    const values = [order.orderCode, ...(current?.parts.flatMap(part => [part.warehouseCode, part.shipmentCode ?? '']) ?? [])];
+    if (!isDispatchInTab(current, tab)) return [];
+    return (current?.parts ?? []).flatMap(part => part.shipmentId ? [{ order, part }] : []);
+  });
+  const warehouseName = (part: ShipmentReadinessPart) =>
+    warehouseList.find(warehouse => warehouse.id === part.warehouseId)?.name || part.warehouseCode;
+  const filtered = rows.filter(({ order, part }) => {
+    const values = [order.orderCode, part.shipmentCode ?? '', part.warehouseCode, warehouseName(part)];
+    const orderReady = byId.get(order.id)?.isReady === true;
+    const matchesStatus = statusFilter === 'all'
+      || (statusFilter === 'held' && (['WaitingToPick', 'Exception'].includes(part.status) || (part.status === 'Ready' && !orderReady)))
+      || (statusFilter === 'ready' && part.status === 'Ready' && orderReady)
+      || (statusFilter === 'left' && ['Issued', 'Delivering', 'Received'].includes(part.status));
     return (!term || values.join(' ').toLocaleLowerCase('vi').includes(term))
-      && (!warehouseFilter || current?.parts.some(part => part.warehouseCode === warehouseFilter))
-      && (!regionFilter || current?.parts.some(part => regionOfCode.get(part.warehouseCode)?.id === regionFilter))
-      && matchesStatus(order)
-      // The server closes a dispatch only after all expected warehouse trips are received.
-      && isDispatchInTab(current, tab);
+      && (!warehouseFilter || part.warehouseCode === warehouseFilter)
+      && (!regionFilter || regionOfCode.get(part.warehouseCode)?.id === regionFilter)
+      && matchesStatus;
   });
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const countsKnown = !readiness.loading && !readiness.error;
   const count = (label: string) => readiness.data.filter(item => exportStatus(item).label === label).length;
-  const partsOf = (order: ExportOrder) => [...(byId.get(order.id)?.parts ?? [])].sort((a, b) => {
-    if (!a.shipmentCode !== !b.shipmentCode) return a.shipmentCode ? -1 : 1;
-    return (a.shipmentCode ?? a.warehouseCode).localeCompare(b.shipmentCode ?? b.warehouseCode, 'vi', { numeric: true });
-  });
-  const selectedOrder = selectedOrderId ? orders.find(order => order.id === selectedOrderId) : undefined;
+  const selected = selectedShipmentId ? rows.find(row => row.part.shipmentId === selectedShipmentId) : undefined;
 
   return <div className="stack">
     <div className="stats-grid delivery-summary-grid">
@@ -160,29 +157,20 @@ function ExportOrders({ orders, pickingCount, pickingReads, tab }: { orders: Exp
       </div>
     </section>
     {readiness.error && <Callout tone="danger">Có đơn chưa tải được trạng thái. Chưa thể kết luận điều kiện xuất kho cho các đơn đó.</Callout>}
-    <Card><SimpleTable paginate={false} rows={visible} onRowClick={order => setSelectedOrderId(order.id)} empty={tab === 'history' ? 'Chưa có điều phối giao hàng trong lịch sử.' : 'Không có yêu cầu điều phối giao hàng phù hợp với bộ lọc.'} columns={[
-      { header: 'Mã đơn', width: '150px', cell: order => <b>{order.orderCode}</b> },
-      { header: 'Kho xuất', width: '170px', cell: order => {
-        const parts = partsOf(order);
-        return <div className="delivery-table-stack">{parts.length ? parts.map(part => <span className="delivery-warehouse-code" key={part.warehouseId}>{part.warehouseCode}</span>) : <span className="muted">—</span>}</div>;
-      } },
-      { header: 'Phiếu giao hàng', width: '180px', cell: order => {
-        const parts = partsOf(order);
-        return <div className="delivery-table-stack">{parts.length ? parts.map(part => <span className="delivery-shipment-code" key={part.warehouseId}>{part.shipmentCode ?? <span className="muted">Chưa có phiếu</span>}</span>) : <span className="muted">—</span>}</div>;
-      } },
-      { header: 'Trạng thái điều phối', width: '170px', cell: order => {
-        const parts = partsOf(order);
-        return <div className="delivery-table-stack">{parts.length ? parts.map(part => <Chip key={part.warehouseId} tone={PART_STATUS[part.status]?.tone ?? 'neutral'}>{PART_STATUS[part.status]?.label ?? part.status}</Chip>) : <span className="muted">{readiness.failedIds.includes(order.id) ? 'Chưa tải được trạng thái' : 'Đang kiểm tra'}</span>}</div>;
-      } },
-      { header: 'Thời gian điều phối', width: '190px', cell: order => {
-        const parts = partsOf(order);
-        return <div className="delivery-table-stack">{parts.length ? parts.map(part => <span key={part.warehouseId}>{order.assignmentTimes?.[part.shipmentId ?? ''] ? formatInstantDateTime(order.assignmentTimes[part.shipmentId!]) : <span className="muted">Chưa điều phối</span>}</span>) : <span className="muted">—</span>}</div>;
+    <Card><SimpleTable paginate={false} rows={visible} onRowClick={row => setSelectedShipmentId(row.part.shipmentId)} empty={readiness.loading ? 'Đang tải trạng thái shipment…' : readiness.error ? 'Không tải đầy đủ danh sách shipment.' : tab === 'history' ? 'Chưa có shipment điều phối giao hàng trong lịch sử.' : 'Không có shipment phù hợp với bộ lọc.'} columns={[
+      { header: 'Mã shipment', width: '180px', cell: row => <b>{row.part.shipmentCode || '—'}</b> },
+      { header: 'Mã đơn hàng', width: '150px', cell: row => row.order.orderCode },
+      { header: 'Tên kho', width: '200px', cell: row => warehouseName(row.part) },
+      { header: 'Trạng thái điều phối', width: '170px', cell: row => <Chip tone={PART_STATUS[row.part.status]?.tone ?? 'neutral'}>{PART_STATUS[row.part.status]?.label ?? row.part.status}</Chip> },
+      { header: 'Thời gian', width: '190px', cell: row => {
+        const assignedAt = row.order.assignmentTimes?.[row.part.shipmentId ?? ''];
+        return assignedAt ? formatInstantDateTime(assignedAt) : <span className="muted">Chưa điều phối</span>;
       } },
     ]} />
     </Card>
-    {selectedOrder && <ExportOrderDetailModal order={selectedOrder} pickingReads={pickingReads.filter(read => read.orderId === selectedOrder.id)} readiness={byId.get(selectedOrder.id)}
-      loading={readiness.loading && !byId.has(selectedOrder.id)} failed={readiness.failedIds.includes(selectedOrder.id)}
-      sort="asc" retry={() => { void readiness.refetch(); }} open onClose={() => setSelectedOrderId(null)} />}
+    {selected && <ExportOrderDetailModal order={selected.order} shipmentId={selected.part.shipmentId ?? undefined} pickingReads={pickingReads.filter(read => read.orderId === selected.order.id)} readiness={byId.get(selected.order.id)}
+      loading={readiness.loading && !byId.has(selected.order.id)} failed={readiness.failedIds.includes(selected.order.id)}
+      sort="asc" retry={() => { void readiness.refetch(); }} open onClose={() => setSelectedShipmentId(null)} />}
     {/* Common Pagination Foundation — client-side (server-side is a BACKEND DEPENDENCY:
         GET /api/v1/picking-lists does not support page/pageSize params). */}
     <Pagination

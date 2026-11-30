@@ -45,7 +45,8 @@ test('batches page: single advanced filter card, exactly two HSD sorts, title as
   assert.ok(!/Mặc định|Mới nhất|Cũ nhất/.test(b));
   assert.ok(!/Xóa bộ lọc/.test(b)); // single reset lives in the shared card
   assert.match(b, /sortSlot=/);
-  assert.match(d, /!sortSlot && <label/); // standalone "Sắp xếp danh sách" suppressed
+  assert.match(d, /!sortSlot && \(/); // custom sort suppresses the default control
+  assert.ok(d.indexOf('Sắp xếp danh sách', d.indexOf('{sortSlot}')) < d.indexOf('</section>'));
   assert.match(d, /titleAboveFilters \? 'page-title'/);
   // title/sort slot are rendered in the filter card, before the table
   assert.ok(d.indexOf('{sortSlot}') < d.indexOf('</section>'));

@@ -170,28 +170,28 @@ test('MLOR F22-FE Resolution Hierarchy: Retailer-SKU > Retailer-Category > Produ
   assert.equal(resSku.sourceVersion, 3);
 });
 
-test('Source Code Integrity: RetailersPage implements standardized Thao tác, direct Xem, and row click navigation', () => {
+test('RetailersPage uses row navigation without an action column and review remains available in detail', () => {
   const pageCode = fs.readFileSync(
     path.resolve(__dirname, '../src/features/retailers/pages/RetailersPage.tsx'),
     'utf8',
   );
 
-  // Standardized header and action column
-  assert.ok(pageCode.includes('rowActionHeader="Thao tác"'));
+  const detailCode = fs.readFileSync(
+    path.resolve(__dirname, '../src/features/retailers/pages/RetailerDetailPage.tsx'),
+    'utf8',
+  );
+  assert.ok(!pageCode.includes('rowActions='));
   assert.ok(pageCode.includes('onRowClick='));
   assert.ok(pageCode.includes('navigate('));
-  assert.ok(pageCode.includes('onRowClick='));
-
-  // Permission-aware review button
-  assert.ok(pageCode.includes("row.status === 'PendingApproval' && can(user, 'retailers.review')"));
-  assert.ok(pageCode.includes('Xét duyệt'));
+  assert.ok(detailCode.includes("can(user, 'retailers.review')"));
+  assert.ok(detailCode.includes('RetailerReviewDialog'));
 
   // Filtering and searching
   assert.ok(pageCode.includes('STATUS_FILTER_OPTIONS'));
-  assert.ok(pageCode.includes("header: 'Nhóm bán hàng'"));
-  // Phase C.1: contact fields (contactName/phone) are not GraphQL-exposed — search placeholder
-  // now covers only code/name/address, matching entities.retailers' searchable fields.
-  assert.ok(pageCode.includes('searchPlaceholder="Mã, tên điểm bán, địa chỉ..."'));
+  assert.ok(!pageCode.includes("header: 'Nhóm bán hàng'"));
+  assert.ok(pageCode.includes("header: 'Số điện thoại'"));
+  assert.ok(pageCode.includes("header: 'Địa chỉ'"));
+  assert.ok(pageCode.includes('searchPlaceholder="Mã, tên điểm bán, địa chỉ, số điện thoại..."'));
 });
 
 test('Source Code Integrity: RetailerDetailPage implements 4-group Thông tin chung, MLOR F22-FE, and Audit Timeline', () => {

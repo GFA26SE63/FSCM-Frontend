@@ -116,11 +116,12 @@ export function ProductsPage() {
   ];
 
   const columns: Column<Product>[] = [
-    { key: 'imageUrl', header: 'Ảnh', width: '76px', text: p => p.imageUrl ? 'Có ảnh' : 'Chưa có ảnh', render: p => <ImagePreview src={p.imageUrl} alt={p.name} size={56} onRetry={() => void query.refetch()} /> },
+    { key: 'imageUrl', header: 'Ảnh', width: '76px', summaryWidth: '88px', text: p => p.imageUrl ? 'Có ảnh' : 'Chưa có ảnh', render: p => <ImagePreview src={p.imageUrl} alt={p.name} size={56} onRetry={() => void query.refetch()} /> },
     {
       key: 'sku',
       header: 'SKU',
       width: '95px',
+      summaryWidth: '120px',
       sortable: true,
       render: (p) => <span className="bold">{p.sku}</span>,
     },
@@ -128,12 +129,14 @@ export function ProductsPage() {
       key: 'name',
       header: 'Tên sản phẩm',
       width: '260px',
+      summaryWidth: '30%',
       sortable: true,
     },
     {
       key: 'categoryName',
       header: 'Danh mục',
       width: '150px',
+      summaryWidth: '22%',
     },
     {
       key: 'unit',
@@ -144,9 +147,10 @@ export function ProductsPage() {
       key: 'price',
       header: 'Giá / đơn vị',
       width: '130px',
+      summaryWidth: '165px',
       align: 'right',
       text: (p) => priceText(p.currentUnitPrice),
-      render: (p) => <>{priceText(p.currentUnitPrice)}<div className="muted small">/ {p.unit}</div></>,
+      render: (p) => <span style={{ whiteSpace: 'nowrap' }}>{priceText(p.currentUnitPrice)} <span className="muted small">/ {p.unit}</span></span>,
     },
     {
       key: 'life',
@@ -158,6 +162,7 @@ export function ProductsPage() {
       key: 'status',
       header: 'Trạng thái',
       width: '120px',
+      summaryWidth: '145px',
       text: (p) => statusLabels.product[p.status],
       render: (p) => <StatusChip domain="product" value={p.status} />,
     },
@@ -213,7 +218,7 @@ export function ProductsPage() {
           </Can>
         }
         onRowClick={(p) => navigate('/skus/' + p.id)}
-        rowActionsWidth="60px"
+        rowActionsWidth="85px"
         rowActions={(p) => <ProductActions p={p} dropdown />}
       />
     </>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pencil } from 'lucide-react';
-import { ActionDropdown, Button, Callout, Card, Input, PageHeader, Pagination, QueryState, Select, SimpleTable, StatusChip } from '@/shared/ui';
+import { ActionDropdown, AdvancedFilterCard, Button, Callout, Card, Input, PageHeader, Pagination, QueryState, Select, SimpleTable, StatusChip } from '@/shared/ui';
 import { formatNumber } from '@/shared/lib';
 import { downloadExcel } from '@/shared/lib/excel';
 import { parsePage, useEnumParam, useQueryParams, useStringParam } from '@/shared/router/listState';
@@ -47,14 +47,21 @@ export function GiftsPage() {
       {notice && <Callout tone="ok">{notice}</Callout>}
       {programs.isError && <Callout tone="danger">Không tải được chương trình khách hàng thân thiết. <Button size="sm" onClick={() => void programs.refetch()}>Thử lại</Button></Callout>}
       {programs.isSuccess && programs.data.length === 0 && <Callout tone="info">Chưa có chương trình khách hàng thân thiết đang hoạt động và trong thời gian hiệu lực để thêm quà.</Callout>}
-      <Card title="Danh sách quà" actions={<div className="row-wrap" style={{ gap: 8 }}><Button loading={exporting} disabled={query.isLoading || !(query.data?.items.length)} onClick={() => void exportExcel()}>Xuất Excel</Button><Button variant="primary" disabled={!programs.isSuccess || !programs.data.length} onClick={() => open(null)}>+ Thêm quà</Button></div>}>
-        <div className="row-wrap" style={{ gap: 12, marginBottom: 16 }}>
+      <AdvancedFilterCard>
+        <label className="lbl">Tìm kiếm
           <Input aria-label="Tìm quà" placeholder="Mã hoặc tên quà…" value={search} onChange={e => setSearch(e.target.value)} />
+        </label>
+        <label className="lbl">Trạng thái
           <Select aria-label="Trạng thái quà" value={status} onChange={e => setStatus(e.target.value as typeof status)}
             options={[{ value: '', label: 'Tất cả trạng thái' }, { value: 'Active', label: 'Hoạt động' }, { value: 'Paused', label: 'Tạm ngừng' }, { value: 'OutOfStock', label: 'Hết quà' }]} />
+        </label>
+        <label className="lbl">Sắp xếp danh sách
           <Select aria-label="Sắp xếp quà" value={sort} onChange={e => setSort(e.target.value as typeof sort)}
             options={[{ value: 'newest', label: 'Mới nhất' }, { value: 'oldest', label: 'Cũ nhất' }, { value: 'pointsAsc', label: 'Điểm tăng dần' }, { value: 'pointsDesc', label: 'Điểm giảm dần' }]} />
-        </div>
+        </label>
+        <div><Button onClick={() => setParams({ search: null, status: null, sort: null, page: null, after: null, before: null })}>Xóa lọc</Button></div>
+      </AdvancedFilterCard>
+      <Card title="Danh sách quà" actions={<div className="row-wrap" style={{ gap: 8 }}><Button loading={exporting} disabled={query.isLoading || !(query.data?.items.length)} onClick={() => void exportExcel()}>Xuất Excel</Button><Button variant="primary" disabled={!programs.isSuccess || !programs.data.length} onClick={() => open(null)}>+ Thêm quà</Button></div>}>
         <QueryState query={query}>{page => {
           const current = !page.pageInfo.hasPreviousPage ? 1 : parsePage(params.get('page'));
           const firstPage = () => setParams({ page: null, after: null, before: null });

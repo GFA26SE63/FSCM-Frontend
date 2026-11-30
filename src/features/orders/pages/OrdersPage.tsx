@@ -53,7 +53,6 @@ export function OrdersPage() {
   );
   const [from, setFrom] = useDateParam('from', { resets: PAGE_RESETS });
   const [to, setTo] = useDateParam('to', { resets: PAGE_RESETS });
-  const [sort, setSort] = useEnumParam<'newest' | 'oldest'>('sort', ['newest', 'oldest'] as const, 'newest', { resets: PAGE_RESETS });
   const search = params.get('q') ?? undefined;
   const source = params.get('nguon') ?? undefined;
   // sizeParam wires the size selector to URL and resets cursors when changed.
@@ -64,7 +63,12 @@ export function OrdersPage() {
   const rawSort = decodeSort(params.get(PAGINATION_PARAM_NAMES.SORT));
   const activeSort = rawSort?.field && ORDER_SORT_MAP[rawSort.field as OrderSortField]
     ? { field: rawSort.field as OrderSortField, direction: rawSort.direction }
-    : undefined;
+    : params.get(PAGINATION_PARAM_NAMES.SORT) === 'oldest'
+      ? { field: 'createdAt' as const, direction: 'asc' as const }
+      : undefined;
+  const timeSort = activeSort && activeSort.field !== 'createdAt'
+    ? 'other'
+    : activeSort?.direction === 'asc' ? 'oldest' : 'newest';
 
   // GraphQL cursor-paginated query
   const query = useOrdersPage({
@@ -237,7 +241,7 @@ export function OrdersPage() {
           setStatusFilter('');
           setFrom('');
           setTo('');
-          setSort('newest');
+          sortProps.onChange('createdAt', 'desc');
         }}
         cursor={pagingProps}
         serverSort={{ ...sortProps, sortableFields: ORDER_SORTABLE_FIELDS }}
@@ -280,7 +284,7 @@ export function OrdersPage() {
                 }}
               />
             </label>
-            <label className="lbl">Thời gian<Select value={sort} options={[{ value: 'newest', label: 'Mới nhất' }, { value: 'oldest', label: 'Cũ nhất' }]} onChange={e => setSort(e.target.value as 'newest' | 'oldest')} /></label>
+            <label className="lbl">Thời gian<Select value={timeSort} options={[...(timeSort === 'other' ? [{ value: 'other', label: 'Theo cột khác' }] : []), { value: 'newest', label: 'Mới nhất' }, { value: 'oldest', label: 'Cũ nhất' }]} onChange={e => sortProps.onChange('createdAt', e.target.value === 'oldest' ? 'asc' : 'desc')} /></label>
           </>
         }
         onRowClick={(order) => navigate(`/orders/${order.id}`)}
