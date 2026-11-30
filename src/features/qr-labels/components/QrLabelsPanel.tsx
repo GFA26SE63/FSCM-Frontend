@@ -1,4 +1,5 @@
 import { Modal, SimpleTable, Tabs } from '@/shared/ui';
+import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { errorMessage } from '@/shared/api/errors';
@@ -6,6 +7,7 @@ import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/permissions';
 import { formatDate, formatDateTime } from '@/shared/lib';
 import { useEnumParam } from '@/shared/router/listState';
+import { qrLabelApi } from '../api';
 import { useBatchQrLabels } from '../hooks';
 
 import { LabelPrintDialog } from './LabelPrintDialog';
@@ -13,6 +15,7 @@ import type { BatchForQrGeneration } from './GenerateQrDialog';
 import {
   isPrintableLabel,
   labelStatusText,
+  missingSourceText,
   QR_LABEL_STATUSES,
   type PrintTarget,
   type QrLabel,
@@ -43,6 +46,21 @@ function AuthorizedQrLabelsPanel({
   const labels = query.data ?? [];
   const visibleLabels = labels.filter(label => status === 'all' || (status === 'other' ? !knownStatuses.has(label.status) : label.status === status));
   const otherCount = labels.filter(label => !knownStatuses.has(label.status)).length;
+
+  // The list has no event history, so fetch it only for Missing labels to tell delivery from stocktake shortage.
+  const missingCodes = labels.filter(label => label.status === 'Missing').map(label => label.qrCode);
+  const missingDetails = useQueries({
+    queries: missingCodes.map(code => ({
+      queryKey: ['qr-labels', 'detail', ownerId, code],
+      queryFn: () => qrLabelApi.detail(code),
+    })),
+  });
+  const missingSource = new Map(missingCodes.map((code, index) => {
+    const events = missingDetails[index]?.data?.events;
+    return [code, events ? missingSourceText(events) : null];
+  }));
+  const statusText = (label: QrLabel) =>
+    (label.status === 'Missing' && missingSource.get(label.qrCode)) || labelStatusText(label.status);
 
   // Print follows the status tab in view; "Tất cả" prints the whole batch document.
   const printableCodes = visibleLabels.filter(isPrintableLabel).map(label => label.qrCode);
@@ -183,7 +201,7 @@ function AuthorizedQrLabelsPanel({
                               : 'tone-warn'
                         }`}
                       >
-                        {labelStatusText(label.status)}
+                        {statusText(label)}
                       </span>
                     </> },
 { header: "Ngày tạo", cell: ({ label }) => <>{formatDateTime(label.generatedAt)}</> },
@@ -292,7 +310,7 @@ function AuthorizedQrLabelsPanel({
                 <span className="muted" style={{ display: 'block', fontSize: 11.5 }}>
                   Trạng thái tem:
                 </span>
-                <strong>{labelStatusText(detailLabel.status)}</strong>
+                <strong>{statusText(detailLabel)}</strong>
               </div>
               <div>
                 <span className="muted" style={{ display: 'block', fontSize: 11.5 }}>
