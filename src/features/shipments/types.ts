@@ -11,7 +11,8 @@ export type ShipmentPartStatus =
   | 'Issued'
   | 'Delivering'
   | 'Received'
-  | 'Exception';
+  | 'Exception'
+  | 'ClosedUndelivered';
 
 export interface ShipmentReadinessPart {
   /**
@@ -53,7 +54,17 @@ export interface ExportOrder {
 export const HAS_LEFT: ShipmentPartStatus[] = ['Issued', 'Delivering', 'Received'];
 
 export interface Shipment {
+  lossReport?: { reason?: string | null; evidence?: string | null; qrCodes: string[] } | null;
+  retryOfShipmentId?: string | null;
+  redeliveryRemainingQuantity?: number | null;
+  redeliveryActive?: boolean;
+  replacementCaseId?: string | null;
   exceptionReason?: string | null;
+  dispatchedAt?: string | null;
+  receivedAt?: string | null;
+  receivedQuantity?: number;
+  deliveryOutcome?: { onVehicleQuantity: number; missingQuantity: number; scheduledRetryAt?: string | null } | null;
+  warehouseReturn?: { id: string; code: string; sourceKind?: string; status: string; receivedQuantity: number; version: number; settlementAt?: string | null; debtOffsetAmount: number; refundAmount: number } | null;
   id: string;
   orderId: string;
   orderCode: string;
