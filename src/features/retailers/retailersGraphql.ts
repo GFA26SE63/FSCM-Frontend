@@ -7,9 +7,9 @@
  *   id, code, name, address, status, retailerType, creditTermDays, creditLimit,
  *   forecastRevenue, regionId, createdAt, updatedAt
  *
- * Server-side search matches code, name, address and contact phone without case sensitivity.
+ * Server-side search matches code, name, address and linked account phone without case sensitivity.
  *
- * Contact phone numbers are fetched in one scoped GraphQL batch for the current page.
+ * Account phone numbers are fetched through scoped retailer profiles for the current page.
  *
  * HC0047: first/last must be literals in the query string, not variables.
  * HC0078: invalid/expired cursor returns code HC0078.
@@ -224,20 +224,20 @@ export async function fetchRetailersPage(q: RetailersPageQuery): Promise<Retaile
     }
     const rows = page.nodes.map(mapNode);
     if (rows.length > 0) {
-      const contacts = await graphql<{ entities: { retailerDeclarationContacts: {
-        nodes: { retailerId: string; phone: string | null }[];
-      } } }>(`query RetailerContactsForPage($ids: [UUID!]!) {
+      const profiles = await graphql<{ entities: { retailerProfiles: {
+        items: { id: string; userAccountId: string | null; phone: string | null }[];
+      } } }>(`query RetailerPhonesForPage($ids: [UUID!]) {
         entities {
-          retailerDeclarationContacts(first: 50, where: { retailerId: { in: $ids } }) {
-            nodes { retailerId phone }
+          retailerProfiles(ids: $ids, page: 1, pageSize: 50) {
+            items { id userAccountId phone }
           }
         }
       }`, { ids: rows.map(row => row.id) });
-      const contactRows = contacts.entities?.retailerDeclarationContacts?.nodes;
-      if (!Array.isArray(contactRows)) {
-        throw new ApiError(502, 'Không tải được dữ liệu', 'Phản hồi liên hệ không hợp lệ.');
+      const profileRows = profiles.entities?.retailerProfiles?.items;
+      if (!Array.isArray(profileRows)) {
+        throw new ApiError(502, 'Không tải được dữ liệu', 'Phản hồi hồ sơ nhà bán lẻ không hợp lệ.');
       }
-      const phoneByRetailer = new Map(contactRows.map(contact => [contact.retailerId, contact.phone]));
+      const phoneByRetailer = new Map(profileRows.map(profile => [profile.id, profile.userAccountId ? profile.phone : null]));
       for (const row of rows) row.phone = phoneByRetailer.get(row.id) ?? null;
     }
     return {
