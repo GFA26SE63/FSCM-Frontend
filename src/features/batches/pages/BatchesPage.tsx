@@ -5,7 +5,6 @@ import {
   ActionDropdown,
   DataTable,
   SearchSelect,
-  Select,
   useToast,
   type ActionDropdownItem,
   type Column,
@@ -473,9 +472,10 @@ export function BatchesPage() {
         filterExtra={
           <>
         <label className="lbl">Trạng thái
-          <Select
+          <SearchSelect
+            placeholder="Gõ để tìm…"
             value={statusFilter}
-            onChange={e => setStatusFilter(e.target.value as BatchStatusFilter)}
+            onChange={v => setStatusFilter(v as BatchStatusFilter)}
             options={[
               { value: '', label: 'Tất cả trạng thái' },
               { value: 'Còn hạn', label: 'Còn hạn' },
@@ -487,9 +487,10 @@ export function BatchesPage() {
           />
         </label>
         <label className="lbl">Kho
-          <Select
+          <SearchSelect
+            placeholder="Gõ để tìm kho…"
             value={warehouseId}
-            onChange={e => setWarehouseId(e.target.value)}
+            onChange={v => setWarehouseId(v)}
             options={[
               { value: '', label: 'Tất cả kho' },
               ...warehouseOptions,
@@ -508,9 +509,11 @@ export function BatchesPage() {
         onClear={clearFilters}
         sortSlot={
           <label className="lbl">Sắp xếp
-            <Select
+            <SearchSelect
+              placeholder="Gõ để tìm…"
               value={activeSort?.direction === 'asc' ? 'asc' : 'desc'}
-              onChange={(e) => sortProps.onChange('expiry', e.target.value as 'asc' | 'desc')}
+              // Typing clears the value to ''; keep the current order until one is picked.
+              onChange={(v) => { if (v) sortProps.onChange('expiry', v as 'asc' | 'desc'); }}
               options={[
                 { value: 'asc', label: 'HSD tăng dần' },
                 { value: 'desc', label: 'HSD giảm dần' },

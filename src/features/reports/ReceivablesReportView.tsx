@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { loadReceivablesReport } from './reportsGraphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useNavigate } from '@/shared/router/compat';
-import { Button, Callout, Card, Chip, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SimpleTable, Stat, StatusChip } from '@/shared/ui';
+import { Button, Callout, Card, Chip, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
 import { formatDate, formatMoney, formatNumber } from '@/shared/lib';
 import { downloadExcel } from '@/shared/lib/excel';
 import { useAuth } from '@/shared/auth/AuthContext';
@@ -134,10 +134,8 @@ export function ReceivablesReportView() {
         <label className="lbl">Từ hạn thu (tuỳ chọn)<DateInput value={draft.dueFrom} onChange={dueFrom => setDraft(f => ({ ...f, dueFrom }))} /></label>
         <label className="lbl">Đến hạn thu (tuỳ chọn)<DateInput value={draft.dueTo} onChange={dueTo => setDraft(f => ({ ...f, dueTo }))} /></label>
         <label className="lbl">Khu vực
-          <select className="inp" value={draft.regionId} onChange={e => setDraft(f => ({ ...f, regionId: e.target.value }))}>
-            <option value="">Tất cả khu vực</option>
-            {regions.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
+          <SearchSelect placeholder="Gõ để tìm…" value={draft.regionId} onChange={v => setDraft(f => ({ ...f, regionId: v }))}
+            options={[{ value: '', label: 'Tất cả khu vực' }, ...(regions.data ?? []).map(r => ({ value: r.id, label: r.name }))]} />
         </label>
         <label className="lbl">Tìm kiếm
           <input className="inp" placeholder="Mã đơn, NBL, nhóm Sales, Sales..." value={draft.search} onChange={e => setDraft(f => ({ ...f, search: e.target.value }))} />

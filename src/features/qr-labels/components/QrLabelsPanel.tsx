@@ -6,13 +6,14 @@ import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/permissions';
 import { formatDate, formatDateTime } from '@/shared/lib';
 import { useEnumParam } from '@/shared/router/listState';
-import { useBatchQrLabels } from '../hooks';
+import { useBatchQrLabels, useQrLabelDetails } from '../hooks';
 
 import { LabelPrintDialog } from './LabelPrintDialog';
 import type { BatchForQrGeneration } from './GenerateQrDialog';
 import {
   isPrintableLabel,
   labelStatusText,
+  missingSourceText,
   QR_LABEL_STATUSES,
   type PrintTarget,
   type QrLabel,
@@ -44,7 +45,19 @@ function AuthorizedQrLabelsPanel({
   const visibleLabels = labels.filter(label => status === 'all' || (status === 'other' ? !knownStatuses.has(label.status) : label.status === status));
   const otherCount = labels.filter(label => !knownStatuses.has(label.status)).length;
 
-  const printableCount = labels.filter(isPrintableLabel).length;
+  // The list has no event history, so fetch it only for Missing labels to tell delivery from stocktake shortage.
+  const missingCodes = labels.filter(label => label.status === 'Missing').map(label => label.qrCode);
+  const missingDetails = useQrLabelDetails(ownerId, missingCodes);
+  const missingSource = new Map(missingCodes.map((code, index) => {
+    const events = missingDetails[index]?.data?.events;
+    return [code, events ? missingSourceText(events) : null];
+  }));
+  const statusText = (label: QrLabel) =>
+    (label.status === 'Missing' && missingSource.get(label.qrCode)) || labelStatusText(label.status);
+
+  // Print follows the status tab in view; "Tất cả" prints the whole batch document.
+  const printableCodes = visibleLabels.filter(isPrintableLabel).map(label => label.qrCode);
+  const printableCount = printableCodes.length;
 
   // QR labels are generated automatically for every received carton when the goods receipt is
   // approved, so this panel only lists, prints and inspects them (no manual generation).
@@ -93,14 +106,14 @@ function AuthorizedQrLabelsPanel({
               }
               title={
                 printableCount === 0
-                  ? 'Chưa có tem QR có thể in'
-                  : 'Xem và in toàn bộ tem QR của lô hàng'
+                  ? 'Không có tem QR có thể in ở trạng thái đã chọn'
+                  : status === 'all' ? 'Xem và in toàn bộ tem QR của lô hàng' : 'Xem và in các tem QR ở trạng thái đã chọn'
               }
               onClick={() => {
-                setTarget({ kind: 'batch', batchId });
+                setTarget(status === 'all' ? { kind: 'batch', batchId } : { kind: 'batch', batchId, qrCodes: printableCodes });
               }}
             >
-              Xem / in cả lô hàng
+              {status === 'all' ? 'Xem / in cả lô hàng' : `Xem / in ${printableCount} tem đang lọc`}
             </button>
           )}
 
@@ -181,7 +194,7 @@ function AuthorizedQrLabelsPanel({
                               : 'tone-warn'
                         }`}
                       >
-                        {labelStatusText(label.status)}
+                        {statusText(label)}
                       </span>
                     </> },
 { header: "Ngày tạo", cell: ({ label }) => <>{formatDateTime(label.generatedAt)}</> },
@@ -290,7 +303,7 @@ function AuthorizedQrLabelsPanel({
                 <span className="muted" style={{ display: 'block', fontSize: 11.5 }}>
                   Trạng thái tem:
                 </span>
-                <strong>{labelStatusText(detailLabel.status)}</strong>
+                <strong>{statusText(detailLabel)}</strong>
               </div>
               <div>
                 <span className="muted" style={{ display: 'block', fontSize: 11.5 }}>

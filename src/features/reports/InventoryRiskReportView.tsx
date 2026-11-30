@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { loadInventoryRiskReport } from './reportsGraphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useNavigate } from '@/shared/router/compat';
-import { Button, Callout, Card, Chip, DateInput, PageHeader, Pagination, QueryState, SimpleTable, Stat, StatusChip } from '@/shared/ui';
+import { Button, Callout, Card, Chip, DateInput, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
 import { formatDate, formatMoney, formatNumber } from '@/shared/lib';
 import { formatInstantDateTime } from '@/shared/lib/dates';
 import { downloadExcel } from '@/shared/lib/excel';
@@ -149,18 +149,12 @@ export function InventoryRiskReportView({ initialTab = 'expiry' }: { initialTab?
         <label className="lbl">Từ ngày<DateInput required value={draft.fromDate} onChange={fromDate => setDraft(f => ({ ...f, fromDate }))} /></label>
         <label className="lbl">Đến ngày<DateInput required min={draft.fromDate} value={draft.toDate} onChange={toDate => setDraft(f => ({ ...f, toDate }))} /></label>
         <label className="lbl">Khu vực
-          <select className="inp" value={draft.regionId} onChange={e => setDraft(f => ({ ...f, regionId: e.target.value, warehouseId: '' }))}>
-            <option value="">Tất cả khu vực</option>
-            {regions.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
+          <SearchSelect placeholder="Gõ để tìm…" value={draft.regionId} onChange={v => setDraft(f => ({ ...f, regionId: v, warehouseId: '' }))}
+            options={[{ value: '', label: 'Tất cả khu vực' }, ...(regions.data ?? []).map(r => ({ value: r.id, label: r.name }))]} />
         </label>
         <label className="lbl">Kho
-          <select className="inp" value={draft.warehouseId} onChange={e => setDraft(f => ({ ...f, warehouseId: e.target.value }))}>
-            <option value="">Tất cả kho</option>
-            {warehouses.data?.filter(w => !draft.regionId || w.regionId === draft.regionId).map(w => (
-              <option key={w.id} value={w.id}>{w.code} · {w.name}</option>
-            ))}
-          </select>
+          <SearchSelect placeholder="Gõ để tìm…" value={draft.warehouseId} onChange={v => setDraft(f => ({ ...f, warehouseId: v }))}
+            options={[{ value: '', label: 'Tất cả kho' }, ...(warehouses.data ?? []).filter(w => !draft.regionId || w.regionId === draft.regionId).map(w => ({ value: w.id, label: `${w.code} · ${w.name}` }))]} />
         </label>
         <label className="lbl">Lô / SKU / Phiếu<input className="inp" placeholder="Mã lô, SKU, mã phiếu hủy..." value={draft.search} onChange={e => setDraft(f => ({ ...f, search: e.target.value }))} /></label>
         <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Làm mới</Button>

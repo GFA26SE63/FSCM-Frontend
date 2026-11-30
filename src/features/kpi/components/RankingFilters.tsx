@@ -5,7 +5,7 @@ import {
   Card,
   DateInput,
   FormField,
-  Select,
+  SearchSelect,
 } from '@/shared/ui';
 
 import { useReportGroups } from '../hooks';
@@ -98,34 +98,29 @@ export function RankingFilters({
         </FormField>
 
         <FormField label="Nhóm bán hàng">
-          <Select
+          <SearchSelect
+            placeholder="Gõ để tìm…"
             value={value.salesGroupId}
             disabled={groups.isPending}
             options={[
               { value: '', label: 'Tất cả nhóm trong phạm vi được phép' },
               ...groupOptions,
             ]}
-            onChange={(event) =>
-              onChange({
-                salesGroupId: event.target.value,
-              })
-            }
+            onChange={(salesGroupId) => onChange({ salesGroupId })}
           />
         </FormField>
 
         {productMode && (
           <FormField label="Xếp hạng theo">
-            <Select
+            <SearchSelect
+              placeholder="Gõ để tìm…"
               value={value.criterion}
               options={[
                 { value: 'Quantity', label: 'Số lượng bán' },
                 { value: 'Revenue', label: 'Doanh thu thuần điều chỉnh' },
               ]}
-              onChange={(event) =>
-                onChange({
-                  criterion: event.target.value as ProductCriterion,
-                })
-              }
+              // Typing clears the value to ''; a criterion is required, so wait for a pick.
+              onChange={(criterion) => { if (criterion) onChange({ criterion: criterion as ProductCriterion }); }}
             />
           </FormField>
         )}

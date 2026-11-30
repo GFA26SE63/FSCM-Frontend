@@ -1,11 +1,11 @@
 import { hasOperation } from '@/shared/auth/permissions';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Callout, Card, Chip, ConfirmDialog, DataTable, Input, Modal, PageHeader, QueryState, Select, SimpleTable, Stat, Tabs } from '@/shared/ui';
+import { Button, Callout, Card, Chip, ConfirmDialog, DataTable, DateInput, Input, Modal, PageHeader, QueryState, Select, SimpleTable, Stat, Tabs } from '@/shared/ui';
 import { Pagination } from '@/shared/pagination';
 import { graphql } from '@/shared/api/graphql';
 import { errorMessage } from '@/shared/api/errors';
-import { formatInstantDateTime } from '@/shared/lib/dates';
+import { formatInstantDateTime, vietnamDate } from '@/shared/lib/dates';
 import { useEnumParam } from '@/shared/router/listState';
 import { useRegions, useWarehouses } from '@/features/warehouses/hooks';
 import { shipmentsApi } from '../api';
@@ -34,7 +34,7 @@ export function OrderReadinessPage() {
         { key: 'history', label: `Lịch sử Điều phối ${operation}` },
       ]} value={tab} onChange={setTab} />
     </div>
-    {keeper || transport === 'delivery' ? <DeliveryDispatchPanel tab={tab} /> : <TransferDispatchPanel tab={tab} />}
+    {keeper || transport === 'delivery' ? <DeliveryDispatchPanel tab={tab} /> : <TransferDispatchPanel key={tab} tab={tab} />}
   </>;
 }
 
@@ -253,6 +253,9 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
     transferCode: string; driverName: string; plateNumber: string;
   } | null>(null);
   const { data: warehouses = [] } = useWarehouses();
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const warehouseOptions = warehouses.flatMap(warehouse => warehouse.id ? [{ value: warehouse.id, label: `${warehouse.code} · ${warehouse.name}` }] : []);
   const assign = useMutation({ mutationFn: shipmentsApi.assignTransfer, onSuccess: async () => {
     await client.invalidateQueries({ queryKey: ['transport-dispatch'] });
     await client.invalidateQueries({ queryKey: ['warehouse-documents'] });
@@ -260,7 +263,12 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
     setPendingAssignment(null);
   } });
   return <QueryState query={transfers}>{rows => {
-    const visible = rows.filter(row => tab === 'history' ? ['Received', 'Rejected'].includes(row.status) : !['Received', 'Rejected'].includes(row.status));
+    const visible = rows.filter(row => {
+      if (tab === 'history' ? !['Received', 'Rejected'].includes(row.status) : ['Received', 'Rejected'].includes(row.status)) return false;
+      // Status / warehouse filters live in the DataTable; only the date range is page-owned.
+      const requestedOn = vietnamDate(row.requestedAt);
+      return (!fromDate || requestedOn >= fromDate) && (!toDate || requestedOn <= toDate);
+    });
     const selected = rows.find(row => row.id === selectedId);
     const warehouseName = (id: string) => warehouses.find(warehouse => warehouse.id === id)?.name ?? 'Chưa rõ kho';
     const close = () => { if (!assign.isPending) setSelectedId(null); };
@@ -277,6 +285,15 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
       <DataTable title={tab === 'history' ? 'Lịch sử điều phối luân chuyển' : 'Yêu cầu điều phối luân chuyển'}
         rows={visible} rowKey={row => row.id} stateKey={`transfer-dispatch-${tab}`}
         searchPlaceholder="Tìm mã điều phối, kho hoặc tài xế"
+        filters={[
+          { label: 'Kho gửi', param: 'sourceWh', searchable: true, value: row => row.sourceWarehouseId, options: warehouseOptions },
+          { label: 'Kho nhận', param: 'destinationWh', searchable: true, value: row => row.destinationWarehouseId, options: warehouseOptions },
+        ]}
+        filterExtra={<>
+          <label className="lbl">Yêu cầu từ ngày<DateInput value={fromDate} max={toDate || undefined} onChange={setFromDate} /></label>
+          <label className="lbl">Yêu cầu đến ngày<DateInput value={toDate} min={fromDate || undefined} onChange={setToDate} /></label>
+        </>}
+        onClear={() => { setFromDate(''); setToDate(''); }}
         onRowClick={row => { setSelectedId(row.id); setDriverId(''); setVehicleId(''); assign.reset(); }}
         emptyText={tab === 'history' ? 'Chưa có điều phối luân chuyển trong lịch sử.' : 'Không có yêu cầu điều phối luân chuyển.'}
         columns={[
