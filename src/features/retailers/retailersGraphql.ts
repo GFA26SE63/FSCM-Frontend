@@ -7,8 +7,7 @@
  *   id, code, name, address, status, retailerType, creditTermDays, creditLimit,
  *   forecastRevenue, regionId, createdAt, updatedAt
  *
- * Phone search uses entities.retailerDeclarationContacts to find matching retailer IDs
- * before applying the same search to the paginated retailer list.
+ * Server-side search matches code, name, address and contact phone without case sensitivity.
  *
  * Sales group enrichment (salesGroupCode) — two-step batch, same N+1-avoidance
  * pattern as products' price enrichment (see productsGraphql.ts):
@@ -120,7 +119,7 @@ function buildOrderClause(sort?: RetailersPageQuery['sort']): string {
   return 'order: [{ createdAt: DESC }, { id: DESC }]';
 }
 
-function buildFilter(q: RetailersPageQuery, phoneRetailerIds: string[]): {
+function buildFilter(q: RetailersPageQuery): {
   conditions: string[];
   declarations: string[];
   variables: Record<string, unknown>;
@@ -136,15 +135,8 @@ function buildFilter(q: RetailersPageQuery, phoneRetailerIds: string[]): {
   }
 
   if (q.search) {
-    conditions.push(
-      `{ or: [{ code: { contains: $search } }, { name: { contains: $search } }, { address: { contains: $search } }${phoneRetailerIds.length ? ', { id: { in: $phoneRetailerIds } }' : ''}] }`,
-    );
     declarations.push('$search: String!');
     variables.search = q.search;
-    if (phoneRetailerIds.length) {
-      declarations.push('$phoneRetailerIds: [UUID!]!');
-      variables.phoneRetailerIds = phoneRetailerIds;
-    }
   }
 
   return { conditions, declarations, variables };
@@ -153,13 +145,13 @@ function buildFilter(q: RetailersPageQuery, phoneRetailerIds: string[]): {
 const whereOf = (conditions: string[]) =>
   conditions.length ? `where: { and: [${conditions.join(', ')}] }` : '';
 
-export function buildRetailersPageQuery(q: RetailersPageQuery, phoneRetailerIds: string[] = []): {
+export function buildRetailersPageQuery(q: RetailersPageQuery): {
   query: string;
   variables: Record<string, unknown>;
 } {
   if (!RETAILERS_PAGE_SIZES.includes(q.size)) throw new Error('invalid page size');
 
-  const { conditions, declarations, variables } = buildFilter(q, phoneRetailerIds);
+  const { conditions, declarations, variables } = buildFilter(q);
   const backward = !!q.before;
   const paging = backward
     ? `last: ${q.size}, before: $before`
@@ -174,11 +166,12 @@ export function buildRetailersPageQuery(q: RetailersPageQuery, phoneRetailerIds:
   }
 
   const order = buildOrderClause(q.sort);
+  const searchArg = q.search ? 'search: $search' : '';
   const decl = declarations.length ? `(${declarations.join(', ')})` : '';
 
   const query = `query RetailersPage${decl} {
   entities {
-    page: retailers(${[paging, whereOf(conditions), order].filter(Boolean).join(', ')}) {
+    page: retailers(${[paging, whereOf(conditions), searchArg, order].filter(Boolean).join(', ')}) {
       totalCount
       pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
       nodes {
@@ -221,41 +214,9 @@ function friendlyError(err: unknown): unknown {
   return err;
 }
 
-async function findRetailerIdsByPhone(search: string): Promise<string[]> {
-  const ids = new Set<string>();
-  const cursors = new Set<string>();
-  let after: string | null = null;
-  for (;;) {
-    const data: { entities: { retailerDeclarationContacts: {
-      nodes: { retailerId: string }[];
-      pageInfo: { hasNextPage: boolean; endCursor: string | null };
-    } } } = await graphql(`query RetailerPhoneSearch($search: String!, $after: String) {
-      entities {
-        retailerDeclarationContacts(first: 50, after: $after, where: { phone: { contains: $search } }, order: [{ retailerId: ASC }]) {
-          nodes { retailerId }
-          pageInfo { hasNextPage endCursor }
-        }
-      }
-    }`, { search, after });
-    const page = data.entities?.retailerDeclarationContacts;
-    if (!page || !Array.isArray(page.nodes) || !page.pageInfo) {
-      throw new ApiError(502, 'Không tải được dữ liệu', 'Phản hồi liên hệ thiếu thông tin phân trang.');
-    }
-    for (const contact of page.nodes) ids.add(contact.retailerId);
-    if (!page.pageInfo.hasNextPage) return [...ids];
-    const next = page.pageInfo.endCursor;
-    if (!next || cursors.has(next)) {
-      throw new ApiError(502, 'Không tải được dữ liệu', 'Con trỏ phân trang liên hệ không hợp lệ.');
-    }
-    cursors.add(next);
-    after = next;
-  }
-}
-
 export async function fetchRetailersPage(q: RetailersPageQuery): Promise<RetailersPage> {
   try {
-    const phoneRetailerIds = q.search ? await findRetailerIdsByPhone(q.search) : [];
-    const { query, variables } = buildRetailersPageQuery(q, phoneRetailerIds);
+    const { query, variables } = buildRetailersPageQuery(q);
     const data = await graphql<{ entities: { page: RetailersConnection } }>(query, variables);
     const page = data.entities?.page;
     if (
