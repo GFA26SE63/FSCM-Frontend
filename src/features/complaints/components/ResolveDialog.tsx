@@ -33,7 +33,7 @@ export function ResolveDialog({ code, onClose }: { code: string | null; onClose:
     { value: 'requestEvidence', label: 'Yêu cầu nhà bán lẻ bổ sung bằng chứng' },
     ...(mayDecide
       ? [
-          { value: 'approve', label: 'Chấp nhận – hoàn tiền / điều chỉnh tài chính (theo giá sau giảm giá của lô hàng)' },
+          { value: 'approve', label: 'Chấp nhận và chọn phương án xử lý' },
           { value: 'reject', label: 'Từ chối khiếu nại (bắt buộc nêu lý do)' },
         ]
       : []),
@@ -53,17 +53,21 @@ export function ResolveDialog({ code, onClose }: { code: string | null; onClose:
       title={`Xử lý yêu cầu ${code}`}
       submitLabel="Xác nhận"
       initial={{ decision: claim.status === 'Approved' ? 'approve' : 'requestEvidence', result: '', approvedQuantity: claim.approvedQuantity ?? claim.requestedQuantity ?? claim.expectedQuantity - claim.actualQuantity,
-        settlementMethod: claim.approvedSettlementMethod ?? requiredSettlement ?? claim.settlementMethod ?? 'DebtOffset', waive: false, waiverReason: '' }}
+        settlementMethod: claim.approvedSettlementMethod ?? requiredSettlement ?? claim.settlementMethod ?? 'DebtOffset',
+        resolutionType: claim.resolutionType ?? 'FinancialAdjustment', waive: false, waiverReason: '' }}
       fields={[
         { key: 'decision', type: 'select', required: true, label: 'Quyết định', options },
         { key: 'approvedQuantity', type: 'number', required: true, label: 'Số thùng được duyệt', visible: v => v.decision === 'approve',
           validate: value => !Number.isInteger(Number(value)) || Number(value) <= 0 || Number(value) > (claim.requestedQuantity ?? claim.expectedQuantity - claim.actualQuantity) ? 'Số nguyên dương, không vượt số yêu cầu.' : undefined },
-        { key: 'settlementMethod', type: 'select', label: 'Phương án xác nhận', required: true, visible: v => v.decision === 'approve',
+        { key: 'resolutionType', type: 'select', label: 'Cách xử lý', required: true, visible: v => v.decision === 'approve' && claim.status === 'Open',
+          options: [{ value: 'FinancialAdjustment', label: 'Cấn trừ hoặc hoàn tiền' },
+            { value: 'Replacement', label: claim.issueType === 'Shortage' ? 'Giao bù hàng thiếu' : 'Đổi hàng' }] },
+        { key: 'settlementMethod', type: 'select', label: 'Phương án tài chính', required: true, visible: v => v.decision === 'approve' && v.resolutionType !== 'Replacement',
           options: settlementOptions },
-        { key: 'policy', type: 'info', label: 'Đối soát', visible: v => v.decision === 'approve',
-          info: () => 'Đơn trả trước được hoàn tiền; đơn công nợ được cấn trừ vào công nợ của đơn. Yêu cầu có xử lý hàng chỉ chốt tiền sau xác nhận thực tế.' },
+        { key: 'policy', type: 'info', label: 'Đối soát', visible: v => v.decision === 'approve' && v.resolutionType !== 'Replacement',
+          info: () => 'Khoản chưa thu được cấn trừ. Phần đã thu thừa chuyển sang quy trình hoàn tiền. Yêu cầu trả hoặc thu hồi chờ kho xác nhận.' },
         { key: 'waive', type: 'check', label: 'Miễn xử lý hàng thực tế và chốt tài chính ngay',
-          visible: v => v.decision === 'approve' && (claim.requestType !== 'Complaint' || !!claim.requiresCollection) },
+          visible: v => v.decision === 'approve' && (claim.requestType !== 'Complaint' || !!claim.requiresCollection || (v.resolutionType === 'Replacement' && claim.issueType === 'Damaged')) },
         { key: 'waiverReason', type: 'textarea', required: true, label: 'Lý do miễn xử lý hàng', visible: v => v.decision === 'approve' && !!v.waive },
         {
           key: 'result',
@@ -95,6 +99,7 @@ export function ResolveDialog({ code, onClose }: { code: string | null; onClose:
       onSubmit={async (v) => {
         await decide.mutateAsync({ code, id: claim.id, expectedVersion: claim.version, decision: v.decision as ComplaintDecision, text: String(v.result).trim(),
           ...(v.decision === 'approve' ? { approvedQuantity: Number(v.approvedQuantity), settlementMethod: String(v.settlementMethod),
+            ...(claim.status === 'Open' ? { resolutionType: String(v.resolutionType) } : {}),
             expectedVersion: claim.version, waivePhysicalHandling: !!v.waive, waiverReason: String(v.waiverReason).trim() } : {}) });
         onClose();
       }}

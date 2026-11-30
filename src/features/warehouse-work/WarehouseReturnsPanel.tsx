@@ -1,0 +1,144 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '@/shared/auth/AuthContext';
+import { hasOperation } from '@/shared/auth/permissions';
+import { useApiMutation } from '@/shared/hooks/useApiMutation';
+import { Button, Callout, Card, Input, Select, TextArea } from '@/shared/ui';
+import { errorMessage } from '@/shared/api/errors';
+import { warehouseReturnsApi, type WarehouseReturn } from './returns';
+
+const dispositions = [
+  { value: 'Accepted', label: 'Đạt, nhập tồn' },
+  { value: 'Quarantined', label: 'Cách ly' },
+  { value: 'Missing', label: 'Thiếu' },
+];
+
+export function ReplacementIssuesPanel() {
+  const { user } = useAuth();
+  const mayList = hasOperation(user, 'api:WarehouseDocuments.ListReplacementIssues');
+  const mayIssue = hasOperation(user, 'api:WarehouseDocuments.IssueReplacement');
+  const query = useQuery({ queryKey: ['replacement-issues'], queryFn: warehouseReturnsApi.replacementIssues, enabled: mayList });
+  const [selected, setSelected] = useState('');
+  const [codes, setCodes] = useState('');
+  const issue = useApiMutation(warehouseReturnsApi.issueReplacement, { success: result => `Đã tạo phiếu giao ${result.shipmentCode}.` });
+  if (!mayList) return null;
+  const candidate = query.data?.find(row => row.claimId === selected);
+  return <Card title="Hàng thay thế chờ xuất">
+    {query.isError && <Callout tone="danger">{errorMessage(query.error)}</Callout>}
+    {query.isPending && <p>Đang tải danh sách…</p>}
+    {query.data?.length === 0 && <p>Chưa có yêu cầu giao bù hoặc đổi hàng chờ xuất.</p>}
+    {!!query.data?.length && <div className="stack">
+      <label>Yêu cầu <Select value={selected} placeholder="Chọn yêu cầu"
+        options={query.data.map(row => ({ value: row.claimId, label: `${row.orderCode} · ${row.sku} · ${row.outstandingQuantity} thùng` }))}
+        onChange={event => { setSelected(event.target.value); setCodes(''); }} /></label>
+      {candidate && mayIssue && <><label>Tem thùng thay thế <Input value={codes} onChange={event => setCodes(event.target.value)} /></label>
+        <Button loading={issue.isPending} disabled={!codes.trim()} onClick={() => issue.mutate({
+          claimId: candidate.claimId, version: candidate.version, qrCodes: codes.trim().split(/[\s,;]+/),
+        }, { onSuccess: () => { setSelected(''); setCodes(''); } })}>Xác nhận xuất hàng thay thế</Button></>}
+    </div>}
+  </Card>;
+}
+
+export function RedeliveryIssuesPanel() {
+  const { user } = useAuth();
+  const mayList = hasOperation(user, 'api:WarehouseDocuments.ListRedeliveryIssues');
+  const mayIssue = hasOperation(user, 'api:WarehouseDocuments.IssueRedelivery');
+  const query = useQuery({ queryKey: ['redelivery-issues'], queryFn: warehouseReturnsApi.redeliveryIssues, enabled: mayList });
+  const [selected, setSelected] = useState('');
+  const [codes, setCodes] = useState('');
+  const issue = useApiMutation(warehouseReturnsApi.issueRedelivery, { success: result => `Đã tạo phiếu giao lại ${result.shipmentCode}.` });
+  if (!mayList) return null;
+  const candidate = query.data?.find(row => row.shipmentId === selected);
+  return <Card title="Hàng chờ xuất giao lại">
+    {query.isError && <Callout tone="danger">{errorMessage(query.error)}</Callout>}
+    {query.isPending && <p>Đang tải danh sách…</p>}
+    {query.data?.length === 0 && <p>Chưa có đơn chờ xuất giao lại.</p>}
+    {!!query.data?.length && <div className="stack">
+      <label>Phần giao gốc <Select value={selected} placeholder="Chọn phần giao"
+        options={query.data.map(row => ({ value: row.shipmentId,
+          label: `${row.orderCode} · ${row.warehouseCode} · ${row.shipmentCode} · còn ${row.outstandingQuantity} thùng` }))}
+        onChange={event => { setSelected(event.target.value); setCodes(''); }} /></label>
+      {candidate && mayIssue && <>
+        <label>Tem thùng xuất giao lại <TextArea rows={3} value={codes} onChange={event => setCodes(event.target.value)} /></label>
+        <Button loading={issue.isPending} disabled={!codes.trim()} onClick={() => issue.mutate({
+          id: candidate.shipmentId, version: candidate.version, qrCodes: codes.trim().split(/[\s,;]+/),
+        }, { onSuccess: () => { setSelected(''); setCodes(''); } })}>Xác nhận xuất giao lại</Button>
+      </>}
+    </div>}
+  </Card>;
+}
+
+export function WarehouseReturnsPanel() {
+  const { user } = useAuth();
+  const canList = hasOperation(user, 'api:WarehouseDocuments.ListReturns');
+  const mayInspect = hasOperation(user, 'api:WarehouseDocuments.InspectReturn');
+  const mayPost = hasOperation(user, 'api:WarehouseDocuments.PostReturn');
+  const mayDispose = hasOperation(user, 'api:WarehouseDocuments.DisposeReturn');
+  const [opened, setOpened] = useState(false);
+  const query = useQuery({ queryKey: ['warehouse-returns'], queryFn: warehouseReturnsApi.list, enabled: canList && opened });
+  if (!canList) return null;
+  return <Card title="Hàng về kho">
+    {!opened && <Button onClick={() => setOpened(true)}>Xem phiếu hàng về</Button>}
+    {opened && query.isPending && <p>Đang tải phiếu…</p>}
+    {opened && query.isError && <Callout tone="danger">{errorMessage(query.error)}</Callout>}
+    {opened && query.data?.length === 0 && <p>Chưa có phiếu hàng về.</p>}
+    {opened && query.data?.map(receipt => <details key={receipt.id}>
+      <summary>{receipt.code} · {receipt.sourceKind === 'Delivery' ? 'Giao không thành công' : 'Trả hoặc thu hồi'} · {receipt.status === 'Posted' ? 'Đã ghi sổ' : 'Chờ kiểm đếm'}</summary>
+      <ReturnInspection receipt={receipt} mayInspect={mayInspect} mayPost={mayPost} mayDispose={mayDispose} />
+    </details>)}
+  </Card>;
+}
+
+function ReturnInspection({ receipt, mayInspect, mayPost, mayDispose }: { receipt: WarehouseReturn; mayInspect: boolean; mayPost: boolean; mayDispose: boolean }) {
+  const [qrCode, setQrCode] = useState('');
+  const [disposition, setDisposition] = useState('Accepted');
+  const [note, setNote] = useState('');
+  const [location, setLocation] = useState('');
+  const [actual, setActual] = useState('');
+  const [quarantine, setQuarantine] = useState('');
+  const [retryAt, setRetryAt] = useState('');
+  const partial = receipt.sourceKind === 'Claim';
+  const mixed = disposition === 'Accepted' && Number(quarantine) > 0;
+  const [discrepancyReason, setDiscrepancyReason] = useState('');
+  const [disposeCode, setDisposeCode] = useState('');
+  const [disposeReason, setDisposeReason] = useState('');
+  const inspect = useApiMutation(warehouseReturnsApi.inspect, { success: 'Đã lưu kết quả kiểm đếm.' });
+  const post = useApiMutation(warehouseReturnsApi.post, { success: 'Đã ghi sổ hàng về.' });
+  const dispose = useApiMutation(warehouseReturnsApi.dispose, { success: 'Đã ghi nhận tiêu hủy.' });
+  const counted = receipt.cartons.filter(row => ['Accepted', 'Quarantined', 'Disposed'].includes(row.disposition ?? '')).reduce((sum, row) => sum + (row.inspectedQuantity ?? row.quantity), 0);
+  const quarantined = receipt.cartons.filter(row => row.disposition === 'Quarantined');
+  return <div className="stack">
+    <p>Thực nhận {counted} / {receipt.expectedQuantity} thùng</p>
+    {receipt.collectionRetryAt && <p>Hẹn thu hồi lại {new Date(receipt.collectionRetryAt).toLocaleString('vi-VN')}</p>}
+    <ul>{receipt.cartons.map(row => <li key={row.labelId}>{row.qrCode} · {row.quantity} thùng · {row.disposition === 'Disposed' ? 'Đã tiêu hủy' : dispositions.find(option => option.value === row.disposition)?.label ?? 'Chưa kiểm'}{row.sourceQrCode && !row.posted ? ' · Tem phần còn tại retailer' : ''}{row.location ? ` · ${row.location}` : ''}</li>)}</ul>
+    {receipt.status !== 'Posted' && mayInspect && <form className="row-wrap" onSubmit={event => {
+      event.preventDefault();
+      inspect.mutate({ receipt, qrCode, disposition, note, location,
+        quantity: partial && actual ? Number(actual) : undefined,
+        quarantineQuantity: partial && mixed ? Number(quarantine) : undefined },
+        { onSuccess: () => { setQrCode(''); setActual(''); setQuarantine(''); } });
+    }}>
+      <label>Quét hoặc nhập tem <Input required value={qrCode} onChange={event => setQrCode(event.target.value)} /></label>
+      <label>Kết quả <Select value={disposition} options={dispositions} onChange={event => setDisposition(event.target.value)} /></label>
+      {partial && disposition !== 'Missing' && <label>Thùng thực nhận <Input type="number" min={1} step={1} value={actual} onChange={event => setActual(event.target.value)} placeholder="Để trống nếu nhận nguyên tem" /></label>}
+      {partial && disposition === 'Accepted' && <label>Trong đó cách ly <Input type="number" min={0} step={1} value={quarantine} onChange={event => setQuarantine(event.target.value)} /></label>}
+      {(mixed || disposition !== 'Accepted') && <label>Lý do <Input required value={note} maxLength={500} onChange={event => setNote(event.target.value)} /></label>}
+      {(mixed || disposition === 'Quarantined') && <label>Vị trí cách ly <Input required value={location} maxLength={150} onChange={event => setLocation(event.target.value)} /></label>}
+      <Button type="submit" loading={inspect.isPending}>Lưu tem</Button>
+    </form>}
+    {receipt.status !== 'Posted' && mayPost && <div className="row-wrap">
+      {counted < receipt.expectedQuantity && <label>Lý do chênh lệch <Input value={discrepancyReason} maxLength={500} onChange={event => setDiscrepancyReason(event.target.value)} /></label>}
+      {partial && counted < receipt.expectedQuantity && <label>Hẹn thu hồi phần còn thiếu <Input type="datetime-local" value={retryAt} onChange={event => setRetryAt(event.target.value)} /></label>}
+      <Button variant="primary" loading={post.isPending}
+        disabled={inspect.isPending || (counted < receipt.expectedQuantity && !discrepancyReason.trim())}
+        onClick={() => post.mutate({ receipt, discrepancyReason, retryAt: retryAt && counted < receipt.expectedQuantity ? new Date(retryAt).toISOString() : undefined })}>{retryAt && counted < receipt.expectedQuantity ? 'Ghi nhận và hẹn thu hồi tiếp' : 'Ghi sổ hàng về'}</Button>
+    </div>}
+    {receipt.status === 'Posted' && mayDispose && quarantined.length > 0 && <div className="row-wrap">
+      <label>Tem đã tiêu hủy <Select value={disposeCode} placeholder="Chọn tem cách ly"
+        options={quarantined.map(row => ({ value: row.qrCode, label: row.qrCode }))} onChange={event => setDisposeCode(event.target.value)} /></label>
+      <label>Lý do tiêu hủy <Input value={disposeReason} maxLength={500} onChange={event => setDisposeReason(event.target.value)} /></label>
+      <Button disabled={!quarantined.some(row => row.qrCode === disposeCode) || !disposeReason.trim()} loading={dispose.isPending}
+        onClick={() => dispose.mutate({ receipt, qrCode: disposeCode, reason: disposeReason })}>Xác nhận tiêu hủy</Button>
+    </div>}
+  </div>;
+}
