@@ -271,6 +271,13 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; table-lay
 .timeline-item { display: flex; gap: 12px; font-size: 13.5px; }
 .timeline-item .t { width: 120px; flex: 0 0 120px; color: var(--c-muted); }
 .kv { display: flex; justify-content: space-between; gap: 10px; }
+/* Order money summary: label/value rows right-aligned like an invoice footer. */
+.order-totals { display: grid; grid-template-columns: auto minmax(140px, auto); justify-content: end; column-gap: 32px; row-gap: 8px; text-align: right; }
+.order-totals-note { display: block; font-size: 0.85em; }
+.order-totals-note:empty { display: none; }
+.order-totals > :nth-child(odd) { color: var(--c-muted); }
+.order-totals-deduct { color: var(--c-danger); font-weight: 600; }
+.order-totals .order-totals-final { padding-top: 8px; border-top: 1px solid var(--c-border-soft); color: inherit; font-weight: 700; font-size: 1.1em; }
 .total-line { display: flex; justify-content: space-between; font-weight: 700; font-size: 16px; border-top: 1px solid var(--c-border-soft); padding-top: 8px; }
 .spinner { width: 18px; height: 18px; border: 2px solid var(--c-border); border-top-color: var(--c-primary); border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
