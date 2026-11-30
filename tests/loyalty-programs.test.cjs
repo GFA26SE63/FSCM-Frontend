@@ -34,6 +34,31 @@ const program = {
   createdByUserId: 'admin', createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z',
 };
 
+test('retailer card requests current explanation separately from the unchanged ledger note', async () => {
+  const note = 'Đơn chưa thanh toán đủ giá trị thực.';
+  const reason = 'Chờ xử lý yêu cầu hoặc khiếu nại chưa đóng.';
+  const { loyaltyApi } = source('features/loyalty/api.ts', {
+    '@/features/redeem/api': { loadRedemptionReads: async () => [] },
+    '@/shared/api/errors': errors,
+    '@/shared/api/http': {},
+    '@/shared/api/graphql': { graphql: async query => {
+      if (query.includes('LoyaltyCardReadByCode')) {
+        assert.match(query, /currentReason/);
+        return { loyaltyCardReadByCode: {
+          retailerId, retailerCode: '1001', retailerName: 'Điểm bán',
+          availablePoints: 0, heldPoints: 0, pendingPoints: 2,
+          ledger: [{ transactionType: 'PendingEarn', note, currentReason: reason, points: 2 }],
+        } };
+      }
+      return { redemptionReads: [] };
+    } },
+  });
+  const result = await loyaltyApi.retailer('1001');
+  assert.equal(result.ledger[0].description, note);
+  assert.equal(result.ledger[0].currentReason, reason);
+  assert.equal(result.available, 0);
+});
+
 test('editing preserves precise instants and decimal conversion rate in Vietnam time', () => {
   const initial = form.programInitial(program);
   assert.equal(initial.startAt, '2026-11-01T00:00:00.123');

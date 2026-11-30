@@ -35,7 +35,10 @@ export function LoyaltyDetailPage() {
               empty="Chưa phát sinh điểm."
               columns={[
                 { header: 'Ngày', width: '110px', cell: (e) => formatInstantDate(e.date) },
-                { header: 'Nội dung', cell: (e) => e.description },
+                { header: 'Nội dung', cell: (e) => <>
+                  <div>{e.kind === 'PendingEarn' || e.kind === 'Pending' ? `Lý do lúc ghi nhận: ${e.description}` : e.description}</div>
+                  {e.currentReason && <div className="strong">Hiện tại: {e.currentReason}</div>}
+                </> },
                 { header: 'Loại', width: '160px', cell: (e) => <Chip tone="info">{kindLabel[e.kind] ?? e.kind}</Chip> },
                 { header: 'Điểm', width: '90px', align: 'right', cell: (e) => (e.points == null ? '—' : (e.points > 0 ? '+' : '') + formatNumber(e.points)) },
                 { header: 'Khả dụng sau giao dịch', align: 'right', cell: e => e.balanceAfter == null ? '—' : formatNumber(e.balanceAfter) },
