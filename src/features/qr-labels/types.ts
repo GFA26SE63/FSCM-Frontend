@@ -95,12 +95,21 @@ export function labelStatusText(status: string): string {
     Picked: 'Đã soạn',
     InTransit: 'Đang giao',
     Delivered: 'Đã giao',
-    Missing: 'Thiếu khi giao',
+    Missing: 'Thiếu',
     Invalidated: 'Đã vô hiệu hóa',
     Split: 'Đã tách · chỉ lưu lịch sử',
   };
 
   return labels[status] ?? status;
+}
+
+/** Backend uses one `Missing` status for both sources; the latest event into Missing tells them apart. */
+export function missingSourceText(events: QrLabelEvent[]): string | null {
+  const last = events
+    .filter(event => event.toStatus === 'Missing')
+    .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))[0];
+  if (!last) return null;
+  return last.eventType === 'StocktakeMissing' ? 'Thiếu khi kiểm kho' : 'Thiếu khi giao';
 }
 export interface QrGenerationCapacity {
   batchId: string;
