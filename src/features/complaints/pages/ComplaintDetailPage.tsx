@@ -96,7 +96,7 @@ export function ComplaintDetailPage() {
                 {zeroDecision === 'Retry' && <label>Lịch hẹn <Input type="datetime-local" value={collectionDate} onChange={event => setCollectionDate(event.target.value)} /></label>}
                 {zeroDecision === 'Waive' && <label>Bằng chứng <Input maxLength={500} value={zeroEvidence} onChange={event => setZeroEvidence(event.target.value)} /></label>}
                 <Button loading={resolveZero.isPending} disabled={!zeroReason.trim() ||
-                  (zeroDecision === 'Retry' && (!collectionDate || new Date(collectionDate).getTime() <= Date.now())) ||
+                  (zeroDecision === 'Retry' && !collectionDate) ||
                   (zeroDecision === 'Waive' && !zeroEvidence.trim())}
                   onClick={() => resolveZero.mutate({
                     id: c.warehouseReturnId!, version: c.warehouseReturnVersion!, decision: zeroDecision, reason: zeroReason,
