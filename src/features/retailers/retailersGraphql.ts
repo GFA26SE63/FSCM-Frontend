@@ -9,11 +9,7 @@
  *
  * Server-side search matches code, name, address and contact phone without case sensitivity.
  *
- * Sales group enrichment (salesGroupCode) — two-step batch, same N+1-avoidance
- * pattern as products' price enrichment (see productsGraphql.ts):
- *   1. entities.retailerSalesAssignments(where: { retailerId: in, isActive: eq true })
- *   2. entities.salesGroups(where: { id: in })
- *   Both RetailerSalesAssignment and SalesGroup are confirmed GraphQL-exposed entities.
+ * Contact phone numbers are fetched in one scoped GraphQL batch for the current page.
  *
  * HC0047: first/last must be literals in the query string, not variables.
  * HC0078: invalid/expired cursor returns code HC0078.
@@ -62,8 +58,7 @@ export interface RetailerListRow {
   regionId: string;
   createdAt: string;
   updatedAt: string;
-  /** Filled in by a separate batch enrichment query — null until resolved. */
-  salesGroupCode: string | null;
+  phone: string | null;
 }
 
 interface RawRetailerNode {
@@ -106,7 +101,7 @@ function mapNode(n: RawRetailerNode): RetailerListRow {
     regionId: n.regionId,
     createdAt: n.createdAt,
     updatedAt: n.updatedAt,
-    salesGroupCode: null,
+    phone: null,
   };
 }
 
@@ -227,76 +222,30 @@ export async function fetchRetailersPage(q: RetailersPageQuery): Promise<Retaile
     ) {
       throw new ApiError(502, 'Không tải được dữ liệu', 'Phản hồi điểm bán thiếu thông tin phân trang.');
     }
+    const rows = page.nodes.map(mapNode);
+    if (rows.length > 0) {
+      const contacts = await graphql<{ entities: { retailerDeclarationContacts: {
+        nodes: { retailerId: string; phone: string | null }[];
+      } } }>(`query RetailerContactsForPage($ids: [UUID!]!) {
+        entities {
+          retailerDeclarationContacts(first: 50, where: { retailerId: { in: $ids } }) {
+            nodes { retailerId phone }
+          }
+        }
+      }`, { ids: rows.map(row => row.id) });
+      const contactRows = contacts.entities?.retailerDeclarationContacts?.nodes;
+      if (!Array.isArray(contactRows)) {
+        throw new ApiError(502, 'Không tải được dữ liệu', 'Phản hồi liên hệ không hợp lệ.');
+      }
+      const phoneByRetailer = new Map(contactRows.map(contact => [contact.retailerId, contact.phone]));
+      for (const row of rows) row.phone = phoneByRetailer.get(row.id) ?? null;
+    }
     return {
-      rows: page.nodes.map(mapNode),
+      rows,
       totalCount: page.totalCount,
       pageInfo: page.pageInfo as PageInfo,
     };
   } catch (err) {
     throw friendlyError(err);
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Sales group enrichment — entities.retailerSalesAssignments + entities.salesGroups
-// ---------------------------------------------------------------------------
-
-interface RawAssignmentNode {
-  retailerId: string;
-  salesGroupId: string;
-}
-
-interface RawSalesGroupNode {
-  id: string;
-  code: string;
-}
-
-/**
- * Fetch active sales-group codes for a set of retailer IDs in two batched GraphQL
- * requests (never per-row — avoids N+1). Returns a Map<retailerId, salesGroupCode>.
- * Errors are swallowed — enrichment failure must not break the retailer list.
- */
-export async function fetchRetailerSalesGroups(retailerIds: string[]): Promise<Map<string, string>> {
-  if (retailerIds.length === 0) return new Map();
-  try {
-    const assignmentsQuery = `query RetailerSalesAssignmentsForPage($ids: [UUID!]!) {
-  entities {
-    retailerSalesAssignments(first: 100, where: { and: [{ retailerId: { in: $ids } }, { isActive: { eq: true } }] }) {
-      nodes { retailerId salesGroupId }
-    }
-  }
-}`;
-    const assignmentsData = await graphql<{ entities: { retailerSalesAssignments: { nodes: RawAssignmentNode[] | null } } }>(
-      assignmentsQuery,
-      { ids: retailerIds },
-    );
-    const assignments = assignmentsData?.entities?.retailerSalesAssignments?.nodes;
-    if (!Array.isArray(assignments) || assignments.length === 0) return new Map();
-
-    const groupIds = [...new Set(assignments.map((a) => a.salesGroupId))];
-    const groupsQuery = `query SalesGroupsForPage($ids: [UUID!]!) {
-  entities {
-    salesGroups(first: 100, where: { id: { in: $ids } }) {
-      nodes { id code }
-    }
-  }
-}`;
-    const groupsData = await graphql<{ entities: { salesGroups: { nodes: RawSalesGroupNode[] | null } } }>(
-      groupsQuery,
-      { ids: groupIds },
-    );
-    const groups = groupsData?.entities?.salesGroups?.nodes;
-    if (!Array.isArray(groups)) return new Map();
-
-    const codeByGroupId = new Map(groups.map((g) => [g.id, g.code]));
-    const map = new Map<string, string>();
-    for (const a of assignments) {
-      const code = codeByGroupId.get(a.salesGroupId);
-      if (code) map.set(a.retailerId, code);
-    }
-    return map;
-  } catch (err) {
-    console.warn('[retailersGraphql] fetchRetailerSalesGroups failed — sales group will show as empty:', err);
-    return new Map();
   }
 }

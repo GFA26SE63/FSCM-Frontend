@@ -188,7 +188,9 @@ test('RetailersPage uses row navigation without an action column and review rema
 
   // Filtering and searching
   assert.ok(pageCode.includes('STATUS_FILTER_OPTIONS'));
-  assert.ok(pageCode.includes("header: 'Nhóm bán hàng'"));
+  assert.ok(!pageCode.includes("header: 'Nhóm bán hàng'"));
+  assert.ok(pageCode.includes("header: 'Số điện thoại'"));
+  assert.ok(pageCode.includes("header: 'Địa chỉ'"));
   assert.ok(pageCode.includes('searchPlaceholder="Mã, tên điểm bán, địa chỉ, số điện thoại..."'));
 });
 

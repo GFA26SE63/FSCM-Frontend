@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from '@/shared/router/compat';
 import { useEnumParam, useQueryParams } from '@/shared/router/listState';
 import { useCursorPagination } from '@/shared/pagination';
@@ -13,7 +13,7 @@ import {
   StatusChip,
   type Column,
 } from '@/shared/ui';
-import { useRetailersPage, useRetailerSalesGroupsForPage } from '../hooks';
+import { useRetailersPage } from '../hooks';
 import {
   RETAILERS_PAGE_SIZES,
   RETAILERS_SORT_MAP,
@@ -85,24 +85,13 @@ export function RetailersPage() {
     urlState: true,
   });
 
-  const pageRetailerIds = useMemo(
-    () => (query.data?.rows ?? []).map((r) => r.id),
-    [query.data?.rows],
-  );
-  const salesGroupsQuery = useRetailerSalesGroupsForPage(pageRetailerIds);
-
-  const rows = useMemo(() => {
-    const groups = salesGroupsQuery.data;
-    return (query.data?.rows ?? []).map((r) => ({
-      ...r,
-      salesGroupCode: groups?.get(r.id) ?? null,
-    }));
-  }, [query.data?.rows, salesGroupsQuery.data]);
+  const rows = query.data?.rows ?? [];
 
   const columns: Column<RetailerListRow>[] = [
     { key: 'code', header: 'Mã', width: '120px', sortable: true, text: (row) => row.code },
     { key: 'name', header: 'Điểm bán', sortable: true, text: (row) => row.name },
-    { key: 'salesGroup', header: 'Nhóm bán hàng', width: '130px', text: (row) => row.salesGroupCode ?? '—' },
+    { key: 'phone', header: 'Số điện thoại', width: '140px', text: (row) => row.phone ?? '—' },
+    { key: 'address', header: 'Địa chỉ', text: (row) => row.address ?? '—' },
     { key: 'type', header: 'Loại hình', text: (row) => row.retailerType },
     {
       key: 'credit',
@@ -138,7 +127,7 @@ export function RetailersPage() {
         error={query.isPlaceholderData ? undefined : query.error}
         rowKey={(row) => row.id}
         columns={columns}
-        summaryColumns={['code', 'name', 'salesGroup', 'type', 'status']}
+        summaryColumns={['code', 'name', 'phone', 'address', 'type', 'status']}
         onRowClick={(row) => navigate(`/retailers/${row.id}`)}
         searchPlaceholder="Mã, tên điểm bán, địa chỉ, số điện thoại..."
         cursor={pagingProps}
