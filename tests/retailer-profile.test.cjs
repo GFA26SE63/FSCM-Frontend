@@ -189,9 +189,7 @@ test('RetailersPage uses row navigation without an action column and review rema
   // Filtering and searching
   assert.ok(pageCode.includes('STATUS_FILTER_OPTIONS'));
   assert.ok(pageCode.includes("header: 'Nhóm bán hàng'"));
-  // Phase C.1: contact fields (contactName/phone) are not GraphQL-exposed — search placeholder
-  // now covers only code/name/address, matching entities.retailers' searchable fields.
-  assert.ok(pageCode.includes('searchPlaceholder="Mã, tên điểm bán, địa chỉ..."'));
+  assert.ok(pageCode.includes('searchPlaceholder="Mã, tên điểm bán, địa chỉ, số điện thoại..."'));
 });
 
 test('Source Code Integrity: RetailerDetailPage implements 4-group Thông tin chung, MLOR F22-FE, and Audit Timeline', () => {

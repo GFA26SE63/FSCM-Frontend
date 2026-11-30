@@ -43,14 +43,6 @@ const STATUS_FILTER_OPTIONS = [
 
 const PAGE_RESETS = PAGINATION_RESETS;
 
-/**
- * Retailer list — migrated to GraphQL cursor pagination (entities.retailers), Phase C.1.
- *
- * Note: the former "Liên hệ" (contact/phone) column is not reproducible via GraphQL —
- * RetailerDeclarationContact has no entities.* resolver (confirmed REST-only in the
- * Backend capability audit). Full contact info remains available on the Detail page,
- * which stays on REST. See docs/audits/FSCM_Phase_C1_Retailers_Migration_Report.md.
- */
 export function RetailersPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -148,7 +140,7 @@ export function RetailersPage() {
         columns={columns}
         summaryColumns={['code', 'name', 'salesGroup', 'type', 'status']}
         onRowClick={(row) => navigate(`/retailers/${row.id}`)}
-        searchPlaceholder="Mã, tên điểm bán, địa chỉ..."
+        searchPlaceholder="Mã, tên điểm bán, địa chỉ, số điện thoại..."
         cursor={pagingProps}
         serverSort={{ ...sortProps, sortableFields: RETAILERS_SORTABLE_FIELDS }}
         filterExtra={
