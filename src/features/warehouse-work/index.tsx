@@ -406,13 +406,17 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
       {startTransferScan ? 'Bắt đầu xuất luân chuyển & quét' : d.kind === 'Request' ? 'Bắt đầu xuất kho & quét' : 'Bắt đầu nhập luân chuyển & quét'}
     </Button>
   );
+  const canCancelRequest = !canCancelTransfer && canCreate && d?.kind === 'Request' && d.status === 'Open';
   return <>
     <PageHeader title={selected ? `Chi tiết ${screen.title.toLocaleLowerCase('vi')}` : creating ? screen.create : screen.title} subtitle={screen.description}
       back={selected || creating ? screen.path + (d?.reason === 'Transfer' && workflow !== 'transfer' ? '?source=Transfer' : '') : undefined}
-      actions={selected && d ? (canCreate && d.kind === 'Request' && d.status === 'Open') || canCreateChild ? <div className="row-wrap" style={{ gap: 8 }}>
-        {canCreate && d.kind === 'Request' && d.status === 'Open' && <button className="btn btn-danger" disabled={busy} onClick={() => void act(`${base}/${d.id}/cancel`, { expectedVersion: d.version })}>Hủy lệnh chưa lấy hàng</button>}
-        {canCreateChild && <button className="btn btn-primary" disabled={busy} onClick={() => void act(`${base}/${d.id}/create-document`, undefined, true)}>{d.kind === 'Request' ? (d.reason === 'Transfer' ? 'Bắt đầu xuất luân chuyển & quét' : 'Bắt đầu xuất kho & quét') : 'Bắt đầu nhập luân chuyển & quét'}</button>}
-      </div> : undefined : !selected && !creating ? <div className="row-wrap" style={{ gap: 8 }}><Button loading={exporting} disabled={docs.isLoading || (isOutbound && activeTab === 'todo' ? pendingOutboundRows.length === 0 : visibleRows.length === 0)} onClick={() => void exportDocuments()}>Xuất Excel</Button>{canCreate && <Link className="btn btn-primary" to={`${screen.path}/new`}>{screen.create}</Link>}</div> : undefined} />
+      actions={selected && d ? canCancelTransfer || canCancelRequest || createChildAction ? (
+        <div className="row-wrap" style={{ gap: 8, marginLeft: 'auto', justifyContent: 'flex-end', alignSelf: 'flex-start' }}>
+          {canCancelTransfer && <Button variant="danger" disabled={busy} onClick={() => setTransferToCancel(d)}>Hủy phiếu luân chuyển</Button>}
+          {canCancelRequest && <Button variant="danger" disabled={busy} onClick={() => void act(`${base}/${d.id}/cancel`, { expectedVersion: d.version })}>Hủy lệnh chưa lấy hàng</Button>}
+          {createChildAction}
+        </div>
+      ) : undefined : !selected && !creating ? <div className="row-wrap" style={{ gap: 8 }}><Button loading={exporting} disabled={docs.isLoading || (isOutbound && activeTab === 'todo' ? pendingOutboundRows.length === 0 : visibleRows.length === 0)} onClick={() => void exportDocuments()}>Xuất Excel</Button>{canCreate && <Link className="btn btn-primary" to={`${screen.path}/new`}>{screen.create}</Link>}</div> : undefined} />
     {!selected && !creating && !factoryRequests && isInbound && <WarehouseInboundTabs
       reason={operationReason === 'Transfer' ? 'Transfer' : 'Factory'}
       tab={activeTab}
@@ -723,6 +727,18 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           { header: 'SKU', cell: r => r.sku }, { header: 'Lô hàng cần lấy', cell: r => r.batch }, { header: 'HSD', cell: r => formatDate(r.expiry) },
           { header: 'Tổng thùng', cell: r => r.required }, { header: 'Đã quét', cell: r => r.scanned }, { header: 'Còn lấy', cell: r => r.required - r.scanned },
         ]} /></>}
+      {transferToCancel?.id === d.id && <ConfirmDialog
+        open
+        danger
+        title="Hủy phiếu luân chuyển"
+        confirmLabel="Xác nhận hủy"
+        message={<>Hủy chứng từ <b>{transferToCancel.code}</b> cùng các chứng từ luân chuyển liên quan và giải phóng tồn đã giữ. Nếu kho gửi đã soạn thùng, hãy xác nhận thùng đã được đưa về vị trí lưu kho.</>}
+        onClose={() => setTransferToCancel(null)}
+        onConfirm={async () => {
+          setTransferToCancel(null);
+          await act(`${base}/${transferToCancel.id}/cancel`, { expectedVersion: transferToCancel.version });
+        }}
+      />}
       {active.lines.length > 0 && !(d.kind === 'Receipt' && d.reason === 'Transfer') && <SimpleTable paginate rows={active.lines} columns={[
         // Receipts are not tied to sales orders: the "Đơn hàng" column only applies to issue documents.
         ...(d.kind === 'Receipt' ? [] : [{ header: 'Đơn hàng', cell: (l: typeof active.lines[number]) => l.orderCode ?? '—' }]),

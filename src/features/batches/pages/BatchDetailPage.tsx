@@ -85,8 +85,9 @@ const TRANSACTION_TYPE_LABELS: Record<string, string> = {
 };
 
 function transactionTypeLabel(h: InventoryHistoryItem): string {
-  // Transfers reuse the adjustment types; sourceType tells them apart.
-  const transfer = h.sourceType === 'InternalTransfer';
+  // Transfers reuse the adjustment types; sourceType tells them apart. Transfer issue/receipt
+  // documents (PXK/PNK luân chuyển) log as "WarehouseDocument"; stocktake adjustments log as "Stocktake".
+  const transfer = h.sourceType === 'InternalTransfer' || h.sourceType === 'WarehouseDocument';
   if (h.transactionType === 'AdjustmentIncrease') return transfer ? 'Nhập luân chuyển' : 'Điều chỉnh tăng';
   if (h.transactionType === 'AdjustmentDecrease') return transfer ? 'Xuất luân chuyển' : 'Điều chỉnh giảm';
   return TRANSACTION_TYPE_LABELS[h.transactionType] ?? 'Giao dịch khác';
