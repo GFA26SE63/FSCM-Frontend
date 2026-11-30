@@ -110,7 +110,7 @@ export function ShipmentActionRow({
   const assign = useApiMutation(async (input: Parameters<typeof shipmentsApi.assign>[0]) => {
     const assigned = await shipmentsApi.assign(input);
     return mayStartDelivery && assigned.status === 'Issued' ? shipmentsApi.dispatch(assigned) : assigned;
-  }, { success: mayStartDelivery ? 'Đã điều phối xe, tài xế và bắt đầu giao hàng.' : 'Đã gán tài xế và xe.' });
+  }, { success: shipment.status === 'Issued' && mayStartDelivery ? 'Đã điều phối xe, tài xế và bắt đầu giao hàng.' : 'Đã gán tài xế và xe.' });
   const dispatch = useApiMutation(shipmentsApi.dispatch, { success: 'Phiếu giao hàng đã bắt đầu giao; tem đã chuyển InTransit.' });
 
   return (
@@ -136,7 +136,7 @@ export function ShipmentActionRow({
       )}
 
 
-      {shipment.status === 'Issued' && mayDispatch && (
+      {(shipment.status === 'Ready' || shipment.status === 'Issued') && mayDispatch && (
         <div className="row-wrap" style={{ gap: 8, marginTop: 8 }}>
           <Select
             value={selectedDriver?.id ?? ''}
@@ -188,7 +188,7 @@ export function ShipmentActionRow({
             <div><dt>Xe</dt><dd>{pendingAssignment.vehicle.plateNumber} · {formatNumber(pendingAssignment.vehicle.capacity)} thùng</dd></div>
             <div><dt>Số lượng giao</dt><dd>{formatNumber(pendingAssignment.shipment.totalQuantity)} thùng</dd></div>
           </dl>
-          {mayStartDelivery && <p className="muted small">Sau khi gán thành công, phiếu giao hàng sẽ bắt đầu giao.</p>}
+          {mayStartDelivery && pendingAssignment.shipment.status === 'Issued' && <p className="muted small">Sau khi gán thành công, phiếu giao hàng sẽ bắt đầu giao.</p>}
         </div>}
       />}
 
