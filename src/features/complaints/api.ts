@@ -11,7 +11,7 @@ const findId = async (code: string, id?: string) => {
 };
 
 export const complaintApi = {
-  list: () => graphql<{ entities: { complaintReads: Complaint[] } }>(`query ComplaintReads { entities { complaintReads { id code orderCode retailerCode retailerName sku productName expectedQuantity actualQuantity issueType status reviewStatus resolutionType evidenceRequestReason labelCode note evidenceUrl createdAt response finalUnitPrice adjustmentAmount salesOrderId financialAdjustmentApplied requestType settlementMethod approvedSettlementMethod orderPaymentMethod requestedQuantity approvedQuantity handledQuantity requiresCollection physicalHandlingCompleted debtOffsetAmount refundAmount refundId version documents { id code kind status approvedQuantity actualQuantity completedAt note evidenceReference } } } }`).then(x => x.entities.complaintReads),
+  list: () => graphql<{ entities: { complaintReads: Complaint[] } }>(`query ComplaintReads { entities { complaintReads { id code orderCode retailerCode retailerName sku productName expectedQuantity actualQuantity issueType status reviewStatus resolutionType evidenceRequestReason labelCode note evidenceUrl createdAt response finalUnitPrice adjustmentAmount salesOrderId financialAdjustmentApplied requestType settlementMethod approvedSettlementMethod orderPaymentMethod requestedQuantity approvedQuantity handledQuantity requiresCollection physicalHandlingCompleted warehouseReceiptRequired warehouseReturnStatus warehouseReturnCode warehouseReturnId warehouseReturnVersion zeroCollectionWaived warehouseReturnReceivedQuantity collectionRetryAt replacementShipmentId replacementStatus debtOffsetAmount refundAmount refundId refundStatus version documents { id code kind status approvedQuantity actualQuantity completedAt note evidenceReference } } } }`).then(x => x.entities.complaintReads),
   get: (code: string) => complaintApi.list().then((items) => items.find((x) => x.code === code) ?? Promise.reject(new Error('Complaint not found'))),
   resolve: async (v: { code: string; result: string; approved: boolean; id?: string }) => {
     const id = await findId(v.code, v.id);
@@ -20,7 +20,7 @@ export const complaintApi = {
   evidence: (id: string) => graphql<{ complaintEvidenceReads: ComplaintEvidence[] }>(`query ComplaintEvidenceReads($id: UUID!) { complaintEvidenceReads(id: $id) { id fileName contentType url uploadedAt } }`, { id }).then(data => data.complaintEvidenceReads),
   /** F62: review actions. Admin approves/rejects; Admin or Operator requests more evidence. */
   decide: async (v: { code: string; decision: ComplaintDecision; text: string; id?: string;
-    approvedQuantity?: number; settlementMethod?: string; expectedVersion?: number; waivePhysicalHandling?: boolean; waiverReason?: string }) => {
+    approvedQuantity?: number; settlementMethod?: string; expectedVersion?: number; waivePhysicalHandling?: boolean; waiverReason?: string; resolutionType?: string }) => {
     const id = await findId(v.code, v.id);
     switch (v.decision) {
       case 'requestEvidence':
@@ -33,6 +33,7 @@ export const complaintApi = {
           ...(v.approvedQuantity === undefined ? {} : { approvedQuantity: v.approvedQuantity }),
           ...(v.settlementMethod === undefined ? {} : { settlementMethod: v.settlementMethod }),
           ...(v.expectedVersion === undefined ? {} : { expectedVersion: v.expectedVersion }),
+          ...(v.resolutionType ? { resolutionType: v.resolutionType } : {}),
           ...(v.waivePhysicalHandling ? { waivePhysicalHandling: true, waiverReason: v.waiverReason } : {}),
         });
     }
