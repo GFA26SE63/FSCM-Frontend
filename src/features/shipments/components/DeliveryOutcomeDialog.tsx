@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Callout, Input, Modal, TextArea } from '@/shared/ui';
 import { errorMessage } from '@/shared/api/errors';
@@ -73,6 +73,13 @@ export function DeliveryRetryDialog({ shipmentId, onClose }: { shipmentId: strin
     outcome.missingQuantity > 0 && hasOperation(user, 'api:WarehouseDocuments.ReportDeliveryLoss');
   const loss = warehouseReturn?.sourceKind === 'DeliveryLoss';
   const planned = outcome?.scheduledRetryAt ? new Date(outcome.scheduledRetryAt) : null;
+  const [now, setNow] = useState(Date.now);
+  const plannedAt = planned?.getTime();
+  useEffect(() => {
+    if (plannedAt == null || plannedAt <= now) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(plannedAt - now, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [plannedAt, now]);
   const update = async (scheduledRetryAt?: string) => {
     if (!shipment) return;
     try {
@@ -126,7 +133,7 @@ export function DeliveryRetryDialog({ shipmentId, onClose }: { shipmentId: strin
       {planned && <p>Đã hẹn {planned.toLocaleString('vi-VN')}</p>}
       <label>Thời gian giao lại <Input type="datetime-local" value={date} onChange={event => setDate(event.target.value)} /></label>
       <Button disabled={!date} loading={retry.isPending} onClick={() => void update(new Date(date).toISOString())}>Lưu lịch giao lại</Button>
-      {planned && <Button variant="primary" loading={retry.isPending} disabled={planned.getTime() > Date.now()}
+      {planned && <Button variant="primary" loading={retry.isPending} disabled={planned.getTime() > now}
         onClick={() => void update()}>Bắt đầu giao lại</Button>}
     </div>}
   </Modal>;
