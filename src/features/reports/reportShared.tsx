@@ -1,6 +1,6 @@
+import { listRegionReads } from '@/shared/api/directoryReads';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getAll } from '@/shared/api/http';
 import type { CurrentUser } from '@/shared/auth/authApi';
 import { Callout } from '@/shared/ui';
 
@@ -8,7 +8,7 @@ export function useWarehouseReportRegions(user: CurrentUser | null) {
   const isWarehouseKeeper = user?.role === 'WarehouseKeeper';
   const regions = useQuery({
     queryKey: ['report-regions', user?.id],
-    queryFn: () => getAll<{ id: string; name: string }>('/regions', { includeInactive: true }),
+    queryFn: () => listRegionReads<{ id: string; name: string }>(true),
     enabled: !!user && !isWarehouseKeeper,
   });
 

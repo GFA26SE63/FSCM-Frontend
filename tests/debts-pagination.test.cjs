@@ -77,11 +77,10 @@ describe('Backend contract — source analysis', () => {
     assert.ok(!apiCode.includes("get<Receivable[]>('/receivables'"), 'must not use REST GET for receivables list');
   });
 
-  test('GraphQL query does not include pagination args (flat array — no first/after/pageInfo)', () => {
-    assert.ok(!apiCode.includes('first:'), 'receivables GraphQL must not use first (flat array, no cursor pagination)');
-    assert.ok(!apiCode.includes('after:'), 'receivables GraphQL must not use after cursor');
-    assert.ok(!apiCode.includes('pageInfo'), 'receivables GraphQL must not include pageInfo');
-    assert.ok(!apiCode.includes('totalCount'), 'receivables GraphQL must not include totalCount (not supported)');
+  test('receivables query includes the UI page, page size and total count', () => {
+    assert.match(apiCode, /receivablesPage\(page: \$page, pageSize: \$pageSize/);
+    assert.match(apiCode, /page pageSize totalCount/);
+    assert.match(pageCode, /useReceivables\(\{ page, pageSize,/);
   });
 
   test('all required financial fields are in the GraphQL query', () => {
@@ -238,12 +237,11 @@ describe('financial stats use full dataset (not filtered/paged)', () => {
     assert.ok(!hasOverdue);
   });
 
-  test('stats source: pageCode uses rows (not filtered or pageRows) for stat calculations', () => {
-    // sum() must use rows, not filtered or pageRows
-    assert.ok(pageCode.includes("rows.filter((r) => r.status === s)"), 'sum() must use rows (global)');
-    assert.ok(pageCode.includes("rows.some((r) => r.status === 'Overdue')"), 'overdue callout must use rows (global)');
-    assert.ok(!pageCode.includes("pageRows.filter((r) => r.status"), 'stats must NOT use pageRows');
-    assert.ok(!pageCode.includes("filtered.filter((r) => r.status"), 'stats must NOT use filtered');
+  test('stats come from the server totals, independently of the visible page', () => {
+    assert.match(pageCode, /const totals = query.data\?\.totals/);
+    assert.ok(pageCode.includes('totals?.unpaidAmount'));
+    assert.ok(pageCode.includes('totals?.overdueCount'));
+    assert.ok(!pageCode.includes('pageRows.filter'));
   });
 });
 
@@ -372,8 +370,9 @@ describe('pagination architecture — source analysis', () => {
     assert.ok(!pageCode.includes('filters={['), 'internal DataTable filters must be removed');
   });
 
-  test('refunds DataTable receives refundPageRows', () => {
-    assert.ok(pageCode.includes('rows={refundPageRows}'), 'refunds DataTable must receive refundPageRows');
+  test('refunds DataTable receives the selected GraphQL page', () => {
+    assert.match(pageCode, /useRefunds\(\{ page: refundPage, pageSize: refundPageSize, search: refundSearch \}\)/);
+    assert.ok(pageCode.includes('rows={refunds.data?.items}'));
   });
 
   test('refunds DataTable uses server prop', () => {

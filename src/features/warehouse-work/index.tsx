@@ -1,3 +1,5 @@
+import { qrLabelApi } from '@/features/qr-labels/api';
+import { loadBatchInventory, loadQrInventory, type QrStock } from '@/features/inventory/inventoryGraphql';
 import { useRegions, useWarehouses } from '@/features/warehouses/hooks';
 import { hasOperation, hasScreen } from '@/shared/auth/permissions';
 import { PalletReceiving } from "./PalletReceiving";
@@ -9,7 +11,7 @@ import './warehouse-work.css';
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/shared/auth/AuthContext';
-import { get, http } from '@/shared/api/http';
+import { http } from '@/shared/api/http';
 import { errorMessage } from '@/shared/api/errors';
 import { graphql } from '@/shared/api/graphql';
 import { AdvancedFilterCard, Button, Card, Fields, FormField, TextArea, Input, Modal, PageHeader, Pagination, QueryState, Select, SearchSelect, SimpleTable } from '@/shared/ui';
@@ -77,18 +79,6 @@ export function WarehouseIssuesPage() { const location = useLocation(); return l
 export function WarehouseTransferPage() { return <WarehouseOperationsPage key="transfer" workflow="transfer" />; }
 export function WarehouseTracePage() { return <WarehouseOperationsPage key="trace" workflow="trace" />; }
 
-interface QrStock {
-  cartonCode: string; palletCode: string; productionBatchCode: string;
-  stockBatchId: string; stockBatchCode: string;
-  warehouseId: string; warehouseCode: string; warehouseName: string;
-  sku: string; productName: string; status: string;
-  productionDate: string; expirationDate: string; unitsPerCarton: number;
-  receiptCode: string | null; receivedAt: string | null;
-  syncedAt: string | null; hasAcknowledgement: boolean; syncAttempts: number; syncError: string | null;
-}
-interface QrPage { items: QrStock[]; totalCount: number; page: number; pageSize: number }
-interface QrEvent { occurredAt: string; warehouseCode: string; eventType: string; fromStatus: string; toStatus: string; referenceCode?: string }
-interface QrDetail { label: { sku: string; warehouseCode: string; status: string }; events: QrEvent[] }
 
 const qrStatusLabels: Record<string, string> = {
   Available: 'Sẵn sàng',
@@ -112,12 +102,12 @@ function WarehouseTraceCenter({ warehouses: initialWarehouses }: {
   const warehouses = useQuery({ queryKey: ['qr-inventory', 'warehouses'], queryFn: receiptApi.warehouses });
   const inventory = useQuery({
     queryKey: ['qr-inventory', filters],
-    queryFn: () => get<QrPage>('/inventory/qr-codes', filters),
+    queryFn: () => loadQrInventory(filters),
     refetchInterval: 15000,
   });
   const detail = useQuery({
     queryKey: ['qr-inventory', 'detail', selectedCode],
-    queryFn: () => get<QrDetail>(`/qr-labels/${encodeURIComponent(selectedCode)}`),
+    queryFn: () => qrLabelApi.detail(selectedCode),
     enabled: !!selectedCode,
   });
   const changeFilter = (name: 'warehouseId' | 'status' | 'syncStatus', value: string) =>
@@ -232,7 +222,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
   const scanInput = useRef<HTMLInputElement>(null);
   const operation = useRef<{ fingerprint: string; key: string } | null>(null);
   const inFlight = useRef(false);
-  const docs = useQuery({ queryKey: ['warehouse-documents'], queryFn: () => get<Work[]>(base) });
+  const docs = useQuery({ queryKey: ['warehouse-documents'], queryFn: () => graphql<{ warehouseWorkReads: Work[] }>(`query WarehouseWorkReads { warehouseWorkReads { document { id code kind reason warehouseId destinationWarehouseId sourceDocumentId status version note createdAt } lines { id pickingListId sku productName batchCode sourceLotCode orderCode quantity expirationDate } cartons { id cartonId lineId scannedAt } pallets { palletCode cartonCode unitsPerCarton } transportStatus demoCartonIds } }`).then(data => data.warehouseWorkReads) });
   const transportDetails = useQuery({
     queryKey: ['warehouse-work', 'transfer-transport'],
     enabled: isInbound && operationReason === 'Transfer' && activeTab === 'todo',
@@ -262,9 +252,9 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     },
   });
   // One row per factory dispatch note (PXN) with all its pallets; the PNK opened from it receives them all.
-  const incoming = useQuery({ queryKey: ['factory-pending'], queryFn: () => get<FactoryInboundDispatch[]>(`${base}/factory-pending-dispatches`), enabled: factoryRequests && !selected && !creating });
+  const incoming = useQuery({ queryKey: ['factory-pending'], queryFn: () => graphql<{ factoryPendingDispatches: FactoryInboundDispatch[] }>(`query FactoryPendingDispatches { factoryPendingDispatches { key dispatchNoteId dispatchCode destinationWarehouseId dispatchedAt vehicleNumber driverName receiptDocumentId pallets { palletId palletCode destinationWarehouseId dispatchedAt batchCode sku productName cartonCount expirationDate receiptDocumentId dispatchNoteId dispatchCode vehicleNumber driverName } } }`).then(data => data.factoryPendingDispatches), enabled: factoryRequests && !selected && !creating });
   // PNK history: factory receipts grouped by dispatch note (read-only display grouping).
-  const receiptGroups = useQuery({ queryKey: ['warehouse-documents', 'factory-receipt-groups'], queryFn: () => get<FactoryReceiptGroup[]>(`${base}/factory-receipt-groups`), enabled: isInbound && operationReason === 'Factory' && activeTab === 'history' && !selected && !creating });
+  const receiptGroups = useQuery({ queryKey: ['warehouse-documents', 'factory-receipt-groups'], queryFn: () => graphql<{ factoryReceiptGroups: FactoryReceiptGroup[] }>(`query FactoryReceiptGroups { factoryReceiptGroups { key dispatchCode dispatchedAt documentIds pallets { palletCode documentId accepted damaged missing } } }`).then(data => data.factoryReceiptGroups), enabled: isInbound && operationReason === 'Factory' && activeTab === 'history' && !selected && !creating });
   /** Pallet code for receipts opened from a single pallet (before dispatch notes existed); '' for dispatch-note PNKs. */
   const legacyPalletOf = (documentId: string) => {
     const group = incoming.data?.find(g => g.receiptDocumentId === documentId);
@@ -277,7 +267,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
   const hasWorkflowPerm = hasScreen(user, requiredPerm);
   const canCreate = hasWorkflowPerm && (workflow === 'outbound' && operationReason === 'Order' || workflow === 'transfer');
   const pickings = useQuery({ queryKey: ['warehouse-work', 'picking', wh], queryFn: () => pickingApi.lists(wh, 'Pending'), enabled: canCreate && workflow === 'outbound' && creating && !!wh });
-  const batches = useQuery({ queryKey: ['warehouse-work', 'batches', wh], queryFn: () => get<BatchInventoryItem[]>('/inventory', { warehouseId: wh }), enabled: canCreate && creating && !!wh && reason === 'Transfer' });
+  const batches = useQuery({ queryKey: ['warehouse-work', 'batches', wh], queryFn: () => loadBatchInventory({ warehouseId: wh }).then(rows => rows as unknown as BatchInventoryItem[]), enabled: canCreate && creating && !!wh && reason === 'Transfer' });
   const active = docs.data?.find(x => (x.document.id === selected || x.document.code === selected) && belongsToWorkflow(x.document, workflow));
   const executionWarehouses = warehouses.data?.filter(w => w.isActive &&
     (admin || user?.scope?.warehouseIds?.includes(w.id) || !user?.scope?.warehouseIds?.length));
@@ -381,8 +371,11 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     const win = window.open('', '_blank');
     if (!win) { setError('Cho phép mở cửa sổ để in nhãn.'); return; }
     try {
-      const endpoint = receipt ? 'receipt-print' : issue ? 'issue-print' : stock ? 'stock-labels' : 'labels';
-      const { data } = await http.get<string>(`${base}/${active.document.id}/${endpoint}`, { responseType: 'text' });
+      const field = receipt ? 'warehouseReceiptPrintHtml' : issue ? 'warehouseIssuePrintHtml' : stock ? 'warehouseStockLabelsHtml' : 'warehouseLabelsHtml';
+      const result = await graphql<Record<typeof field, string>>(
+        `query WarehouseDocumentHtml($id: UUID!) { ${field}(id: $id) }`, { id: active.document.id },
+      );
+      const data = result[field];
       win.document.open(); win.document.write(data); win.document.close();
     } catch (e) { win.close(); setError(errorMessage(e)); }
   }

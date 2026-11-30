@@ -1,3 +1,4 @@
+import { useCreditTermOptions } from '../useCreditTermOptions';
 import { AddressLocationPicker, FormDialog, Modal, useToast, type FormFieldDef } from '@/shared/ui';
 import { IdFormat } from '@/shared/lib';
 import {
@@ -31,12 +32,14 @@ export function RetailerFormDialog({
   const updateProfile = useUpdateRetailerProfile();
   const updateCreditTerms = useUpdateCreditTerms();
   const toast = useToast();
+  const terms = useCreditTermOptions();
 
   if (!open) return null;
+  if (terms.error) return <Modal open title="Không tải được kỳ hạn công nợ" onClose={onClose}><p>Không thể tải danh sách kỳ hạn. Vui lòng đóng và thử lại.</p></Modal>;
 
   const edit = Boolean(retailer);
 
-  if (areas.isLoading || groups.isLoading) {
+  if (areas.isLoading || groups.isLoading || terms.isLoading) {
     return (
       <Modal
         open
@@ -177,12 +180,7 @@ export function RetailerFormDialog({
       type: 'select',
       // A new retailer gets its credit term when Admin approves it.
       visible: () => edit,
-      options: [
-        { value: '0', label: 'Không công nợ (chỉ trả trước)' },
-        { value: '7', label: '7 ngày' },
-        { value: '14', label: '14 ngày' },
-        { value: '30', label: '30 ngày' },
-      ],
+      options: terms.options,
     },
     {
       key: 'creditLimit',
@@ -306,7 +304,7 @@ export function RetailerFormDialog({
           if (creditChanged) {
             await updateCreditTerms.mutateAsync({
               retailerId,
-              creditTermDays: creditDays as 0 | 7 | 14 | 30,
+              creditTermDays: creditDays,
               creditLimit,
               reason: 'Cập nhật từ hồ sơ nhà bán lẻ.',
             });

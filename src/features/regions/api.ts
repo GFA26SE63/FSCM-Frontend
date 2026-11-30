@@ -1,4 +1,5 @@
-import { del, get, getAll, patch, post, put } from '@/shared/api/http';
+import { listRegionReads, listSalesGroupReads, listSalesMembershipReads, listRetailerAssignmentReads, listUserOptions, getSalesGroupRead } from '@/shared/api/directoryReads';
+import { del, patch, post, put } from '@/shared/api/http';
 import { graphql } from '@/shared/api/graphql';
 import type {
   Area,
@@ -104,12 +105,12 @@ export const regionApi = {
    * Enriches regions with child sales groups, retailer counts, and assigned Sales Managers.
    */
   async areas(): Promise<Area[]> {
-    const rawRegions = await getAll<RegionResult>('/regions', { includeInactive: true });
+    const rawRegions = await listRegionReads<RegionResult>(true);
 
     // Fetch related sales groups to compute child groups and retailer counts
     let allGroups: SalesGroupResult[] = [];
     try {
-      allGroups = await getAll<SalesGroupResult>('/sales-groups', { includeInactive: true });
+      allGroups = await listSalesGroupReads<SalesGroupResult>({ includeInactive: true });
     } catch {
       // Ignore if groups request fails
     }
@@ -117,7 +118,7 @@ export const regionApi = {
     // Fetch related retailer territory assignments for accurate counts
     let retailerAssigns: RetailerTerritoryAssignmentResult[] = [];
     try {
-      retailerAssigns = await getAll<RetailerTerritoryAssignmentResult>('/territory-assignments/retailers', {
+      retailerAssigns = await listRetailerAssignmentReads<RetailerTerritoryAssignmentResult>({
         includeInactive: false,
       });
     } catch {
@@ -259,7 +260,7 @@ export const regionApi = {
   }> {
     const targetId = await resolveRegionId(idOrCode);
     const codeUpper = idOrCode.trim().toUpperCase();
-    const allGroups = await getAll<SalesGroupResult>('/sales-groups', { includeInactive: true });
+    const allGroups = await listSalesGroupReads<SalesGroupResult>({ includeInactive: true });
 
     const regionGroups = allGroups.filter((g) => {
       const matchId = targetId && isUuid(targetId) && g.regionId && g.regionId.toLowerCase() === targetId.toLowerCase();
@@ -281,12 +282,12 @@ export const regionApi = {
    * Enriches sales groups with real members, retailer counts, and assigned Sales Managers.
    */
   async groups(): Promise<SalesGroup[]> {
-    const rawGroups = await getAll<SalesGroupResult>('/sales-groups', { includeInactive: true });
+    const rawGroups = await listSalesGroupReads<SalesGroupResult>({ includeInactive: true });
 
     // 1. Fetch sales members assignments
     let salesAssigns: SalesGroupMembershipResult[] = [];
     try {
-      salesAssigns = await getAll<SalesGroupMembershipResult>('/territory-assignments/sales', {
+      salesAssigns = await listSalesMembershipReads<SalesGroupMembershipResult>({
         includeInactive: false,
       });
       salesAssigns.forEach((a) => {
@@ -299,7 +300,7 @@ export const regionApi = {
     // 2. Fetch retailer assignments
     let retailerAssigns: RetailerTerritoryAssignmentResult[] = [];
     try {
-      retailerAssigns = await getAll<RetailerTerritoryAssignmentResult>('/territory-assignments/retailers', {
+      retailerAssigns = await listRetailerAssignmentReads<RetailerTerritoryAssignmentResult>({
         includeInactive: false,
       });
     } catch {
@@ -357,14 +358,14 @@ export const regionApi = {
    */
   async group(codeOrId: string): Promise<SalesGroup> {
     const target = await resolveGroupId(codeOrId);
-    const res = await get<SalesGroupResult>(`/sales-groups/${target}`);
+    const res = await getSalesGroupRead<SalesGroupResult>(target);
     const groupId = res.id || target;
     const code = String(res.code ?? codeOrId);
 
     // Fetch members assigned to this group
     let matchedSales: SalesGroupMembershipResult[] = [];
     try {
-      matchedSales = await getAll<SalesGroupMembershipResult>('/territory-assignments/sales', {
+      matchedSales = await listSalesMembershipReads<SalesGroupMembershipResult>({
         salesGroupId: groupId,
         includeInactive: false,
       });
@@ -378,7 +379,7 @@ export const regionApi = {
     // Fetch retailer count
     let retailerCount = 0;
     try {
-      const retailers = await getAll<RetailerTerritoryAssignmentResult>('/territory-assignments/retailers', {
+      const retailers = await listRetailerAssignmentReads<RetailerTerritoryAssignmentResult>({
         salesGroupId: groupId,
         includeInactive: false,
       });
@@ -572,19 +573,19 @@ export const regionApi = {
    */
   async staff(): Promise<SalesStaff[]> {
     // 1. Fetch all users with role Sales
-    const users = await getAll<UserSummary>('/users', { role: 'Sales' });
+    const users = await listUserOptions<UserSummary>('Sales');
 
     // 2. Fetch current territory assignments
     // Note: Do not swallow API errors here. If the assignment API fails,
     // we must not assume that all users are unassigned (Rule 5).
-    const assigns = await getAll<SalesGroupMembershipResult>('/territory-assignments/sales', {
+    const assigns = await listSalesMembershipReads<SalesGroupMembershipResult>({
       includeInactive: false,
     });
 
     // 3. Map group IDs to group codes to ensure groupCode is reliably present even if backend omitted it
     const groupMap = new Map<string, string>();
     try {
-      const rawGroups = await getAll<SalesGroupResult>('/sales-groups', { includeInactive: true });
+      const rawGroups = await listSalesGroupReads<SalesGroupResult>({ includeInactive: true });
       rawGroups.forEach((g) => {
         if (g.id && g.code) {
           groupMap.set(g.id.toLowerCase(), g.code);
@@ -674,7 +675,7 @@ export const regionApi = {
    */
   async retailersInGroup(groupCodeOrId: string): Promise<GroupRetailerItem[]> {
     const targetGroupId = await resolveGroupId(groupCodeOrId);
-    const assigns = await getAll<RetailerTerritoryAssignmentResult>('/territory-assignments/retailers', {
+    const assigns = await listRetailerAssignmentReads<RetailerTerritoryAssignmentResult>({
       salesGroupId: targetGroupId,
       includeInactive: false,
     });

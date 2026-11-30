@@ -1,4 +1,5 @@
-import { get, http } from '@/shared/api/http';
+import { graphql } from '@/shared/api/graphql';
+import { http } from '@/shared/api/http';
 import { ApiError } from '@/shared/api/errors';
 
 import { applyLabelPrintLayout } from './printLayout';
@@ -12,59 +13,33 @@ import {
   type QrGenerationCapacity,
 } from './types';
 
-function parsePrintResponse(data: unknown): unknown {
-  if (typeof data !== 'string') return data;
+const labelFields = `
+  id qrCode qrPayload batchId batchCode warehouseId warehouseCode productId sku productName
+  productionDate expirationDate goodsReceiptId receiptCode quantity status parentLabelId parentQrCode
+  rootLabelId rootQrCode blobUrl version generatedAt updatedAt invalidatedAt
+`;
 
-  // Giữ nguyên HTML thành công.
-  // Parse JSON ProblemDetails để shared interceptor đọc được lỗi BE.
-  if (data.trimStart().startsWith('{')) {
-    try {
-      return JSON.parse(data) as unknown;
-    } catch {
-      return data;
+async function listLabels(params?: { warehouseId?: string; batchId?: string }): Promise<QrLabel[]> {
+  const data = await graphql<{ qrLabelReads: QrLabel[] }>(`
+    query QrLabelReads($warehouseId: UUID, $batchId: UUID) {
+      qrLabelReads(warehouseId: $warehouseId, batchId: $batchId) { ${labelFields} }
     }
-  }
-
-  return data;
-}
-
-async function loadHtml(path: string): Promise<string> {
-  const response = await http.get<string>(path, {
-    responseType: 'text',
-    headers: {
-      Accept: 'text/html, application/problem+json',
-    },
-    transformResponse: [parsePrintResponse],
-  });
-
-  const contentType = String(
-    response.headers['content-type'] ?? '',
-  ).toLowerCase();
-
-  if (
-    typeof response.data !== 'string' ||
-    !contentType.includes('text/html') ||
-    response.data.trim().length === 0
-  ) {
-    throw new ApiError(
-      502,
-      'Bản in không hợp lệ',
-      'Hệ thống không tìm thấy mẫu in tem phù hợp.',
-    );
-  }
-
-  return applyLabelPrintLayout(response.data);
+  `, params);
+  return data.qrLabelReads;
 }
 
 export const qrLabelApi = {
-  list: (params?: { warehouseId?: string; batchId?: string }): Promise<QrLabel[]> =>
-    get<QrLabel[]>('/qr-labels', params),
+  list: listLabels,
+  listByBatch: (batchId: string) => listLabels({ batchId }),
 
-  listByBatch: (batchId: string): Promise<QrLabel[]> =>
-    get<QrLabel[]>('/qr-labels', { batchId }),
-
-  generationCapacity: (batchId: string): Promise<QrGenerationCapacity> =>
-    get<QrGenerationCapacity>(`/qr-labels/batches/${encodeURIComponent(batchId)}/generation-capacity`),
+  generationCapacity: async (batchId: string): Promise<QrGenerationCapacity> => {
+    const data = await graphql<{ qrGenerationCapacity: QrGenerationCapacity }>(`
+      query QrGenerationCapacity($batchId: UUID!) {
+        qrGenerationCapacity(batchId: $batchId) { batchId physicalQuantity labelledQuantity unlabelledQuantity }
+      }
+    `, { batchId });
+    return data.qrGenerationCapacity;
+  },
 
   generate: (req: GenerateQrLabelRequest, idempotencyKey?: string): Promise<void> => {
     const key =
@@ -82,16 +57,25 @@ export const qrLabelApi = {
       .then((res) => res.data);
   },
 
-  detail: (qrCode: string): Promise<QrLabelDetail> =>
-    get<QrLabelDetail>(
-      `/qr-labels/${encodeURIComponent(qrCode)}`,
-    ),
+  detail: async (qrCode: string): Promise<QrLabelDetail> => {
+    const data = await graphql<{ qrLabelRead: QrLabelDetail }>(`
+      query QrLabelRead($qrCode: String!) {
+        qrLabelRead(qrCode: $qrCode) {
+          label { ${labelFields} }
+          lineage { ${labelFields} }
+          events { id operationKey eventType warehouseId warehouseCode fromStatus toStatus quantity referenceCode note performedByUserId occurredAt }
+        }
+      }
+    `, { qrCode });
+    return data.qrLabelRead;
+  },
 
   printable: async (target: PrintTarget): Promise<string> => {
     if (target.kind === 'batch') {
-      return loadHtml(
-        `/qr-labels/batches/${encodeURIComponent(target.batchId)}/print`,
+      const { batchQrPrintHtml } = await graphql<{ batchQrPrintHtml: string }>(
+        'query BatchQrPrintHtml($batchId: UUID!) { batchQrPrintHtml(batchId: $batchId) }', { batchId: target.batchId },
       );
+      return applyLabelPrintLayout(batchQrPrintHtml);
     }
 
     // Kiểm tra lại trạng thái mới nhất trước khi lấy HTML.
@@ -105,8 +89,9 @@ export const qrLabelApi = {
       );
     }
 
-    return loadHtml(
-      `/qr-labels/${encodeURIComponent(target.qrCode)}/print`,
+    const { qrPrintHtml } = await graphql<{ qrPrintHtml: string }>(
+      'query QrPrintHtml($code: String!) { qrPrintHtml(code: $code) }', { code: target.qrCode },
     );
+    return applyLabelPrintLayout(qrPrintHtml);
   },
 };

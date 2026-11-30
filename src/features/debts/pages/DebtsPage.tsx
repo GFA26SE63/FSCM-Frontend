@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from '@/shared/router/compat';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/permissions';
@@ -16,9 +16,9 @@ import {
   StatusChip,
   type Column,
 } from '@/shared/ui';
-import { DATE_SORT_OPTIONS, formatDate, formatMoney, sortByDate, statusLabels, toIsoDateTime, vietnamDateTimeToIso, type DateSortOrder } from '@/shared/lib';
+import { DATE_SORT_OPTIONS, formatDate, formatMoney, statusLabels, toIsoDateTime, vietnamDateTimeToIso, type DateSortOrder } from '@/shared/lib';
 import { useCollectReceivable, useReceivables } from '../hooks';
-import type { Receivable, ReceivableStatus } from '../types';
+import type { Receivable } from '../types';
 import { useOrderSales } from '@/features/orders/orderSales';
 import {
   useCreateRefund,
@@ -37,7 +37,6 @@ export function DebtsPage() {
   const mayCollect = can(user, 'payments.collect');
   const navigate = useNavigate();
 
-  // ── Receivables: URL-persisted pagination (client-side — GraphQL receivables returns flat array)
   const { page, pageSize, search, setSearch, pagingProps: basePagingProps } = useRestPagination({
     defaultPageSize: 20,
     pageSizeOptions: [10, 20, 50],
@@ -57,6 +56,7 @@ export function DebtsPage() {
   const {
     page: refundPage,
     pageSize: refundPageSize,
+    search: refundSearch,
     pagingProps: refundBasePagingProps,
   } = useRestPagination({
     defaultPageSize: 20,
@@ -65,9 +65,9 @@ export function DebtsPage() {
     stateKey: 'ref',
   });
 
-  const query = useReceivables();
+  const query = useReceivables({ page, pageSize, status: statusFilter, search, oldestFirst: dateSort === 'oldest' });
   const collect = useCollectReceivable();
-  const refunds = useRefunds();
+  const refunds = useRefunds({ page: refundPage, pageSize: refundPageSize, search: refundSearch });
   const createRefund = useCreateRefund();
   const submitEvidence = useSubmitRefundEvidence();
   const verifyRefund = useVerifyRefund();
@@ -77,44 +77,20 @@ export function DebtsPage() {
   const [evidenceTarget, setEvidenceTarget] = useState<Refund | null>(null);
   const [verifyTarget, setVerifyTarget] = useState<Refund | null>(null);
 
-  // Full dataset — stats and callout always use the global totals, not page/filter totals
-  const rows = useMemo(() => query.data ?? [], [query.data]);
-  const { salesNameOf, salesSearchTextOf } = useOrderSales(rows.map((row) => row.salesUserId));
-  const sum = (s: ReceivableStatus) => rows.filter((r) => r.status === s).reduce((a, r) => a + r.outstandingAmount, 0);
-
-  // Client-side filtering for receivables list
-  const filtered = useMemo(() => {
-    let result = rows;
-    if (search) {
-      const q = search.toLowerCase().trim();
-      result = result.filter(
-        (r) =>
-          r.orderCode.toLowerCase().includes(q) ||
-          r.retailerName.toLowerCase().includes(q) ||
-          r.retailerCode.toLowerCase().includes(q) ||
-          salesSearchTextOf(r.salesUserId).toLowerCase().includes(q),
-      );
-    }
-    if (statusFilter) {
-      result = result.filter((r) => r.status === statusFilter);
-    }
-    return sortByDate(result, (row) => row.dueDate ?? row.deliveredDate, dateSort);
-  }, [rows, search, statusFilter, salesSearchTextOf, dateSort]);
-
-  // Pagination on filtered results
-  const totalCount = filtered.length;
+  const pageRows = query.data?.items ?? [];
+  const totals = query.data?.totals;
+  const { salesNameOf, salesSearchTextOf } = useOrderSales(pageRows.map((row) => row.salesUserId));
+  const totalCount = query.data?.totalCount ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const pagingProps = { ...basePagingProps, total: totalCount, totalPages };
+  const pagingProps = { ...basePagingProps, page: query.data?.page ?? page, total: totalCount, totalPages };
 
-  // Refunds pagination (no search/filter — small dataset managed by Operator/Admin only)
-  const allRefunds = refunds.data ?? [];
-  const refundTotalCount = allRefunds.length;
-  const refundTotalPages = Math.max(1, Math.ceil(refundTotalCount / refundPageSize));
-  const refundCurrentPage = Math.min(refundPage, refundTotalPages);
-  const refundPageRows = allRefunds.slice((refundCurrentPage - 1) * refundPageSize, refundCurrentPage * refundPageSize);
-  const refundPagingProps = { ...refundBasePagingProps, total: refundTotalCount, totalPages: refundTotalPages };
+  const refundTotalCount = refunds.data?.totalCount ?? 0;
+  const refundPagingProps = {
+    ...refundBasePagingProps,
+    page: refunds.data?.page ?? refundPage,
+    total: refundTotalCount,
+    totalPages: Math.max(1, Math.ceil(refundTotalCount / refundPageSize)),
+  };
 
   const columns: Column<Receivable>[] = [
     { key: 'orderCode', header: 'Mã đơn', width: '104px', render: (r) => <span className="bold">{r.orderCode}</span> },
@@ -133,12 +109,11 @@ export function DebtsPage() {
     <>
       <PageHeader title="Công nợ" subtitle="Theo dõi số dư từng đơn sau các lần cấn tự động. nhà bán lẻ thanh toán một hoặc nhiều khoản qua PayOS trên Mobile." />
       <div className="grid-3">
-        {/* Stats always reflect global totals (full rows dataset, not filtered/paged) */}
-        <Stat label="Chưa thu (trong hạn)" value={formatMoney(sum('Unpaid'))} />
-        <Stat label="Quá hạn" value={formatMoney(sum('Overdue'))} color="var(--c-danger)" note={`${rows.filter((r) => r.status === 'Overdue').length} đơn`} />
-        <Stat label="Đã thu" value={rows.filter((r) => r.status === 'Paid').length + ' đơn'} />
+        <Stat label="Chưa thu (trong hạn)" value={formatMoney(totals?.unpaidAmount ?? 0)} />
+        <Stat label="Quá hạn" value={formatMoney(totals?.overdueAmount ?? 0)} color="var(--c-danger)" note={`${totals?.overdueCount ?? 0} đơn`} />
+        <Stat label="Đã thu" value={(totals?.paidCount ?? 0) + ' đơn'} />
       </div>
-      {rows.some((r) => r.status === 'Overdue') && <Callout tone="danger">Có đơn quá hạn thanh toán – lọc "Quá hạn" để xem và liên hệ nhân viên bán hàng phụ trách.</Callout>}
+      {(totals?.overdueCount ?? 0) > 0 && <Callout tone="danger">Có đơn quá hạn thanh toán – lọc "Quá hạn" để xem và liên hệ nhân viên bán hàng phụ trách.</Callout>}
       <div className="row-wrap" style={{ gap: 12, marginBottom: 12 }}>
         <label className="lbl">Tìm kiếm<Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Mã đơn, nhà bán lẻ, nhân viên bán hàng…" /></label>
         <label className="lbl">Trạng thái<Select value={statusFilter} onChange={e => setStatusFilter(e.target.value as ReceivableStatusFilter)}
@@ -206,7 +181,7 @@ export function DebtsPage() {
       <DataTable
         stateKey="refunds"
         title="Phiếu hoàn tiền"
-        rows={refundPageRows}
+        rows={refunds.data?.items}
         loading={refunds.isLoading}
         error={refunds.error}
         rowKey={(refund) => refund.id}

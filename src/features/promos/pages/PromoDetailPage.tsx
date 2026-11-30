@@ -1,3 +1,4 @@
+import { Pagination, useRestPagination } from '@/shared/pagination';
 import { useNavigate, useParams } from '@/shared/router/compat';
 import { Button, Callout, Card, DataTable, Fields, PageHeader, QueryState, SimpleTable, Stat, StatusChip, type Column } from '@/shared/ui';
 import { formatInstantDate, formatInstantDateTime, formatNumber, formatPercent, statusLabel } from '@/shared/lib';
@@ -12,7 +13,10 @@ export function PromoDetailPage() {
   const { products, categories, retailers } = usePromoTargets(query.data);
   const pause = usePausePromo();
   const activate = useActivatePromo();
-  const usageQuery = usePromoUsage(query.data?.code);
+  const usagePaging = useRestPagination({ stateKey: 'promoUsage' });
+  const usageQuery = usePromoUsage(query.data?.code, usagePaging.page, usagePaging.pageSize);
+  const usageTotal = usageQuery.data?.totalCount ?? 0;
+  const usagePages = Math.max(1, Math.ceil(usageTotal / usagePaging.pageSize));
 
   const productColumns: Column<ProductOption>[] = [
     { key: 'sku', header: 'Mã SKU', width: '150px' },
@@ -113,7 +117,9 @@ export function PromoDetailPage() {
             >
               {usageQuery.isLoading ? (
                 <div style={{ padding: 16 }} className="muted">Đang tải thống kê áp dụng...</div>
-              ) : !usageQuery.data?.items.length ? (
+              ) : usageQuery.isError ? (
+                <Callout tone="danger">Không tải được thống kê khuyến mãi.</Callout>
+              ) : !usageQuery.data || usageTotal === 0 ? (
                 <div style={{ padding: 16 }} className="muted">
                   Chưa có đơn hàng nào áp dụng chương trình khuyến mãi này.
                 </div>
@@ -125,18 +131,19 @@ export function PromoDetailPage() {
                   >
                     <Stat
                       label="Số đơn hàng áp dụng"
-                      value={formatNumber(new Set(usageQuery.data.items.map(i => i.orderId).filter(Boolean)).size)}
+                      value={formatNumber(usageQuery.data.summary.appliedOrderCount)}
                     />
                     <Stat
                       label="Tổng giá trị khuyến mãi đã dùng"
-                      value={`${formatNumber(usageQuery.data.items.reduce((sum, i) => sum + (i.discountAmount || 0), 0))} VND`}
+                      value={`${formatNumber(usageQuery.data.summary.totalDiscountAmount)} VND`}
                     />
                     <Stat
                       label="Tổng sản lượng tiêu thụ"
-                      value={`${formatNumber(usageQuery.data.items.reduce((sum, i) => sum + (i.quantity || 0), 0))} thùng`}
+                      value={`${formatNumber(usageQuery.data.summary.totalQuantity)} thùng`}
                     />
                   </div>
                   <SimpleTable
+                    paginate={false}
                     rows={usageQuery.data.items}
                     columns={[
                       { header: 'Thời gian', cell: row => formatInstantDateTime(row.at) },
@@ -165,6 +172,11 @@ export function PromoDetailPage() {
                       { header: 'Trạng thái', cell: row => statusLabel('order', row.status) },
                     ]}
                   />
+                  <Pagination currentPage={usagePaging.page} totalPages={usagePages} totalCount={usageTotal}
+                    pageSize={usagePaging.pageSize} itemCount={usageQuery.data.items.length}
+                    hasPrev={usagePaging.page > 1} hasNext={usagePaging.page < usagePages}
+                    onPage={usagePaging.setPage} onPrev={() => usagePaging.setPage(usagePaging.page - 1)}
+                    onNext={() => usagePaging.setPage(usagePaging.page + 1)} onPageSizeChange={usagePaging.setPageSize} />
                 </>
               )}
             </Card>

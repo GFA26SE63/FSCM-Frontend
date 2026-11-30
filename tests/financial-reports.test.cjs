@@ -5,9 +5,11 @@ const path = require('node:path');
 
 const read = (f) => fs.readFileSync(path.resolve(__dirname, '../src', f), 'utf8');
 
-test('financial report uses server-side endpoint /reports/financial (no browser GraphQL aggregation)', () => {
+test('financial report sends UI pagination to the server-side GraphQL report', () => {
   const view = read('features/reports/FinancialReportView.tsx');
-  assert.ok(view.includes("'/reports/financial'"));
+  assert.match(view, /queryFn: \(\) => load\(tab, page, pageSize\)/);
+  assert.match(view, /page: p,\s+pageSize: ps/);
+  assert.match(read('features/reports/reportsGraphql.ts'), /financialReport\(query: \$query\)/);
   assert.ok(!view.includes('orderValueTotal'));
   assert.ok(!view.includes('writeOffValueTotal'));
   assert.ok(!fs.existsSync(path.resolve(__dirname, '../src/features/reports/FinancialReportsPage.tsx')));

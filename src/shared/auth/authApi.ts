@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-import { get } from '../api/http';
+import { graphql } from '../api/graphql';
 import {
   ApiError,
   toApiError,
@@ -200,9 +200,7 @@ export const authApi = {
 
   async me(): Promise<CurrentUser> {
     const user =
-      await get<BackendCurrentUser>(
-        '/auth/me',
-      );
+      await graphql<{ viewer: BackendCurrentUser }>(`query Viewer { viewer { id email fullName role roleDefinitionId roleCode roleName permissions mustChangePassword scope { warehouseIds regionIds salesGroupIds retailerIds } scopeLabels { warehouses { id code name } regions { id code name } salesGroups { id code name } retailers { id code name } } } }`).then(data => data.viewer);
 
     return mapCurrentUser(user);
   },

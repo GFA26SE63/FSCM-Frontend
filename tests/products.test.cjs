@@ -101,6 +101,7 @@ test('price API rejects stale Published/Inactive products without sending a pric
   let writes = 0;
   let status = 'Published';
   const { productApi } = source('features/products/api.ts', {
+    '@/shared/api/graphql': {}, '@/features/categories/categoriesGraphql': {},
     './productsGraphql': { fetchProductDetail: async () => ({ ...fixture, status: typeof status === 'undefined' ? 'Draft' : status }) },
     '@/shared/api/errors': errors,
     '@/shared/api/http': {
@@ -120,6 +121,7 @@ test('price API rejects stale Published/Inactive products without sending a pric
 test('new version uses replacement contract instead of independent clone', async () => {
   let request;
   const { productApi } = source('features/products/api.ts', {
+    '@/shared/api/graphql': {}, '@/features/categories/categoriesGraphql': {},
     './productsGraphql': { fetchProductDetail: async () => ({ ...fixture, status: typeof status === 'undefined' ? 'Draft' : status }) },
     '@/shared/api/errors': errors,
     '@/shared/api/http': { post: async (url, payload) => { request = { url, payload }; }, get() {}, del() {}, put() {} },
@@ -132,6 +134,7 @@ test('new version uses replacement contract instead of independent clone', async
 test('independent clone sends edited master data and price in one clone request', async () => {
   const requests = [];
   const { productApi } = source('features/products/api.ts', {
+    '@/shared/api/graphql': {}, '@/features/categories/categoriesGraphql': {},
     './productsGraphql': { fetchProductDetail: async () => ({ ...fixture, status: typeof status === 'undefined' ? 'Draft' : status }) },
     '@/shared/api/errors': errors,
     '@/shared/api/http': {
@@ -234,6 +237,7 @@ test('product image reads preserve signed URLs and missing images through GraphQ
 test('image update is a multipart command and never saves a SAS URL into product fields', async () => {
   let request;
   const { productApi } = source('features/products/api.ts', {
+    '@/shared/api/graphql': {}, '@/features/categories/categoriesGraphql': {},
     './productsGraphql': { fetchProductDetail: async () => fixture },
     '@/shared/api/errors': errors,
     '@/shared/api/http': { http: { post: async (url, body, config) => {

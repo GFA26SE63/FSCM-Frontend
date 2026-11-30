@@ -1,5 +1,5 @@
 import { ApiError } from '@/shared/api/errors';
-import { get, http, post, put } from '@/shared/api/http';
+import { http, post, put } from '@/shared/api/http';
 import { graphql } from '@/shared/api/graphql';
 import type {
   CreatedUser,
@@ -177,7 +177,7 @@ export const userApi = {
     search: string,
     after: string | null,
   ): Promise<ScopeConnection> {
-    // AssignmentPicker accepts an opaque cursor; REST uses page numbers.
+    // The retailer resolver uses numbered pages behind the picker cursor.
     const page = after === null ? 1 : Number(after);
     if (!Number.isSafeInteger(page) || page < 1) {
       throw new ApiError(400, 'Trang phân quyền không hợp lệ.');
@@ -187,19 +187,18 @@ export const userApi = {
     let hasNextPage: boolean;
 
     if (kind === 'retailers') {
-      const result = await get<RetailerOptionsPage>('/retailers', {
-        status: 'Active',
-        search: search.trim() || undefined,
-        page,
-        pageSize: scopePageSize,
-      });
+      const data = await graphql<{ entities: { retailerProfiles: RetailerOptionsPage } }>(`
+        query RetailerScopeOptions($search: String, $page: Int!) {
+          entities { retailerProfiles(status: "Active", search: $search, page: $page, pageSize: ${scopePageSize}) {
+            totalCount items { id code name }
+          } }
+        }
+      `, { search: search.trim() || undefined, page });
+      const result = data.entities.retailerProfiles;
       nodes = result.items;
       hasNextPage = page * scopePageSize < result.totalCount;
     } else {
-      // These three REST endpoints return unpaged active collections.
-      const result = await get<ScopeOption[]>(`/${kind}`, {
-        includeInactive: false,
-      });
+      const result = await loadDirectoryScopeOptions(kind);
       const term = search.trim().toLocaleLowerCase('vi-VN');
       const matching = result.filter((item) =>
         !term ||
@@ -237,6 +236,25 @@ export const userApi = {
     }
   },
 };
+
+async function loadDirectoryScopeOptions(kind: Exclude<ScopeKind, 'retailers'>): Promise<ScopeOption[]> {
+  if (kind === 'warehouses') {
+    const data = await graphql<{ entities: { warehouseProfiles: ScopeOption[] } }>(
+      'query WarehouseScopeOptions { entities { warehouseProfiles { id code name } } }',
+    );
+    return data.entities.warehouseProfiles;
+  }
+  if (kind === 'regions') {
+    const data = await graphql<{ regionReads: ScopeOption[] }>(
+      'query RegionScopeOptions { regionReads(includeInactive: false) { id code name } }',
+    );
+    return data.regionReads;
+  }
+  const data = await graphql<{ salesGroupReads: ScopeOption[] }>(
+    'query GroupScopeOptions { salesGroupReads(includeInactive: false) { id code name } }',
+  );
+  return data.salesGroupReads;
+}
 
 export async function getAssignmentNames(
   kind: ScopeKind,

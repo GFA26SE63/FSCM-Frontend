@@ -187,7 +187,7 @@ export function TransitTableSection({ current }: { current: TransitTable }) {
                   <span>Bán kính phục vụ: {table.maxServingDistanceMeters / 1000} km</span>
                 </div>
                 {table.note && <p>Ghi chú: {table.note}</p>}
-                <SimpleTable rows={table.bands} paginate={false} columns={[
+                <SimpleTable rows={table.bands} columns={[
                   { header: 'Từ (km)', cell: b => b.minDistanceMeters / 1000 },
                   { header: 'Đến (km)', cell: b => b.maxDistanceMeters / 1000 },
                   { header: 'Soạn (phút)', cell: b => b.handlingMinutes },

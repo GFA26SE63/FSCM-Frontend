@@ -1,6 +1,7 @@
+import { listWarehouseOptions } from '@/shared/api/directoryReads';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { get, getAll } from '@/shared/api/http';
+import { loadFulfillmentReport } from './reportsGraphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useNavigate } from '@/shared/router/compat';
 import { Button, Callout, Card, Chip, DateInput, PageHeader, Pagination, QueryState, SimpleTable, Stat, StatusChip } from '@/shared/ui';
@@ -16,7 +17,6 @@ import type {
   FulfillmentDriverItem,
   FulfillmentInboundItem,
   FulfillmentPickingItem,
-  FulfillmentReportResult,
   FulfillmentShipmentItem,
   FulfillmentTransferItem,
 } from './types';
@@ -50,11 +50,11 @@ export function FulfillmentReportView() {
   const regions = useWarehouseReportRegions(user);
   const warehouses = useQuery({
     queryKey: ['report-warehouses', user?.id],
-    queryFn: () => getAll<{ id: string; code: string; name: string; regionId: string }>('/warehouses'),
+    queryFn: () => listWarehouseOptions<{ id: string; code: string; name: string; regionId: string }>(),
     enabled: !!user && canWarehouseTabs,
   });
 
-  const load = (t: Tab, p: number, ps: number) => get<FulfillmentReportResult>('/reports/fulfillment', {
+  const load = (t: Tab, p: number, ps: number) => loadFulfillmentReport({
     fromDate: filters.fromDate,
     toDate: filters.toDate,
     tab: t,

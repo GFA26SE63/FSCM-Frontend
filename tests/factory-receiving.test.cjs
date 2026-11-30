@@ -34,6 +34,8 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
     './receiptHistoryModel': historyModel,
     './workflow': workflowModule.exports,
     './warehouse-work.css': {},
+    '@/features/inventory/inventoryGraphql': {},
+    '@/features/qr-labels/api': {},
     react: { useState: () => [states[stateIndex++], () => {}], useRef: value => ({ current: value }) },
     '@tanstack/react-query': {
       useQuery: options => { queries.push(options); return options.queryKey[0] === 'warehouse-documents' ? { data: docs } : { data: [] }; },
@@ -201,6 +203,7 @@ function inspection(states, { reports = [], post = async () => {}, get = async (
     '@/shared/api/errors': { errorMessage: e => e.message },
     '@/shared/ui': { SimpleTable: 'table', ConfirmDialog: 'confirm' },
     './PalletCamera': { PalletCamera: 'camera' },
+    '@/shared/api/graphql': {},
     '@/shared/lib/dates': { formatInstantDateTime: value => value },
   };
   const mod = { exports: {} };

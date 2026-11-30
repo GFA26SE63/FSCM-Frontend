@@ -53,6 +53,7 @@ test('program retailer lookup uses one filtered GraphQL page and retains contact
   let call; let failure;
   const row = { id: 'r1', code: '1001', name: 'Shop', status: 'Active', contactName: 'An', phone: '0900000000', email: 'a@example.test', address: 'Address' };
   const { loyaltyApi } = load('features/loyalty/api.ts', {
+    '@/features/redeem/api': {},
     '@/shared/api/errors': errors, '@/shared/api/http': {},
     '@/shared/api/graphql': { graphql: async (query, variables) => {
       if (failure) throw failure;
@@ -176,6 +177,7 @@ test('select all reads every active GraphQL page and rejects partial or changing
   const rows = Array.from({ length: 51 }, (_, i) => ({ id: `r${i}`, code: `${i}`, name: 'Shop', status: 'Active' }));
   let calls = []; let mode = 'ok';
   const { loyaltyApi } = load('features/loyalty/api.ts', {
+    '@/features/redeem/api': {},
     '@/shared/api/errors': errors, '@/shared/api/http': {},
     '@/shared/api/graphql': { graphql: async (query, vars) => {
       calls.push(vars); assert.match(query, /status: "Active"/); assert.match(query, /pageSize: 50/);

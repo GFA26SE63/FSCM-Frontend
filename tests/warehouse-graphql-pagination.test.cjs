@@ -13,6 +13,8 @@ function loadApi(graphql) {
   const module = { exports: {} };
   class ApiError extends Error { constructor(status, title, detail) { super(detail || title); this.status = status; } }
   const requireStub = id => {
+    if (id === '@/features/inventory/inventoryGraphql') return {};
+    if (id === '@/shared/api/directoryReads') return { listUserOptions: async () => [] };
     if (id === '@/shared/api/graphql') return { graphql };
     if (id === '@/shared/api/errors') return { ApiError };
     if (id === '@/shared/api/http') return { getAll: async route => {

@@ -12,7 +12,7 @@ function warehouseApi() {
   }).outputText;
   const module = { exports: {} };
   const requireStub = (id) => {
-    if (id === '@/shared/api/http') return {};
+    if (id === '@/shared/api/http' || id === '@/features/inventory/inventoryGraphql' || id === '@/shared/api/directoryReads') return {};
     if (id === '@/shared/api/graphql') return {};
     if (id === '@/shared/api/errors') return { ApiError: Error };
     return require(id);

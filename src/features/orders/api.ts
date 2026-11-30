@@ -1,7 +1,5 @@
-import {
-  get,
-  post,
-} from '@/shared/api/http';
+import { graphql } from '@/shared/api/graphql';
+import { post } from '@/shared/api/http';
 import type {
   OrderDetail,
   OrderSummary,
@@ -21,51 +19,112 @@ export interface WithdrawOrderRequest {
   reason: string;
 }
 
-/**
- * The server loads every order of a page one by one (about a second each against the remote DB), so
- * one request for 100 orders takes ~25 s and trips the 20 s client timeout. Small pages keep each
- * request short, and every page after the first is requested in parallel.
- */
-const LIST_PAGE_SIZE = 10;
+async function listOrders(): Promise<OrderSummary[]> {
+  const rows: OrderSummary[] = [];
+  for (let page = 1; ; page++) {
+    const data = await graphql<{ entities: { orderReads: OrderPage } }>(`
+      query OrderReads($page: Int!) {
+        entities { orderReads(page: $page, pageSize: 10) {
+          totalPages
+          items {
+            id orderCode retailerId retailerCode retailerName salesGroupId createdByUserId status
+            paymentMethod finalAmount finalPricePendingAllocation allocationState allocationRunId
+            allocationResult shipmentCount totalCartons lineCount source version createdAt
+            indicativeAmount officialAmount
+          }
+        } }
+      }
+    `, { page });
+    const result = data.entities.orderReads;
+    rows.push(...result.items);
+    if (!result.items.length || page >= result.totalPages) return rows;
+  }
+}
 
-async function listOrders():
-  Promise<OrderSummary[]> {
-  const first =
-    await get<OrderPage>(
-      '/orders',
-      {
-        page: 1,
-        pageSize: LIST_PAGE_SIZE,
-      },
-    );
-  const rest = await Promise.all(
-    Array.from(
-      { length: Math.max(0, first.totalPages - 1) },
-      (_, index) =>
-        get<OrderPage>(
-          '/orders',
-          {
-            page: index + 2,
-            pageSize: LIST_PAGE_SIZE,
-          },
-        ),
-    ),
-  );
-  return [first, ...rest].flatMap(
-    (page) => page.items,
-  );
+function toTraceEnum<T extends string>(value: T): T {
+  if (value !== value.toUpperCase()) return value;
+  return value.toLowerCase().split('_').map(word => word[0].toUpperCase() + word.slice(1)).join('') as T;
 }
 
 export const orderApi = {
   retryAllocation: (order: { id: string; version: number }) => post<OrderDetail>(`/orders/${order.id}/allocation/retry`, { expectedVersion: order.version }),
   list: listOrders,
 
-  get: (
-    orderId: string,
-  ): Promise<OrderDetail> =>
-    get<OrderDetail>(
-      `/orders/${orderId}`,
-    ),
+  get: async (id: string): Promise<OrderDetail> => {
+    const data = await graphql<{ entities: { orderRead: OrderDetail } }>(`
+      query OrderRead($id: UUID!) {
+        entities { orderRead(id: $id) {
+          id orderCode retailerId retailerCode retailerName salesGroupId createdByUserId source status
+          paymentMethod creditTermDays deliveryAddress requestedDeliveryDate note subtotalAmount
+          discountAmount finalAmount finalPricePendingAllocation allocationState allocationRunId
+          allocationResult rejectionReason offlineEstimatedAmount hasOfflineDifference version
+          serverReceivedAt createdAt updatedAt
+          lines {
+            id lineNumber productId sku productName quantity unitPrice grossAmount discountPercent
+            discountAmount netAmount discountSourceType discountSourceCode productPriceId
+            productPriceEffectiveFrom productPriceEffectiveTo pricedAt
+            mlor {
+              sourceScope sourceRuleId sourceVersion productCategoryId minimumLifeRatio minimumLifeHours
+              resolvedAt
+            }
+            ordinaryPromotion {
+              promotionId code name type minimumQuantity discountPercent discountAmount effectiveFrom
+              effectiveTo appliedAt
+            }
+            estimatedArrivalAt finalPricePendingAllocation
+            allocations {
+              id batchId batchCode warehouseId warehouseCode quantity sequence distanceMeters
+              estimatedArrivalAt remainingLifeHoursAtArrival shelfLifeScore distanceScore coverageScore
+              weightedScore unitPrice grossAmount discountPercent discountAmount netAmount
+              discountSourceType discountSourceCode status
+            }
+            baseUnitPrice ordinaryPromotionDiscountAmount indicativeNetAmount officialNetAmount
+            allocationFragments {
+              allocationId planPriceId batchId batchCode batchExpirationDate warehouseId warehouseCode
+              quantity sequence weightedScore distanceMeters estimatedArrivalAt
+              remainingLifeHoursAtArrival listUnitPrice ordinaryPromotionDiscountPerUnit baseUnitPrice
+              remainingShelfLifePercent discountRuleId discountRuleScope discountRuleCode
+              discountRuleVersion discountType discountValue shelfLifeDiscountPerUnit finalUnitPrice
+              netAmount discountReason
+            }
+          }
+          history {
+            fromStatus toStatus reason changedByUserId changedAt
+          }
+          shipments {
+            id status dispatchedAt deliveredAt
+          }
+          indicativeAmount officialAmount allocationRunCode officialPricedAt
+          warehouseProgress {
+            warehouseId warehouseCode pickingListId pickingCode pickingStatus shipmentId shipmentCode
+            shipmentStatus plannedQuantity pickedQuantity receivedQuantity
+          }
+          payment {
+            method status amount adjustedAmount confirmedAmount outstandingAmount dueDate isOverdue
+          }
+          allocationAudit {
+            weights {
+              shelfLife distance coverage maximumDistanceMeters
+            }
+            lines {
+              lineId sku
+              filters { batchId batchCode warehouseId warehouseCode stage passed reason estimatedArrivalAt remainingShelfLifeHours requiredShelfLifeHours }
+              scores { iteration rank batchId batchCode warehouseId warehouseCode remainingDemand shelfLifeScore distanceScore coverageScore weightedScore selected selectedQuantity }
+            }
+          }
+          quantityPromotionTotal shelfLifeDiscountTotal
+        } }
+      }
+    `, { id });
+    const order = data.entities.orderRead;
+    for (const line of order.allocationAudit?.lines ?? []) {
+      for (const filter of line.filters) {
+        filter.stage = toTraceEnum(filter.stage);
+        filter.reason = toTraceEnum(filter.reason);
+      }
+    }
+    return order;
+  },
 
   // Backend giữ tên endpoint /cancel,
   // nhưng operation hiện tại là Withdraw SO.

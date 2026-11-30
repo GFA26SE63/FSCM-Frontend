@@ -1,5 +1,5 @@
 /**
- * Dịch vụ vị trí VietMap (Services API – khóa VITE_VIETMAP_SEARCH_API_KEY):
+ * Dịch vụ vị trí VietMap:
  *  - forwardGeocode: địa chỉ → tọa độ  (Search v4 → Place v4). Chỉ gọi khi người dùng bấm "Định vị".
  *  - reverseGeocode: tọa độ → địa chỉ (Reverse v4). Gọi khi người dùng chọn điểm trên bản đồ.
  *
@@ -8,10 +8,8 @@
  * Kết quả giống nhau được dùng lại để tránh gọi trùng.
  */
 
-import { env } from './env';
+import { graphql } from '../api/graphql';
 
-const SERVICE_BASE = 'https://maps.vietmap.vn/api';
-const REQUEST_TIMEOUT_MS = 8000;
 const CACHE_LIMIT = 100;
 /** Độ chính xác tọa độ dùng trong toàn bộ Portal (≈ 11 m). */
 const COORD_DECIMALS = 4;
@@ -58,29 +56,6 @@ function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
   return promise;
 }
 
-async function callService(path: string, params: Record<string, string>): Promise<unknown> {
-  const key = env.vietmap.searchKey;
-  if (!key) throw new GeocodingError();
-  const query = new URLSearchParams({ apikey: key, ...params });
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  try {
-    const res = await fetch(`${SERVICE_BASE}/${path}?${query.toString()}`, {
-      signal: controller.signal,
-      headers: { Accept: 'application/json' },
-    });
-    if (!res.ok) throw new GeocodingError();
-    return (await res.json()) as unknown;
-  } catch (err) {
-    if (err instanceof GeocodingError) throw err;
-    throw new GeocodingError();
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-
 /**
  * Tọa độ → địa chỉ. Trả về '' khi VietMap không có địa chỉ tại điểm này.
  * @throws GeocodingError khi dịch vụ lỗi / chưa cấu hình.
@@ -90,9 +65,15 @@ export function reverseGeocode(lat: number, lng: number): Promise<string> {
   const la = roundCoord(Number(lat));
   const ln = roundCoord(Number(lng));
   return cached(`reverse:${la},${ln}`, async () => {
-    const data = await callService('reverse/v4', { lat: String(la), lng: String(ln) });
-    const first = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : undefined;
-    return text(first?.display) || text(first?.address) || text(first?.name);
+    try {
+      const { coordinateAddress } = await graphql<{ coordinateAddress: string }>(
+        'query CoordinateAddress($lat: Decimal!, $lng: Decimal!) { coordinateAddress(lat: $lat, lng: $lng) }',
+        { lat: la, lng: ln },
+      );
+      return coordinateAddress;
+    } catch {
+      throw new GeocodingError();
+    }
   });
 }
 
@@ -104,14 +85,16 @@ export function forwardGeocode(address: string): Promise<{ lat: number; lng: num
   const q = address.trim();
   if (!q) return Promise.resolve(null);
   return cached(`forward:${q.toLowerCase()}`, async () => {
-    const results = await callService('search/v4', { text: q });
-    const refId = Array.isArray(results) ? text((results[0] as Record<string, unknown> | undefined)?.ref_id) : '';
-    if (!refId) return null;
-    const place = (await callService('place/v4', { refid: refId })) as Record<string, unknown> | null;
-    const lat = Number(place?.lat);
-    const lng = Number(place?.lng);
-    if (!isValidCoordinate(lat, lng)) return null;
-    return { lat: roundCoord(lat), lng: roundCoord(lng) };
+    try {
+      const { addressCoordinates } = await graphql<{ addressCoordinates: { lat: number; lng: number } | null }>(
+        'query AddressCoordinates($address: String!) { addressCoordinates(address: $address) { lat lng } }',
+        { address: q },
+      );
+      if (!addressCoordinates || !isValidCoordinate(addressCoordinates.lat, addressCoordinates.lng)) return null;
+      return { lat: roundCoord(addressCoordinates.lat), lng: roundCoord(addressCoordinates.lng) };
+    } catch {
+      throw new GeocodingError();
+    }
   });
 }
 

@@ -1,5 +1,5 @@
+import { listRegionReads, listSalesGroupReads, listSalesMembershipReads, listRetailerAssignmentReads } from '@/shared/api/directoryReads';
 import { ApiError } from '@/shared/api/errors';
-import { get } from '@/shared/api/http';
 import type { CurrentUser } from '@/shared/auth/authApi';
 import type { Area, SalesGroup, SalesStaff } from './types';
 
@@ -48,16 +48,16 @@ export async function loadManagerTerritory(user: CurrentUser): Promise<ManagerTe
   if (ids.length === 0) return { areas: [], groups: [], staff: [] };
 
   const [allGroups, allRegions] = await Promise.all([
-    get<GroupRecord[]>('/sales-groups'),
-    get<RegionRecord[]>('/regions'),
+    listSalesGroupReads<GroupRecord>(),
+    listRegionReads<RegionRecord>(),
   ]);
   const allowedGroups = allGroups.filter((g) => g.isActive && ids.includes(g.id));
   const details = await Promise.all(allowedGroups.map(async (group) => {
     const params = { salesGroupId: group.id, includeInactive: false };
     // Do not swallow 401/403: revoked assignments must be visible to the user.
     const [members, retailers] = await Promise.all([
-      get<Membership[]>('/territory-assignments/sales', params),
-      get<RetailerAssignment[]>('/territory-assignments/retailers', params),
+      listSalesMembershipReads<Membership>(params),
+      listRetailerAssignmentReads<RetailerAssignment>(params),
     ]);
     return { group, members: members.filter((m) => m.isActive), retailers: retailers.filter((r) => r.isActive) };
   }));

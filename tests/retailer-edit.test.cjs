@@ -67,6 +67,8 @@ test('Retailer Edit: retailerApi.updateDeclaration calls PUT /api/v1/retailers/{
   };
 
   const apiModule = source('features/retailers/api.ts', {
+    '@/features/debts/api': {},
+    '@/shared/api/directoryReads': {},
     '@/shared/api/http': mockHttp,
     '@/shared/api/graphql': { graphql: async (query, variables) => {
       if (query.includes('RetailerId')) { const page = await mockHttp.get('/retailers', {search: variables.code}); return { entities: { retailers: { nodes: page.items } } }; }
@@ -137,6 +139,8 @@ test('Retailer Edit: retailerApi.updateDeclaration resolves 8-digit code to UUID
   };
 
   const apiModule = source('features/retailers/api.ts', {
+    '@/features/debts/api': {},
+    '@/shared/api/directoryReads': {},
     '@/shared/api/http': mockHttp,
     '@/shared/api/graphql': { graphql: async (query, variables) => {
       if (query.includes('RetailerId')) { const page = await mockHttp.get('/retailers', {search: variables.code}); return { entities: { retailers: { nodes: page.items } } }; }
@@ -155,7 +159,7 @@ test('Retailer Edit: retailerApi.updateDeclaration resolves 8-digit code to UUID
   assert.equal(putCalls[0].url, '/retailers/c2b3a4d5-e6f7-8a9b-0c1d-2e3f4a5b6c7d/declaration');
 });
 
-test('Retailer Lookups: retailerApi.areas calls /regions and retailerApi.groups calls /sales-groups', async () => {
+test('Retailer Lookups: retailerApi.areas queries regions and retailerApi.groups queries sales groups', async () => {
   const getAllCalls = [];
   const mockHttp = {
     get: async () => {},
@@ -180,6 +184,14 @@ test('Retailer Lookups: retailerApi.areas calls /regions and retailerApi.groups 
   };
 
   const apiModule = source('features/retailers/api.ts', {
+    '@/features/debts/api': {},
+    '@/shared/api/directoryReads': source('shared/api/directoryReads.ts', {
+      './graphql': { graphql: async (query) => {
+        if (query.includes('regionReads(')) return { regionReads: await mockHttp.getAll('/regions') };
+        if (query.includes('salesGroupReads(')) return { salesGroupReads: await mockHttp.getAll('/sales-groups') };
+        throw new Error('Unexpected GraphQL query');
+      } },
+    }),
     '@/shared/api/http': mockHttp,
     '@/shared/api/graphql': { graphql: async (query, variables) => {
       if (query.includes('RetailerId')) { const page = await mockHttp.get('/retailers', {search: variables.code}); return { entities: { retailers: { nodes: page.items } } }; }
@@ -239,6 +251,8 @@ test('Retailer Form Dialog Integrity: pre-populates fields, keeps code & region 
 test('Admin profile update uses a separate endpoint and preserves the Sales declaration API', async () => {
   const calls = [];
   const api = source('features/retailers/api.ts', {
+    '@/features/debts/api': {},
+    '@/shared/api/directoryReads': {},
     '@/shared/api/http': { put: async (url, body) => { calls.push({ url, body }); return body; } },
     '@/shared/api/graphql': { graphql: async () => { throw new Error('Unexpected GraphQL lookup'); } },
     '@/shared/api/errors': errors,
