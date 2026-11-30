@@ -158,7 +158,7 @@ export const MOBILE_SCREEN_GROUPS: ScreenGroup[] = [
       { key: 'mobile-rt-scan', name: 'Quét QR nhận hàng', description: 'Quét mã QR tem thùng khi nhận hàng để xác thực nguồn gốc' },
       { key: 'mobile-rt-payments', name: 'Thanh toán & Công nợ', description: 'Thanh toán hóa đơn qua cổng PayOS và đối soát công nợ đại lý' },
       { key: 'mobile-rt-loyalty', name: 'Thẻ tích điểm thành viên', description: 'Tích lũy điểm thưởng theo giá trị đơn hàng và xếp hạng thành viên' },
-      { key: 'mobile-rt-gifts', name: 'Đổi quà tích điểm', description: 'Chọn quà tặng trong danh mục và gửi yêu cầu đổi điểm thưởng' },
+      { key: 'mobile-rt-gifts', name: 'Đổi quà tích điểm', description: 'Chọn quà, gửi và xem yêu cầu đổi điểm thưởng; xác nhận đã nhận quà sau khi được giao' },
       { key: 'mobile-rt-complaints', name: 'Khiếu nại & Hỗ trợ', description: 'Gửi phản ánh hàng móp méo / sai lệch và yêu cầu thu hồi hàng' },
     ],
   },

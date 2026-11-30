@@ -1,4 +1,4 @@
-import { Check, CheckCheck, Truck, X } from 'lucide-react';
+import { Check, Truck, X } from 'lucide-react';
 import { ActionDropdown, Button, Callout } from '@/shared/ui';
 import { errorMessage } from '@/shared/api/errors';
 import { useAuth } from '@/shared/auth/AuthContext';
@@ -13,8 +13,8 @@ export function RedeemActions({ x, size = 'sm', dropdown = false }: { x: Redempt
   const { user } = useAuth();
   if (!can(user, 'redeem.manage')) return null;
   const actions = allowedRedeemSteps(x.status);
-  const labels: Record<RedeemStep, string> = { approve: 'Duyệt', reject: 'Từ chối', deliver: 'Ghi nhận giao quà', complete: 'Hoàn tất' };
-  const icons = { approve: <Check size={16} />, reject: <X size={16} />, deliver: <Truck size={16} />, complete: <CheckCheck size={16} /> };
+  const labels: Record<RedeemStep, string> = { approve: 'Duyệt', reject: 'Từ chối', deliver: 'Ghi nhận đã giao quà' };
+  const icons = { approve: <Check size={16} />, reject: <X size={16} />, deliver: <Truck size={16} /> };
   const run = (s: RedeemStep) => {
     if (!actions.includes(s) || step.isPending) return;
     step.mutate({ code: x.code, step: s });

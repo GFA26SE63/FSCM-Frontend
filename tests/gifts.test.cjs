@@ -249,7 +249,7 @@ test('redemption actions follow backend transitions, including rejection after a
   const { allowedRedeemSteps, redemptionFeedback } = source('features/redeem/policy.ts');
   assert.deepEqual(allowedRedeemSteps('Requested'), ['approve', 'reject']);
   assert.deepEqual(allowedRedeemSteps('Approved'), ['deliver', 'reject']);
-  assert.deepEqual(allowedRedeemSteps('Delivered'), ['complete']);
+  assert.deepEqual(allowedRedeemSteps('Delivered'), []);
   assert.deepEqual(allowedRedeemSteps('Done'), []);
   assert.deepEqual(allowedRedeemSteps('Rejected'), []);
   assert.match(redemptionFeedback.approve, /giữ từ lúc gửi/);
@@ -264,7 +264,7 @@ test('redemption actions follow backend transitions, including rejection after a
     '../policy': { allowedRedeemSteps },
   });
   rendered = renderToStaticMarkup(React.createElement(RedeemActions, { x: { status: 'Approved', code: 'id' } }));
-  assert.match(rendered, /Ghi nhận giao quà/);
+  assert.match(rendered, /Ghi nhận đã giao quà/);
   assert.match(rendered, /Từ chối/);
   assert.doesNotMatch(rendered, /Hoàn tất/);
 });
