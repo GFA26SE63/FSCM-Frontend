@@ -9,6 +9,7 @@ export interface BalanceRow {
   retailerCode: string; retailerName: string; balance: number; held: number; available: number; pendingOrders: number; lastEarned: { date: string; points: number } | null;
 }
 export interface LedgerEntry {
+  currentReason?: string | null;
   date: string; description: string; kind: string; points: number | null;
   balanceAfter?: number; salesOrderId?: string | null; orderCode?: string | null;
   redemptionId?: string | null; redemptionStatus?: string | null;
@@ -20,7 +21,7 @@ export interface LoyaltyCardApi {
   retailerId: string; retailerCode: string; retailerName: string; programId?: string; programCode?: string;
   programName?: string; availablePoints: number; heldPoints: number; pendingPoints: number;
   expiredPoints: number; pointsExpireAt?: string | null; eligiblePrograms?: CardProgram[];
-  ledger: { transactionId: string; transactionType: string; points: number; balanceAfter: number; note?: string | null; createdAt: string; salesOrderId?: string | null; orderCode?: string | null; redemptionId?: string | null; redemptionStatus?: string | null }[];
+  ledger: { transactionId: string; transactionType: string; points: number; balanceAfter: number; note?: string | null; currentReason?: string | null; createdAt: string; salesOrderId?: string | null; orderCode?: string | null; redemptionId?: string | null; redemptionStatus?: string | null }[];
 }
 export interface ProgramInput {
   id?: string; name: string; description?: string | null; spendAmountPerPoint: number;

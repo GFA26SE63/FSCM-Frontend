@@ -6,7 +6,7 @@ export const statusLabels = {
   transfer: { Suggested: 'Gợi ý', InTransit: 'Đang vận chuyển', Received: 'Đã nhận', Cancelled: 'Đã hủy' },
   transferKind: { Replenishment: 'Bổ sung', NearExpiryRotation: 'Luân chuyển cận hạn' },
   rotation: { Proposed: 'Đề xuất', Approved: 'Đã duyệt', Skipped: 'Bỏ qua', Expired: 'Hết hạn', DiscountSuggested: 'Gợi ý giảm giá', NoDestination: 'Không có kho đích' },
-  gift: { Requested: 'Chờ duyệt', Pending: 'Chờ duyệt', Approved: 'Đã duyệt', Delivered: 'Đang giao quà', Done: 'Hoàn tất', Completed: 'Hoàn tất', Rejected: 'Bị từ chối' },
+  gift: { Requested: 'Chờ duyệt', Pending: 'Chờ duyệt', Approved: 'Đã duyệt', Delivered: 'Chờ điểm bán xác nhận', Done: 'Hoàn tất', Completed: 'Hoàn tất', Rejected: 'Bị từ chối' },
   vehicle: { Active: 'Hoạt động', Maintenance: 'Bảo trì' },
   driver: { Active: 'Hoạt động', OnLeave: 'Tạm nghỉ' },
   active: { Active: 'Hoạt động', Inactive: 'Ngừng hoạt động', Locked: 'Đã khóa', Paused: 'Tạm ngừng' },

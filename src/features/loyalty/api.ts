@@ -39,7 +39,7 @@ const toRetailerLoyalty = (card: LoyaltyCardApi): RetailerLoyalty => ({
   lastEarned: card.ledger.find((x) => x.transactionType === 'Earned') ? { date: card.ledger.find((x) => x.transactionType === 'Earned')!.createdAt, points: card.ledger.find((x) => x.transactionType === 'Earned')!.points } : null,
   programCode: card.programCode ?? '—', programName: card.programName ?? '—', pointsExpireOn: card.pointsExpireAt ?? '', programs: card.eligiblePrograms,
   ledger: card.ledger.map((x) => ({ date: x.createdAt, description: x.note ?? x.transactionType, kind: x.transactionType, points: x.points,
-    balanceAfter: x.balanceAfter, salesOrderId: x.salesOrderId, orderCode: x.orderCode,
+    currentReason: x.currentReason, balanceAfter: x.balanceAfter, salesOrderId: x.salesOrderId, orderCode: x.orderCode,
     redemptionId: x.redemptionId, redemptionStatus: x.redemptionStatus })),
   redemptions: [],
 });
@@ -109,10 +109,10 @@ export const loyaltyApi = {
   program: () => loadPrograms(false).then((items) => items[0]),
   updateProgram: (v: ProgramInput & { id: string }) =>
     put<LoyaltyProgram>(`/loyalty/programs/${encodeURIComponent(v.id)}`, programBody(v)).then(requireProgram),
-  balances: () => graphql<{ loyaltyCardReads: LoyaltyCardApi[] }>(`query LoyaltyCardReads { loyaltyCardReads { retailerId retailerCode retailerName programId programCode programName availablePoints heldPoints pendingPoints expiredPoints pointsExpireAt ledger { transactionId transactionType points balanceAfter note createdAt salesOrderId orderCode redemptionId redemptionStatus } eligiblePrograms { id code name spendAmountPerPoint isActive startAt endAt pointsExpireAt } } }`).then(data => data.loyaltyCardReads).then((items) => items.map(toRetailerLoyalty)),
+  balances: () => graphql<{ loyaltyCardReads: LoyaltyCardApi[] }>(`query LoyaltyCardReads { loyaltyCardReads { retailerId retailerCode retailerName programId programCode programName availablePoints heldPoints pendingPoints expiredPoints pointsExpireAt ledger { transactionId transactionType points balanceAfter note currentReason createdAt salesOrderId orderCode redemptionId redemptionStatus } eligiblePrograms { id code name spendAmountPerPoint isActive startAt endAt pointsExpireAt } } }`).then(data => data.loyaltyCardReads).then((items) => items.map(toRetailerLoyalty)),
   retailer: async (code: string): Promise<RetailerLoyalty> => {
     const [card, redemptions] = await Promise.all([
-      graphql<{ loyaltyCardReadByCode: LoyaltyCardApi }>(`query LoyaltyCardReadByCode($code: String!) { loyaltyCardReadByCode(code: $code) { retailerId retailerCode retailerName programId programCode programName availablePoints heldPoints pendingPoints expiredPoints pointsExpireAt ledger { transactionId transactionType points balanceAfter note createdAt salesOrderId orderCode redemptionId redemptionStatus } eligiblePrograms { id code name spendAmountPerPoint isActive startAt endAt pointsExpireAt } } }`, { code }).then(data => data.loyaltyCardReadByCode),
+      graphql<{ loyaltyCardReadByCode: LoyaltyCardApi }>(`query LoyaltyCardReadByCode($code: String!) { loyaltyCardReadByCode(code: $code) { retailerId retailerCode retailerName programId programCode programName availablePoints heldPoints pendingPoints expiredPoints pointsExpireAt ledger { transactionId transactionType points balanceAfter note currentReason createdAt salesOrderId orderCode redemptionId redemptionStatus } eligiblePrograms { id code name spendAmountPerPoint isActive startAt endAt pointsExpireAt } } }`, { code }).then(data => data.loyaltyCardReadByCode),
       loadRedemptionReads(),
     ]);
     return { ...toRetailerLoyalty(card), redemptions: redemptions.filter(x => x.retailerId === card.retailerId).map(x => ({

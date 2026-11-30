@@ -4,7 +4,7 @@ export interface Redemption {
   status: RedemptionStatus; handledNote: string; balance: number; held: number | null; available: number; quantity: number | null; updatedAt: string;
   regionId?: string | null; salesGroupIds?: string[];
 }
-export type RedeemStep = 'approve' | 'reject' | 'deliver' | 'complete';
+export type RedeemStep = 'approve' | 'reject' | 'deliver';
 
 /**
  * The server's own shape (RedemptionResult). Kept separate from `Redemption`, which is what the

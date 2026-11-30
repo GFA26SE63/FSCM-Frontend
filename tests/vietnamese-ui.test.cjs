@@ -117,7 +117,7 @@ test('dashboard statuses use the document domain instead of treating all Complet
   });
   assert.equal(workItemStatus('picking', 'Completed'), 'Đã soạn xong');
   assert.equal(workItemStatus('allocation', 'Completed'), 'Hoàn tất');
-  assert.equal(workItemStatus('redemption', 'Delivered'), 'Đang giao quà');
+  assert.equal(workItemStatus('redemption', 'Delivered'), 'Chờ điểm bán xác nhận');
   assert.equal(workItemStatus('refund', 'AwaitingVerification'), 'Chờ quản trị viên xác minh');
   assert.equal(workItemStatus('future-kind', 'FutureState'), 'FutureState');
 });

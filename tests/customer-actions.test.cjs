@@ -34,7 +34,7 @@ test('redemption dropdown retains lifecycle choices, permissions, pending protec
   });
   const render = status => RedeemActions({ x: { code: 'request', status }, dropdown: true });
   const menu = status => nodes(render(status), n => n.type === 'ActionDropdown')[0].props;
-  for (const [status, keys] of [['Requested', ['approve', 'reject']], ['Approved', ['deliver', 'reject']], ['Delivered', ['complete']], ['Done', []], ['Rejected', []]]) {
+  for (const [status, keys] of [['Requested', ['approve', 'reject']], ['Approved', ['deliver', 'reject']], ['Delivered', []], ['Done', []], ['Rejected', []]]) {
     assert.deepEqual(menu(status).items.map(item => item.key), keys);
   }
   const approve = menu('Requested').items[0]; approve.onClick();
