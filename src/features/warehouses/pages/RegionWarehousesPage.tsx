@@ -27,6 +27,7 @@ import {
   useUpdateRegionStatus,
   useUpdateWarehouseStatus,
   useWarehouses,
+  useWarehouseKeeperNames,
 } from '../hooks';
 import type { MapPoint, SortOrder, Warehouse } from '../types';
 
@@ -46,6 +47,7 @@ export function RegionWarehousesPage() {
 
   const regionsQuery = useRegions();
   const warehousesQuery = useWarehouses();
+  const keeperNamesQuery = useWarehouseKeeperNames();
   const { data: retailers = [] } = useRetailerMapPoints(netMapOpen);
   const updateRegionStatus = useUpdateRegionStatus();
   const updateWarehouseStatus = useUpdateWarehouseStatus();
@@ -304,18 +306,11 @@ export function RegionWarehousesPage() {
             text: (w) => w.address,
           },
           {
-            key: 'coord',
-            header: 'Tọa độ',
-            width: '140px',
-            render: (w) => (w.lat && w.lng ? `${w.lat}, ${w.lng}` : '[lat, lng]'),
-            text: (w) => `${w.lat}, ${w.lng}`,
-          },
-          {
             key: 'keeperName',
             header: 'Thủ kho',
             width: '140px',
-            render: (w) => w.keeperName || '— Chưa gán',
-            text: (w) => w.keeperName || '',
+            render: (w) => keeperNamesQuery.isLoading ? 'Đang tải…' : (w.id && keeperNamesQuery.data?.get(w.id)?.join(', ')) || 'Không có thông tin',
+            text: (w) => (w.id && keeperNamesQuery.data?.get(w.id)?.join(', ')) || '',
           },
           {
             key: 'minStock',

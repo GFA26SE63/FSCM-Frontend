@@ -119,7 +119,8 @@ test('RetailersPage preserves incoming server pagination and review navigation',
   assert.ok(pageCode.includes('pageSize,') && pageCode.includes('search: search || undefined'));
   assert.ok(pageCode.includes('rows={rows}') && pageCode.includes('cursor={pagingProps}'));
   assert.ok(pageCode.includes('STATUS_FILTER_OPTIONS'));
-  assert.ok(pageCode.includes("can(user, 'retailers.review')"));
+  const detailCode = fs.readFileSync(path.resolve(__dirname, '../src/features/retailers/pages/RetailerDetailPage.tsx'), 'utf8');
+  assert.ok(detailCode.includes("can(user, 'retailers.review')"));
   // GraphQL rows always carry a non-null id (entity primary key) — no code fallback needed.
   assert.ok(pageCode.includes('onRowClick={(row) => navigate(`/retailers/${row.id}`)}'));
 });

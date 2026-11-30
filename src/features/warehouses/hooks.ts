@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApiMutation } from '@/shared/hooks';
-import { warehouseApi } from './api';
+import { listWarehouseKeeperNames, warehouseApi } from './api';
 import type { CreateRegionInput, UpdateRegionInput, WarehouseInput } from './types';
 
 export const useRegions = (includeInactive = true, enabled = true) =>
@@ -50,6 +50,9 @@ export function useUpdateRegionStatus() {
 
 export const useWarehouses = () =>
   useQuery({ queryKey: ['warehouses', 'list'], queryFn: () => warehouseApi.list() });
+
+export const useWarehouseKeeperNames = (enabled = true) =>
+  useQuery({ queryKey: ['warehouses', 'keeper-names'], queryFn: listWarehouseKeeperNames, enabled });
 
 export const useWarehouse = (code: string, canViewInventory = true) =>
   useQuery({
