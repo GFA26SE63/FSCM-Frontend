@@ -1,3 +1,4 @@
+import { PagedRows } from '@/shared/pagination/components/PagedRows';
 import { useState } from 'react';
 import { Button, Callout, FormField, Input, Modal, Select } from '@/shared/ui';
 import { errorMessage } from '@/shared/api/errors';
@@ -133,7 +134,8 @@ export function ShelfLifeDialog({ initial, currentFrom, onClose }: { initial: Sh
       </div>
 
       <div className="tbl-wrap" style={{ maxHeight: 420, overflowY: 'auto', border: '1px solid var(--c-border, #e0e5e2)', borderRadius: 6 }}>
-        <table className="tbl compact auto" style={{ margin: 0 }}>
+        <PagedRows rows={filteredTiers}>{pageRows => (
+          <table className="tbl compact auto" style={{ margin: 0 }}>
           <thead>
             <tr>
               <th style={{ width: 44, textAlign: 'center' }}>#</th>
@@ -152,7 +154,7 @@ export function ShelfLifeDialog({ initial, currentFrom, onClose }: { initial: Sh
                 </td>
               </tr>
             ) : (
-              filteredTiers.map(({ tier, originalIndex }) => {
+              pageRows.map(({ tier, originalIndex }) => {
                 const selectedProduct = tier.scope === 'Sku' ? products.data?.find((p) => p.id === tier.productId) : null;
                 const selectedCategory = tier.scope === 'Category' ? categories.data?.find((c) => c.id === tier.productCategoryId) : null;
                 const label = selectedProduct
@@ -256,6 +258,7 @@ export function ShelfLifeDialog({ initial, currentFrom, onClose }: { initial: Sh
             )}
           </tbody>
         </table>
+        )}</PagedRows>
       </div>
 
       {(error || publish.error || products.error || categories.error) && <Callout tone="danger">{error || errorMessage(publish.error || products.error || categories.error)}</Callout>}
@@ -278,7 +281,8 @@ export function ShelfLifeDialog({ initial, currentFrom, onClose }: { initial: Sh
             />
             <div className="tbl-wrap" style={{ maxHeight: 360, overflowY: 'auto', border: '1px solid var(--c-border, #e0e5e2)', borderRadius: 6 }}>
               {pickerTarget.scope === 'Sku' ? (
-                <table className="tbl compact auto" style={{ margin: 0 }}>
+                <PagedRows rows={filteredPickerProducts}>{pageRows => (
+                  <table className="tbl compact auto" style={{ margin: 0 }}>
                   <thead>
                     <tr>
                       <th style={{ width: 140 }}>Mã SKU</th>
@@ -294,7 +298,7 @@ export function ShelfLifeDialog({ initial, currentFrom, onClose }: { initial: Sh
                         </td>
                       </tr>
                     ) : (
-                      filteredPickerProducts.map((p) => {
+                      pageRows.map((p) => {
                         const isSelected = tiers[pickerTarget.index]?.productId === p.id;
                         return (
                           <tr
@@ -326,8 +330,10 @@ export function ShelfLifeDialog({ initial, currentFrom, onClose }: { initial: Sh
                     )}
                   </tbody>
                 </table>
+                )}</PagedRows>
               ) : (
-                <table className="tbl compact auto" style={{ margin: 0 }}>
+                <PagedRows rows={filteredPickerCategories}>{pageRows => (
+                  <table className="tbl compact auto" style={{ margin: 0 }}>
                   <thead>
                     <tr>
                       <th style={{ width: 140 }}>Mã nhóm</th>
@@ -343,7 +349,7 @@ export function ShelfLifeDialog({ initial, currentFrom, onClose }: { initial: Sh
                         </td>
                       </tr>
                     ) : (
-                      filteredPickerCategories.map((c) => {
+                      pageRows.map((c) => {
                         const isSelected = tiers[pickerTarget.index]?.productCategoryId === c.id;
                         return (
                           <tr
@@ -375,6 +381,7 @@ export function ShelfLifeDialog({ initial, currentFrom, onClose }: { initial: Sh
                     )}
                   </tbody>
                 </table>
+                )}</PagedRows>
               )}
             </div>
           </div>

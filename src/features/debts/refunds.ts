@@ -1,27 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { getAll, http } from '@/shared/api/http';
+import { http } from '@/shared/api/http';
+import { refundApi as refundReadsApi } from '@/features/refunds/api';
 import { useApiMutation } from '@/shared/hooks/useApiMutation';
 
-export type RefundStatus = 'PendingRefund' | 'AwaitingVerification' | 'Refunded';
-
-export interface Refund {
-  id: string;
-  salesOrderId: string;
-  orderCode: string;
-  amount: number;
-  recipient: string;
-  reason: string;
-  status: RefundStatus;
-  transferredAt: string | null;
-  transactionReference: string | null;
-  evidenceReference: string | null;
-  verificationNote: string | null;
-  version: number;
-  createdAt: string;
-}
+import type { Refund } from '@/features/refunds/types';
+export type { Refund } from '@/features/refunds/types';
 
 const refundApi = {
-  list: () => getAll<Refund>('/refunds'),
   create: (input: {
     salesOrderId: string;
     amount: number;
@@ -60,7 +45,8 @@ const refundApi = {
   }, { headers: { 'Idempotency-Key': input.operationKey } }).then((response) => response.data),
 };
 
-export const useRefunds = () => useQuery({ queryKey: ['refunds'], queryFn: refundApi.list });
+export const useRefunds = (params: Parameters<typeof refundReadsApi.page>[0]) =>
+  useQuery({ queryKey: ['refunds', 'debts-page', params], queryFn: () => refundReadsApi.page(params) });
 export const useCreateRefund = () => useApiMutation(refundApi.create, { success: 'Đã tạo phiếu hoàn tiền.' });
 export const useSubmitRefundEvidence = () => useApiMutation(refundApi.evidence, { success: 'Đã gửi bằng chứng hoàn tiền để quản trị viên xác minh.' });
 export const useVerifyRefund = () => useApiMutation(refundApi.verify, { success: 'Đã ghi nhận kết quả xác minh hoàn tiền.' });

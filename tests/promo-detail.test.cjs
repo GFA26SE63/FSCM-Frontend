@@ -20,7 +20,8 @@ function load(file, mocks = {}) {
 
 test('promotion detail batches exact selected product IDs, including inactive and rule-only IDs', async () => {
   const calls = [];
-  const { promoApi } = load('features/promos/api.ts', { '@/shared/api/graphql': {
+  const { promoApi } = load('features/promos/api.ts', {
+    '@/features/reports/reportsGraphql': {}, '@/shared/api/graphql': {
     graphql: async (query, variables) => { calls.push({ query, variables }); return { entities: { products: {
       nodes: variables.ids.map(id => ({ id, status: 'Inactive' })), pageInfo: { hasNextPage: false }
     } } }; },
@@ -35,7 +36,8 @@ test('promotion detail batches exact selected product IDs, including inactive an
 test('selected customer scope uses exact IDs and does not broaden after an inaccessible lookup', async () => {
   const calls = [];
   const forbidden = new Error('Forbidden');
-  const { promoApi } = load('features/promos/api.ts', { '@/shared/api/graphql': {
+  const { promoApi } = load('features/promos/api.ts', {
+    '@/features/reports/reportsGraphql': {}, '@/shared/api/graphql': {
     graphql: async (_, vars) => { calls.push(vars.ids); if (vars.ids.includes('restricted')) throw forbidden;
       return { entities: { retailerProfiles: { items: [{ id: 'r1', contactName: 'Contact', status: 'Inactive' }], totalCount: 1 } } }; },
   } });
@@ -46,7 +48,8 @@ test('selected customer scope uses exact IDs and does not broaden after an inacc
 
 test('all-customer pickers follow GraphQL pages and preserve active-only applied scope', async () => {
   const calls = [];
-  const { promoApi } = load('features/promos/api.ts', { '@/shared/api/graphql': {
+  const { promoApi } = load('features/promos/api.ts', {
+    '@/features/reports/reportsGraphql': {}, '@/shared/api/graphql': {
     graphql: async (_, vars) => { calls.push(vars); return { entities: { retailerProfiles: { totalCount: 101,
       items: vars.page === 1 ? Array.from({ length: 100 }, (_, i) => ({ id: String(i) })) : [{ id: 'last' }] } } }; },
   } });
@@ -57,7 +60,8 @@ test('all-customer pickers follow GraphQL pages and preserve active-only applied
 
 test('lookup pagination rejects duplicate rows and incomplete selected-ID responses', async () => {
   for (const nodes of [[{ id: 'a' }, { id: 'a' }], []]) {
-    const { promoApi } = load('features/promos/api.ts', { '@/shared/api/graphql': {
+    const { promoApi } = load('features/promos/api.ts', {
+    '@/features/reports/reportsGraphql': {}, '@/shared/api/graphql': {
       graphql: async () => ({ entities: { products: { nodes, pageInfo: { hasNextPage: false } } } }),
     } });
     await assert.rejects(promoApi.appliedProducts({ productIds: ['a'], productRules: [] }));
@@ -80,6 +84,7 @@ function renderDetail(p = promotion, overrides = {}) {
     [key, { data, refetch() {}, ...overrides[key] }]));
   const wrap = ({ title, children, actions: buttons }) => React.createElement('section', null, title, buttons, children);
   const { PromoDetailPage } = load('features/promos/pages/PromoDetailPage.tsx', {
+    '@/shared/pagination': { Pagination: () => null, useRestPagination: () => ({ page: 1, pageSize: 10 }) },
     '@/shared/router/compat': { useParams: () => ({ id: p.id }), useNavigate: () => () => {} },
     '../hooks': { usePromo: () => ({ data: p }), usePromoTargets: () => targets,
       usePausePromo: () => ({}), useActivatePromo: () => ({}),

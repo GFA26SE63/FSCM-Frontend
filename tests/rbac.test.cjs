@@ -240,24 +240,24 @@ test('manager territory uses scoped assignment reads and never the Admin user di
   const current = { ...user('SalesManager'), scope: { salesGroupIds: ['g1'] } };
   const { loadManagerTerritory, requireManagedGroup } = source('features/regions/managerTerritory.ts', {
     '@/shared/api/errors': errors,
-    '@/shared/api/http': { get: async (url, params) => {
-      calls.push({ url, params });
-      if (url === '/sales-groups') return [
+    '@/shared/api/directoryReads': source('shared/api/directoryReads.ts', { './graphql': { graphql: async (query, params) => {
+      calls.push({ query, params });
+      if (query.includes('salesGroupReads(')) return { salesGroupReads: [
         { id: 'g1', code: 'A', name: 'Own', regionId: 'r1', regionCode: 'R', regionName: 'Region', isActive: true },
         { id: 'g2', code: 'B', regionId: 'r2', isActive: true },
-      ];
-      if (url === '/regions') return [{ id: 'r1', code: 'R', name: 'Region', isActive: true }, { id: 'r2' }];
+      ] };
+      if (query.includes('regionReads(')) return { regionReads: [{ id: 'r1', code: 'R', name: 'Region', isActive: true }, { id: 'r2' }] };
       assert.equal(params.salesGroupId, 'g1');
-      if (url === '/territory-assignments/sales') return [{ userId: 's1', userFullName: 'Sales', userEmail: 's@example.com', isActive: true }];
-      if (url === '/territory-assignments/retailers') return [{ retailerId: 'ret1', isActive: true }];
-      throw new Error('Unexpected request: ' + url);
-    } },
+      if (query.includes('salesMembershipReads(')) return { salesMembershipReads: [{ userId: 's1', userFullName: 'Sales', userEmail: 's@example.com', isActive: true }] };
+      if (query.includes('retailerAssignmentReads(')) return { retailerAssignmentReads: [{ retailerId: 'ret1', isActive: true }] };
+      throw new Error('Unexpected request: ' + query);
+    } } }),
   });
   const data = await loadManagerTerritory(current);
   assert.deepEqual(data.groups.map((g) => g.id), ['g1']);
   assert.deepEqual(data.areas.map((r) => r.id), ['r1']);
   assert.equal(data.staff[0].userId, 's1');
-  assert.ok(!calls.some((c) => c.url.startsWith('/users')));
+  assert.ok(!calls.some((c) => c.query.includes('userReads')));
   assert.equal(requireManagedGroup(data, 'A').id, 'g1');
   assert.throws(() => requireManagedGroup(data, 'g2'), { status: 403 });
   calls.length = 0;
@@ -269,11 +269,11 @@ test('revoked manager scope errors propagate instead of becoming an empty succes
   const forbidden = new errors.ApiError(403, 'Scope revoked');
   const { loadManagerTerritory } = source('features/regions/managerTerritory.ts', {
     '@/shared/api/errors': errors,
-    '@/shared/api/http': { get: async (url) => {
-      if (url === '/sales-groups') return [{ id: 'g1', isActive: true }];
-      if (url === '/regions') return [];
+    '@/shared/api/directoryReads': source('shared/api/directoryReads.ts', { './graphql': { graphql: async (query) => {
+      if (query.includes('salesGroupReads(')) return { salesGroupReads: [{ id: 'g1', isActive: true }] };
+      if (query.includes('regionReads(')) return { regionReads: [] };
       throw forbidden;
-    } },
+    } } }),
   });
   await assert.rejects(loadManagerTerritory({ ...user('SalesManager'), scope: { salesGroupIds: ['g1'] } }), (e) => e === forbidden);
 });

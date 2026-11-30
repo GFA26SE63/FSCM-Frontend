@@ -1,4 +1,5 @@
-﻿import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCreditTermOptions } from '../useCreditTermOptions';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { post } from '@/shared/api/http';
 import { ImagePreview } from '@/shared/ui/ImagePreview';
@@ -27,11 +28,12 @@ type RetailerDetail = Retailer & {
 };
 
 export function RetailerReviewDialog({ retailer, onClose }: { retailer: Pick<Retailer, 'id' | 'code'>; onClose: () => void }) {
+  const terms = useCreditTermOptions();
   const client = useQueryClient();
   const [pendingDecision, setPendingDecision] = useState<{ approve: boolean; creditTermDays: number | null; creditLimit: number | null; reason: string } | null>(null);
   const detail = useQuery({ queryKey: ['retailer', retailer.id, 'review'], queryFn: async () => await retailerApi.get(retailer.id) as unknown as RetailerDetail, refetchInterval: 45_000 });
-  if (detail.isLoading) return <FormDialog open width={760} title={`Đang tải khai báo ${retailer.code}`} submitLabel="Đang tải" initial={{}} fields={[]} onClose={onClose} onSubmit={() => undefined} />;
-  if (detail.error || !detail.data) return <FormDialog open width={760} title={`Không tải được ${retailer.code}`} submitLabel="Đóng" initial={{}} fields={[]} onClose={onClose} onSubmit={onClose} note={<Callout tone="danger">Không thể tải chi tiết khai báo để xét duyệt.</Callout>} />;
+  if (detail.isLoading || terms.isLoading) return <FormDialog open width={760} title={`Đang tải khai báo ${retailer.code}`} submitLabel="Đang tải" initial={{}} fields={[]} onClose={onClose} onSubmit={() => undefined} />;
+  if (detail.error || terms.error || !detail.data) return <FormDialog open width={760} title={`Không tải được ${retailer.code}`} submitLabel="Đóng" initial={{}} fields={[]} onClose={onClose} onSubmit={onClose} note={<Callout tone="danger">Không thể tải chi tiết khai báo để xét duyệt.</Callout>} />;
   const r = detail.data;
   return <><FormDialog key={`review-${r.id}`} open width={900} columns={3} title={`Xét duyệt khai báo ${r.code}`} subtitle="Thiết lập kỳ hạn và hạn mức công nợ theo nghiệp vụ trước khi duyệt." submitLabel="Xác nhận quyết định" initial={{ decision: 'approve', reason: '', creditTermDays: String(r.creditTermDays ?? 0), creditLimit: String(r.creditLimit ?? 0) }} fields={[
     { key: 'name', type: 'info', label: 'Tên nhà bán lẻ', info: () => r.name }, { key: 'contact', type: 'info', label: 'Người liên hệ', info: () => r.contactName ?? '—' }, { key: 'phone', type: 'info', label: 'Số điện thoại', info: () => r.phone ?? '—' },
@@ -40,7 +42,7 @@ export function RetailerReviewDialog({ retailer, onClose }: { retailer: Pick<Ret
     { key: 'frequency', type: 'info', label: 'Tần suất mua', info: () => `${r.purchaseFrequencyPerMonth} lần/tháng` }, { key: 'revenue', type: 'info', label: 'Doanh thu dự báo', info: () => new Intl.NumberFormat('vi-VN').format(r.forecastRevenue) + ' VND' }, { key: 'location', type: 'info', label: 'Tọa độ', info: () => r.latitude != null && r.longitude != null ? `${r.latitude}, ${r.longitude}` : '—' },
     { key: 'photo', type: 'info', label: 'Ảnh mặt tiền', span: 3, info: () => <ImagePreview src={r.storefrontImageUrl} alt="Mặt tiền nhà bán lẻ" onRetry={() => void detail.refetch()} /> },
     { key: 'note', type: 'info', label: 'Ghi chú nhân viên bán hàng', span: 3, info: () => r.assessmentNote ?? '—' }, { key: 'mlor', type: 'info', label: 'Khai báo yêu cầu HSD tối thiểu', span: 3, info: () => r.mlorDeclarations.length ? r.mlorDeclarations.map((item) => `${item.productName ?? item.categoryName ?? item.scope}: ${(item.minimumLifeRatio * 100).toFixed(0)}%${item.minimumLifeHours ? ` · ${item.minimumLifeHours} giờ` : ''}`).join(' | ') : 'Không có' },
-    { key: 'decision', type: 'select', label: 'Quyết định', required: true, options: [{ value: 'approve', label: 'Duyệt nhà bán lẻ' }, { value: 'reject', label: 'Từ chối khai báo' }] }, { key: 'creditTermDays', type: 'select', label: 'Kỳ hạn công nợ', required: true, visible: (v) => v.decision === 'approve', options: [{ value: '0', label: 'Không công nợ' }, { value: '7', label: '7 ngày' }, { value: '14', label: '14 ngày' }, { value: '30', label: '30 ngày' }] }, { key: 'creditLimit', type: 'number', label: 'Hạn mức công nợ (VNĐ)', required: true, visible: (v) => v.decision === 'approve', validate: (v) => Number(v) >= 0 ? undefined : 'Hạn mức công nợ không được âm.' }, { key: 'reason', type: 'textarea', label: 'Lý do / ghi chú', required: true, span: 3, placeholder: 'Bắt buộc cho cả duyệt và từ chối' },
+    { key: 'decision', type: 'select', label: 'Quyết định', required: true, options: [{ value: 'approve', label: 'Duyệt nhà bán lẻ' }, { value: 'reject', label: 'Từ chối khai báo' }] }, { key: 'creditTermDays', type: 'select', label: 'Kỳ hạn công nợ', required: true, visible: (v) => v.decision === 'approve', options: terms.options }, { key: 'creditLimit', type: 'number', label: 'Hạn mức công nợ (VNĐ)', required: true, visible: (v) => v.decision === 'approve', validate: (v) => Number(v) >= 0 ? undefined : 'Hạn mức công nợ không được âm.' }, { key: 'reason', type: 'textarea', label: 'Lý do / ghi chú', required: true, span: 3, placeholder: 'Bắt buộc cho cả duyệt và từ chối' },
   ]} onClose={onClose} onSubmit={(value) => {
     const approve = value.decision === 'approve';
     setPendingDecision({ approve, creditTermDays: approve ? Number(value.creditTermDays) : null, creditLimit: approve ? Number(value.creditLimit) : null, reason: value.reason });

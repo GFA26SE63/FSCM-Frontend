@@ -73,6 +73,7 @@ test('shelf-life handler rejects overlapping tiers and today before sending a re
     const state = [tiers, date, '', ''];
     let i = 0, writes = 0, message = '';
     const { ShelfLifeDialog } = load('features/batchpromo/components/ShelfLifeDialog.tsx', {
+      '@/shared/pagination/components/PagedRows': { PagedRows: 'pager' },
       react: { useState: () => { const index = i++; return [state[index], value => { if (index === 3) message = value; }]; } },
       '@/shared/ui': { Button: 'button', Callout: 'div', FormField: 'label', Input: 'input', Modal: 'dialog', SearchSelect: 'select', Select: 'select' },
       '@/shared/lib': dates, '@/shared/api/errors': { errorMessage: String },
@@ -89,7 +90,8 @@ test('shelf-life handler rejects overlapping tiers and today before sending a re
 
 test('campaign API sends every SKU rule and activation flag in one group request', async () => {
   const calls = [];
-  const { promoApi } = load('features/promos/api.ts', { '@/shared/api/http': {
+  const { promoApi } = load('features/promos/api.ts', {
+    '@/features/reports/reportsGraphql': {}, '@/shared/api/http': {
     post: async (url, body) => { calls.push({ url, body }); return [{ id: 'first' }, { id: 'second' }]; },
   } });
   const input = { requestId: 'request', campaignMode: 'PerSku', activateOnSave: true,

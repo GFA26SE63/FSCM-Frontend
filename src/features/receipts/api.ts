@@ -1,6 +1,8 @@
-import { http, get, getAll, post } from '@/shared/api/http';
+import { promoApi } from '@/features/promos/api';
+import { listWarehouseOptions } from '@/shared/api/directoryReads';
+import { http, post } from '@/shared/api/http';
 import { ApiError } from '@/shared/api/errors';
-import { fetchReceiptReads, findReceiptIdByCode } from './receiptsGraphql';
+import { fetchReceiptRead, fetchReceiptReads, findReceiptIdByCode } from './receiptsGraphql';
 
 import type {
   CreateGoodsReceiptRequest,
@@ -42,11 +44,11 @@ async function getReceipt(idOrCode: string): Promise<ReceiptDetail> {
   }
 
   if (uuidPattern.test(value)) {
-    return get<ReceiptDetail>(`/goods-receipts/${encodeURIComponent(value)}`);
+    return fetchReceiptRead(value);
   }
 
   // Code → id via one GraphQL lookup (was: download every receipt and scan). Scope is
-  // still enforced server-side; the detail itself stays on REST.
+  // enforced by the GraphQL receipt resolvers.
   const id = await findReceiptIdByCode(value);
 
   if (!id) {
@@ -57,7 +59,7 @@ async function getReceipt(idOrCode: string): Promise<ReceiptDetail> {
     );
   }
 
-  return get<ReceiptDetail>(`/goods-receipts/${encodeURIComponent(id)}`);
+  return fetchReceiptRead(id);
 }
 
 interface RawWarehouseResult {
@@ -109,9 +111,9 @@ export const receiptApi = {
   },
 
   warehouses: async (): Promise<WarehouseOption[]> => {
-    const raw = await getAll<RawWarehouseResult>('/warehouses');
+    const raw = await listWarehouseOptions<RawWarehouseResult>();
     return raw.map(normalizeWarehouseOption);
   },
 
-  products: () => getAll<ProductOption>('/products'),
+  products: (): Promise<ProductOption[]> => promoApi.products(),
 };

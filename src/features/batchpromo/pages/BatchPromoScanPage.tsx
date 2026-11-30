@@ -44,7 +44,7 @@ export function BatchPromoScanPage() {
           <Button variant="primary" onClick={() => void find()}>Tìm lô hàng</Button>
         </div>
       </Card>
-      {label && <Callout tone="info">Tem {label.code} thuộc phiếu điều chuyển {label.transferCode}: {label.qty} thùng {label.productName}, HSD {formatDate(label.expiry)}.</Callout>}
+      {label && <Callout tone="info">Tem {label.code}: {label.qty} thùng {label.productName}, HSD {formatDate(label.expiry)}.</Callout>}
       {match && (
         <Card title={match.batchCode} actions={<Button variant="primary" onClick={() => setOpen(true)}>Tạo giảm giá</Button>}>
           <span>{match.productName} · {match.warehouseName} · HSD {formatDate(match.expiry)} · còn {match.remainingPct}% ({match.remainingDays} ngày) · khả dụng {match.available} thùng · gợi ý giảm {match.suggestedPct}%.</span>

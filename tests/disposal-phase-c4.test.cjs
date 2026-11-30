@@ -33,9 +33,9 @@ test('method parsing mirrors Backend ReadMetadata', () => {
   assert.equal(m(null), 'D');
   assert.ok(gql.includes('JSON.parse(reason)'));
 });
-test('page is cursor-based; detail, candidates, create stay REST; no status/approval invented', () => {
+test('page is cursor-based; detail and candidates use GraphQL; create stays REST; no status/approval invented', () => {
   assert.ok(!page.includes('useDisposals()'));
   assert.ok(page.includes('cursor={pagingProps}') && page.includes('serverSort='));
-  assert.ok(api.includes("'/disposals/candidates'") && api.includes("post<{ items: Disposal[] }>('/disposals'") && api.includes('`/disposals/${code}`'));
+  assert.ok(api.includes("query DisposalCandidates") && api.includes("post<{ items: Disposal[] }>('/disposals'") && api.includes("disposalRead(code: $code)"));
   assert.ok(page.includes('value="Disposed"'));
 });

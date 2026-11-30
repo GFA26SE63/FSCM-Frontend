@@ -73,7 +73,7 @@ test('warehouse report: page sits in the "Tổng quan" sidebar group, Admin/Oper
   assert.match(routes, /key: 'warehouse-report', label: 'Báo cáo kho vận', roles: \[A, OP, WK\]/);
   assert.match(read('app/layout/Sidebar.tsx'), /key: 'overview'.*'warehouse-report'/);
   const page = read('features/warehouse-report/WarehouseReportPage.tsx');
-  assert.ok(page.includes("'/reports/warehouse-logistics'"));
+  assert.match(page, /warehouseLogistics\(query: \$query\)/);
   assert.ok(page.includes('<Modal'));
   assert.ok(page.includes('tài xế') && page.includes(' xe</Chip>'));
 });

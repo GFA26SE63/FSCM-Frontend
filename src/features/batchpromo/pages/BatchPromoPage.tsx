@@ -1,3 +1,4 @@
+import { PagedRows } from '@/shared/pagination/components/PagedRows';
 import { useCurrentTime } from '@/shared/hooks';
 import { ShelfLifeDialog } from '../components/ShelfLifeDialog';
 import { usePromoLookups } from '@/features/promos/hooks';
@@ -50,7 +51,7 @@ function TableCard({ table, loading }: { table?: ShelfLifeTable; loading: boolea
 }
 
 function History({ tables, loading }: { tables: ShelfLifeTable[]; loading: boolean }) {
-  return <Card title="Lịch sử bảng giảm" flush>{loading ? 'Đang tải…' : tables.map((table) => <Card key={table.id} title={`Phiên bản ${table.version} · ${formatInstantDate(table.effectiveFrom)}`}><TierTable tiers={table.tiers} /></Card>)}</Card>;
+  return <Card title="Lịch sử bảng giảm" flush>{loading ? 'Đang tải…' : <PagedRows rows={tables}>{page => page.map((table) => <Card key={table.id} title={`Phiên bản ${table.version} · ${formatInstantDate(table.effectiveFrom)}`}><TierTable tiers={table.tiers} /></Card>)}</PagedRows>}</Card>;
 }
 
 function TierTable({ tiers }: { tiers: ShelfLifeTier[] }) {

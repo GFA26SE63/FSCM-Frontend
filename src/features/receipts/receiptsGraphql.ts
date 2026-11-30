@@ -5,9 +5,9 @@
  *   id, receiptCode, warehouseId, createdByUserId, approvedByUserId, status,
  *   receivedAt, approvedAt, version, createdAt, updatedAt
  * Scoped server-side by warehouse (EntityQueryService.cs: warehouseIds.Contains(WarehouseId)).
- * No navigation properties: warehouse name/code come from the existing REST warehouse list;
+ * Warehouse names and codes come from the warehouse directory read;
  * line count / total quantity come from ONE batched `goodsReceiptLines` query per page.
- * Receipt Detail stays on REST (lines need product sku/name + batch codes — not on the entity).
+ * The detail read includes product and batch metadata.
  *
  * HC0047: first/last must be literals. HC0078: invalid cursor.
  */
@@ -28,14 +28,25 @@ export const RECEIPTS_SORT_MAP = {
 export type ReceiptSortField = keyof typeof RECEIPTS_SORT_MAP;
 export const RECEIPTS_SORTABLE_FIELDS = Object.keys(RECEIPTS_SORT_MAP) as readonly ReceiptSortField[];
 
+const receiptFields = `
+  id receiptCode warehouseId warehouseCode warehouseName createdByUserId approvedByUserId
+  status receivedAt approvedAt createdAt version
+  lines { id productId sku productName sourceLotCode receivedQuantity productionDate expirationDate batchId batchCode }
+`;
+
+export async function fetchReceiptRead(id: string): Promise<ReceiptDetail> {
+  const data = await graphql<{ entities: { goodsReceiptRead: ReceiptDetail } }>(`
+    query GoodsReceiptRead($id: UUID!) { entities { goodsReceiptRead(id: $id) { ${receiptFields} } } }
+  `, { id });
+  return data.entities.goodsReceiptRead;
+}
+
 export async function fetchReceiptReads(warehouseId?: string): Promise<ReceiptDetail[]> {
   const data = await graphql<{ entities: { goodsReceiptReads: ReceiptDetail[] } }>(
     `query GoodsReceiptReads($warehouseId: UUID) {
       entities {
         goodsReceiptReads(warehouseId: $warehouseId) {
-          id receiptCode warehouseId warehouseCode warehouseName createdByUserId approvedByUserId
-          status receivedAt approvedAt createdAt version
-          lines { id productId sku productName sourceLotCode receivedQuantity productionDate expirationDate batchId batchCode }
+          ${receiptFields}
         }
       }
     }`,

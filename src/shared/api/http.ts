@@ -374,14 +374,6 @@ http.interceptors.response.use(
   },
 );
 
-export const get = <T>(
-  url: string,
-  params?: object,
-) =>
-  http
-    .get<T>(url, { params })
-    .then((response) => response.data);
-
 export const post = <T = void>(
   url: string,
   body?: unknown,
@@ -412,22 +404,3 @@ export const del = <T = void>(
   http
     .delete<T>(url)
     .then((response) => response.data);
-
-// Giữ nguyên behaviour hiện tại của các list API.
-// Pagination không thuộc thay đổi auth này.
-export const getAll = <T>(
-  url: string,
-  params?: object,
-) =>
-  http
-    .get<{ items: T[] } | T[]>(url, {
-      params: {
-        size: 500,
-        ...params,
-      },
-    })
-    .then((response) =>
-      Array.isArray(response.data)
-        ? response.data
-        : (response.data?.items ?? []),
-    );

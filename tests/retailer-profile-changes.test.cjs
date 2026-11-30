@@ -60,6 +60,7 @@ test('unchanged submit shows information without calling mutation or closing; ch
     '@/shared/ui': { FormDialog() {}, Modal() {}, AddressLocationPicker() {}, useToast: () => ({ show: message => notices.push(message) }) },
     '@/shared/lib': { IdFormat: {} },
     '../profileForm': profile,
+    '../useCreditTermOptions': { useCreditTermOptions: () => ({ options: [0, 7, 14, 30].map(days => ({ value: String(days), label: String(days) })) }) },
     '../hooks': {
       useRetailerLookups: () => ({ areas: { data: [] }, groups: { data: [] } }),
       useCreateRetailer: () => ({ mutateAsync: async () => { throw new Error('Must not create'); } }),

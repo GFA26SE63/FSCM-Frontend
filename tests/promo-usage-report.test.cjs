@@ -15,13 +15,15 @@ function load(file, mocks = {}) {
   return module.exports;
 }
 
-test('promoApi.usage queries /reports/promotions with exactProgramCode and valid 366-day window', async () => {
+test('promoApi.usage sends exact program, selected pagination and reporting window to GraphQL', async () => {
   const calls = [];
   const { promoApi } = load('features/promos/api.ts', {
-    '@/shared/api/http': {
-      get: async (url, params) => {
-        calls.push({ url, params });
-        return {
+    '@/shared/api/http': {},
+    '@/features/reports/reportsGraphql': load('features/reports/reportsGraphql.ts', {
+      '@/shared/api/graphql': { graphql: async (query, { query: params }) => {
+        assert.match(query, /promotionsReport\(query: \$query\)/);
+        calls.push({ params });
+        return { promotionsReport: {
           items: {
             totalCount: 1,
             items: [{
@@ -30,15 +32,15 @@ test('promoApi.usage queries /reports/promotions with exactProgramCode and valid
               totalDiscountAmount: 50000, orderStatus: 'Completed',
             }],
           },
-        };
-      },
-      post: async () => {},
-    },
+        } };
+      } },
+    }),
   });
 
-  const res = await promoApi.usage('KM-SUMMER');
+  const res = await promoApi.usage('KM-SUMMER', 2, 20);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, '/reports/promotions');
+  assert.equal(calls[0].params.page, 2);
+  assert.equal(calls[0].params.pageSize, 20);
   assert.equal(calls[0].params.exactProgramCode, 'KM-SUMMER');
   const rangeDays = (Date.parse(calls[0].params.toDate) - Date.parse(calls[0].params.fromDate)) / 86400000;
   assert.ok(rangeDays <= 366, 'Promo usage window must respect backend 367-day limit');

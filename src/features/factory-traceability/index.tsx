@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { get } from '@/shared/api/http';
+import { graphql } from '@/shared/api/graphql';
 import { Card, PageHeader, QueryState, SimpleTable } from '@/shared/ui';
 import { formatDate, formatInstantDateTime } from '@/shared/lib/dates';
 import { statusLabel } from '@/shared/lib/status';
@@ -11,13 +11,12 @@ interface Pallet { id: string; code: string; status: string; destinationWarehous
 interface Carton { id: string; code: string; sequence: number }
 interface Unit { id: string; code: string; sequence: number }
 interface Trace { currentStock: { cartonId: string; warehouseId: string; status: string; stockBatchId: string }[]; batch: Batch; sku: string; pallet: Pallet | null; carton: Carton | null; unit: Unit | null; units: Unit[]; history: { cartonId: string; code: string; kind: string; reason: string; status: string; warehouseId: string; scannedAt: string | null }[] }
-const base = '/factory-traceability';
 const status: Record<string, string> = { Packed: 'Đã đóng pallet', Dispatched: 'Đã xuất nhà máy', Received: 'Kho đã nhận' };
 
 export function TraceLookup({ initialCode = '' }: { initialCode?: string }) {
   const [input, setInput] = useState(initialCode);
   const [code, setCode] = useState(initialCode);
-  const trace = useQuery({ queryKey: ['factory-trace', code], queryFn: () => get<Trace>(`${base}/trace`, { code }), enabled: !!code, retry: false });
+  const trace = useQuery({ queryKey: ['factory-trace', code], queryFn: () => graphql<{ factoryTrace: Trace }>(`query FactoryTrace($code: String!) { factoryTrace(code: $code) { sku batch { id code factoryCode productionLine productionDate expirationDate unitsPerCarton } pallet { id code status destinationWarehouseId receivedAt } carton { id code sequence } unit { id code sequence } units { id code sequence } history { cartonId code kind reason status warehouseId scannedAt } currentStock { cartonId warehouseId status stockBatchId } } }`, { code }).then(data => data.factoryTrace), enabled: !!code, retry: false });
   return <Card title="Truy xuất nguồn gốc nhà máy">
     <form className="row-wrap" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); setCode(input.trim()); }}>
       <label>Mã lô hàng / pallet / thùng / sản phẩm <input required value={input} onChange={e => setInput(e.target.value)} placeholder="BID / PID / CID / UID" /></label>
@@ -45,7 +44,7 @@ export function TraceLookup({ initialCode = '' }: { initialCode?: string }) {
 }
 
 export function FactoryTraceabilityPage() {
-  const application = useQuery({ queryKey: ['factory-application'], queryFn: () => get<{ url: string }>(`${base}/application`) });
+  const application = useQuery({ queryKey: ['factory-application'], queryFn: () => graphql<{ factoryApplicationUrl: string }>('query FactoryApplication { factoryApplicationUrl }').then(data => ({ url: data.factoryApplicationUrl })) });
   return <>
     <PageHeader title="Hệ thống nhà máy · truy xuất nguồn gốc" subtitle="Nhà máy vận hành trong ứng dụng riêng. FSCM nhận danh sách đóng gói và gửi xác nhận nhập hàng qua API." />
     <Card title="Mở ứng dụng truy xuất nguồn gốc"><QueryState query={application}>{data => <>

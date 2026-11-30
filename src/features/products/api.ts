@@ -1,4 +1,6 @@
-import { http, del, get, post, put } from '@/shared/api/http';
+import { graphql } from '@/shared/api/graphql';
+import { fetchCategoriesGraphql } from '@/features/categories/categoriesGraphql';
+import { http, del, post, put } from '@/shared/api/http';
 import { ApiError } from '@/shared/api/errors';
 
 import type {
@@ -20,10 +22,7 @@ async function listAll(): Promise<Product[]> {
   const products: Product[] = [];
 
   for (let page = 1; ; page += 1) {
-    const result = await get<ProductPage>('/products', {
-      page,
-      pageSize: 100,
-    });
+    const result = await listPage({ page, pageSize: 50 });
 
     products.push(...result.items);
 
@@ -46,13 +45,18 @@ async function listPage(params: {
   status?: string;
   categoryId?: string;
 }): Promise<ProductPage> {
-  return get<ProductPage>('/products', {
-    page: params.page,
-    pageSize: params.pageSize,
-    ...(params.search ? { search: params.search } : {}),
-    ...(params.status ? { status: params.status } : {}),
-    ...(params.categoryId ? { categoryId: params.categoryId } : {}),
-  });
+  const data = await graphql<{ entities: { productReads: ProductPage } }>(`
+    query ProductReads($page: Int!, $pageSize: Int!, $search: String, $status: String, $categoryId: UUID) {
+      entities { productReads(page: $page, pageSize: $pageSize, search: $search, status: $status, categoryId: $categoryId) {
+        page pageSize totalCount totalPages
+        items {
+          id productCategoryId categoryCode categoryName replacesProductId sku name unit shelfLifeHours
+          nearDateThresholdHours status currentUnitPrice imageUrl publishedAt inactivatedAt createdAt updatedAt
+        }
+      } }
+    }
+  `, params);
+  return data.entities.productReads;
 }
 
 export const productApi = {
@@ -69,10 +73,8 @@ export const productApi = {
     return response.data;
   },
 
-  categories: () =>
-    get<CategoryOption[]>('/categories', {
-      includeInactive: true,
-    }),
+  categories: async (): Promise<CategoryOption[]> =>
+    (await fetchCategoriesGraphql()).map(row => ({ ...row, parentCategoryId: row.parentCategoryId ?? null })),
 
   create: (input: CreateProductInput) =>
     post<Product>('/products', input),

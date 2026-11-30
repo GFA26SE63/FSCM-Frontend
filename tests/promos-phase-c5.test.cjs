@@ -23,8 +23,8 @@ test('status filter mirrors promoStatus: Ended > Paused > Scheduled > Running', 
   assert.ok(gql.includes('{ startAt: { gt: ${now} } }') && gql.includes('{ startAt: { lte: ${now} } }'));
   assert.ok(gql.includes('ISO_INSTANT'));
 });
-test('search ORs code and name; page is cursor-based; detail and writes stay REST', () => {
+test('search ORs code and name; page is cursor-based; detail uses GraphQL and writes stay REST', () => {
   assert.ok(gql.includes('{ code: { contains: $search } }') && gql.includes('{ name: { contains: $search } }'));
   assert.ok(!page.includes('usePromos()') && page.includes('cursor={pagingProps}') && page.includes('serverSort='));
-  assert.ok(api.includes("get<PromoDetail>(`/promotions/${id}`)") && api.includes("'/promotions/campaigns'"));
+  assert.ok(api.includes("promotionRead(id: $id)") && api.includes("'/promotions/campaigns'"));
 });

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { get } from '@/shared/api/http';
+import { loadBatchInventory, loadBatchInventoryDetail } from '@/features/inventory/inventoryGraphql';
 import { useApiMutation } from '@/shared/hooks';
 import { useAuth } from '@/shared/auth/AuthContext';
 
@@ -18,14 +18,14 @@ export function useBatchInventory(batchId: string, enabled = true) {
       let data: Record<string, unknown> | null = null;
       if (isUuid(batchId)) {
         try {
-          data = await get<Record<string, unknown>>(`/inventory/batches/${encodeURIComponent(batchId)}`);
+          data = await loadBatchInventoryDetail(batchId);
         } catch {
           data = null;
         }
       }
       if (!data) {
         try {
-          const list = await get<Record<string, unknown>[]>('/inventory');
+          const list = await loadBatchInventory();
           if (Array.isArray(list)) {
             data =
               list.find(

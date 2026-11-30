@@ -1,4 +1,6 @@
-import { get, patch, post, put } from '@/shared/api/http';
+import { fetchFleetPage, type FleetKind } from './fleetGraphql';
+import { listWarehouseOptions } from '@/shared/api/directoryReads';
+import { patch, post, put } from '@/shared/api/http';
 import { ApiError } from '@/shared/api/errors';
 
 import type {
@@ -13,17 +15,21 @@ import type {
   WarehouseOption,
 } from './types';
 
-async function vehicles(): Promise<Vehicle[]> {
-  return get<Vehicle[]>('/deliveries/vehicles', {
-    includeInactive: true,
-  });
+async function loadFleet<T extends Vehicle | Driver>(kind: FleetKind): Promise<T[]> {
+  const rows: T[] = [];
+  let after: string | undefined;
+  for (;;) {
+    const result = await fetchFleetPage<T>({ kind, size: 50, after });
+    rows.push(...result.rows);
+    if (!result.pageInfo.hasNextPage) return rows;
+    const next = result.pageInfo.endCursor;
+    if (!next || next === after) throw new Error('Invalid fleet cursor.');
+    after = next;
+  }
 }
 
-async function drivers(): Promise<Driver[]> {
-  return get<Driver[]>('/deliveries/drivers', {
-    includeInactive: true,
-  });
-}
+const vehicles = () => loadFleet<Vehicle>('vehicles');
+const drivers = () => loadFleet<Driver>('drivers');
 
 export const fleetApi = {
   vehicles,
@@ -87,8 +93,5 @@ export const fleetApi = {
       { isActive },
     ),
 
-  warehouses: () =>
-    get<WarehouseOption[]>('/warehouses', {
-      includeInactive: true,
-    }),
+  warehouses: () => listWarehouseOptions<WarehouseOption>(true),
 };
