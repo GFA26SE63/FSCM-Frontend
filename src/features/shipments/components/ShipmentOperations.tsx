@@ -19,7 +19,7 @@ const PART_STATUS: Record<ShipmentPartStatus, { tone: Tone; label: string }> = {
   Exception: { tone: 'danger', label: 'Ngoại lệ' },
 };
 
-export function ShipmentOperations({ orderId, sort, warehouseId }: { orderId: string; sort: ShipmentSort; warehouseId?: string }) {
+export function ShipmentOperations({ orderId, sort, warehouseId, shipmentId }: { orderId: string; sort: ShipmentSort; warehouseId?: string; shipmentId?: string }) {
   const { user } = useAuth();
   const mayDispatch = hasOperation(user, 'api:Shipments.Assign');
   const mayStart = hasOperation(user, 'api:Shipments.Dispatch');
@@ -42,7 +42,7 @@ export function ShipmentOperations({ orderId, sort, warehouseId }: { orderId: st
 
   if (shipments.isPending) return <p className="muted small">Đang tải thao tác vận hành…</p>;
   if (shipments.isError) return <Callout tone="danger">Không tải được phiếu giao hàng của đơn.\n{errorMessage(shipments.error)}</Callout>;
-  const visibleShipments = (shipments.data ?? []).filter(item => !warehouseId || item.warehouseId === warehouseId);
+  const visibleShipments = (shipments.data ?? []).filter(item => (!warehouseId || item.warehouseId === warehouseId) && (!shipmentId || item.id === shipmentId));
   if (!visibleShipments.length) return <p className="muted small">Chưa có phiếu giao hàng được tạo cho đơn này.</p>;
 
   return (
