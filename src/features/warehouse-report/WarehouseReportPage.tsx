@@ -8,7 +8,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { graphql } from '@/shared/api/graphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useAuth } from '@/shared/auth/AuthContext';
-import { Button, Callout, Card, Chip, DateInput, EmptyState, Fields, Modal, PageHeader, QueryState, Stat } from '@/shared/ui';
+import { Button, Callout, Card, Chip, DateInput, EmptyState, Fields, Modal, PageHeader, QueryState, Stat, SearchSelect } from '@/shared/ui';
 import { formatDate, formatNumber } from '@/shared/lib';
 import { formatInstantDateTime } from '@/shared/lib/dates';
 import { downloadExcel } from '@/shared/lib/excel';
@@ -188,11 +188,11 @@ export function WarehouseReportPage() {
         </label>
         <label className="lbl">
           Khu vực
-          <select
-            className="inp"
+          <SearchSelect
+            placeholder="Gõ để tìm…"
             value={filters.regionId}
-            onChange={(e) => {
-              const regionId = e.target.value;
+            options={[{ value: '', label: 'Tất cả khu vực' }, ...(regions.data ?? []).map((r) => ({ value: r.id, label: r.name }))]}
+            onChange={(regionId) => {
               const nextOptions = selectableWarehouses(scopedWarehouses, regionId);
               const kept = keepSelectable(filters.warehouseIds ?? [], nextOptions);
               setFilters((f) => ({
@@ -201,33 +201,25 @@ export function WarehouseReportPage() {
                 warehouseIds: kept.length > 0 ? kept : nextOptions.slice(0, DEFAULT_PICKED_WAREHOUSES).map((w) => w.id),
               }));
             }}
-          >
-            <option value="">Tất cả khu vực</option>
-            {regions.data?.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
+          />
         </label>
         <label className="lbl">
           So sánh SKU
-          <select className="inp" value={selectedProductId} onChange={(e) => setSelectedProductId(e.target.value)}>
-            <option value="">Tất cả SKU đang hiển thị</option>
-            {(report.data?.topProducts ?? []).map((p) => (
-              <option key={p.productId} value={p.productId}>{p.sku} · {p.name}</option>
-            ))}
-          </select>
+          <SearchSelect placeholder="Gõ để tìm…" value={selectedProductId} onChange={setSelectedProductId}
+            options={[{ value: '', label: 'Tất cả SKU đang hiển thị' }, ...(report.data?.topProducts ?? []).map((p) => ({ value: p.productId, label: `${p.sku} · ${p.name}` }))]} />
         </label>
         <label className="lbl">
           Phạm vi SKU
-          <select
-            className="inp"
-            value={filters.allSkus ? 'all' : filters.top}
-            onChange={(e) => {
-              const v = e.target.value;
+          <SearchSelect
+            placeholder="Gõ để tìm…"
+            value={filters.allSkus ? 'all' : String(filters.top)}
+            options={[...TOP_OPTIONS.map((n) => ({ value: String(n), label: `Top ${n} bán chạy` })), { value: 'all', label: 'Tất cả SKU có tồn / biến động' }]}
+            onChange={(v) => {
+              // Typing clears the value to ''; keep the current scope until an option is picked.
+              if (!v) return;
               setFilters((f) => (v === 'all' ? { ...f, allSkus: true } : { ...f, allSkus: false, top: Number(v) }));
             }}
-          >
-            {TOP_OPTIONS.map((n) => <option key={n} value={n}>Top {n} bán chạy</option>)}
-            <option value="all">Tất cả SKU có tồn / biến động</option>
-          </select>
+          />
         </label>
         <div className="wr-filter-actions">
           <Button onClick={() => setPickerOpen(true)} disabled={options.length === 0}>
@@ -593,17 +585,15 @@ export function WarehouseReportPage() {
                     title={<h2 className="sec">Chi tiết tồn kho &amp; xuất nhập theo Kho</h2>}
                     actions={
                       <div className="wr-card-actions">
-                        <select
-                          aria-label="Lọc theo kho"
-                          className="inp wr-header-select"
-                          value={detailWarehouseId}
-                          onChange={(e) => setDetailWarehouseId(e.target.value)}
-                        >
-                          <option value="">Tất cả kho đã chọn ({data.warehouses.length})</option>
-                          {data.warehouses.map((w) => (
-                            <option key={w.id} value={w.id}>{w.code} · {w.name}</option>
-                          ))}
-                        </select>
+                        <div className="wr-header-select">
+                          <SearchSelect
+                            ariaLabel="Lọc theo kho"
+                            placeholder="Gõ để tìm…"
+                            value={detailWarehouseId}
+                            onChange={setDetailWarehouseId}
+                            options={[{ value: '', label: `Tất cả kho đã chọn (${data.warehouses.length})` }, ...data.warehouses.map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }))]}
+                          />
+                        </div>
                       </div>
                     }
                   >

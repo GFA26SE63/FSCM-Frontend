@@ -73,6 +73,25 @@ function getPalletsForTransaction(h: InventoryHistoryItem, cartons: BatchCarton[
   return [];
 }
 
+/** Vietnamese label for a Backend InventoryTransactionTypes value (FSCM.Application/Features/Inventory/InventoryConstants.cs). */
+const TRANSACTION_TYPE_LABELS: Record<string, string> = {
+  Receipt: 'Nhập kho', GoodsReceipt: 'Nhập kho', PurchaseReceipt: 'Nhập kho',
+  CustomerReturnReceipt: 'Nhập hàng trả',
+  Issue: 'Xuất kho', Shipment: 'Xuất kho', SalesIssue: 'Xuất kho',
+  ReplacementIssue: 'Xuất hàng thay thế',
+  Disposal: 'Xuất hủy', WriteOff: 'Xuất hủy',
+  Lock: 'Khóa hàng', Release: 'Mở khóa',
+  OrderReserve: 'Giữ hàng cho đơn', OrderRelease: 'Trả giữ hàng',
+};
+
+function transactionTypeLabel(h: InventoryHistoryItem): string {
+  // Transfers reuse the adjustment types; sourceType tells them apart.
+  const transfer = h.sourceType === 'InternalTransfer';
+  if (h.transactionType === 'AdjustmentIncrease') return transfer ? 'Nhập luân chuyển' : 'Điều chỉnh tăng';
+  if (h.transactionType === 'AdjustmentDecrease') return transfer ? 'Xuất luân chuyển' : 'Điều chỉnh giảm';
+  return TRANSACTION_TYPE_LABELS[h.transactionType] ?? 'Giao dịch khác';
+}
+
 export function BatchDetailPage() {
   const { code = '' } = useParams();
   const returnToList = useReturnToList();
@@ -321,18 +340,7 @@ export function BatchDetailPage() {
               </div>
               <div className="tbl-wrap">
                 <SimpleTable paginate rows={(b.history ?? []).map((h, i) => {
-                        const typeName =
-                          h.transactionType === 'Receipt' || h.transactionType === 'GoodsReceipt'
-                            ? 'Nhập kho'
-                            : h.transactionType === 'Issue' || h.transactionType === 'Shipment'
-                              ? 'Xuất kho'
-                              : h.transactionType === 'Lock'
-                                ? 'Khóa hàng'
-                                : h.transactionType === 'Release'
-                                  ? 'Mở khóa'
-                                  : h.transactionType === 'Disposal'
-                                    ? 'Xuất hủy'
-                                    : h.transactionType;
+                        const typeName = transactionTypeLabel(h);
 
                         const pallets = getPalletsForTransaction(h, cartons.data ?? []);
 

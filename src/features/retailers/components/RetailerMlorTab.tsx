@@ -10,18 +10,29 @@ import {
   Card,
   Chip,
   ConfirmDialog,
+  Input,
   Select,
   SimpleTable,
 } from '@/shared/ui';
+import { errorMessage } from '@/shared/api/errors';
 import { formatNumber } from '@/shared/lib';
 import { productApi } from '@/features/products/api';
 import {
   useDeleteMlor,
   useRetailerMlorConfigs,
   useResolveMlor,
+  useSetMlor,
 } from '../hooks';
+import { retailerApi } from '../api';
 import type { MlorConfigItem, Retailer } from '../types';
 import { MlorRuleDialog } from './MlorRuleDialog';
+import { MlorTargetPicker } from './MlorTargetPicker';
+
+/** A new rule being typed into an empty row of its table, saved with that row's Lưu button. */
+interface MlorDraft { scope: 'category' | 'product'; targetId: string; ratioPercent: string; hours: string }
+const DRAFT_ROW = { draft: true } as const;
+type MlorRow = MlorConfigItem | typeof DRAFT_ROW;
+const isDraft = (row: MlorRow): row is typeof DRAFT_ROW => 'draft' in row;
 
 interface RetailerMlorTabProps {
   retailer: Retailer;
@@ -47,12 +58,14 @@ export function RetailerMlorTab({ retailer }: RetailerMlorTabProps) {
   });
 
   const deleteMlor = useDeleteMlor(retailerId);
+  const saveMlor = useSetMlor(retailerId);
+  const [draft, setDraft] = useState<MlorDraft | null>(null);
+  const [draftError, setDraftError] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const [editingConfig, setEditingConfig] = useState<MlorConfigItem | null>(null);
 
   // Dialog states
-  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
-  const [productModalOpen, setProductModalOpen] = useState(false);
   const [deletingConfig, setDeletingConfig] = useState<MlorConfigItem | null>(null);
 
   // Tra cứu quy tắc áp dụng
@@ -92,6 +105,85 @@ export function RetailerMlorTab({ retailer }: RetailerMlorTabProps) {
     label: `${p.sku} · ${p.name}`,
   }));
 
+  const scopeKey = (scope: MlorDraft['scope']) => scope === 'category' ? 'productCategoryId' : 'productId';
+  const occupiedIds = (scope: MlorDraft['scope']) =>
+    new Set(allConfigs.filter((rule) => rule.isActive).map((rule) => rule[scopeKey(scope)]));
+  const targetsFor = (scope: MlorDraft['scope']) => {
+    const occupied = occupiedIds(scope);
+    return scope === 'category'
+      ? categories.filter((c) => !occupied.has(c.id)).map((c) => ({ id: c.id, code: c.code, name: c.name }))
+      : products.filter((p) => !occupied.has(p.id)).map((p) => ({ id: p.id, code: p.sku, name: p.name }));
+  };
+  const startDraft = (scope: MlorDraft['scope']) => {
+    setDraft({ scope, targetId: '', ratioPercent: '', hours: '' });
+    setDraftError('');
+  };
+  const cancelDraft = () => { setDraft(null); setDraftError(''); };
+
+  // Same checks as MlorRuleDialog; the server still validates and owns the saved rule.
+  const draftProblem = (d: MlorDraft): string | undefined => {
+    if (!d.targetId) return d.scope === 'category' ? 'Chọn danh mục sản phẩm.' : 'Chọn SKU.';
+    if (occupiedIds(d.scope).has(d.targetId)) return 'Đã có yêu cầu HSD cho lựa chọn này. Hãy dùng nút Sửa ở dòng tương ứng.';
+    const ratio = Number(d.ratioPercent);
+    if (d.ratioPercent.trim() === '' || !Number.isFinite(ratio) || ratio <= 0 || ratio >= 100) return 'Tỷ lệ phải lớn hơn 0% và nhỏ hơn 100%.';
+    if (d.scope === 'product' && d.hours.trim() !== '') {
+      const hours = Number(d.hours);
+      if (!Number.isInteger(hours) || hours < 0) return 'Số giờ phải là số nguyên không âm.';
+      const product = products.find((p) => p.id === d.targetId);
+      if (product && hours > product.shelfLifeHours) return `Không vượt quá hạn dùng sản phẩm (${product.shelfLifeHours} giờ).`;
+    }
+    return undefined;
+  };
+  const saveDraft = async () => {
+    if (!draft) return;
+    const problem = draftProblem(draft);
+    setDraftError(problem ?? '');
+    if (problem) return;
+    const key = scopeKey(draft.scope);
+    try {
+      const latest = await retailerApi.mlorConfigs(retailerId);
+      if (latest.some((rule) => rule.isActive && rule[key] === draft.targetId)) {
+        setDraftError('Danh mục hoặc sản phẩm này đã có yêu cầu HSD. Hãy tải lại và dùng nút Sửa ở dòng tương ứng.');
+        return;
+      }
+      await saveMlor.mutateAsync({
+        retailerId, [key]: draft.targetId,
+        minimumLifeRatio: Number(draft.ratioPercent) / 100,
+        minimumLifeHours: draft.scope === 'product' && draft.hours.trim() !== '' ? Number(draft.hours) : null,
+      });
+      cancelDraft();
+    } catch (error) {
+      setDraftError(errorMessage(error));
+    }
+  };
+  const draftTarget = draft ? targetsFor(draft.scope).find((t) => t.id === draft.targetId) : undefined;
+  const rowsFor = (scope: MlorDraft['scope'], configs: MlorConfigItem[]): MlorRow[] =>
+    draft?.scope === scope ? [DRAFT_ROW, ...configs] : configs;
+  const draftPickerCell = (scope: MlorDraft['scope']) => (
+    <button type="button" className="inp" style={{ textAlign: 'left', cursor: 'pointer' }}
+      onClick={() => setPickerOpen(true)} disabled={saveMlor.isPending}>
+      {draftTarget ? <b>{draftTarget.code}</b> : <span className="muted">{scope === 'category' ? 'Chọn danh mục…' : 'Chọn SKU…'}</span>}
+    </button>
+  );
+  const draftRatioCell = () => (
+    <Input type="number" step="any" min={0} max={100} placeholder="%" aria-label="Tỷ lệ HSD tối thiểu (%)"
+      style={{ textAlign: 'right' }} value={draft?.ratioPercent ?? ''} disabled={saveMlor.isPending}
+      onChange={(e) => setDraft((d) => d && { ...d, ratioPercent: e.target.value })} />
+  );
+  const draftHoursCell = () => (
+    <Input type="number" min={0} step={1} placeholder="Tùy chọn" aria-label="HSD tối thiểu (giờ)"
+      style={{ textAlign: 'right' }} value={draft?.hours ?? ''} disabled={saveMlor.isPending}
+      onChange={(e) => setDraft((d) => d && { ...d, hours: e.target.value })} />
+  );
+  const draftActionsCell = () => (
+    <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+      <Button size="sm" variant="primary" loading={saveMlor.isPending} onClick={() => { void saveDraft(); }}>Lưu</Button>
+      <Button size="sm" disabled={saveMlor.isPending} onClick={cancelDraft}>Hủy</Button>
+    </div>
+  );
+  const draftErrorFor = (scope: MlorDraft['scope']) =>
+    draft?.scope === scope && draftError ? <div style={{ padding: '0 16px 12px' }}><Callout tone="danger">{draftError}</Callout></div> : null;
+
   return (
     <div className="stack retailer-mlor-tab" style={{ gap: '20px' }}>
       {(configsQuery.isLoading || productsQuery.isLoading || categoriesQuery.isLoading) &&
@@ -108,7 +200,7 @@ export function RetailerMlorTab({ retailer }: RetailerMlorTabProps) {
               variant="primary"
               size="sm"
               disabled={!lookupsReady}
-              onClick={() => setCategoryModalOpen(true)}
+              onClick={() => startDraft('category')}
             >
               + Thêm yêu cầu theo danh mục
             </Button>
@@ -117,35 +209,35 @@ export function RetailerMlorTab({ retailer }: RetailerMlorTabProps) {
         flush
       >
         <SimpleTable
-          rows={categoryConfigs}
+          rows={rowsFor('category', categoryConfigs)}
           empty="Chưa có yêu cầu hạn sử dụng theo danh mục nào cho nhà bán lẻ này."
           columns={[
             {
               header: 'Mã danh mục',
               width: '140px',
-              cell: (r) => r.categoryCode || '—',
+              cell: (r) => isDraft(r) ? draftPickerCell('category') : r.categoryCode || '—',
             },
             {
               header: 'Tên danh mục',
-              cell: (r) => r.categoryName || '—',
+              cell: (r) => isDraft(r) ? draftTarget?.name ?? '—' : r.categoryName || '—',
             },
             {
               header: 'Tỷ lệ HSD tối thiểu',
               align: 'right',
               width: '160px',
-              cell: (r) => `${(r.minimumLifeRatio * 100).toFixed(0)}% (${formatNumber(r.minimumLifeRatio, 2)})`,
+              cell: (r) => isDraft(r) ? draftRatioCell() : `${(r.minimumLifeRatio * 100).toFixed(0)}% (${formatNumber(r.minimumLifeRatio, 2)})`,
             },
             {
               header: 'HSD tối thiểu (giờ)',
               align: 'right',
               width: '160px',
-              cell: (r) => (r.minimumLifeHours != null ? `${r.minimumLifeHours} giờ` : '—'),
+              cell: (r) => isDraft(r) ? '—' : (r.minimumLifeHours != null ? `${r.minimumLifeHours} giờ` : '—'),
             },
             {
               header: 'Thao tác',
               align: 'right',
-              width: '100px',
-              cell: (r) =>
+              width: '140px',
+              cell: (r) => isDraft(r) ? draftActionsCell() :
                 mayManage ? (
                   <ActionDropdown showDisabledItems items={[
                     { key: 'edit', label: 'Sửa', icon: <Pencil size={16} />, disabled: !lookupsReady, onClick: () => setEditingConfig(r) },
@@ -155,6 +247,7 @@ export function RetailerMlorTab({ retailer }: RetailerMlorTabProps) {
             },
           ]}
         />
+        {draftErrorFor('category')}
       </Card>
 
       {/* 2. Yêu cầu riêng theo sản phẩm */}
@@ -166,7 +259,7 @@ export function RetailerMlorTab({ retailer }: RetailerMlorTabProps) {
               variant="primary"
               size="sm"
               disabled={!lookupsReady}
-              onClick={() => setProductModalOpen(true)}
+              onClick={() => startDraft('product')}
             >
               + Thêm yêu cầu theo sản phẩm
             </Button>
@@ -175,35 +268,35 @@ export function RetailerMlorTab({ retailer }: RetailerMlorTabProps) {
         flush
       >
         <SimpleTable
-          rows={productConfigs}
+          rows={rowsFor('product', productConfigs)}
           empty="Chưa có yêu cầu riêng theo sản phẩm (SKU) nào cho nhà bán lẻ này."
           columns={[
             {
               header: 'SKU',
-              width: '130px',
-              cell: (r) => r.productSku || '—',
+              width: '150px',
+              cell: (r) => isDraft(r) ? draftPickerCell('product') : r.productSku || '—',
             },
             {
               header: 'Tên sản phẩm',
-              cell: (r) => r.productName || '—',
+              cell: (r) => isDraft(r) ? draftTarget?.name ?? '—' : r.productName || '—',
             },
             {
               header: 'Tỷ lệ HSD tối thiểu',
               align: 'right',
               width: '160px',
-              cell: (r) => `${(r.minimumLifeRatio * 100).toFixed(0)}% (${formatNumber(r.minimumLifeRatio, 2)})`,
+              cell: (r) => isDraft(r) ? draftRatioCell() : `${(r.minimumLifeRatio * 100).toFixed(0)}% (${formatNumber(r.minimumLifeRatio, 2)})`,
             },
             {
               header: 'HSD tối thiểu (giờ)',
               align: 'right',
               width: '160px',
-              cell: (r) => (r.minimumLifeHours != null ? `${r.minimumLifeHours} giờ` : '—'),
+              cell: (r) => isDraft(r) ? draftHoursCell() : (r.minimumLifeHours != null ? `${r.minimumLifeHours} giờ` : '—'),
             },
             {
               header: 'Thao tác',
               align: 'right',
-              width: '100px',
-              cell: (r) =>
+              width: '140px',
+              cell: (r) => isDraft(r) ? draftActionsCell() :
                 mayManage ? (
                   <ActionDropdown showDisabledItems items={[
                     { key: 'edit', label: 'Sửa', icon: <Pencil size={16} />, disabled: !lookupsReady, onClick: () => setEditingConfig(r) },
@@ -213,6 +306,7 @@ export function RetailerMlorTab({ retailer }: RetailerMlorTabProps) {
             },
           ]}
         />
+        {draftErrorFor('product')}
       </Card>
 
       {/* 3. Tra cứu quy tắc áp dụng */}
@@ -300,15 +394,25 @@ export function RetailerMlorTab({ retailer }: RetailerMlorTabProps) {
         </div>
       </Card>
 
-      {(categoryModalOpen || productModalOpen || editingConfig) && (
+      {editingConfig && (
         <MlorRuleDialog
           retailerId={retailerId}
-          scope={editingConfig ? (editingConfig.productId ? 'product' : 'category') : categoryModalOpen ? 'category' : 'product'}
-          config={editingConfig ?? undefined}
+          scope={editingConfig.productId ? 'product' : 'category'}
+          config={editingConfig}
           configs={allConfigs}
           categories={categories}
           products={products}
-          onClose={() => { setEditingConfig(null); setCategoryModalOpen(false); setProductModalOpen(false); }}
+          onClose={() => setEditingConfig(null)}
+        />
+      )}
+
+      {draft && pickerOpen && (
+        <MlorTargetPicker
+          scope={draft.scope}
+          targets={targetsFor(draft.scope)}
+          selectedId={draft.targetId}
+          onPick={(targetId) => { setDraft((d) => d && { ...d, targetId }); setPickerOpen(false); }}
+          onClose={() => setPickerOpen(false)}
         />
       )}
 

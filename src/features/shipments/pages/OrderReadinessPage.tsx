@@ -1,11 +1,11 @@
 import { hasOperation } from '@/shared/auth/permissions';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Callout, Card, Chip, ConfirmDialog, DataTable, Input, Modal, PageHeader, QueryState, Select, SimpleTable, Stat, Tabs } from '@/shared/ui';
+import { Button, Callout, Card, Chip, ConfirmDialog, DataTable, DateInput, Input, Modal, PageHeader, QueryState, SearchSelect, Select, SimpleTable, Stat, Tabs } from '@/shared/ui';
 import { Pagination } from '@/shared/pagination';
 import { graphql } from '@/shared/api/graphql';
 import { errorMessage } from '@/shared/api/errors';
-import { formatInstantDateTime } from '@/shared/lib/dates';
+import { formatInstantDateTime, vietnamDate } from '@/shared/lib/dates';
 import { useEnumParam } from '@/shared/router/listState';
 import { useRegions, useWarehouses } from '@/features/warehouses/hooks';
 import { shipmentsApi } from '../api';
@@ -34,7 +34,7 @@ export function OrderReadinessPage() {
         { key: 'history', label: `Lịch sử Điều phối ${operation}` },
       ]} value={tab} onChange={setTab} />
     </div>
-    {keeper || transport === 'delivery' ? <DeliveryDispatchPanel tab={tab} /> : <TransferDispatchPanel tab={tab} />}
+    {keeper || transport === 'delivery' ? <DeliveryDispatchPanel tab={tab} /> : <TransferDispatchPanel key={tab} tab={tab} />}
   </>;
 }
 
@@ -253,6 +253,16 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
     transferCode: string; driverName: string; plateNumber: string;
   } | null>(null);
   const { data: warehouses = [] } = useWarehouses();
+  const [statusFilter, setStatusFilter] = useState('');
+  const [sourceFilter, setSourceFilter] = useState('');
+  const [destinationFilter, setDestinationFilter] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const tabStatuses = tab === 'history' ? ['Received', 'Rejected'] : ['Requested', 'Approved', 'InTransit'];
+  const hasFilters = !!(statusFilter || sourceFilter || destinationFilter || fromDate || toDate);
+  const clearFilters = () => { setStatusFilter(''); setSourceFilter(''); setDestinationFilter(''); setFromDate(''); setToDate(''); };
+  const warehouseOptions = (all: string) => [{ value: '', label: all },
+    ...warehouses.flatMap(warehouse => warehouse.id ? [{ value: warehouse.id, label: `${warehouse.code} · ${warehouse.name}` }] : [])];
   const assign = useMutation({ mutationFn: shipmentsApi.assignTransfer, onSuccess: async () => {
     await client.invalidateQueries({ queryKey: ['transport-dispatch'] });
     await client.invalidateQueries({ queryKey: ['warehouse-documents'] });
@@ -260,7 +270,15 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
     setPendingAssignment(null);
   } });
   return <QueryState query={transfers}>{rows => {
-    const visible = rows.filter(row => tab === 'history' ? ['Received', 'Rejected'].includes(row.status) : !['Received', 'Rejected'].includes(row.status));
+    const visible = rows.filter(row => {
+      if (tab === 'history' ? !['Received', 'Rejected'].includes(row.status) : ['Received', 'Rejected'].includes(row.status)) return false;
+      const requestedOn = vietnamDate(row.requestedAt);
+      return (!statusFilter || row.status === statusFilter)
+        && (!sourceFilter || row.sourceWarehouseId === sourceFilter)
+        && (!destinationFilter || row.destinationWarehouseId === destinationFilter)
+        && (!fromDate || requestedOn >= fromDate)
+        && (!toDate || requestedOn <= toDate);
+    });
     const selected = rows.find(row => row.id === selectedId);
     const warehouseName = (id: string) => warehouses.find(warehouse => warehouse.id === id)?.name ?? 'Chưa rõ kho';
     const close = () => { if (!assign.isPending) setSelectedId(null); };
@@ -274,6 +292,25 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
         <Stat label="Đã nhận" value={String(rows.filter(row => row.status === 'Received').length)} />
         <Stat label="Từ chối" value={String(rows.filter(row => row.status === 'Rejected').length)} />
       </div>
+      <section className="card filter-card delivery-filter-card" aria-label="Bộ lọc nâng cao điều phối luân chuyển" style={{ marginBottom: 16 }}>
+        <div className="row"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14655B" strokeWidth="2" aria-hidden><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg><h2 className="sec">Bộ lọc nâng cao</h2></div>
+        <div className="filter-grid">
+          <label className="lbl">Trạng thái điều phối
+            <Select value={statusFilter} onChange={event => setStatusFilter(event.target.value)} options={[
+              { value: '', label: 'Tất cả trạng thái' }, ...tabStatuses.map(status => ({ value: status, label: transferStatusLabel(status) })),
+            ]} />
+          </label>
+          <label className="lbl">Kho gửi
+            <SearchSelect placeholder="Gõ để tìm kho…" value={sourceFilter} onChange={setSourceFilter} options={warehouseOptions('Tất cả kho gửi')} />
+          </label>
+          <label className="lbl">Kho nhận
+            <SearchSelect placeholder="Gõ để tìm kho…" value={destinationFilter} onChange={setDestinationFilter} options={warehouseOptions('Tất cả kho nhận')} />
+          </label>
+          <label className="lbl">Yêu cầu từ ngày<DateInput value={fromDate} max={toDate || undefined} onChange={setFromDate} /></label>
+          <label className="lbl">Yêu cầu đến ngày<DateInput value={toDate} min={fromDate || undefined} onChange={setToDate} /></label>
+          <div className="delivery-filter-action">{hasFilters && <Button onClick={clearFilters}>Xóa lọc</Button>}</div>
+        </div>
+      </section>
       <DataTable title={tab === 'history' ? 'Lịch sử điều phối luân chuyển' : 'Yêu cầu điều phối luân chuyển'}
         rows={visible} rowKey={row => row.id} stateKey={`transfer-dispatch-${tab}`}
         searchPlaceholder="Tìm mã điều phối, kho hoặc tài xế"

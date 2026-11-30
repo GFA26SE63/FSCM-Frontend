@@ -9,7 +9,7 @@ import { FactoryReceiptHistory } from './FactoryReceiptHistory';
 import { groupHistoryRows, type FactoryReceiptGroup } from './receiptHistoryModel';
 import './warehouse-work.css';
 import { useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { http } from '@/shared/api/http';
 import { errorMessage } from '@/shared/api/errors';
@@ -17,7 +17,7 @@ import { graphql } from '@/shared/api/graphql';
 import { AdvancedFilterCard, Button, Card, Fields, FormField, TextArea, Input, Modal, PageHeader, Pagination, QueryState, Select, SearchSelect, SimpleTable } from '@/shared/ui';
 import { downloadExcel } from '@/shared/lib/excel';
 import { receiptApi } from '@/features/receipts/api';
-import { pickingApi } from '@/features/runpicking/api';
+import { fetchPickingListPage, PAGE_SIZES, type PageSize } from '@/features/runpicking/pickingGraphql';
 import type { BatchInventoryItem } from '@/features/batches/types';
 import { Link, Redirect, useHistory, useLocation, useParams } from 'react-router-dom';
 import { TraceLookup } from '@/features/factory-traceability';
@@ -266,7 +266,17 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
   const requiredPerm = workflow === 'transfer' ? 'warehouse-transfers' : 'warehouse-outbound';
   const hasWorkflowPerm = hasScreen(user, requiredPerm);
   const canCreate = hasWorkflowPerm && (workflow === 'outbound' && operationReason === 'Order' || workflow === 'transfer');
-  const pickings = useQuery({ queryKey: ['warehouse-work', 'picking', wh], queryFn: () => pickingApi.lists(wh, 'Pending'), enabled: canCreate && workflow === 'outbound' && creating && !!wh });
+  // Pending picking lists are paged on the server (GraphQL cursor); the cursor stack resets when the warehouse or page size changes.
+  const [pickPaging, setPickPaging] = useState<{ wh: string; size: PageSize; cursors: (string | null)[] }>({ wh: '', size: 10, cursors: [null] });
+  const pickCursors = pickPaging.wh === wh ? pickPaging.cursors : [null];
+  const pickAfter = pickCursors[pickCursors.length - 1];
+  const setPickCursors = (cursors: (string | null)[], size = pickPaging.size) => setPickPaging({ wh, size, cursors });
+  const pickings = useQuery({
+    queryKey: ['warehouse-work', 'picking', wh, pickPaging.size, pickAfter],
+    queryFn: () => fetchPickingListPage({ size: pickPaging.size, after: pickAfter ?? undefined, warehouseId: wh, status: 'Pending' }),
+    enabled: canCreate && workflow === 'outbound' && creating && !!wh,
+    placeholderData: keepPreviousData,
+  });
   const batches = useQuery({ queryKey: ['warehouse-work', 'batches', wh], queryFn: () => loadBatchInventory({ warehouseId: wh }).then(rows => rows as unknown as BatchInventoryItem[]), enabled: canCreate && creating && !!wh && reason === 'Transfer' });
   const active = docs.data?.find(x => (x.document.id === selected || x.document.code === selected) && belongsToWorkflow(x.document, workflow));
   const executionWarehouses = warehouses.data?.filter(w => w.isActive &&
@@ -334,8 +344,11 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     } finally { setExporting(false); }
   };
   // Mirror the server rule: a picking list is blocked only by a non-cancelled Request holding that same list (not just the same order code).
-  const selectable = (pickings.data ?? []).filter(p => p.status === 'Pending' && p.items.every(i => i.pickedQuantity === 0)
-    && !docs.data?.some(d => d.document.kind === 'Request' && d.document.status !== 'Cancelled' && d.lines.some(l => l.pickingListId === p.id)));
+  // Rows stay on their server page; ones the server would refuse are shown disabled instead of hidden so paging stays exact.
+  const pickingBlock = (p: { id: string; status: string; items: { pickedQuantity: number }[] }) =>
+    p.status !== 'Pending' || p.items.some(i => i.pickedQuantity !== 0) ? 'Đã bắt đầu soạn'
+      : docs.data?.some(d => d.document.kind === 'Request' && d.document.status !== 'Cancelled' && d.lines.some(l => l.pickingListId === p.id)) ? 'Đã thuộc yêu cầu xuất khác'
+        : '';
   async function act(path: string, payload?: unknown, idempotent = false, sourcePallet?: string) {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -384,7 +397,10 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
   return <>
     <PageHeader title={selected ? `Chi tiết ${screen.title.toLocaleLowerCase('vi')}` : creating ? screen.create : screen.title} subtitle={screen.description}
       back={selected || creating ? screen.path + (d?.reason === 'Transfer' && workflow !== 'transfer' ? '?source=Transfer' : '') : undefined}
-      actions={!selected && !creating ? <div className="row-wrap" style={{ gap: 8 }}><Button loading={exporting} disabled={docs.isLoading || (isOutbound && activeTab === 'todo' ? pendingOutboundRows.length === 0 : visibleRows.length === 0)} onClick={() => void exportDocuments()}>Xuất Excel</Button>{canCreate && <Link className="btn btn-primary" to={`${screen.path}/new`}>{screen.create}</Link>}</div> : undefined} />
+      actions={selected && d ? (canCreate && d.kind === 'Request' && d.status === 'Open') || canCreateChild ? <div className="row-wrap" style={{ gap: 8 }}>
+        {canCreate && d.kind === 'Request' && d.status === 'Open' && <button className="btn btn-danger" disabled={busy} onClick={() => void act(`${base}/${d.id}/cancel`, { expectedVersion: d.version })}>Hủy lệnh chưa lấy hàng</button>}
+        {canCreateChild && <button className="btn btn-primary" disabled={busy} onClick={() => void act(`${base}/${d.id}/create-document`, undefined, true)}>{d.kind === 'Request' ? (d.reason === 'Transfer' ? 'Bắt đầu xuất luân chuyển & quét' : 'Bắt đầu xuất kho & quét') : 'Bắt đầu nhập luân chuyển & quét'}</button>}
+      </div> : undefined : !selected && !creating ? <div className="row-wrap" style={{ gap: 8 }}><Button loading={exporting} disabled={docs.isLoading || (isOutbound && activeTab === 'todo' ? pendingOutboundRows.length === 0 : visibleRows.length === 0)} onClick={() => void exportDocuments()}>Xuất Excel</Button>{canCreate && <Link className="btn btn-primary" to={`${screen.path}/new`}>{screen.create}</Link>}</div> : undefined} />
     {!selected && !creating && !factoryRequests && isInbound && <WarehouseInboundTabs
       reason={operationReason === 'Transfer' ? 'Transfer' : 'Factory'}
       tab={activeTab}
@@ -488,11 +504,24 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
             <Select required value={destination} onChange={e => setDestination(e.target.value)} options={[{ value: '', label: 'Chọn kho nhận' }, ...(warehouses.data ?? []).filter(w => w.id !== wh && w.isActive).map(w => ({ value: w.id, label: `${w.code} · ${w.name}` }))]} />
           </FormField>}
         </div>
-        {reason === 'Order' && <><p>Chọn các đơn có đơn thực hiện tại kho để phát hành một yêu cầu xuất tổng.</p>{pickings.isError && <p role="alert">{errorMessage(pickings.error)}</p>}<SimpleTable paginate rows={selectable} columns={[
-          { header: 'Chọn', cell: p => <input type="checkbox" aria-label={`Chọn đơn ${p.orderCode}`} checked={orderIds.includes(p.orderId)} onChange={e => setOrderIds(e.target.checked ? [...orderIds, p.orderId] : orderIds.filter(id => id !== p.orderId))} /> },
-          { header: 'Đơn / khách hàng', cell: p => `${p.orderCode} · ${p.retailerName}` },
+        {reason === 'Order' && <><p>Chọn các đơn có đơn thực hiện tại kho để phát hành một yêu cầu xuất tổng.{orderIds.length > 0 && <> Đã chọn <b>{orderIds.length}</b> đơn.</>}</p>{pickings.isError && <p role="alert">{errorMessage(pickings.error)}</p>}<SimpleTable paginate={false} rows={pickings.data?.rows ?? []} columns={[
+          { header: 'Chọn', cell: p => <input type="checkbox" aria-label={`Chọn đơn ${p.orderCode}`} disabled={!!pickingBlock(p) || !p.orderId} checked={orderIds.includes(p.orderId)} onChange={e => setOrderIds(e.target.checked ? [...orderIds, p.orderId] : orderIds.filter(id => id !== p.orderId))} /> },
+          { header: 'Đơn / khách hàng', cell: p => <>{p.orderCode} · {p.retailerName}{pickingBlock(p) && <div className="muted small">{pickingBlock(p)}</div>}</> },
           { header: 'Lô hàng theo phân bổ', cell: p => p.items.map(i => `${i.sku}: ${i.batchCode} (${i.requestedQuantity} carton)`).join('; ') },
-        ]} empty={!wh ? 'Chọn kho xuất để xem đơn.' : pickings.isLoading ? 'Đang tải đơn…' : pickings.data?.length ? `Kho có ${pickings.data.length} đơn chờ soạn nhưng đều đã thuộc yêu cầu xuất khác hoặc đã bắt đầu soạn.` : 'Kho chưa có đơn thực hiện chờ soạn.'} /></>}
+        ]} empty={!wh ? 'Chọn kho xuất để xem đơn.' : pickings.isLoading ? 'Đang tải đơn…' : 'Kho chưa có đơn thực hiện chờ soạn.'} />
+        {pickings.data && pickings.data.totalCount > 0 && <Pagination currentPage={pickCursors.length} totalCount={pickings.data.totalCount} pageSize={pickPaging.size} itemCount={pickings.data.rows.length}
+          totalPages={Math.max(1, Math.ceil(pickings.data.totalCount / pickPaging.size))} loading={pickings.isFetching}
+          pageSizeOptions={PAGE_SIZES}
+          hasPrev={pickCursors.length > 1} hasNext={pickings.data.pageInfo.hasNextPage}
+          navigablePages={[...pickCursors.map((_, i) => i + 1), ...(pickings.data.pageInfo.hasNextPage ? [pickCursors.length + 1] : [])]}
+          onPrev={() => setPickCursors(pickCursors.slice(0, -1))}
+          onNext={() => { const next = pickings.data?.pageInfo.endCursor; if (next) setPickCursors([...pickCursors, next]); }}
+          onPage={n => {
+            const next = pickings.data?.pageInfo.endCursor;
+            if (n <= pickCursors.length) setPickCursors(pickCursors.slice(0, n));
+            else if (n === pickCursors.length + 1 && next) setPickCursors([...pickCursors, next]);
+          }}
+          onPageSizeChange={size => setPickCursors([null], size as PageSize)} />}</>}
         {reason === 'Transfer' && <>{batches.isError && <p role="alert">{errorMessage(batches.error)}</p>}<SimpleTable paginate rows={(batches.data ?? []).filter(b => b.availableQuantity > 0 && b.expiryStatus !== 'Expired')} columns={[
           { header: 'SKU / lô hàng / HSD', cell: b => `${b.sku} · ${b.batchCode} · ${formatDate(b.expirationDate)}` },
           { header: 'Khả dụng', cell: b => b.availableQuantity },
@@ -679,8 +708,6 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           { header: 'SKU', cell: r => r.sku }, { header: 'Lô hàng cần lấy', cell: r => r.batch }, { header: 'HSD', cell: r => formatDate(r.expiry) },
           { header: 'Tổng thùng', cell: r => r.required }, { header: 'Đã quét', cell: r => r.scanned }, { header: 'Còn lấy', cell: r => r.required - r.scanned },
         ]} /></>}
-      {canCreate && d.kind === 'Request' && d.status === 'Open' && <button className="btn" disabled={busy} onClick={() => void act(`${base}/${d.id}/cancel`, { expectedVersion: d.version })}>Hủy lệnh chưa lấy hàng</button>}
-      {canCreateChild && <button className="btn btn-primary" disabled={busy} onClick={() => void act(`${base}/${d.id}/create-document`, undefined, true)}>{d.kind === 'Request' ? (d.reason === 'Transfer' ? 'Bắt đầu xuất luân chuyển & quét' : 'Bắt đầu xuất kho & quét') : 'Bắt đầu nhập luân chuyển & quét'}</button>}
       {active.lines.length > 0 && !(d.kind === 'Receipt' && d.reason === 'Transfer') && <SimpleTable paginate rows={active.lines} columns={[
         // Receipts are not tied to sales orders: the "Đơn hàng" column only applies to issue documents.
         ...(d.kind === 'Receipt' ? [] : [{ header: 'Đơn hàng', cell: (l: typeof active.lines[number]) => l.orderCode ?? '—' }]),

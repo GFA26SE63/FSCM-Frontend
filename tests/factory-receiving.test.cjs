@@ -47,7 +47,7 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
     '@/shared/api/errors': { errorMessage: e => e.message },
     '@/shared/ui': { Button: 'button', Card: 'section', PageHeader: 'header', QueryState: 'query', SimpleTable: 'table' },
     '@/shared/lib/excel': { downloadExcel: async () => {} },
-    '@/features/receipts/api': { receiptApi: {} }, '@/features/runpicking/api': { pickingApi: {} },
+    '@/features/receipts/api': { receiptApi: {} }, '@/features/runpicking/pickingGraphql': { fetchPickingListPage: async () => ({ rows: [], totalCount: 0, pageInfo: {} }), PAGE_SIZES: [10, 20, 50] },
     '@/features/factory-traceability': { TraceLookup: 'trace' },
     '@/shared/lib/dates': { formatDate: x => x, formatInstantDateTime: x => x },
     '@/shared/router/listState': { useStringParam: () => [states[stateIndex++], () => {}] },
@@ -61,7 +61,7 @@ function all(node, predicate) {
   if (!node || typeof node !== 'object') return [];
   return [...(predicate(node) ? [node] : []), ...[node.props?.children].flat(Infinity).flatMap(child => all(child, predicate))];
 }
-function states(scan = '', tab = '') { return ['warehouse', '', [], [], 'delivery note', scan, false, '', '', false, '', '', '', '', tab, null]; }
+function states(scan = '', tab = '') { return ['warehouse', '', [], [], 'delivery note', scan, false, '', '', false, '', '', '', '', tab, null, undefined, null, '', { wh: 'warehouse', size: 10, cursors: [null] }]; }
 
 for (const scenario of [
   { workflow: 'inbound', source: '', tab: 'todo' },

@@ -2,7 +2,7 @@ import { graphql } from '@/shared/api/graphql';
 import { http } from '@/shared/api/http';
 import { ApiError } from '@/shared/api/errors';
 
-import { applyLabelPrintLayout } from './printLayout';
+import { applyLabelPrintLayout, keepLabels } from './printLayout';
 
 import {
   isPrintableLabel,
@@ -75,7 +75,7 @@ export const qrLabelApi = {
       const { batchQrPrintHtml } = await graphql<{ batchQrPrintHtml: string }>(
         'query BatchQrPrintHtml($batchId: UUID!) { batchQrPrintHtml(batchId: $batchId) }', { batchId: target.batchId },
       );
-      return applyLabelPrintLayout(batchQrPrintHtml);
+      return applyLabelPrintLayout(target.qrCodes ? keepLabels(batchQrPrintHtml, target.qrCodes) : batchQrPrintHtml);
     }
 
     // Kiểm tra lại trạng thái mới nhất trước khi lấy HTML.

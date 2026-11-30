@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { loadLoyaltyReport } from './reportsGraphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useNavigate } from '@/shared/router/compat';
-import { Button, Callout, Card, Chip, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SimpleTable, Stat, StatusChip } from '@/shared/ui';
+import { Button, Callout, Card, Chip, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
 import { formatDate, formatNumber } from '@/shared/lib';
 import { formatInstantDateTime } from '@/shared/lib/dates';
 import { downloadExcel } from '@/shared/lib/excel';
@@ -155,19 +155,15 @@ export function LoyaltyReportView({ initialTab = 'redemptions' }: { initialTab?:
         <label className="lbl">Từ ngày<DateInput required value={draft.fromDate} onChange={fromDate => setDraft(f => ({ ...f, fromDate }))} /></label>
         <label className="lbl">Đến ngày<DateInput required min={draft.fromDate} value={draft.toDate} onChange={toDate => setDraft(f => ({ ...f, toDate }))} /></label>
         <label className="lbl">Khu vực
-          <select className="inp" value={draft.regionId} onChange={e => setDraft(f => ({ ...f, regionId: e.target.value }))}>
-            <option value="">Tất cả khu vực</option>
-            {regions.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
+          <SearchSelect placeholder="Gõ để tìm…" value={draft.regionId} onChange={v => setDraft(f => ({ ...f, regionId: v }))}
+            options={[{ value: '', label: 'Tất cả khu vực' }, ...(regions.data ?? []).map(r => ({ value: r.id, label: r.name }))]} />
         </label>
         <label className="lbl">Nhà bán lẻ<input className="inp" placeholder="Mã hoặc tên NBL..." value={draft.retailer} onChange={e => setDraft(f => ({ ...f, retailer: e.target.value }))} /></label>
         <label className="lbl">Chương trình / Quà<input className="inp" placeholder="Mã/tên chương trình, quà..." value={draft.program} onChange={e => setDraft(f => ({ ...f, program: e.target.value }))} /></label>
         {STATUS_OPTIONS[tab].length > 0 && (
           <label className="lbl">Trạng thái
-            <select className="inp" value={draft.status} onChange={e => setDraft(f => ({ ...f, status: e.target.value }))}>
-              <option value="">Tất cả</option>
-              {STATUS_OPTIONS[tab].map(s => <option key={s} value={s}>{labelOf(s)}</option>)}
-            </select>
+            <SearchSelect placeholder="Gõ để tìm…" value={draft.status} onChange={v => setDraft(f => ({ ...f, status: v }))}
+            options={[{ value: '', label: 'Tất cả' }, ...STATUS_OPTIONS[tab].map(s => ({ value: s, label: labelOf(s) }))]} />
           </label>
         )}
         <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Làm mới</Button>
