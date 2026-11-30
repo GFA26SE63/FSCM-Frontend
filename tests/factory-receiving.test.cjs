@@ -36,7 +36,10 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
     './warehouse-work.css': {},
     '@/features/inventory/inventoryGraphql': {},
     '@/features/qr-labels/api': {},
-    react: { useState: () => [states[stateIndex++], () => {}], useRef: value => ({ current: value }) },
+    react: { useState: () => {
+      const index = stateIndex++;
+      return [states[index], value => { states[index] = value; }];
+    }, useRef: value => ({ current: value }) },
     '@tanstack/react-query': {
       useQuery: options => { queries.push(options); return options.queryKey[0] === 'warehouse-documents' ? { data: docs } : { data: [] }; },
       useQueryClient: () => ({ invalidateQueries: async () => {} }),
@@ -45,7 +48,7 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
     '@/shared/auth/AuthContext': { useAuth: () => ({ user: { role, permissions: role === 'WarehouseKeeper' ? ['api:WarehouseDocuments.Post', 'warehouse-inbound', 'warehouse-outbound', 'warehouse-transfers', 'warehouse-factory-requests'] : [], scope: { warehouseIds: ['warehouse'] } } }) },
     '@/shared/api/http': { get() {}, http: { post } },
     '@/shared/api/errors': { errorMessage: e => e.message },
-    '@/shared/ui': { Button: 'button', Card: 'section', PageHeader: 'header', QueryState: 'query', SimpleTable: 'table' },
+    '@/shared/ui': { Button: 'button', Card: 'section', ConfirmDialog: 'confirm-dialog', PageHeader: 'header', QueryState: 'query', SimpleTable: 'table' },
     '@/shared/lib/excel': { downloadExcel: async () => {} },
     '@/features/receipts/api': { receiptApi: {} }, '@/features/runpicking/pickingGraphql': { fetchPickingListPage: async () => ({ rows: [], totalCount: 0, pageInfo: {} }), PAGE_SIZES: [10, 20, 50] },
     '@/features/factory-traceability': { TraceLookup: 'trace' },
@@ -62,6 +65,59 @@ function all(node, predicate) {
   return [...(predicate(node) ? [node] : []), ...[node.props?.children].flat(Infinity).flatMap(child => all(child, predicate))];
 }
 function states(scan = '', tab = '') { return ['warehouse', '', [], [], 'delivery note', scan, false, '', '', false, '', '', '', '', tab, null, undefined, null, '', { wh: 'warehouse', size: 10, cursors: [null] }]; }
+
+test('Admin confirms cancellation of open transfer documents using the selected version', async () => {
+  const writes = [];
+  const cancel = async (path, body) => {
+    writes.push([path, body]);
+    return { data: { document: { id: path.split('/')[2], reason: 'Transfer', kind: 'Request' } } };
+  };
+  for (const [kind, workflow, sourceDocumentId] of [['Request', 'transfer', null], ['Issue', 'outbound', 'request-id']]) {
+    const document = { id: kind, code: 'PXK-01', kind, reason: 'Transfer', status: 'Open', warehouseId: 'warehouse', sourceDocumentId, version: 5 };
+    const docs = [{ document, lines: [], cartons: [] }];
+    const values = states();
+    const options = { workflow, role: 'Admin', search: `?document=${kind}` };
+    const header = tree => all(tree, node => node.type === 'header')[0];
+    const buttons = tree => all(header(tree).props.actions,
+      node => node.type === 'button' && node.props.children === 'Hủy phiếu luân chuyển');
+    assert.equal(buttons(page(states(), docs, cancel, { ...options, role: 'WarehouseKeeper' })).length, 0);
+    assert.equal(buttons(page(states(), [{ ...docs[0], document: { ...document, status: 'Posted' } }], cancel, options)).length, 0);
+    const detail = page(values, docs, cancel, options);
+    if (kind === 'Request') {
+      assert.equal(header(detail).props.title, 'Chi tiết luân chuyển kho');
+      assert.deepEqual(all(header(detail).props.actions, node => node.type === 'button').map(node => node.props.children),
+        ['Hủy phiếu luân chuyển', 'Bắt đầu xuất luân chuyển & quét']);
+    }
+    buttons(detail)[0].props.onClick();
+    const [dialog] = all(page(values, docs, cancel, options), node => node.type === 'confirm-dialog');
+    assert.equal(dialog.props.confirmLabel, 'Xác nhận hủy');
+    await dialog.props.onConfirm();
+  }
+  assert.deepEqual(writes, [
+    ['/warehouse-documents/Request/cancel', { expectedVersion: 5 }],
+    ['/warehouse-documents/Issue/cancel', { expectedVersion: 5 }],
+  ]);
+});
+
+test('keeper can look up a cancelled transfer in history with its scanned cartons and no export actions', () => {
+  const request = { id: 'request', code: 'YCK-01', kind: 'Request', reason: 'Transfer', status: 'Cancelled', warehouseId: 'warehouse', createdAt: '2026-11-30' };
+  const issue = { ...request, id: 'issue', code: 'PXK-01', kind: 'Issue', sourceDocumentId: 'request' };
+  const standalone = { ...request, id: 'standalone' };
+  const carton = { id: 'carton', cartonId: 'CID-01', scannedAt: '2026-11-30' };
+  const docs = [request, issue, standalone].map(document => ({ document, lines: [], cartons: document === issue ? [carton] : [] }));
+  const render = (tab, search = '') => {
+    const values = states('', tab);
+    values[13] = 'Transfer';
+    return page(values, docs, undefined, { workflow: 'outbound', search });
+  };
+  const list = tab => all(render(tab), node => node.type === 'query')[0].props.children().props.rows;
+  assert.deepEqual(list('todo'), []);
+  assert.deepEqual(list('history').map(work => work.document.id), ['issue', 'standalone']);
+  const detail = render('', '?document=issue');
+  assert.equal(all(detail, node => node.props?.role === 'status' && node.props.children.includes('Phiếu đã hủy')).length, 1);
+  assert.equal(all(detail, node => node.type === 'camera' || node.type === 'form').length, 0);
+  assert.ok(all(detail, node => node.type === 'table').some(node => node.props.rows.includes(carton)));
+});
 
 for (const scenario of [
   { workflow: 'inbound', source: '', tab: 'todo' },

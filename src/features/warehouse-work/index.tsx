@@ -14,7 +14,7 @@ import { useAuth } from '@/shared/auth/AuthContext';
 import { http } from '@/shared/api/http';
 import { errorMessage } from '@/shared/api/errors';
 import { graphql } from '@/shared/api/graphql';
-import { AdvancedFilterCard, Button, Card, Fields, FormField, TextArea, Input, Modal, PageHeader, Pagination, QueryState, Select, SearchSelect, SimpleTable } from '@/shared/ui';
+import { AdvancedFilterCard, Button, Card, ConfirmDialog, Fields, FormField, TextArea, Input, Modal, PageHeader, Pagination, QueryState, Select, SearchSelect, SimpleTable } from '@/shared/ui';
 import { downloadExcel } from '@/shared/lib/excel';
 import { receiptApi } from '@/features/receipts/api';
 import { fetchPickingListPage, PAGE_SIZES, type PageSize } from '@/features/runpicking/pickingGraphql';
@@ -262,6 +262,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     return new URLSearchParams(location.search).get('pallet') ?? '';
   };
   const [requestRegion, setRequestRegion] = useState('');
+  const [transferToCancel, setTransferToCancel] = useState<Document | null>(null);
   const warehouses = useQuery({ queryKey: ['warehouse-work', 'warehouses'], queryFn: receiptApi.warehouses });
   const requiredPerm = workflow === 'transfer' ? 'warehouse-transfers' : 'warehouse-outbound';
   const hasWorkflowPerm = hasScreen(user, requiredPerm);
@@ -296,7 +297,9 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     if (['inbound', 'receipts', 'outbound', 'issues'].includes(workflow) && w.document.reason !== operationReason) return false;
     if (activeTab === 'history') {
       if (isInbound) return w.document.kind === 'Receipt' && w.document.status !== 'Open';
-      if (isOutbound) return w.document.kind === 'Issue' && w.document.status !== 'Open';
+      if (isOutbound) return (w.document.kind === 'Issue' && w.document.status !== 'Open')
+        || (workflow === 'outbound' && w.document.kind === 'Request' && w.document.reason === 'Transfer'
+          && w.document.status === 'Cancelled' && !docs.data?.some(child => child.document.sourceDocumentId === w.document.id));
       return true;
     }
     if (activeTab === 'todo') {
@@ -318,6 +321,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     : documentSort === 'codeDesc' ? b.document.code.localeCompare(a.document.code)
       : b.document.createdAt.localeCompare(a.document.createdAt));
   const pendingOutboundRows = visibleRows.filter(w => {
+    if (w.document.status === 'Cancelled') return false;
     if (w.document.kind === 'Issue' && w.document.status === 'Posted') return false;
     if (stepFilter && w.document.kind !== stepFilter) return false;
     if (w.document.kind === 'Request' && docs.data?.some(child => child.document.sourceDocumentId === w.document.id)) {
@@ -393,7 +397,15 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     } catch (e) { win.close(); setError(errorMessage(e)); }
   }
   const d = active?.document;
+  const canCancelTransfer = user?.role === 'Admin' && d?.reason === 'Transfer' && d.status === 'Open'
+    && (d.kind === 'Request' || (d.kind === 'Issue' && !!d.sourceDocumentId));
   const canCreateChild = d && ((d.kind === 'Request' && d.status === 'Open') || (d.kind === 'Issue' && d.reason === 'Transfer' && d.status === 'Posted')) && !docs.data?.some(x => x.document.sourceDocumentId === d.id);
+  const startTransferScan = canCreateChild && d.kind === 'Request' && d.reason === 'Transfer';
+  const createChildAction = canCreateChild && (
+    <Button variant="primary" disabled={busy} onClick={() => void act(`${base}/${d.id}/create-document`, undefined, true)}>
+      {startTransferScan ? 'Bắt đầu xuất luân chuyển & quét' : d.kind === 'Request' ? 'Bắt đầu xuất kho & quét' : 'Bắt đầu nhập luân chuyển & quét'}
+    </Button>
+  );
   return <>
     <PageHeader title={selected ? `Chi tiết ${screen.title.toLocaleLowerCase('vi')}` : creating ? screen.create : screen.title} subtitle={screen.description}
       back={selected || creating ? screen.path + (d?.reason === 'Transfer' && workflow !== 'transfer' ? '?source=Transfer' : '') : undefined}
@@ -509,19 +521,19 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           { header: 'Đơn / khách hàng', cell: p => <>{p.orderCode} · {p.retailerName}{pickingBlock(p) && <div className="muted small">{pickingBlock(p)}</div>}</> },
           { header: 'Lô hàng theo phân bổ', cell: p => p.items.map(i => `${i.sku}: ${i.batchCode} (${i.requestedQuantity} carton)`).join('; ') },
         ]} empty={!wh ? 'Chọn kho xuất để xem đơn.' : pickings.isLoading ? 'Đang tải đơn…' : 'Kho chưa có đơn thực hiện chờ soạn.'} />
-        {pickings.data && pickings.data.totalCount > 0 && <Pagination currentPage={pickCursors.length} totalCount={pickings.data.totalCount} pageSize={pickPaging.size} itemCount={pickings.data.rows.length}
-          totalPages={Math.max(1, Math.ceil(pickings.data.totalCount / pickPaging.size))} loading={pickings.isFetching}
-          pageSizeOptions={PAGE_SIZES}
-          hasPrev={pickCursors.length > 1} hasNext={pickings.data.pageInfo.hasNextPage}
-          navigablePages={[...pickCursors.map((_, i) => i + 1), ...(pickings.data.pageInfo.hasNextPage ? [pickCursors.length + 1] : [])]}
-          onPrev={() => setPickCursors(pickCursors.slice(0, -1))}
-          onNext={() => { const next = pickings.data?.pageInfo.endCursor; if (next) setPickCursors([...pickCursors, next]); }}
-          onPage={n => {
-            const next = pickings.data?.pageInfo.endCursor;
-            if (n <= pickCursors.length) setPickCursors(pickCursors.slice(0, n));
-            else if (n === pickCursors.length + 1 && next) setPickCursors([...pickCursors, next]);
-          }}
-          onPageSizeChange={size => setPickCursors([null], size as PageSize)} />}</>}
+          {pickings.data && pickings.data.totalCount > 0 && <Pagination currentPage={pickCursors.length} totalCount={pickings.data.totalCount} pageSize={pickPaging.size} itemCount={pickings.data.rows.length}
+            totalPages={Math.max(1, Math.ceil(pickings.data.totalCount / pickPaging.size))} loading={pickings.isFetching}
+            pageSizeOptions={PAGE_SIZES}
+            hasPrev={pickCursors.length > 1} hasNext={pickings.data.pageInfo.hasNextPage}
+            navigablePages={[...pickCursors.map((_, i) => i + 1), ...(pickings.data.pageInfo.hasNextPage ? [pickCursors.length + 1] : [])]}
+            onPrev={() => setPickCursors(pickCursors.slice(0, -1))}
+            onNext={() => { const next = pickings.data?.pageInfo.endCursor; if (next) setPickCursors([...pickCursors, next]); }}
+            onPage={n => {
+              const next = pickings.data?.pageInfo.endCursor;
+              if (n <= pickCursors.length) setPickCursors(pickCursors.slice(0, n));
+              else if (n === pickCursors.length + 1 && next) setPickCursors([...pickCursors, next]);
+            }}
+            onPageSizeChange={size => setPickCursors([null], size as PageSize)} />}</>}
         {reason === 'Transfer' && <>{batches.isError && <p role="alert">{errorMessage(batches.error)}</p>}<SimpleTable paginate rows={(batches.data ?? []).filter(b => b.availableQuantity > 0 && b.expiryStatus !== 'Expired')} columns={[
           { header: 'SKU / lô hàng / HSD', cell: b => `${b.sku} · ${b.batchCode} · ${formatDate(b.expirationDate)}` },
           { header: 'Khả dụng', cell: b => b.availableQuantity },
@@ -557,10 +569,12 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
             <label className="lbl">Trạng thái<select className="inp" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="">Tất cả trạng thái</option>{Object.entries(filterStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <label className="lbl">Lọc theo kho<select className="inp" value={warehouseFilter} onChange={e => setWarehouseFilter(e.target.value)}><option value="">Tất cả kho</option>{warehouses.data?.filter(w => admin || user?.scope?.warehouseIds.includes(w.id)).map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
           </AdvancedFilterCard>
-          <Card title={operationReason === 'Transfer' ? 'Danh sách Phiếu Xuất Luân Chuyển (PXK)' : 'Danh sách Phiếu Xuất Kho (PXK)'}>
-            <p className="muted">{visibleRows.length} chứng từ · Danh sách các phiếu xuất kho đã ghi sổ trừ tồn và bàn giao vận chuyển. Chọn mã PXK để xem chi tiết hoặc in phiếu.</p>
+          <Card title={operationReason === 'Transfer'
+            ? (workflow === 'outbound' ? 'Lịch sử xuất luân chuyển' : 'Danh sách Phiếu Xuất Luân Chuyển (PXK)')
+            : 'Danh sách Phiếu Xuất Kho (PXK)'}>
+            <p className="muted">{visibleRows.length} chứng từ · Chọn mã chứng từ để xem chi tiết.</p>
             <QueryState query={docs}>{() => <SimpleTable paginate rows={visibleRows} onRowClick={w => { setSelected(w.document.id); setError(''); }} columns={[
-              { header: 'Phiếu xuất / ngày lập', width: '320px', cell: w => <div><b className="warehouse-pallet-code">{w.document.code}</b><div className="muted">{formatInstantDateTime(w.document.createdAt)}</div></div> },
+              { header: 'Chứng từ / ngày lập', width: '320px', cell: w => <div><b className="warehouse-pallet-code">{w.document.code}</b><div className="muted">{formatInstantDateTime(w.document.createdAt)}</div></div> },
               { header: 'Loại chứng từ', width: '250px', cell: w => documentTypeLabel(w.document.kind, w.document.reason) },
               { header: 'Kho xuất', width: '220px', cell: w => `${whName(w.document.warehouseId)}${w.document.destinationWarehouseId && w.document.destinationWarehouseId !== w.document.warehouseId ? ' → ' + whName(w.document.destinationWarehouseId) : ''}` },
               { header: 'Số thùng', width: '130px', cell: w => `${w.lines.reduce((s, l) => s + l.quantity, 0)} carton` },
@@ -678,7 +692,8 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
         <p style={{ margin: '4px 0 0 0' }}>Lô SX Nhà máy (BID), Pallet đóng gói (PID), Thùng carton (CID), Phiếu Nhập Kho (PNK: <b>{d.code}</b>) và Lô kho FSCM (Batch).</p>
         <p style={{ margin: '4px 0 0 0', fontSize: 13, color: '#166534' }}>Thủ kho quét kiểm đếm từng thùng từ Pallet. Khi hoàn tất phiếu nhập, các thùng Đạt tự động được ghi tăng tồn khả dụng và gửi xác nhận (ACK) về hệ thống Traceability nhà máy.</p>
       </div>}
-      {d.reason === 'Transfer' && d.kind === 'Request' && <div className="notice-banner" style={{ background: '#fff7ed', border: '1px solid #fed7aa', padding: '12px 16px', borderRadius: 8, marginBottom: 16 }}>
+      {d.reason === 'Transfer' && d.status === 'Cancelled' && <p role="status">Phiếu đã hủy và được lưu để tra cứu.</p>}
+      {d.reason === 'Transfer' && d.kind === 'Request' && d.status === 'Open' && <div className="notice-banner" style={{ background: '#fff7ed', border: '1px solid #fed7aa', padding: '12px 16px', borderRadius: 8, marginBottom: 16 }}>
         <strong>Lệnh điều chuyển kho do Quản trị viên lập:</strong>
         <p style={{ margin: '4px 0 0 0' }}>Kho gửi <b>{whName(d.warehouseId)}</b> chịu trách nhiệm xuất hàng đến kho nhận <b>{whName(d.destinationWarehouseId)}</b>. Thủ kho gửi bấm "Bắt đầu xuất luân chuyển & quét" để tạo phiếu xuất và quét từng thùng.</p>
       </div>}
