@@ -29,6 +29,8 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
     './TransferReceipt': { TransferReceipt: 'transfer-receipt' },
     './PickingShortagesPanel': { PickingShortagesPanel: 'picking-shortages' },
     './ProductionRecallsPanel': { ProductionRecallsPanel: 'production-recalls' },
+    './PalletPicking': { PalletPicking: 'pallet-picking' },
+    './WarehousePalletManager': { WarehousePalletManager: 'pallet-manager' },
     './WarehouseOutboundTabs': { WarehouseOutboundTabs: 'outbound-tabs' },
     './WarehouseInboundTabs': { WarehouseInboundTabs: 'inbound-tabs' },
     './WarehouseReturnsPanel': { WarehouseReturnsPanel: 'warehouse-returns', ReplacementIssuesPanel: 'replacement-issues', RedeliveryIssuesPanel: 'redelivery-issues' },
