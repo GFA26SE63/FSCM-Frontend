@@ -16,7 +16,7 @@ export function PayOsCallbackPage() {
     : cancelled
       ? 'Giao dịch đã được hủy. Bạn có thể quay lại ứng dụng để tiếp tục.'
       : 'Bạn có thể quay lại ứng dụng và kiểm tra lại trạng thái thanh toán.';
-  const deepLink = payOsAppReturnUrl(location.search, env.apiBaseUrl, window.location.origin);
+  const deepLink = payOsAppReturnUrl(location.search, env.appEnvironment);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { window.location.href = deepLink; }, 700);

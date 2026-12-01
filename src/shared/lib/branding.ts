@@ -1,7 +1,7 @@
 import { env } from './env';
 import { deploymentBranding } from './deploymentEnvironment';
 
-export const branding = deploymentBranding(env.apiBaseUrl, window.location.origin);
+export const branding = deploymentBranding(env.appEnvironment);
 
 export function applyDocumentBranding(): void {
   document.title = branding.title;
