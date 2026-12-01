@@ -66,12 +66,15 @@ export function DeliveryRetryDialog({ shipmentId, onClose }: { shipmentId: strin
   const [vehicleEmpty, setVehicleEmpty] = useState(false);
   const shipment = query.data;
   const outcome = shipment?.deliveryOutcome;
-  const warehouseReturn = shipment?.warehouseReturn;
-  const canRetry = shipment?.status === 'Exception' && !warehouseReturn && outcome && outcome.onVehicleQuantity > 0 &&
+  const document = shipment?.warehouseReturn;
+  const warehouseReturn = document?.sourceKind === 'DeliveryLoss' ? null : document;
+  const loss = shipment?.lossDocument ?? (document?.sourceKind === 'DeliveryLoss' ? document : null);
+  const returned = !outcome?.onVehicleQuantity || warehouseReturn?.status === 'Posted';
+  const accountedFor = returned && (!outcome?.missingQuantity || loss?.status === 'Posted');
+  const canRetry = shipment?.status === 'Exception' && !document && outcome && outcome.onVehicleQuantity > 0 &&
     outcome.onVehicleQuantity === shipment.totalQuantity - (shipment.receivedQuantity ?? 0);
-  const canReportLoss = shipment?.status === 'Exception' && !warehouseReturn && outcome?.onVehicleQuantity === 0 &&
-    outcome.missingQuantity > 0 && hasOperation(user, 'api:WarehouseDocuments.ReportDeliveryLoss');
-  const loss = warehouseReturn?.sourceKind === 'DeliveryLoss';
+  const canReportLoss = shipment?.status === 'Exception' && !loss && (outcome?.missingQuantity ?? 0) > 0 &&
+    hasOperation(user, 'api:WarehouseDocuments.ReportDeliveryLoss');
   const planned = outcome?.scheduledRetryAt ? new Date(outcome.scheduledRetryAt) : null;
   const [now, setNow] = useState(Date.now);
   const plannedAt = planned?.getTime();
@@ -102,7 +105,7 @@ export function DeliveryRetryDialog({ shipmentId, onClose }: { shipmentId: strin
         reportLoss.mutate({ id: shipment.id, version: shipment.version, reason: lossReason, evidence: lossEvidence })
       }>Lập biên bản thất lạc</Button>
     </div>}
-    {warehouseReturn && loss && <p>{warehouseReturn.code} · {warehouseReturn.status === 'Posted' ? 'Đã chốt thất lạc, đã giải phóng xe' : 'Chờ quản trị viên xác nhận'}</p>}
+    {loss && <p>{loss.code} · {loss.status === 'Posted' ? 'Đã chốt thất lạc, đã giải phóng xe' : 'Chờ quản trị viên xác nhận'}</p>}
     {shipment?.lossReport && <div>
       <p>Lý do · {shipment.lossReport.reason}</p>
       <p>Bằng chứng · {shipment.lossReport.evidence}</p>
@@ -110,25 +113,26 @@ export function DeliveryRetryDialog({ shipmentId, onClose }: { shipmentId: strin
         <ul>{shipment.lossReport.qrCodes.map(code => <li key={code}>{code}</li>)}</ul>
       </details>
     </div>}
-    {warehouseReturn && loss && warehouseReturn.status === 'Pending'  && hasOperation(user, 'api:WarehouseDocuments.ConfirmDeliveryLoss') &&
+    {loss?.status === 'Pending' && !returned && <Callout tone="warn">Kho cần ghi sổ hàng còn trên xe trước khi xác nhận xe đã trống.</Callout>}
+    {loss?.status === 'Pending' && returned && hasOperation(user, 'api:WarehouseDocuments.ConfirmDeliveryLoss') &&
       <div className="stack">
         <label><input type="checkbox" checked={vehicleEmpty} onChange={event => setVehicleEmpty(event.target.checked)} /> Đã kiểm tra xe hết hàng phải bàn giao</label>
         <Button loading={confirmLoss.isPending} disabled={!vehicleEmpty} onClick={() =>
-          confirmLoss.mutate({ id: warehouseReturn.id, version: warehouseReturn.version, vehicleEmpty })
+          confirmLoss.mutate({ id: loss.id, version: loss.version, vehicleEmpty })
         }>Xác nhận và giải phóng xe</Button>
       </div>}
     {shipment?.redeliveryRemainingQuantity != null && shipment.redeliveryRemainingQuantity > 0 && !shipment.redeliveryActive &&
       <p>Còn {shipment.redeliveryRemainingQuantity} thùng. Kho có thể xuất giao lại trong mục Xuất kho.</p>}
     {shipment?.redeliveryActive && <Callout tone="info">Đang có phiếu giao lại. Chờ chốt chuyến này để xử lý tiếp phần còn thiếu.</Callout>}
-    {warehouseReturn && !loss && <p>{warehouseReturn.code} · {warehouseReturn.status === 'Posted' ? `Kho đã nhận ${warehouseReturn.receivedQuantity} thùng` : 'Đang chờ kho kiểm đếm'}</p>}
-    {warehouseReturn?.status === 'Posted' && shipment?.status === 'Exception' && !shipment.redeliveryActive && !warehouseReturn.settlementAt && hasOperation(user, 'api:WarehouseDocuments.CloseUndeliveredReturn') &&
+    {warehouseReturn && <p>{warehouseReturn.code} · {warehouseReturn.status === 'Posted' ? `Kho đã nhận ${warehouseReturn.receivedQuantity} thùng` : 'Đang chờ kho kiểm đếm'}</p>}
+    {document?.status === 'Posted' && accountedFor && shipment?.status === 'Exception' && !shipment.redeliveryActive && !document.settlementAt && hasOperation(user, 'api:WarehouseDocuments.CloseUndeliveredReturn') &&
       <div className="stack">
         <label>Lý do ngừng giao <Input value={closeReason} maxLength={350} onChange={event => setCloseReason(event.target.value)} /></label>
         <Button variant="primary" loading={closeUndelivered.isPending} disabled={!closeReason.trim()} onClick={() =>
-          closeUndelivered.mutate({ id: warehouseReturn.id, version: warehouseReturn.version, reason: closeReason }, { onSuccess: onClose })
+          closeUndelivered.mutate({ id: document.id, version: document.version, reason: closeReason }, { onSuccess: onClose })
         }>{shipment.retryOfShipmentId ? 'Chốt phiếu giao lại' : 'Chốt ngừng giao và đối soát'}</Button>
       </div>}
-    {shipment && !canRetry && !warehouseReturn && !canReportLoss && outcome?.onVehicleQuantity === 0 && <Callout tone="warn">Cần chốt biên bản thất lạc để tiếp tục xử lý.</Callout>}
+    {shipment && !canRetry && !document && !canReportLoss && outcome?.onVehicleQuantity === 0 && <Callout tone="warn">Cần chốt biên bản thất lạc để tiếp tục xử lý.</Callout>}
     {canRetry && <div className="stack">
       {planned && <p>Đã hẹn {planned.toLocaleString('vi-VN')}</p>}
       <label>Thời gian giao lại <Input type="datetime-local" value={date} onChange={event => setDate(event.target.value)} /></label>

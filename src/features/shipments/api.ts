@@ -136,6 +136,9 @@ export const shipmentsApi = {
   dispatch: (shipment: Shipment) =>
     post<Shipment>(`/shipments/${shipment.id}/dispatch`, { expectedVersion: shipment.version }),
   detail: (shipmentId: string) => http.get<Shipment>(`/shipments/${shipmentId}`).then(response => response.data),
+  correctReceipt: ({ shipment, ...correction }: { shipment: Shipment; reason: string; evidence: string;
+    receivedQrCodes: string[]; damage: { batchId: string; quantity: number }[] }) =>
+    post<Shipment>(`/shipments/${shipment.id}/receipt/correct`, { expectedVersion: shipment.version, ...correction }),
   deliveryRetry: ({ shipment, scheduledRetryAt }: { shipment: Shipment; scheduledRetryAt?: string }) =>
     post<Shipment>(`/shipments/${shipment.id}/dispatch`, {
       expectedVersion: shipment.version,
