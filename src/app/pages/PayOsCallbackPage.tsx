@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation } from '@/shared/router/compat';
-
-const appScheme = 'fscm://payos/return';
+import { env } from '@/shared/lib/env';
+import { payOsAppReturnUrl } from './payOsAppReturnUrl';
 
 /** Public PayOS return/cancel fallback. No session is required because PayOS
  * supplies only display status; authoritative settlement remains the webhook. */
@@ -16,7 +16,7 @@ export function PayOsCallbackPage() {
     : cancelled
       ? 'Giao dịch đã được hủy. Bạn có thể quay lại ứng dụng để tiếp tục.'
       : 'Bạn có thể quay lại ứng dụng và kiểm tra lại trạng thái thanh toán.';
-  const deepLink = `${appScheme}${location.search}`;
+  const deepLink = payOsAppReturnUrl(location.search, env.apiBaseUrl, window.location.origin);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { window.location.href = deepLink; }, 700);
