@@ -5,6 +5,8 @@ import { hasOperation, hasScreen } from '@/shared/auth/permissions';
 import { PalletReceiving } from "./PalletReceiving";
 import { PalletCamera } from './PalletCamera';
 import { TransferReceipt, type TransferReceiptCarton, type TransferSupplement } from './TransferReceipt';
+import { PalletPicking } from './PalletPicking';
+import { WarehousePalletManager } from './WarehousePalletManager';
 import { FactoryPending, type FactoryInboundDispatch } from './FactoryPending';
 import { FactoryReceiptHistory } from './FactoryReceiptHistory';
 import { FactorySupplementPanel } from './FactorySupplementPanel';
@@ -122,6 +124,7 @@ function WarehouseTraceCenter({ warehouses: initialWarehouses }: {
   const openCarton = (row: QrStock) => { setSelectedRow(row); setSelectedCode(row.cartonCode); };
 
   return <div className="warehouse-trace-center stack">
+    <WarehousePalletManager warehouses={warehouses.data ?? initialWarehouses} />
     <AdvancedFilterCard as="form" onSubmit={e => { e.preventDefault(); setFilters(current => ({ ...current, search: search.trim(), page: 1 })); }}>
       <label className="lbl warehouse-trace-search">Tìm CID / PID / BID / SKU <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Quét hoặc nhập mã để tra cứu" /></label>
       <label className="lbl">Kho <Select value={filters.warehouseId} onChange={e => changeFilter('warehouseId', e.target.value)} options={[{ value: '', label: 'Tất cả kho được phép' }, ...((warehouses.data ?? initialWarehouses)?.filter(w => user?.role !== 'WarehouseKeeper' || user.scope?.warehouseIds.includes(w.id)).map(w => ({ value: w.id, label: w.name })) ?? [])]} /></label>
@@ -793,6 +796,8 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           scan={code => act(`${base}/${d.id}/scans`, { cartonId: code.trim(), expectedVersion: d.version })}
           post={cartonExceptions => act(`${base}/${d.id}/post`, { expectedVersion: d.version, cartonExceptions })}
           postSupplement={transferSupplement => act(`${base}/${d.id}/post`, { expectedVersion: d.version, transferSupplement })} />}
+        {/* Keep uncertain pallet requests mounted if a background refresh advances the document status. */}
+        {(d.reason === 'Order' || d.reason === 'Transfer') && (d.kind === 'Picking' || d.kind === 'Issue') && (d.status === 'Open' || busy) && hasOperation(user, 'api:WarehouseDocuments.PickingPallet') && hasOperation(user, 'api:WarehouseDocuments.PickPallet') && <PalletPicking key={d.id} documentId={d.id} version={d.version} disabled={busy || d.status !== 'Open'} onBusyChange={setBusy} />}
         {d.reason !== 'Factory' && d.kind !== 'Receipt' && (d.status === 'Open' || d.status === 'Prepared') && <section className="warehouse-carton-scanner"><h3>Quét thùng xuất kho</h3><PalletCamera target="thùng" disabled={busy || d.status !== 'Open'} onScan={async code => { if (code.trim()) await act(`${base}/${d.id}/scans`, { cartonId: code.trim(), expectedVersion: d.version }); }} /><form onSubmit={e => { e.preventDefault(); if (scan.trim()) void act(`${base}/${d.id}/scans`, { cartonId: scan.trim(), expectedVersion: d.version }); }} className="row-wrap" style={{ gap: 12, margin: '14px 0' }}>
           <FormField label="Mã thùng / QR"><Input ref={scanInput} autoComplete="off" value={scan} onChange={e => setScan(e.target.value)} placeholder="Nhập mã hoặc quét bằng máy đọc QR" disabled={busy || d.status !== 'Open'} /></FormField>
           <button className="btn" disabled={busy || !scan.trim() || d.status !== 'Open'}>Ghi nhận thùng</button>

@@ -294,3 +294,15 @@
 .warehouse-carton-scanner h3 { margin: 0 0 12px; }
 .warehouse-carton-scanner form { align-items: flex-end; }
 .warehouse-carton-scanner form .lbl { flex: 1 1 320px; }
+
+.warehouse-pallet-panel { border: 1px solid var(--c-border, #dce5df); border-radius: 8px; padding: 20px; margin: 20px 0; }
+.warehouse-pallet-panel h3 { margin-top: 0; }
+.warehouse-pallet-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.warehouse-pallet-scan { margin: 16px 0; }
+.warehouse-pallet-scan form { gap: 12px; align-items: flex-end; }
+.warehouse-pallet-scan .lbl { flex: 1 1 240px; min-width: 0; }
+.warehouse-pallet-contents { min-width: 0; overflow-wrap: anywhere; }
+.warehouse-pallet-option { display: flex; align-items: center; gap: 8px; margin: 16px 0; }
+.warehouse-pallet-codes { display: flex; flex-wrap: wrap; gap: 12px 24px; padding-left: 20px; overflow-wrap: anywhere; }
+.warehouse-pallet-panel > .lbl { max-width: 420px; margin: 16px 0; }
+@media (max-width: 767px) { .warehouse-pallet-grid { grid-template-columns: minmax(0, 1fr); } }
