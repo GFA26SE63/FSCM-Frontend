@@ -37,6 +37,7 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
     './FactoryReceiptHistory': { FactoryReceiptHistory: 'receipt-history' },
     './receiptHistoryModel': historyModel,
     './FactorySupplementPanel': { FactorySupplementPanel: 'factory-supplement' },
+    './DocumentQuarantinePanel': { DocumentQuarantinePanel: 'document-quarantine' },
     './workflow': workflowModule.exports,
     './warehouse-work.css': {},
     '@/features/inventory/inventoryGraphql': {},
@@ -70,6 +71,20 @@ function all(node, predicate) {
   return [...(predicate(node) ? [node] : []), ...[node.props?.children].flat(Infinity).flatMap(child => all(child, predicate))];
 }
 function states(scan = '', tab = '') { return ['warehouse', '', [], [], 'delivery note', scan, false, '', '', false, '', '', '', '', tab, null, undefined, null, '', null, { wh: 'warehouse', size: 10, cursors: [null] }]; }
+
+test('Admin can resolve quarantine from the original warehouse document', async () => {
+  const writes = [];
+  const document = { id: 'shortage', code: 'PNK-01', kind: 'Receipt', reason: 'Transfer', status: 'Posted', warehouseId: 'warehouse', version: 5 };
+  const tree = page(states(), [{ document, lines: [], cartons: [] }], async (url, body) => {
+    writes.push([url, body]);
+    return { data: { document } };
+  }, { role: 'Admin', search: '?document=shortage' });
+  const [panel] = all(tree, node => node.type === 'document-quarantine');
+  assert.equal(panel.props.canResolve, true);
+  const decision = { expectedVersion: 5, cartonId: 'carton', releaseToStock: false, reason: 'Đã tiêu hủy' };
+  await panel.props.resolve(decision);
+  assert.deepEqual(writes, [['/warehouse-documents/shortage/quarantine/resolve', decision]]);
+});
 
 test('Admin confirms cancellation of open transfer documents using the selected version', async () => {
   const writes = [];

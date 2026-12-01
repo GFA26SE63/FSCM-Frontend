@@ -10,14 +10,19 @@ import { Button, Callout, Input, Select, TextArea } from '@/shared/ui';
 interface Report {
   palletCode: string;
   missingCartonCodes?: string[];
-  supplements?: { receiptId: string; receiptCode: string; receivedCodes: string[] }[];
+  supplements?: { receiptId: string; receiptCode: string; receivedCodes: string[]; traceabilitySyncStatus?: 'Pending' | 'Retrying' | 'Synced' }[];
 }
 
 export function FactorySupplementPanel({ id, version }: { id: string; version: number }) {
   const { user } = useAuth();
   const allowed = hasOperation(user, 'api:WarehouseDocuments.ReceivePallet');
   const url = `/warehouse-documents/${id}`;
-  const query = useQuery({ queryKey: ['factory-supplement', id], queryFn: () => http.get<Report[]>(`${url}/receipt-reports`).then(response => response.data) });
+  const query = useQuery({
+    queryKey: ['factory-supplement', id],
+    queryFn: () => http.get<Report[]>(`${url}/receipt-reports`).then(response => response.data),
+    refetchInterval: current => current.state.data?.some(row =>
+      row.supplements?.some(receipt => receipt.traceabilitySyncStatus === 'Pending' || receipt.traceabilitySyncStatus === 'Retrying')) ? 30_000 : false,
+  });
   const [original, setOriginal] = useState('');
   const [pallet, setPallet] = useState('');
   const [cartons, setCartons] = useState('');
@@ -34,7 +39,12 @@ export function FactorySupplementPanel({ id, version }: { id: string; version: n
   if (!pending.length && !history.length) return null;
   return <section className="stack">
     <h3>Nhận bổ sung theo phiếu thiếu</h3>
-    {history.map(row => <div key={row.receiptId}><a href={`/warehouse-inbound/${row.receiptId}`}>{row.receiptCode}</a> · {row.receivedCodes.length} thùng</div>)}
+    {history.map(row => <div key={row.receiptId}>
+      <a href={`/warehouse-inbound/${row.receiptId}`}>{row.receiptCode}</a> · {row.receivedCodes.length} thùng
+      {row.traceabilitySyncStatus === 'Synced' && ' · Nhà máy đã xác nhận'}
+      {row.traceabilitySyncStatus === 'Pending' && ' · Chờ gửi về nhà máy'}
+      {row.traceabilitySyncStatus === 'Retrying' && ' · Đang thử gửi lại về nhà máy'}
+    </div>)}
     {allowed && pending.length > 0 && <form className="stack" onSubmit={event => {
       event.preventDefault();
       const cartonCodes = cartons.trim().split(/[\s,;]+/).filter(Boolean);
