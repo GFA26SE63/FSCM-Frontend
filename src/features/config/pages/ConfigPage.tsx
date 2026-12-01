@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button, Callout, Card, PageHeader, QueryState, Tabs, ToggleSwitch } from '@/shared/ui';
+import { EmailSettingsSection } from '../components/EmailSettingsSection';
 import { BackgroundJobsSection } from '../components/BackgroundJobsSection';
 import { WeightsEditor } from '../components/WeightsEditor';
 import { TransitTableSection } from '../components/TransitTableSection';
@@ -40,7 +41,7 @@ export function SettingsForm({ settings }: { settings: SystemSettings }) {
 
 export function ConfigPage() {
   const settings = useSettings(), transit = useTransitTable(), schedule = useRunSchedule(), jobs = useBackgroundJobs();
-  const [tab, setTab] = useState<'allocation' | 'delivery' | 'batches' | 'payment'>('allocation');
+  const [tab, setTab] = useState<'allocation' | 'delivery' | 'batches' | 'payment' | 'email'>('allocation');
   const [deliveryTab, setDeliveryTab] = useState<'conditions' | 'transit'>('conditions');
   return <div className="config-page">
     <PageHeader title="Cấu hình hệ thống" subtitle="Quản lý cấu hình theo từng nhóm chức năng." />
@@ -49,6 +50,7 @@ export function ConfigPage() {
       { key: 'delivery', label: 'Vận chuyển & Giao hàng' },
       { key: 'batches', label: 'Quản lý lô hàng' },
       { key: 'payment', label: 'Báo giá & Thanh toán' },
+      { key: 'email', label: 'Email' },
     ]} value={tab} onChange={setTab} />
     <div role="tabpanel" aria-label="Phân bổ đơn hàng" hidden={tab !== 'allocation'} className="config-panel">
       <QueryState query={settings}>{s => <SettingsForm key={JSON.stringify([s.allocation, s.demoFastScanEnabled])} settings={s} />}</QueryState>
@@ -76,6 +78,9 @@ export function ConfigPage() {
     </div>
     <div role="tabpanel" aria-label="Quản lý lô hàng" hidden={tab !== 'batches'} className="config-panel">
       <QueryState query={jobs}>{s => <BackgroundJobsSection key={JSON.stringify([s.dateTracker, s.inventoryOutbox, s.allocationRecovery])} current={s} />}</QueryState>
+    </div>
+    <div role="tabpanel" aria-label="Email" hidden={tab !== 'email'} className="config-panel">
+      {tab === 'email' && <EmailSettingsSection />}
     </div>
     <div role="tabpanel" aria-label="Báo giá & Thanh toán" hidden={tab !== 'payment'} className="config-panel">
       <QueryState query={jobs}>{s => <QueryState query={settings}>{business =>
