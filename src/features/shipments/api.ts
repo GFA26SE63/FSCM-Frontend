@@ -1,4 +1,4 @@
-import { patch, post } from '@/shared/api/http';
+import { http, patch, post } from '@/shared/api/http';
 import { graphql } from '@/shared/api/graphql';
 import { ApiError } from '@/shared/api/errors';
 import { fetchShipmentsForOrder } from './shipmentsGraphql';
@@ -83,7 +83,7 @@ export const shipmentsApi = {
       query ShipmentReadinessBatch($orderIds: [UUID!]!) {
         entities { shipmentReadinessBatchRead(orderIds: $orderIds) {
           salesOrderId orderCode isReady paymentSettled hasException dispatchStatus isHistory
-          blockingReasons parts { shipmentId shipmentCode warehouseId warehouseCode status exceptionReason }
+          blockingReasons parts { shipmentId shipmentCode warehouseId warehouseCode status exceptionReason pickingListId backorderPart }
         } }
       }
     `, { orderIds: ids });
@@ -103,7 +103,7 @@ export const shipmentsApi = {
       query ShipmentReadiness($orderId: UUID!) {
         entities { shipmentReadinessRead(orderId: $orderId) {
           salesOrderId orderCode isReady paymentSettled hasException dispatchStatus isHistory
-          blockingReasons parts { shipmentId shipmentCode warehouseId warehouseCode status exceptionReason }
+          blockingReasons parts { shipmentId shipmentCode warehouseId warehouseCode status exceptionReason pickingListId backorderPart }
         } }
       }
     `, { orderId });
@@ -126,14 +126,33 @@ export const shipmentsApi = {
   },
   issue: (shipment: Shipment) =>
     post<Shipment>(`/shipments/${shipment.id}/issue`, { expectedVersion: shipment.version }),
-  assign: (input: { shipment: Shipment; driverId: string; vehicleId: string }) =>
+  assign: (input: { shipment: Shipment; driverId: string | null; vehicleId: string | null; reason?: string }) =>
     patch<Shipment>(`/shipments/${input.shipment.id}/assignment`, {
       driverId: input.driverId,
       vehicleId: input.vehicleId,
+      reason: input.reason,
       expectedVersion: input.shipment.version,
     }),
   dispatch: (shipment: Shipment) =>
     post<Shipment>(`/shipments/${shipment.id}/dispatch`, { expectedVersion: shipment.version }),
+  detail: (shipmentId: string) => http.get<Shipment>(`/shipments/${shipmentId}`).then(response => response.data),
+  correctReceipt: ({ shipment, ...correction }: { shipment: Shipment; reason: string; evidence: string;
+    receivedQrCodes: string[]; damage: { batchId: string; quantity: number }[] }) =>
+    post<Shipment>(`/shipments/${shipment.id}/receipt/correct`, { expectedVersion: shipment.version, ...correction }),
+  deliveryRetry: ({ shipment, scheduledRetryAt }: { shipment: Shipment; scheduledRetryAt?: string }) =>
+    post<Shipment>(`/shipments/${shipment.id}/dispatch`, {
+      expectedVersion: shipment.version,
+      ...(scheduledRetryAt ? { scheduledRetryAt } : { startRetry: true }),
+    }),
+  recordOutcome: ({ shipment, ...outcome }: {
+    shipment: Shipment; attemptId: string; reason: string; evidence: string;
+    acceptedQrCodes: string[]; onVehicleQrCodes: string[]; missingQrCodes: string[];
+    remainingOnVehicle: boolean;
+  }) => patch<Shipment>(`/shipments/${shipment.id}/exception`, {
+    reason: outcome.reason,
+    expectedVersion: shipment.version,
+    outcome: { ...outcome, expectedVersion: shipment.version },
+  }),
   resolveException: ({ shipment, reason }: { shipment: Shipment; reason: string }) =>
     post<Shipment>(`/shipments/${shipment.id}/exception/resolve`, { reason: reason.trim(), expectedVersion: shipment.version }),
 };

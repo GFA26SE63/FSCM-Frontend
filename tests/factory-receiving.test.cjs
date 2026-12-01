@@ -17,7 +17,7 @@ const historyModel = (() => {
   new Function('exports', 'module', code)(mod.exports, mod);
   return mod.exports;
 })();
-function page(states, docs = [], post = async () => ({ data: { document: { id: 'receipt', reason: 'Factory' } } }), { workflow = 'inbound', role = 'WarehouseKeeper', search = '?new=1', push = () => {}, factoryRequests = false, queries = [] } = {}) {
+function page(states, docs = [], post = async () => ({ data: { document: { id: 'receipt', reason: 'Factory' } } }), { workflow = 'inbound', role = 'WarehouseKeeper', search = '?new=1', push = () => {}, factoryRequests = false, queries = [], readGraphql = async () => ({ entities: { warehouseTransfers: { nodes: [], pageInfo: { hasNextPage: false } } } }) } = {}) {
   let stateIndex = 0;
   const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/features/warehouse-work/index.tsx'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
@@ -26,12 +26,17 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
     '@/features/warehouses/hooks': { useWarehouses: () => ({ data: [] }), useRegions: () => ({ data: [] }) },
     './PalletReceiving': { PalletReceiving: 'inspection' },
     './PalletCamera': { PalletCamera: 'camera' },
+    './TransferReceipt': { TransferReceipt: 'transfer-receipt' },
+    './PickingShortagesPanel': { PickingShortagesPanel: 'picking-shortages' },
+    './ProductionRecallsPanel': { ProductionRecallsPanel: 'production-recalls' },
     './WarehouseOutboundTabs': { WarehouseOutboundTabs: 'outbound-tabs' },
     './WarehouseInboundTabs': { WarehouseInboundTabs: 'inbound-tabs' },
-    '@/shared/api/graphql': { graphql: async () => ({ entities: { warehouseTransfers: { nodes: [], pageInfo: { hasNextPage: false } } } }) },
+    './WarehouseReturnsPanel': { WarehouseReturnsPanel: 'warehouse-returns', ReplacementIssuesPanel: 'replacement-issues', RedeliveryIssuesPanel: 'redelivery-issues' },
+    '@/shared/api/graphql': { graphql: readGraphql },
     './FactoryPending': { FactoryPending: 'pending' },
     './FactoryReceiptHistory': { FactoryReceiptHistory: 'receipt-history' },
     './receiptHistoryModel': historyModel,
+    './FactorySupplementPanel': { FactorySupplementPanel: 'factory-supplement' },
     './workflow': workflowModule.exports,
     './warehouse-work.css': {},
     '@/features/inventory/inventoryGraphql': {},
@@ -394,4 +399,32 @@ test('transfer arrivals only offer posted issues for the receiving warehouse and
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(writes[0][0], '/warehouse-documents/incoming/create-document');
   assert.equal(paths[0], '/warehouse-inbound/pnk');
+});
+
+test('transfer receipt detail fetches saved outcomes and submits exceptions against the displayed version', async () => {
+  const values = states(); values[13] = 'Transfer';
+  const cartons = [
+    { id: 'damaged-carton', cartonId: 'CID-1', lineId: 'line', scannedAt: '2026-01-01',
+      receiptDisposition: 'Damaged', receiptReason: 'Wet', quarantineLocation: 'Q-01' },
+    { id: 'pending-carton', cartonId: 'CID-2', lineId: 'line', scannedAt: null },
+  ];
+  const docs = [{
+    document: { id: 'pnk', code: 'PNK-1', createdAt: '2026-01-01', kind: 'Receipt', reason: 'Transfer',
+      status: 'Open', version: 4, warehouseId: 'warehouse' },
+    lines: [], cartons,
+  }];
+  const queries = [], reads = [], writes = [];
+  const tree = page(values, docs, async (...args) => { writes.push(args); return { data: docs[0] }; }, {
+    search: '?document=pnk', queries,
+    readGraphql: async query => { reads.push(query); return { warehouseWorkReads: docs }; },
+  });
+  const docQuery = queries.find(query => query.queryKey.length === 1 && query.queryKey[0] === 'warehouse-documents');
+  assert.deepEqual(await docQuery.queryFn(), docs);
+  assert.match(reads[0], /cartons\s*\{[^}]*\breceiptDisposition\b[^}]*\breceiptReason\b[^}]*\bquarantineLocation\b/);
+  const receipt = all(tree, element => element.type === 'transfer-receipt')[0];
+  assert.deepEqual(receipt.props.cartons, cartons);
+  assert.equal(receipt.props.editable, true);
+  const exceptions = [{ cartonCode: 'CID-2', disposition: 'Missing', reason: 'Absent' }];
+  await receipt.props.post(exceptions);
+  assert.deepEqual(writes, [['/warehouse-documents/pnk/post', { expectedVersion: 4, cartonExceptions: exceptions }, undefined]]);
 });

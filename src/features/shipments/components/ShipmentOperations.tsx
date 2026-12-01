@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Callout, Chip, ConfirmDialog, Select, type Tone } from '@/shared/ui';
+import { Button, Callout, Chip, ConfirmDialog, Input, Select, type Tone } from '@/shared/ui';
 import { formatNumber } from '@/shared/lib';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { hasOperation } from '@/shared/auth/permissions';
@@ -9,6 +9,8 @@ import { errorMessage } from '@/shared/api/errors';
 import { shipmentsApi } from '../api';
 import type { DeliveryDriver, DeliveryVehicle, Shipment, ShipmentPartStatus } from '../types';
 import type { ShipmentSort } from '../exportList';
+import { DeliveryOutcomeDialog, DeliveryRetryDialog } from './DeliveryOutcomeDialog';
+import { ReceiptCorrectionDialog } from './ReceiptCorrectionDialog';
 
 const PART_STATUS: Record<ShipmentPartStatus, { tone: Tone; label: string }> = {
   WaitingToPick: { tone: 'info', label: 'Chưa soạn xong' },
@@ -17,6 +19,7 @@ const PART_STATUS: Record<ShipmentPartStatus, { tone: Tone; label: string }> = {
   Delivering: { tone: 'warn', label: 'Đang giao hàng' },
   Received: { tone: 'success', label: 'Đã nhận' },
   Exception: { tone: 'danger', label: 'Ngoại lệ' },
+  ClosedUndelivered: { tone: 'neutral', label: 'Đã chốt ngừng giao' },
 };
 
 export function ShipmentOperations({ orderId, sort, warehouseId, shipmentId }: { orderId: string; sort: ShipmentSort; warehouseId?: string; shipmentId?: string }) {
@@ -24,6 +27,7 @@ export function ShipmentOperations({ orderId, sort, warehouseId, shipmentId }: {
   const mayDispatch = hasOperation(user, 'api:Shipments.Assign');
   const mayStart = hasOperation(user, 'api:Shipments.Dispatch');
   const mayIssue = hasOperation(user, 'api:Shipments.ConfirmIssue');
+  const mayReportOutcome = hasOperation(user, 'api:Shipments.FlagException');
   const shipments = useQuery({
     queryKey: ['shipments', orderId],
     queryFn: () => shipmentsApi.list(orderId),
@@ -42,7 +46,8 @@ export function ShipmentOperations({ orderId, sort, warehouseId, shipmentId }: {
 
   if (shipments.isPending) return <p className="muted small">Đang tải thao tác vận hành…</p>;
   if (shipments.isError) return <Callout tone="danger">Không tải được phiếu giao hàng của đơn.\n{errorMessage(shipments.error)}</Callout>;
-  const visibleShipments = (shipments.data ?? []).filter(item => (!warehouseId || item.warehouseId === warehouseId) && (!shipmentId || item.id === shipmentId));
+  const visibleShipments = (shipments.data ?? []).filter(item =>
+    (shipmentId ? item.id === shipmentId : !item.replacementCaseId) && (!warehouseId || item.warehouseId === warehouseId));
   if (!visibleShipments.length) return <p className="muted small">Chưa có phiếu giao hàng được tạo cho đơn này.</p>;
 
   return (
@@ -58,6 +63,7 @@ export function ShipmentOperations({ orderId, sort, warehouseId, shipmentId }: {
           mayDispatch={mayDispatch}
           mayStartDelivery={mayStart}
           mayIssue={mayIssue}
+          mayReportOutcome={mayReportOutcome}
           drivers={drivers.data ?? []}
           vehicles={vehicles.data ?? []}
           busyDriverIds={busyAssignments.data?.busyDriverIds ?? new Set<string>()}
@@ -77,6 +83,7 @@ export function ShipmentActionRow({
   mayDispatch,
   mayStartDelivery = mayDispatch,
   mayIssue = false,
+  mayReportOutcome = false,
   drivers,
   vehicles,
   assignmentLoaded = true,
@@ -87,19 +94,27 @@ export function ShipmentActionRow({
   mayDispatch: boolean;
   mayStartDelivery?: boolean;
   mayIssue?: boolean;
+  mayReportOutcome?: boolean;
   drivers: DeliveryDriver[];
   vehicles: DeliveryVehicle[];
   assignmentLoaded?: boolean;
   busyDriverIds?: Set<string>;
   busyVehicleIds?: Set<string>;
 }) {
-  const warehouseDrivers = drivers.filter((item) => item.isActive && item.warehouseId === shipment.warehouseId && !busyDriverIds.has(item.id));
-  const warehouseVehicles = vehicles.filter((item) => item.isActive && item.warehouseId === shipment.warehouseId && item.capacity >= shipment.totalQuantity && !busyVehicleIds.has(item.id));
+  const warehouseDrivers = drivers.filter((item) => item.isActive && item.warehouseId === shipment.warehouseId && (!busyDriverIds.has(item.id) || item.id === shipment.driverId));
+  const warehouseVehicles = vehicles.filter((item) => item.isActive && item.warehouseId === shipment.warehouseId && item.capacity >= shipment.totalQuantity && (!busyVehicleIds.has(item.id) || item.id === shipment.vehicleId));
   const [driverId, setDriverId] = useState<string | null>(null);
   const [vehicleId, setVehicleId] = useState<string | null>(null);
   const [pendingAssignment, setPendingAssignment] = useState<{
-    shipment: Shipment; driver: DeliveryDriver; vehicle: DeliveryVehicle;
+    shipment: Shipment; driver: DeliveryDriver | null; vehicle: DeliveryVehicle | null;
   } | null>(null);
+  const [reason, setReason] = useState('');
+  const [startAfterAssign, setStartAfterAssign] = useState(false);
+  const [reasonError, setReasonError] = useState(false);
+  const [showOutcome, setShowOutcome] = useState(false);
+  const [showRetry, setShowRetry] = useState(false);
+  const [showCorrection, setShowCorrection] = useState(false);
+  const { user } = useAuth();
   const selectedDriver = driverId === null
     ? warehouseDrivers.find(item => item.id === shipment.driverId) ?? warehouseDrivers[0]
     : warehouseDrivers.find(item => item.id === driverId);
@@ -107,21 +122,26 @@ export function ShipmentActionRow({
     ? warehouseVehicles.find(item => item.id === shipment.vehicleId) ?? warehouseVehicles[0]
     : warehouseVehicles.find(item => item.id === vehicleId);
   const issue = useApiMutation(shipmentsApi.issue, { success: 'Đã xác nhận phiếu giao hàng rời kho; tồn thực tế đã được trừ.' });
-  const assign = useApiMutation(async (input: Parameters<typeof shipmentsApi.assign>[0]) => {
+  const assign = useApiMutation(async ({ startDelivery, ...input }: Parameters<typeof shipmentsApi.assign>[0] & { startDelivery?: boolean }) => {
     const assigned = await shipmentsApi.assign(input);
-    return mayStartDelivery && assigned.status === 'Issued' ? shipmentsApi.dispatch(assigned) : assigned;
-  }, { success: shipment.status === 'Issued' && mayStartDelivery ? 'Đã điều phối xe, tài xế và bắt đầu giao hàng.' : 'Đã gán tài xế và xe.' });
+    return startDelivery && mayStartDelivery && assigned.status === 'Issued' ? shipmentsApi.dispatch(assigned) : assigned;
+  }, { success: result => result.status === 'Delivering' ? 'Đã bắt đầu giao.' : 'Đã cập nhật phân công xe và tài xế.' });
   const dispatch = useApiMutation(shipmentsApi.dispatch, { success: 'Phiếu giao hàng đã bắt đầu giao; tem đã chuyển InTransit.' });
 
   return (
     <div className="card" style={{ padding: 12 }}>
       <div className="row-wrap" style={{ gap: 10, alignItems: 'center' }}>
-        <strong>{shipment.shipmentCode} · {shipment.warehouseCode}</strong>
+        <strong>{shipment.shipmentCode} · {shipment.warehouseCode}{shipment.retryOfShipmentId && ' · Giao lại từ kho'}</strong>
         <Chip tone={PART_STATUS[shipment.status]?.tone ?? 'neutral'}>
           {PART_STATUS[shipment.status]?.label ?? shipment.status}
         </Chip>
         {shipment.driverName && <span>{shipment.driverName} · {shipment.plateNumber}</span>}
       </div>
+      {hasOperation(user, 'api:Shipments.CorrectReceipt') && shipment.receivedAt &&
+        (shipment.status === 'Received' || shipment.status === 'Exception') && !shipment.retryOfShipmentId &&
+        !shipment.replacementCaseId &&
+        <Button size="sm" onClick={() => setShowCorrection(true)}>Điều chỉnh biên nhận</Button>}
+      {showCorrection && <ReceiptCorrectionDialog shipmentId={shipment.id} onClose={() => setShowCorrection(false)} />}
 
       {mayIssue && shipment.status === 'Ready' && (
         <Button
@@ -159,36 +179,62 @@ export function ShipmentActionRow({
             loading={assign.isPending}
             disabled={!assignmentLoaded || !selectedDriver || !selectedVehicle || dispatch.isPending}
             onClick={() => {
-              if (selectedDriver && selectedVehicle) setPendingAssignment({ shipment, driver: selectedDriver, vehicle: selectedVehicle });
+              if (selectedDriver && selectedVehicle) {
+                setReason('');
+                setReasonError(false);
+                setStartAfterAssign(false);
+                setPendingAssignment({ shipment, driver: selectedDriver, vehicle: selectedVehicle });
+              }
             }}
           >
             {shipment.driverId && shipment.vehicleId ? 'Cập nhật xe & tài xế' : 'Gán xe & tài xế'}
           </Button>
+          {shipment.driverId && shipment.vehicleId && <Button size="sm" disabled={assign.isPending || dispatch.isPending} onClick={() => {
+            setReason('');
+            setReasonError(false);
+            setPendingAssignment({ shipment, driver: null, vehicle: null });
+          }}>Bỏ phân công</Button>}
           {assignmentLoaded && warehouseVehicles.length === 0 && <span className="muted small">Kho chưa có xe đang hoạt động đủ tải cho {formatNumber(shipment.totalQuantity)} thùng.</span>}
         </div>
       )}
 
       {pendingAssignment && <ConfirmDialog
         open
-        title="Xác nhận gán xe và tài xế"
-        confirmLabel="Xác nhận gán"
+        title={pendingAssignment.driver ? 'Xác nhận gán xe và tài xế' : 'Bỏ phân công xe và tài xế'}
+        confirmLabel="Xác nhận"
         onClose={() => setPendingAssignment(null)}
         onConfirm={async () => {
+          if (pendingAssignment.shipment.driverId && !reason.trim() &&
+              (pendingAssignment.driver?.id !== pendingAssignment.shipment.driverId || pendingAssignment.vehicle?.id !== pendingAssignment.shipment.vehicleId)) {
+            setReasonError(true);
+            return;
+          }
           try {
-            await assign.mutateAsync({ shipment: pendingAssignment.shipment, driverId: pendingAssignment.driver.id, vehicleId: pendingAssignment.vehicle.id });
+            await assign.mutateAsync({
+              shipment: pendingAssignment.shipment,
+              driverId: pendingAssignment.driver?.id ?? null,
+              vehicleId: pendingAssignment.vehicle?.id ?? null,
+              startDelivery: startAfterAssign && !!pendingAssignment.driver,
+              ...(reason.trim() ? { reason: reason.trim() } : {}),
+            });
             setPendingAssignment(null);
           } catch { /* The mutation displays the server error; keep the selection for review. */ }
         }}
         message={<div className="stack">
-          <p>Vui lòng kiểm tra thông tin điều phối trước khi xác nhận.</p>
           <dl className="table-detail-fields">
             <div><dt>Phiếu giao hàng</dt><dd>{pendingAssignment.shipment.shipmentCode}</dd></div>
             <div><dt>Kho xuất</dt><dd>{pendingAssignment.shipment.warehouseCode}</dd></div>
-            <div><dt>Tài xế</dt><dd>{pendingAssignment.driver.code} · {pendingAssignment.driver.fullName}</dd></div>
-            <div><dt>Xe</dt><dd>{pendingAssignment.vehicle.plateNumber} · {formatNumber(pendingAssignment.vehicle.capacity)} thùng</dd></div>
+            {pendingAssignment.driver && <div><dt>Tài xế</dt><dd>{pendingAssignment.driver.code} · {pendingAssignment.driver.fullName}</dd></div>}
+            {pendingAssignment.vehicle && <div><dt>Xe</dt><dd>{pendingAssignment.vehicle.plateNumber} · {formatNumber(pendingAssignment.vehicle.capacity)} thùng</dd></div>}
             <div><dt>Số lượng giao</dt><dd>{formatNumber(pendingAssignment.shipment.totalQuantity)} thùng</dd></div>
           </dl>
-          {mayStartDelivery && pendingAssignment.shipment.status === 'Issued' && <p className="muted small">Sau khi gán thành công, phiếu giao hàng sẽ bắt đầu giao.</p>}
+          {mayStartDelivery && pendingAssignment.driver && pendingAssignment.shipment.status === 'Issued' &&
+            <label><input type="checkbox" checked={startAfterAssign}
+              onChange={event => setStartAfterAssign(event.target.checked)} /> Bắt đầu giao ngay sau khi phân công</label>}
+          {pendingAssignment.shipment.driverId && <label>Lý do đổi hoặc bỏ phân công
+            <Input value={reason} maxLength={500} onChange={event => { setReason(event.target.value); setReasonError(false); }} />
+          </label>}
+          {reasonError && <Callout tone="danger">Nhập lý do trước khi xác nhận.</Callout>}
         </div>}
       />}
 
@@ -204,6 +250,15 @@ export function ShipmentActionRow({
           Bắt đầu giao
         </Button>
       )}
+      {shipment.status === 'Delivering' && mayReportOutcome && (
+        <Button size="sm" onClick={() => setShowOutcome(true)} style={{ marginTop: 8 }}>Ghi nhận giao không thành công</Button>
+      )}
+      {shipment.status === 'Exception' && mayReportOutcome && shipment.exceptionReason &&
+        <p className="muted small">{shipment.exceptionReason}</p>}
+      {shipment.status === 'Exception' && shipment.dispatchedAt && !shipment.receivedAt && mayStartDelivery &&
+        <Button size="sm" onClick={() => setShowRetry(true)}>Xem xử lý giao lại</Button>}
+      {showOutcome && <DeliveryOutcomeDialog shipment={shipment} onClose={() => setShowOutcome(false)} />}
+      {showRetry && <DeliveryRetryDialog shipmentId={shipment.id} onClose={() => setShowRetry(false)} />}
     </div>
   );
 }

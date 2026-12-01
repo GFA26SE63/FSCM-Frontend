@@ -37,7 +37,7 @@ test('Vietnamese navigation preserves the new warehouse routes, document paths a
     const route = APP_ROUTES.find(item => item.key === key);
     assert.ok(route, key);
     assert.equal(route.label, title);
-    assert.deepEqual(route.roles, ['Admin', 'WarehouseKeeper']);
+    assert.deepEqual(route.roles, kind === 'trace' ? ['Admin', 'Operator', 'WarehouseKeeper'] : ['Admin', 'WarehouseKeeper']);
     assert.equal(workflow.warehouseScreens[kind].path, '/' + key);
     if (kind !== 'trace') assert.deepEqual(route.sub.map(item => item.path), ['new', ':documentId']);
   }

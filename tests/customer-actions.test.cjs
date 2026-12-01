@@ -22,30 +22,95 @@ function nodes(node, predicate) {
 }
 const ui = Object.fromEntries(['ActionDropdown', 'Button', 'Callout', 'Card', 'Chip', 'DataTable', 'Fields', 'Modal', 'StatusChip'].map(key => [key, key]));
 
-test('redemption dropdown retains lifecycle choices, permissions, pending protection and mutation payloads', () => {
+function redemptionHarness(dropdown = true) {
   let role = 'Admin'; let pending = false; let failure;
   const calls = [];
+  const slots = []; let cursor = 0; let callbacks;
+  let row = { code: 'request', status: 'Requested', retailerName: 'An Phúc', retailerCode: 'R01',
+    giftCode: 'QUA-001', giftName: 'Bộ ly', quantity: 2, points: 40 };
   const { RedeemActions } = load('features/redeem/components/RedeemActions.tsx', {
+    react: {
+      useState: initial => { const i = cursor++; if (!(i in slots)) slots[i] = initial; return [slots[i], value => { slots[i] = value; }]; },
+      useRef: initial => { const i = cursor++; if (!(i in slots)) slots[i] = { current: initial }; return slots[i]; },
+    },
     '@/shared/ui': ui, '@/shared/api/errors': { errorMessage: error => error.message },
+    '@/shared/lib': { formatNumber: String },
     '@/shared/auth/AuthContext': { useAuth: () => ({ user: { role } }) },
     '@/shared/auth/permissions': { can: user => ['Admin', 'Operator'].includes(user.role) },
-    '../hooks': { useRedeemStep: () => ({ isPending: pending, error: failure, mutate: value => calls.push(value) }) },
+    '../hooks': { useRedeemStep: () => ({ isPending: pending, error: failure, reset: () => { failure = undefined; },
+      mutate: (value, handlers) => { calls.push(value); callbacks = handlers; } }) },
     '../policy': load('features/redeem/policy.ts'),
   });
-  const render = status => RedeemActions({ x: { code: 'request', status }, dropdown: true });
-  const menu = status => nodes(render(status), n => n.type === 'ActionDropdown')[0].props;
+  const render = changes => { row = { ...row, ...changes }; cursor = 0; return RedeemActions({ x: row, dropdown }); };
+  return { calls, render,
+    menu: changes => nodes(render(changes), n => n.type === 'ActionDropdown')[0].props,
+    modal: () => nodes(render(), n => n.type === 'Modal')[0],
+    setRole: value => { role = value; }, setPending: value => { pending = value; },
+    fail: () => { failure = new Error('Request failed'); callbacks?.onSettled(); },
+    succeed: () => { callbacks.onSuccess(); callbacks.onSettled(); },
+  };
+}
+
+test('redemption dropdown retains lifecycle choices, permissions, pending protection and mutation payloads', () => {
+  const h = redemptionHarness();
   for (const [status, keys] of [['Requested', ['approve', 'reject']], ['Approved', ['deliver', 'reject']], ['Delivered', []], ['Done', []], ['Rejected', []]]) {
-    assert.deepEqual(menu(status).items.map(item => item.key), keys);
+    assert.deepEqual(h.menu({ status }).items.map(item => item.key), keys);
   }
-  const approve = menu('Requested').items[0]; approve.onClick();
-  assert.deepEqual(calls, [{ code: 'request', step: 'approve' }]);
-  pending = true;
-  const busy = menu('Requested');
+  h.menu({ status: 'Requested' }).items[1].onClick();
+  assert.deepEqual(h.calls, [{ code: 'request', step: 'reject' }]);
+  h.succeed(); h.setPending(true);
+  const busy = h.menu();
   assert.equal(busy.showDisabledItems, true); assert.ok(busy.items.every(item => item.disabled));
-  busy.items[0].onClick(); assert.equal(calls.length, 1);
-  pending = false; role = 'Sales'; assert.equal(render('Requested'), null);
-  role = 'Operator'; assert.equal(menu('Requested').items.length, 2);
-  failure = new Error('Request failed'); assert.equal(nodes(render('Requested'), n => n.type === 'Callout').length, 1);
+  busy.items[0].onClick(); assert.equal(h.calls.length, 1);
+  h.setPending(false); h.setRole('Sales'); assert.equal(h.render(), null);
+  h.setRole('Operator'); assert.equal(h.menu().items.length, 2);
+  h.fail(); assert.equal(nodes(h.render(), n => n.type === 'Callout').length, 1);
+});
+
+test('approve and deliver require confirmation in dropdown and detail actions; cancel sends nothing', () => {
+  for (const dropdown of [true, false]) for (const [status, action] of [['Requested', 'approve'], ['Approved', 'deliver']]) {
+    const h = redemptionHarness(dropdown);
+    const tree = h.render({ status });
+    if (dropdown) nodes(tree, n => n.type === 'ActionDropdown')[0].props.items.find(x => x.key === action).onClick();
+    else nodes(tree, n => n.type === 'Button')[0].props.onClick();
+    assert.equal(h.calls.length, 0);
+    let modal = h.modal(); assert.ok(modal);
+    const text = JSON.stringify(modal.props.children);
+    for (const expected of ['An Phúc', 'R01', 'QUA-001', 'Bộ ly', '2 quà', '40']) assert.ok(text.includes(expected), expected);
+    nodes(modal, n => n.type === 'Button' && n.props.children === 'Hủy')[0].props.onClick();
+    assert.equal(h.modal(), undefined); assert.equal(h.calls.length, 0);
+    if (dropdown) h.menu().items.find(x => x.key === action).onClick();
+    else nodes(h.render(), n => n.type === 'Button')[0].props.onClick();
+    modal = h.modal();
+    const confirm = nodes(modal, n => n.type === 'Button' && n.props.children === 'Xác nhận')[0];
+    confirm.props.onClick(); confirm.props.onClick();
+    assert.deepEqual(h.calls, [{ code: 'request', step: action }]);
+    modal.props.onClose(); assert.ok(h.modal(), 'cannot dismiss an in-flight request');
+    h.succeed(); assert.equal(h.modal(), undefined);
+  }
+});
+
+test('failed confirmation remains visible for retry and unknown legacy quantity is not invented', () => {
+  const h = redemptionHarness();
+  h.menu({ quantity: null }).items[0].onClick();
+  assert.ok(JSON.stringify(h.modal()).includes('Chưa lưu (yêu cầu cũ)'));
+  const confirm = () => nodes(h.modal(), n => n.type === 'Button' && n.props.children === 'Xác nhận')[0].props.onClick();
+  confirm(); h.fail();
+  assert.ok(h.modal()); assert.equal(nodes(h.modal(), n => n.type === 'Callout').length, 1);
+  confirm(); assert.equal(h.calls.length, 2);
+  h.succeed(); assert.equal(h.modal(), undefined);
+});
+
+test('a stale confirmation cannot approve a different request or a changed lifecycle state', () => {
+  for (const changes of [{ code: 'another-request' }, { status: 'Delivered' }]) {
+    const h = redemptionHarness();
+    h.menu().items[0].onClick();
+    const stale = nodes(h.modal(), n => n.type === 'Button' && n.props.children === 'Xác nhận')[0];
+    h.render(changes);
+    assert.equal(h.modal(), undefined);
+    // The current UI contains no confirmation button for the new request/state.
+    assert.equal(h.calls.length, 0); assert.ok(stale);
+  }
 });
 
 test('loyalty menus keep edit/status handlers and disabled expired activation; Operator gets view only', () => {

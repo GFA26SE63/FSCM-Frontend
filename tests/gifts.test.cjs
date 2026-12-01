@@ -256,6 +256,7 @@ test('redemption actions follow backend transitions, including rejection after a
   let rendered;
   const { renderToStaticMarkup } = require('react-dom/server');
   const { RedeemActions } = source('features/redeem/components/RedeemActions.tsx', {
+    '@/shared/lib': { formatNumber: String },
     '@/shared/ui': { Button: ({ children, ...props }) => React.createElement('button', { disabled: props.disabled }, children), Callout: ({ children }) => React.createElement('div', null, children) },
     '@/shared/api/errors': { errorMessage: String },
     '@/shared/auth/AuthContext': { useAuth: () => ({ user: { role: 'Operator' } }) },
