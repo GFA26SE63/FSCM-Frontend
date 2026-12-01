@@ -1,6 +1,6 @@
 import { graphql } from '@/shared/api/graphql';
 import { post, put } from '@/shared/api/http';
-import type { RetailerOtpPolicy, EmailTemplate, EmailTemplates, BackgroundJobs, ConfigDraft, PublishTransitTablePayload, RunSchedule, RunSchedulePayload, SystemSettings, TransitTable } from './types';
+import type { RetailerOtpPolicy, PasswordResetPolicy, EmailTemplate, EmailTemplates, BackgroundJobs, ConfigDraft, PublishTransitTablePayload, RunSchedule, RunSchedulePayload, SystemSettings, TransitTable } from './types';
 
 export const configApi = {
   saveEntries: (entries: { key: string; value: unknown }[]) => put('/configurations/batch', { entries }),
@@ -96,6 +96,13 @@ export const emailTemplatesApi = {
     };
     const policy = values.get('auth.retailer_otp') as RetailerOtpPolicy | undefined;
     if (!policy || typeof policy.lifetimeMinutes !== 'number') throw new Error('Không tải được quy tắc OTP.');
-    return { accountCreated: read('email.retailer_account_created'), otp: read('email.retailer_activation_otp'), policy };
+    const passwordResetPolicy = values.get('auth.password_reset') as PasswordResetPolicy | undefined;
+    if (!passwordResetPolicy || typeof passwordResetPolicy.resendCooldownSeconds !== 'number' ||
+      typeof passwordResetPolicy.linkLifetimeMinutes !== 'number')
+      throw new Error('Không tải được quy tắc gửi email đặt lại mật khẩu.');
+    return {
+      accountCreated: read('email.retailer_account_created'), otp: read('email.retailer_activation_otp'), policy,
+      passwordReset: read('email.password_reset'), passwordResetPolicy,
+    };
   },
 };

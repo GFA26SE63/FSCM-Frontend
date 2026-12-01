@@ -14,7 +14,7 @@ function destination(user) {
     '@/shared/auth/AuthContext': { useAuth: () => ({ user }) },
     '@/shared/auth/guards': {},
     './layout/AppLayout': {}, './pages/LoginPage': {}, './pages/NotFoundPage': {},
-    './pages/PayOsCallbackPage': {},
+    './pages/PayOsCallbackPage': {}, './pages/ResetPasswordPage': {},
     './routes': {
       // Warehouse routes may precede dashboard for navigation purposes.
       APP_ROUTES: [{ key: 'warehouse-inbound' }, { key: 'dashboard' }],
