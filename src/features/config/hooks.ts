@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useApiMutation } from '@/shared/hooks';
-import { backgroundJobsApi, configApi, runScheduleApi, transitApi } from './api';
+import { emailTemplatesApi, backgroundJobsApi, configApi, runScheduleApi, transitApi } from './api';
 
 export const useSettings = () => useQuery({ queryKey: ['config', 'settings'], queryFn: configApi.settings });
 export const useSaveConfig = () => useApiMutation(configApi.save, { success: 'Đã lưu cấu hình. Đơn mới dùng điều kiện vừa công bố.' });
@@ -25,3 +25,5 @@ export const useSaveBackgroundJobs = () => useApiMutation(backgroundJobsApi.save
 export const useSaveConfigurationEntries = () => useApiMutation(configApi.saveEntries, {
   success: 'Đã lưu toàn bộ cấu hình của nhóm.',
 });
+
+export const useEmailTemplates = () => useQuery({ queryKey: ['config', 'email-templates'], queryFn: emailTemplatesApi.current });
