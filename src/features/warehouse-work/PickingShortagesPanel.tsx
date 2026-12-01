@@ -13,6 +13,7 @@ export interface PickingShortage {
   recoveryNote: string | null;
   recoveryDecision: PickingShortageDecision | null;
   isRecovered: boolean;
+  movedToBackorder?: boolean;
 }
 
 interface PickingShortagesPanelProps {
@@ -47,7 +48,7 @@ export function PickingShortagesPanel({
     {shortages.length > 0 && <ul>{shortages.map(shortage => <li key={shortage.id}>
       <strong>{label(lines.find(line => line.id === shortage.lineId))}</strong>
       {' · '}{shortage.missingQuantity} thùng
-      {' · '}{shortage.isRecovered ? 'Đã soạn đủ số báo thiếu' : shortage.acknowledgedAt ? 'Điều phối đã tiếp nhận' : 'Chờ điều phối'}
+      {' · '}{shortage.movedToBackorder ? 'Đã chuyển sang phiếu giao bù' : shortage.isRecovered ? 'Đã soạn đủ số báo thiếu' : shortage.acknowledgedAt ? 'Điều phối đã tiếp nhận' : 'Chờ điều phối'}
       <p>{shortage.reason} · {formatInstantDateTime(shortage.reportedAt)}</p>
       {shortage.recoveryNote && <p>
         {shortage.recoveryDecision ? pickingShortageDecisions[shortage.recoveryDecision] : 'Ghi chú điều phối'} · {shortage.recoveryNote}

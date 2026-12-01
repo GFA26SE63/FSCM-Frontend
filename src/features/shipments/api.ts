@@ -83,7 +83,7 @@ export const shipmentsApi = {
       query ShipmentReadinessBatch($orderIds: [UUID!]!) {
         entities { shipmentReadinessBatchRead(orderIds: $orderIds) {
           salesOrderId orderCode isReady paymentSettled hasException dispatchStatus isHistory
-          blockingReasons parts { shipmentId shipmentCode warehouseId warehouseCode status exceptionReason }
+          blockingReasons parts { shipmentId shipmentCode warehouseId warehouseCode status exceptionReason pickingListId backorderPart }
         } }
       }
     `, { orderIds: ids });
@@ -103,7 +103,7 @@ export const shipmentsApi = {
       query ShipmentReadiness($orderId: UUID!) {
         entities { shipmentReadinessRead(orderId: $orderId) {
           salesOrderId orderCode isReady paymentSettled hasException dispatchStatus isHistory
-          blockingReasons parts { shipmentId shipmentCode warehouseId warehouseCode status exceptionReason }
+          blockingReasons parts { shipmentId shipmentCode warehouseId warehouseCode status exceptionReason pickingListId backorderPart }
         } }
       }
     `, { orderId });
