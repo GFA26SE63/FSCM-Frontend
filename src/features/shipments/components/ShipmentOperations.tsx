@@ -10,6 +10,7 @@ import { shipmentsApi } from '../api';
 import type { DeliveryDriver, DeliveryVehicle, Shipment, ShipmentPartStatus } from '../types';
 import type { ShipmentSort } from '../exportList';
 import { DeliveryOutcomeDialog, DeliveryRetryDialog } from './DeliveryOutcomeDialog';
+import { ReceiptCorrectionDialog } from './ReceiptCorrectionDialog';
 
 const PART_STATUS: Record<ShipmentPartStatus, { tone: Tone; label: string }> = {
   WaitingToPick: { tone: 'info', label: 'Chưa soạn xong' },
@@ -112,6 +113,8 @@ export function ShipmentActionRow({
   const [reasonError, setReasonError] = useState(false);
   const [showOutcome, setShowOutcome] = useState(false);
   const [showRetry, setShowRetry] = useState(false);
+  const [showCorrection, setShowCorrection] = useState(false);
+  const { user } = useAuth();
   const selectedDriver = driverId === null
     ? warehouseDrivers.find(item => item.id === shipment.driverId) ?? warehouseDrivers[0]
     : warehouseDrivers.find(item => item.id === driverId);
@@ -134,6 +137,11 @@ export function ShipmentActionRow({
         </Chip>
         {shipment.driverName && <span>{shipment.driverName} · {shipment.plateNumber}</span>}
       </div>
+      {hasOperation(user, 'api:Shipments.CorrectReceipt') && shipment.receivedAt &&
+        (shipment.status === 'Received' || shipment.status === 'Exception') && !shipment.retryOfShipmentId &&
+        !shipment.replacementCaseId &&
+        <Button size="sm" onClick={() => setShowCorrection(true)}>Điều chỉnh biên nhận</Button>}
+      {showCorrection && <ReceiptCorrectionDialog shipmentId={shipment.id} onClose={() => setShowCorrection(false)} />}
 
       {mayIssue && shipment.status === 'Ready' && (
         <Button
