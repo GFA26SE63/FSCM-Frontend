@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from '@/shared/router/compat';
-import { useDateParam, useEnumParam, useQueryParams } from '@/shared/router/listState';
+import { useDateParam, useEnumParam, useQueryParams, useStringParam } from '@/shared/router/listState';
 import { useCursorPagination } from '@/shared/pagination';
 import { decodeSort, PAGINATION_PARAM_NAMES, PAGINATION_RESETS, parsePageSize } from '@/shared/pagination/urlSync';
 import {
@@ -30,8 +30,13 @@ const STATUS_VALUES = ['', 'Allocating', 'Quoted', 'AllocationFailed', 'OutOfSto
   'Completed'] as const;
 type StatusFilterValue = (typeof STATUS_VALUES)[number];
 
-const SIZE_VALUES = ORDER_PAGE_SIZES.map(String) as `${OrderPageSize}`[];
 const PAGE_RESETS = PAGINATION_RESETS;
+const DEFAULT_SORT = { field: 'createdAt', direction: 'desc' } as const;
+const sourceFilterOptions = [
+  { label: 'Tất cả', value: '' },
+  { label: 'Online', value: 'Online' },
+  { label: 'Offline', value: 'Offline' },
+];
 
 const statusFilterOptions = [
   { label: 'Tất cả', value: '' },
@@ -54,10 +59,8 @@ export function OrdersPage() {
   const [from, setFrom] = useDateParam('from', { resets: PAGE_RESETS });
   const [to, setTo] = useDateParam('to', { resets: PAGE_RESETS });
   const search = params.get('q') ?? undefined;
-  const source = params.get('nguon') ?? undefined;
-  // sizeParam wires the size selector to URL and resets cursors when changed.
-  // The raw value is not used directly — pageSize is derived above via parsePageSize.
-  useEnumParam<`${OrderPageSize}`>('size', SIZE_VALUES, '20', { resets: PAGE_RESETS });
+  const [rawSource, setSource] = useStringParam('nguon', { resets: PAGE_RESETS });
+  const source = sourceFilterOptions.find((option) => option.value.toLowerCase() === rawSource.toLowerCase())?.value;
 
   // Read sort from URL synchronously — available before query runs
   const rawSort = decodeSort(params.get(PAGINATION_PARAM_NAMES.SORT));
@@ -65,8 +68,8 @@ export function OrdersPage() {
     ? { field: rawSort.field as OrderSortField, direction: rawSort.direction }
     : params.get(PAGINATION_PARAM_NAMES.SORT) === 'oldest'
       ? { field: 'createdAt' as const, direction: 'asc' as const }
-      : undefined;
-  const timeSort = activeSort && activeSort.field !== 'createdAt'
+      : DEFAULT_SORT;
+  const timeSort = activeSort.field !== 'createdAt'
     ? 'other'
     : activeSort?.direction === 'asc' ? 'oldest' : 'newest';
 
@@ -78,7 +81,7 @@ export function OrdersPage() {
     status: statusFilter || undefined,
     from: from || undefined,
     to: to || undefined,
-    source,
+    source: source || undefined,
     search,
     sort: activeSort,
   });
@@ -235,25 +238,37 @@ export function OrdersPage() {
         rowKey={(order) => order.id}
         columns={columns}
         summaryColumns={['orderCode', 'retailer', 'sales', 'createdAt', 'amount', 'status']}
-        searchPlaceholder="Mã đơn, nhà bán lẻ, người đặt, trạng thái…"
+        searchPlaceholder="Mã đơn, mã hoặc tên nhà bán lẻ…"
         filterClassName="orders-filter-card"
         onClear={() => {
           setStatusFilter('');
+          setSource('');
           setFrom('');
           setTo('');
           sortProps.onChange('createdAt', 'desc');
         }}
         cursor={pagingProps}
-        serverSort={{ ...sortProps, sortableFields: ORDER_SORTABLE_FIELDS }}
-        filters={[
-          {
-            label: 'Nguồn',
-            options: ['Online', 'Offline'],
-            value: (order) => (order.source === 'Offline' ? 'Offline' : 'Online'),
-          },
-        ]}
+        serverSort={{ ...sortProps, ...activeSort, sortableFields: ORDER_SORTABLE_FIELDS }}
+        sortSlot={
+          <label className="lbl">
+            Thời gian
+            <Select
+              value={timeSort}
+              options={[
+                ...(timeSort === 'other' ? [{ value: 'other', label: 'Theo cột khác' }] : []),
+                { value: 'newest', label: 'Mới nhất' },
+                { value: 'oldest', label: 'Cũ nhất' },
+              ]}
+              onChange={(e) => sortProps.onChange('createdAt', e.target.value === 'oldest' ? 'asc' : 'desc')}
+            />
+          </label>
+        }
         filterExtra={
           <>
+            <label className="lbl">
+              Nguồn
+              <Select value={source ?? ''} options={sourceFilterOptions} onChange={(e) => setSource(e.target.value)} />
+            </label>
             <label className="lbl">
               Trạng thái
               <Select
@@ -284,7 +299,6 @@ export function OrdersPage() {
                 }}
               />
             </label>
-            <label className="lbl">Thời gian<Select value={timeSort} options={[...(timeSort === 'other' ? [{ value: 'other', label: 'Theo cột khác' }] : []), { value: 'newest', label: 'Mới nhất' }, { value: 'oldest', label: 'Cũ nhất' }]} onChange={e => sortProps.onChange('createdAt', e.target.value === 'oldest' ? 'asc' : 'desc')} /></label>
           </>
         }
         onRowClick={(order) => navigate(`/orders/${order.id}`)}
