@@ -279,7 +279,7 @@ export function LoginPage() {
           );
 
         setResetMessage(
-          'Nếu tài khoản tồn tại, hướng dẫn đặt lại mật khẩu đã được tạo.',
+          'Nếu email thuộc một tài khoản FSCM, liên kết đặt lại mật khẩu đã được gửi tới email này.',
         );
       } catch (cause) {
         setResetError(
