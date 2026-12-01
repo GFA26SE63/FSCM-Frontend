@@ -2,13 +2,13 @@
  * Phase 7 Debts Pagination — static source analysis tests.
  *
  * Verifies:
- * - Pagination logic for Receivables and Refunds tables
+ * - Pagination logic for Receivables
  * - Search and status filter logic + URL persistence
  * - Stats always use full rows dataset (not filtered/paged)
  * - Clear Filters
  * - Financial data preservation (all fields present in columns)
  * - GraphQL contract unchanged (receivables flat array)
- * - Refund actions preserved
+ * - Refund actions are available on the dedicated Refunds screens
  */
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
@@ -23,6 +23,8 @@ function readSource(relPath) {
 
 const pageCode = readSource('src/features/debts/pages/DebtsPage.tsx');
 const apiCode = readSource('src/features/debts/api.ts');
+const refundsPage = readSource('src/features/refunds/pages/RefundsPage.tsx');
+const refundDetailPage = readSource('src/features/refunds/pages/RefundDetailPage.tsx');
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -269,10 +271,6 @@ describe('URL state preservation — source analysis', () => {
     assert.ok(pageCode.includes('setSearch(e.target.value)'), 'search must call setSearch (URL-persisted)');
   });
 
-  test('refunds table has separate URL state namespace', () => {
-    assert.ok(pageCode.includes("stateKey: 'ref'"), "refunds pagination must use stateKey 'ref' to avoid URL param collisions");
-  });
-
   test('combined URL restores all filters on refresh', () => {
     const url = new URLSearchParams('page=2&status=Overdue&search=RC-002');
     assert.equal(url.get('page'), '2');
@@ -362,26 +360,19 @@ describe('pagination architecture — source analysis', () => {
     // The original DebtsPage used searchPlaceholder and filters on DataTable
     // These are now removed in favour of the unified filter bar
     // We verify the code does NOT set these on the main DataTable
-    // (The refunds DataTable also has no searchPlaceholder)
-    const dataTableCalls = pageCode.match(/DataTable[\s\S]*?\/>/g) ?? [];
     // Check no searchPlaceholder
     assert.ok(!pageCode.includes('searchPlaceholder='), 'searchPlaceholder must be removed from DataTable(s)');
     // Check no filters prop
     assert.ok(!pageCode.includes('filters={['), 'internal DataTable filters must be removed');
   });
 
-  test('refunds DataTable receives the selected GraphQL page', () => {
-    assert.match(pageCode, /useRefunds\(\{ page: refundPage, pageSize: refundPageSize, search: refundSearch \}\)/);
-    assert.ok(pageCode.includes('rows={refunds.data?.items}'));
-  });
-
-  test('refunds DataTable uses server prop', () => {
-    assert.ok(pageCode.includes('server={refundPagingProps}'), 'refunds DataTable must use server prop');
+  test('refund records are only listed on the dedicated Refunds screen', () => {
+    assert.doesNotMatch(pageCode, /useRefunds|Phiếu hoàn tiền/);
+    assert.match(refundsPage, /useRefunds\(\)/);
   });
 
   test('totalPages is Math.max(1, ...) — no divide-by-zero', () => {
     assert.ok(pageCode.includes('Math.max(1, Math.ceil(totalCount / pageSize))'), 'receivables totalPages must guard against divide-by-zero');
-    assert.ok(pageCode.includes('Math.max(1, Math.ceil(refundTotalCount / refundPageSize))'), 'refunds totalPages must guard against divide-by-zero');
   });
 });
 
@@ -394,19 +385,11 @@ describe('payment actions preserved', () => {
     assert.ok(pageCode.includes('collect.mutateAsync'), 'collect mutation must be wired');
   });
 
-  test('refund creation (Tạo phiếu hoàn) still wired', () => {
-    assert.ok(pageCode.includes('createRefund.mutateAsync'), 'create refund mutation must be wired');
-    assert.ok(pageCode.includes('Tạo phiếu hoàn'), 'refund creation action must remain');
-  });
-
-  test('evidence submission still wired', () => {
-    assert.ok(pageCode.includes('submitEvidence.mutateAsync'), 'submit evidence mutation must be wired');
-    assert.ok(pageCode.includes('Nộp bằng chứng'), 'evidence submission action must remain');
-  });
-
-  test('refund verification (Admin) still wired', () => {
-    assert.ok(pageCode.includes('verifyRefund.mutateAsync'), 'verify refund mutation must be wired');
-    assert.ok(pageCode.includes('Xác minh'), 'admin verification action must remain');
+  test('refund creation, evidence and verification remain on the Refunds screens', () => {
+    assert.doesNotMatch(pageCode, /useCreateRefund|useSubmitRefundEvidence|useVerifyRefund/);
+    assert.match(refundsPage, /create\.mutateAsync/);
+    assert.match(refundDetailPage, /submit\.mutateAsync/);
+    assert.match(refundDetailPage, /verify\.mutateAsync/);
   });
 
   test('idempotency key is generated for collect', () => {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Callout, Modal } from '@/shared/ui';
+import { Button, Callout, FormField, Modal, TextArea } from '@/shared/ui';
 import { errorMessage } from '@/shared/api/errors';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/permissions';
@@ -15,6 +15,7 @@ export function UserStatusButton({
   const mutation = useSetUserStatus();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
+  const [reason, setReason] = useState('');
 
   if (
     !can(auth.user, 'users.status') ||
@@ -29,6 +30,7 @@ export function UserStatusButton({
         size="sm"
         variant={user.isActive ? 'danger' : 'primary'}
         onClick={() => {
+          setReason('');
           setError('');
           setOpen(true);
         }}
@@ -62,11 +64,14 @@ export function UserStatusButton({
                   : 'primary'
               }
               loading={mutation.isPending}
+              disabled={user.isActive && !reason.trim()}
               onClick={async () => {
                 try {
+                  setError('');
                   await mutation.mutateAsync({
                     id: user.id,
                     isActive: !user.isActive,
+                    reason: user.isActive ? reason.trim() : undefined,
                   });
 
                   setOpen(false);
@@ -85,10 +90,13 @@ export function UserStatusButton({
         </p>
 
         {user.isActive && (
-          <Callout tone="warn">
-            Chưa có kiểm tra tự động các đơn hàng, phiếu soạn, giao hàng và thanh toán đang xử lý của tài khoản này.
-            Hãy đối chiếu và bàn giao công việc trước khi khóa. Thao tác hiện tại chưa ghi nhận lý do khóa.
-          </Callout>
+          <>
+            <Callout tone="warn">Hãy đối chiếu và bàn giao công việc đang xử lý trước khi khóa tài khoản.</Callout>
+            <FormField label="Lý do khóa tài khoản" required>
+              <TextArea value={reason} onChange={(event) => setReason(event.target.value)}
+                maxLength={2000} disabled={mutation.isPending} rows={3} />
+            </FormField>
+          </>
         )}
 
         <p>
