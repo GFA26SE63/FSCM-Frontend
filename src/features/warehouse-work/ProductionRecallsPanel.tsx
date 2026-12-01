@@ -27,10 +27,10 @@ interface RecallTarget {
   qrCode: string;
   quantity: number;
   labelStatus: string;
-  batchId: string;
-  batchCode: string;
-  warehouseCode: string;
-  warehouseName: string;
+  batchId: string | null;
+  batchCode: string | null;
+  warehouseCode: string | null;
+  warehouseName: string | null;
   orderCode: string | null;
   retailerName: string | null;
   superseded: boolean;
@@ -63,9 +63,13 @@ const outcomes: Record<string, string> = {
   Returned: 'Đã nhận hàng trả',
   Disposed: 'Đã tiêu hủy',
   Unavailable: 'Không thu hồi được',
+  FactorySecured: 'Đã giữ tại nhà máy',
 };
 
 function custody(target: RecallTarget) {
+  if (target.labelStatus === 'FactoryPending') {
+    return 'Chưa xác nhận kho nhận';
+  }
   if (target.orderCode) return `${target.retailerName} · ${target.orderCode}`;
   const warehouse = `${target.warehouseCode} · ${target.warehouseName}`;
   if (target.labelStatus === 'Delivered') return 'Đã giao · chưa xác định đơn';
@@ -94,7 +98,7 @@ export function ProductionRecallsPanel() {
   });
   const locks = useQuery({
     queryKey: ['recall-locks', resolving?.batchId],
-    enabled: !!resolving && hasOperation(user, 'api:InventoryLocks.List'),
+    enabled: !!resolving?.batchId && hasOperation(user, 'api:InventoryLocks.List'),
     queryFn: () => http.get<RecallLock[]>('/inventory-locks', {
       params: { batchId: resolving?.batchId, status: 'Active' },
     }).then(response => response.data.filter(lock => lock.reason === 'Recall' && !lock.requiresResolution)),
@@ -115,7 +119,7 @@ export function ProductionRecallsPanel() {
       <DataTable
         stateKey="recall-cases"
         title="Hồ sơ thu hồi lô sản xuất"
-        subtitle="Theo dõi tem thùng trong FSCM từ kho đến đơn giao theo mã BID chính xác."
+        subtitle="Giữ hàng theo BID và theo dõi tem thùng từ nhà máy đến đại lý."
         rows={list.data}
         error={list.error}
         loading={list.isLoading}
@@ -155,9 +159,9 @@ export function ProductionRecallsPanel() {
           )}
           columns={[
             { key: 'code', header: 'Tem hiện tại / tem gốc', text: row => row.qrCode === row.rootQrCode ? row.qrCode : `${row.qrCode} · ${row.rootQrCode}` },
-            { key: 'stock', header: 'Lô kho', text: row => row.batchCode },
+            { key: 'stock', header: 'Lô kho', text: row => row.batchCode ?? 'Chưa có lô kho' },
             { key: 'custody', header: 'Nơi giữ hàng', text: custody },
-            { key: 'status', header: 'Trạng thái tem', text: row => statusLabel('stock', row.labelStatus) },
+            { key: 'status', header: 'Trạng thái tem', text: row => row.labelStatus === 'FactoryPending' ? 'Chưa ghi nhận tại kho' : statusLabel('stock', row.labelStatus) },
             { key: 'quantity', header: 'Số lượng', text: row => row.quantity },
             { key: 'assignee', header: 'Phụ trách', text: row => row.assignedToName ?? 'Chưa phân công' },
             { key: 'outcome', header: 'Kết quả', text: row => row.superseded ? 'Đã thay thế bằng tem con' : row.outcome ? outcomes[row.outcome] : 'Chờ xử lý' },
@@ -180,7 +184,7 @@ export function ProductionRecallsPanel() {
           { key: 'bid', label: 'Mã BID chính xác', required: true, placeholder: 'BID-…' },
           { key: 'reason', label: 'Lý do thu hồi', type: 'textarea', required: true },
         ]}
-        note="Hồ sơ theo dõi các tem đã đi vào FSCM. Kiểm tra riêng các thùng chưa nhập với nhà máy."
+        note="Khi mở hồ sơ, FSCM giữ toàn bộ lô khỏi phân bổ và xuất kho. Tem chưa vào kho vẫn được theo dõi."
         submitLabel="Mở hồ sơ"
         onClose={() => setOpening(false)}
         onSubmit={async values => {
@@ -214,7 +218,11 @@ export function ProductionRecallsPanel() {
         fields={[
           {
             key: 'outcome', label: 'Kết quả', type: 'select', required: true,
-            options: Object.entries(outcomes).map(([value, label]) => ({ value, label })),
+            options: Object.entries(outcomes)
+              .filter(([value]) => resolving?.labelStatus === 'FactoryPending'
+                ? value === 'FactorySecured' || value === 'Unavailable'
+                : value !== 'FactorySecured')
+              .map(([value, label]) => ({ value, label })),
           },
           {
             key: 'lockId', label: 'Mã khóa Recall', required: true,
@@ -239,7 +247,7 @@ export function ProductionRecallsPanel() {
           await post(`/targets/${resolving.id}/resolve`, {
             outcome: values.outcome, note: values.note, evidenceReference: values.evidenceReference,
             documentReference: values.outcome === 'Locked' ? values.lockId
-              : values.outcome === 'Unavailable' ? null : values.documentReference,
+              : values.outcome === 'Returned' || values.outcome === 'Disposed' ? values.documentReference : null,
           });
           setResolving(null);
         }}
@@ -247,7 +255,7 @@ export function ProductionRecallsPanel() {
       <ConfirmDialog
         open={closing}
         title="Đóng hồ sơ thu hồi"
-        message="FSCM sẽ kiểm tra lại vị trí, tem tách và chứng từ khóa tồn trước khi đóng."
+        message="FSCM sẽ kiểm tra lại các tem và chứng từ trước khi đóng hồ sơ. Lô vẫn được giữ khỏi xuất kho."
         confirmLabel="Đóng hồ sơ"
         onClose={() => setClosing(false)}
         onConfirm={async () => {
