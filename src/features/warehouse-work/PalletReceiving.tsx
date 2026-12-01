@@ -11,7 +11,7 @@ type Disposition = 'Accepted' | 'Damaged' | 'Missing';
 interface Inspection { cartonCode: string; disposition: Disposition | ''; reason: string; quarantineLocation: string }
 interface Report { palletCode: string; cartons: Inspection[] }
 interface Manifest { pallet: { code: string }; sku: string; cartons: { code: string }[] }
-interface Scan { id: string; palletCode: string; scannedByUserId: string; scannedByName: string; scannedAt: string; source: string; documentVersion: number; manifest: Manifest }
+interface Scan { id: string; palletCode: string; scannedByUserId: string; scannedByName: string; scannedAt: string; source: string; documentVersion: number; manifest: Manifest; productionRecallHeld?: boolean }
 const labels = { Accepted: 'Đạt', Damaged: 'Hỏng · cách ly', Missing: 'Thiếu', '': 'Chưa kiểm' };
 /** `missing`: the whole pallet was recorded "Thiếu" (never arrived); it counts as handled like a received pallet. */
 interface ExpectedPallet { palletId: string; palletCode: string; batchCode: string; sku: string; productName: string; cartonCount: number; expirationDate: string; received: boolean; receivedAt: string | null; missing?: boolean }
@@ -134,6 +134,7 @@ export function PalletReceiving({ documentId, version, editable, receivedCount =
       {!manifest && (!expectation || remaining.length > 0) && <PalletCamera disabled={busy} onScan={preview} />}
       {manifest && <>
         <p role="status">Đã quét đúng pallet · {scan && formatInstantDateTime(scan.scannedAt)}. Chờ kiểm đếm và xác nhận nhập.</p>
+        {scan?.productionRecallHeld && <p role="alert" className="danger">Lô đang bị giữ để thu hồi. Ghi nhận số thùng thực nhận và chuyển pallet vào khu vực giữ hàng thu hồi.</p>}
         <p>{manifest.pallet.code} · {manifest.sku} · {rows.length} carton</p>
         <button className="btn" disabled={busy} onClick={() => setRows(items => items.map(r => r.disposition ? r : { ...r, disposition: 'Accepted' }))}>Đánh dấu các carton chưa kiểm là đạt</button>
         <SimpleTable rows={rows} columns={[
