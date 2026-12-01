@@ -37,7 +37,9 @@ export function OrderReadinessPage() {
     </div>
     {tab === 'requests' && transport === 'delivery' && hasOperation(user, 'api:WarehouseDocuments.ListPickingShortages') &&
       <PickingShortageQueue canAcknowledge={hasOperation(user, 'api:WarehouseDocuments.AcknowledgePickingShortage')}
-        canProposeLot={hasOperation(user, 'api:WarehouseDocuments.ProposePickingLot')} />}
+        canProposeLot={hasOperation(user, 'api:WarehouseDocuments.ProposePickingLot')}
+        canSplit={hasOperation(user, 'api:WarehouseDocuments.SplitPickingBackorder')}
+        canProposeStop={hasOperation(user, 'api:WarehouseDocuments.ProposeBackorderStop')} />}
     {keeper || transport === 'delivery' ? <DeliveryDispatchPanel tab={tab} /> : <TransferDispatchPanel key={tab} tab={tab} />}
   </>;
 }

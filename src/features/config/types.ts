@@ -84,3 +84,10 @@ export interface BackgroundJobs {
   orderDeadline: { enabled: boolean; pollIntervalMinutes: number; prepaidPaymentWindowDays: number };
   allocationRecovery: { enabled: boolean };
 }
+
+export interface EmailTemplate { subject: string; body: string }
+export interface RetailerOtpPolicy {
+  codeLength: number; lifetimeMinutes: number; maxFailedAttempts: number; resendCooldownSeconds: number;
+  accountRequestsPerHour: number; ipRequestsPerHour: number; setupTokenLifetimeMinutes: number;
+}
+export interface EmailTemplates { accountCreated: EmailTemplate; otp: EmailTemplate; policy: RetailerOtpPolicy }
