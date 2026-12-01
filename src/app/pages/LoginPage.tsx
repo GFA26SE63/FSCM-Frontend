@@ -1,4 +1,5 @@
 import { matchPath } from 'react-router-dom';
+import { branding } from '@/shared/lib/branding';
 import {
   useRef,
   useState,
@@ -316,11 +317,11 @@ export function LoginPage() {
             }}
           >
             <img
-              src="/src/assets/branding/fscm-logo.png"
+              src={branding.logo}
               onError={(e) => {
                 const target = e.currentTarget;
-                if (target.src !== window.location.origin + '/fscm-logo.png') {
-                  target.src = '/fscm-logo.png';
+                if (target.src !== window.location.origin + branding.logo) {
+                  target.src = branding.logo;
                 }
               }}
               alt="Biểu trưng FSCM"

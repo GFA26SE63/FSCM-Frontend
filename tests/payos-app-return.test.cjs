@@ -4,10 +4,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 const mod = { exports: {} };
+const deployment = { exports: {} };
 new Function('exports', 'module', ts.transpileModule(
+  fs.readFileSync(path.join(__dirname, '../src/shared/lib/deploymentEnvironment.ts'), 'utf8'),
+  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } },
+).outputText)(deployment.exports, deployment);
+new Function('exports', 'module', 'require', ts.transpileModule(
   fs.readFileSync(path.join(__dirname, '../src/app/pages/payOsAppReturnUrl.ts'), 'utf8'),
   { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } },
-).outputText)(mod.exports, mod);
+).outputText)(mod.exports, mod, () => deployment.exports);
 const { payOsAppReturnUrl } = mod.exports;
 const production = 'https://app-fscm-api-production-g0hmgne5cvetgzby.southeastasia-01.azurewebsites.net/api/v1';
 const staging = 'https://app-fmcg-api-dev-e4f6bdg2h2bfehbq.southeastasia-01.azurewebsites.net/api/v1';

@@ -86,6 +86,7 @@ test('overview shows reports granted by the server and highlights the active rep
   const routes = source('app/routes.tsx');
   let current = user('Admin');
   const { Sidebar } = source('app/layout/Sidebar.tsx', {
+    '@/shared/lib/branding': { branding: { logo: '/fscm-logo.png' } },
     '@/shared/router/compat': router,
     '@/shared/auth/permissions': permissions,
     '@/features/reports/reportLayout': reportLayout,
@@ -144,6 +145,7 @@ test('sidebar and direct URL guard handle all Portal roles, loading and anonymou
   const router = { NavLink: Link, useNavigate: () => () => {}, useLocation: () => ({ pathname: '/users' }),
     Navigate: () => React.createElement('p', null, 'LOGIN') };
   const { Sidebar } = source('app/layout/Sidebar.tsx', {
+    '@/shared/lib/branding': { branding: { logo: '/fscm-logo.png' } },
     '@/shared/router/compat': router,
     '@/features/reports/reportLayout': reportLayout,
     '@/shared/hooks': { useCurrentTime: () => Date.now() },
