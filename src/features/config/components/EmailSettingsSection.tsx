@@ -1,24 +1,44 @@
+import { useState } from 'react';
 import { OtpPolicyForm } from './OtpPolicyForm';
-import { Callout, QueryState } from '@/shared/ui';
+import { Callout, QueryState, Tabs } from '@/shared/ui';
 import { useEmailTemplates, useSaveConfigurationEntries } from '../hooks';
 import { EmailTemplateEditor } from './EmailTemplateEditor';
 
 export function EmailSettingsSection() {
+  const [tab, setTab] = useState<'policy' | 'account-created' | 'otp-email'>('policy');
   const query = useEmailTemplates();
   const save = useSaveConfigurationEntries();
-  return <QueryState query={query}>{templates => <div className="config-sections">
-    <Callout tone="info">Email và màn hình kích hoạt dùng chung quy tắc OTP. Thông tin xác thực luôn được thêm ở cuối email; dùng các biến OTP bên dưới để nội dung luôn đồng bộ.</Callout>
-    <OtpPolicyForm initial={templates.policy} key={JSON.stringify(templates.policy)} />
+  return <QueryState query={query}>{templates => <div>
+    <div className="config-subtabs">
+      <Tabs variant="pills" items={[
+        { key: 'policy', label: 'Quy tắc OTP' },
+        { key: 'account-created', label: 'Email tạo tài khoản' },
+        { key: 'otp-email', label: 'Email OTP' },
+      ]} value={tab} onChange={setTab} />
+    </div>
     {save.error && <Callout tone="danger">{save.error.message}</Callout>}
-    <EmailTemplateEditor title="Thông báo tạo tài khoản nhà bán lẻ" initial={templates.accountCreated}
-      footer={`Quy tắc OTP: ${templates.policy.codeLength} chữ số; hiệu lực ${templates.policy.lifetimeMinutes} phút; tối đa ${templates.policy.maxFailedAttempts} lần nhập sai; gửi lại sau ${templates.policy.resendCooldownSeconds} giây. Mã chỉ dùng một lần; cần đặt mật khẩu để hoàn tất kích hoạt.`}
-      key={JSON.stringify(templates.accountCreated)} pending={save.isPending} requiredVariable="{{phone}}"
-      variables={{ otpLifetimeMinutes: String(templates.policy.lifetimeMinutes), otpCodeLength: String(templates.policy.codeLength), otpMaxFailedAttempts: String(templates.policy.maxFailedAttempts), otpResendCooldownSeconds: String(templates.policy.resendCooldownSeconds), recipientName: 'Nguyễn Văn An', retailerName: 'Cửa hàng An Phát', retailerCode: 'RT-001', phone: '0901234567' }}
-      onSave={value => save.mutate([{ key: 'email.retailer_account_created', value }])} />
-    <EmailTemplateEditor title="Mã OTP kích hoạt tài khoản" initial={templates.otp}
-      footer={`Quy tắc OTP: ${templates.policy.codeLength} chữ số; hiệu lực ${templates.policy.lifetimeMinutes} phút; tối đa ${templates.policy.maxFailedAttempts} lần nhập sai; gửi lại sau ${templates.policy.resendCooldownSeconds} giây. Mã chỉ dùng một lần; cần đặt mật khẩu để hoàn tất kích hoạt.`}
-      key={JSON.stringify(templates.otp)} pending={save.isPending} requiredVariable="{{otp}}"
-      variables={{ otpLifetimeMinutes: String(templates.policy.lifetimeMinutes), otpCodeLength: String(templates.policy.codeLength), otpMaxFailedAttempts: String(templates.policy.maxFailedAttempts), otpResendCooldownSeconds: String(templates.policy.resendCooldownSeconds), recipientName: 'Nguyễn Văn An', otp: '123456' }}
-      onSave={value => save.mutate([{ key: 'email.retailer_activation_otp', value }])} />
+    <div role="tabpanel" aria-label="Quy tắc OTP" hidden={tab !== 'policy'} className="config-subpanel">
+      <div className="config-sections">
+        <OtpPolicyForm initial={templates.policy} key={JSON.stringify(templates.policy)} />
+      </div>
+    </div>
+    <div role="tabpanel" aria-label="Email tạo tài khoản" hidden={tab !== 'account-created'} className="config-subpanel">
+      <div className="config-sections">
+        <EmailTemplateEditor title="Thông báo tạo tài khoản nhà bán lẻ" initial={templates.accountCreated}
+        footer={`Quy tắc OTP: ${templates.policy.codeLength} chữ số; hiệu lực ${templates.policy.lifetimeMinutes} phút; tối đa ${templates.policy.maxFailedAttempts} lần nhập sai; gửi lại sau ${templates.policy.resendCooldownSeconds} giây. Mã chỉ dùng một lần; cần đặt mật khẩu để hoàn tất kích hoạt.`}
+        key={JSON.stringify(templates.accountCreated)} pending={save.isPending} requiredVariable="{{phone}}"
+        variables={{ otpLifetimeMinutes: String(templates.policy.lifetimeMinutes), otpCodeLength: String(templates.policy.codeLength), otpMaxFailedAttempts: String(templates.policy.maxFailedAttempts), otpResendCooldownSeconds: String(templates.policy.resendCooldownSeconds), recipientName: 'Nguyễn Văn An', retailerName: 'Cửa hàng An Phát', retailerCode: 'RT-001', phone: '0901234567' }}
+        onSave={value => save.mutate([{ key: 'email.retailer_account_created', value }])} />
+      </div>
+    </div>
+    <div role="tabpanel" aria-label="Email OTP" hidden={tab !== 'otp-email'} className="config-subpanel">
+      <div className="config-sections">
+        <EmailTemplateEditor title="Mã OTP kích hoạt tài khoản" initial={templates.otp}
+        footer={`Quy tắc OTP: ${templates.policy.codeLength} chữ số; hiệu lực ${templates.policy.lifetimeMinutes} phút; tối đa ${templates.policy.maxFailedAttempts} lần nhập sai; gửi lại sau ${templates.policy.resendCooldownSeconds} giây. Mã chỉ dùng một lần; cần đặt mật khẩu để hoàn tất kích hoạt.`}
+        key={JSON.stringify(templates.otp)} pending={save.isPending} requiredVariable="{{otp}}"
+        variables={{ otpLifetimeMinutes: String(templates.policy.lifetimeMinutes), otpCodeLength: String(templates.policy.codeLength), otpMaxFailedAttempts: String(templates.policy.maxFailedAttempts), otpResendCooldownSeconds: String(templates.policy.resendCooldownSeconds), recipientName: 'Nguyễn Văn An', otp: '123456' }}
+        onSave={value => save.mutate([{ key: 'email.retailer_activation_otp', value }])} />
+      </div>
+    </div>
   </div>}</QueryState>;
 }

@@ -20,7 +20,6 @@ export function OtpPolicyForm({ initial }: { initial: RetailerOtpPolicy }) {
   const valid = fields.every(field => integerInRange(draft[field.key], field.min, field.max));
   return <Card title="Quy tắc xác thực OTP">
     <div className="config-section-body">
-      <Callout tone="info">Áp dụng cho mã mới. Mã đã gửi giữ quy tắc lúc cấp. Mã chỉ dùng một lần; nhà bán lẻ phải đặt mật khẩu để hoàn tất kích hoạt.</Callout>
       <div className="config-fields config-fields--three">
         {fields.map(field => <FormField key={field.key} label={field.label} hint={`Số nguyên từ ${field.min} đến ${field.max}.`}>
           <Input inputMode="numeric" value={draft[field.key]} onChange={event => setDraft({ ...draft, [field.key]: event.target.value })} />
