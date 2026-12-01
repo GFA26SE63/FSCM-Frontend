@@ -9,7 +9,8 @@ import {
 } from '@/shared/ui';
 import { roleLabel } from '@/shared/auth/roles';
 import { useAuth } from '@/shared/auth/AuthContext';
-import { can } from '@/shared/auth/permissions';
+import { can, hasOperation } from '@/shared/auth/permissions';
+import { formatDateTime } from '@/shared/lib';
 import { useUser } from '../hooks';
 import { UserDialog } from '../components/UserDialog';
 import { RoleAssignmentDialog } from '../components/RoleAssignmentDialog';
@@ -24,6 +25,8 @@ export function UserDetailPage() {
   const query = useUser(id);
   const [editing, setEditing] = useState(false);
   const [assigningRole, setAssigningRole] = useState(false);
+  const [historyUserId, setHistoryUserId] = useState<string>();
+  const showHistory = historyUserId === id;
 
   return (
     <QueryState query={query}>
@@ -95,6 +98,9 @@ export function UserDetailPage() {
                   },
                 ]}
               />
+              {user.lockedUntil && Date.parse(user.lockedUntil) > Date.now() && (
+                <p>Tạm khóa đăng nhập đến {formatDateTime(user.lockedUntil)}</p>
+              )}
             </Card>
 
             <Card title="Phạm vi hiện tại">
@@ -141,7 +147,14 @@ export function UserDetailPage() {
               </Card>
             )}
 
-            <UserAuditPanel key={user.id} userId={user.id} />
+            {hasOperation(auth.user, 'api:Users.List') && (
+              <>
+                <Button aria-expanded={showHistory} onClick={() => setHistoryUserId(showHistory ? undefined : id)}>
+                  {showHistory ? 'Ẩn lịch sử tài khoản' : 'Xem lịch sử tài khoản'}
+                </Button>
+                {showHistory && <UserAuditPanel key={user.id} userId={user.id} />}
+              </>
+            )}
 
             {user.role === 'Admin' && (
               <Card>

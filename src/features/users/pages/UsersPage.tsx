@@ -76,9 +76,11 @@ export function UsersPage() {
       key: 'active',
       header: 'Trạng thái',
       text: (user) =>
-        user.isActive
-          ? 'Hoạt động'
-          : 'Không hoạt động',
+        !user.isActive
+          ? 'Không hoạt động'
+          : user.lockedUntil && Date.parse(user.lockedUntil) > Date.now()
+            ? `Tạm khóa đăng nhập đến ${formatDateTime(user.lockedUntil)}`
+            : 'Hoạt động',
     },
     {
       key: 'created',
