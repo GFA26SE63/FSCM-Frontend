@@ -90,4 +90,8 @@ export interface RetailerOtpPolicy {
   codeLength: number; lifetimeMinutes: number; maxFailedAttempts: number; resendCooldownSeconds: number;
   accountRequestsPerHour: number; ipRequestsPerHour: number; setupTokenLifetimeMinutes: number;
 }
-export interface EmailTemplates { accountCreated: EmailTemplate; otp: EmailTemplate; policy: RetailerOtpPolicy }
+export interface PasswordResetPolicy { resendCooldownSeconds: number; linkLifetimeMinutes: number }
+export interface EmailTemplates {
+  accountCreated: EmailTemplate; otp: EmailTemplate; policy: RetailerOtpPolicy;
+  passwordReset: EmailTemplate; passwordResetPolicy: PasswordResetPolicy;
+}

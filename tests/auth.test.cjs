@@ -54,6 +54,47 @@ test('forgot-password submits only the normalized email to the backend contract'
   assert.equal(result.message, 'Accepted');
 });
 
+test('reset-password confirms with the emailed token and the new password', async () => {
+  const calls = [];
+  const identityHttp = { post: async (url, body) => { calls.push({ url, body }); return { data: undefined }; } };
+  const errors = source('shared/api/errors.ts', {
+    axios: { __esModule: true, default: { isAxiosError: () => false } },
+  });
+  const { authApi } = source('shared/auth/authApi.ts', {
+    '../api/graphql': {},
+    axios: { __esModule: true, default: { create: () => identityHttp } },
+    '../api/http': { get: async () => ({}) },
+    '../api/errors': errors,
+    '../lib/env': { env: { apiBaseUrl: 'https://api.example.test' } },
+    './roles': { isPortalRole: () => true },
+  });
+
+  await authApi.confirmPasswordReset('token-1', 'Another#Pass2');
+
+  assert.deepEqual(calls, [{
+    url: '/password-reset/confirm',
+    body: { token: 'token-1', password: 'Another#Pass2' },
+  }]);
+});
+
+test('reset-password page is public and mirrors the backend password rule', () => {
+  const routerSource = fs.readFileSync(path.resolve(__dirname, '../src/app/router.tsx'), 'utf8');
+  assert.match(routerSource, /<Route path="\/reset-password" exact><ResetPasswordPage \/><\/Route>/);
+  assert.ok(routerSource.indexOf('/reset-password') < routerSource.indexOf('<RequireAuth>'));
+
+  const { passwordRuleError } = source('app/pages/ResetPasswordPage.tsx', {
+    react: { useState: () => [] },
+    '@/shared/router/compat': {},
+    '@/shared/auth/authApi': {},
+    '@/shared/api/errors': {},
+    '@/shared/ui': {},
+    'react/jsx-runtime': {},
+  });
+  assert.equal(passwordRuleError('Another#Pass2'), null);
+  for (const weak of ['Short#1a', 'another#pass2', 'ANOTHER#PASS2', 'Another#Passx', 'AnotherPass22'])
+    assert.notEqual(passwordRuleError(weak), null, weak);
+});
+
 test('remember-login UI never persists the password', () => {
   const loginSource = fs.readFileSync(
     path.resolve(__dirname, '../src/app/pages/LoginPage.tsx'),

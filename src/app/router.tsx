@@ -6,6 +6,7 @@ import { AppLayout } from './layout/AppLayout';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PayOsCallbackPage } from './pages/PayOsCallbackPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { APP_ROUTES, HOME_BY_ROLE } from './routes';
 
 const Loading = () => (
@@ -26,6 +27,7 @@ export function AppRouter() {
   return (
     <Switch>
       <Route path="/login" exact><LoginPage /></Route>
+      <Route path="/reset-password" exact><ResetPasswordPage /></Route>
       <Route path="/payments/payos/:result" exact><PayOsCallbackPage /></Route>
       <Route path="/">
         <RequireAuth>

@@ -223,6 +223,20 @@ export const authApi = {
     }
   },
 
+  async confirmPasswordReset(
+    token: string,
+    password: string,
+  ): Promise<void> {
+    try {
+      await identityHttp.post(
+        '/password-reset/confirm',
+        { token, password },
+      );
+    } catch (error) {
+      throw toApiError(error);
+    }
+  },
+
   async logout(
     refreshToken: string,
   ): Promise<void> {
