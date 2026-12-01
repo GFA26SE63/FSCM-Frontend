@@ -23,7 +23,7 @@ export interface Complaint {
   /** Raw backend status: Submitted | UnderReview | Approved | Rejected | Resolved. */
   reviewStatus?: 'Submitted' | 'UnderReview' | 'Approved' | 'Rejected' | 'Resolved' | 'Cancelled';
   /** Set once Admin approves: claims are settled in money (FinancialAdjustment). */
-  resolutionType?: 'FinancialAdjustment' | null;
+  resolutionType?: 'FinancialAdjustment' | 'Replacement' | null;
   /** Latest reason Admin/Operator asked the retailer for more evidence. */
   evidenceRequestReason?: string | null;
   labelCode: string | null;
@@ -42,10 +42,21 @@ export interface Complaint {
   handledQuantity?: number | null;
   requiresCollection?: boolean;
   physicalHandlingCompleted?: boolean;
+  warehouseReceiptRequired?: boolean;
   financialAdjustmentApplied?: boolean;
   debtOffsetAmount?: number;
   refundAmount?: number;
   refundId?: string | null;
+  refundStatus?: string | null;
+  warehouseReturnStatus?: string | null;
+  warehouseReturnCode?: string | null;
+  warehouseReturnId?: string | null;
+  zeroCollectionWaived?: boolean;
+  warehouseReturnReceivedQuantity?: number | null;
+  collectionRetryAt?: string | null;
+  warehouseReturnVersion?: number | null;
+  replacementShipmentId?: string | null;
+  replacementStatus?: string | null;
   version?: number;
   documents?: {id: string; code: string; kind: 'ReturnOrder' | 'CollectionOrder'; status: 'Pending' | 'Completed' | 'Waived';
     approvedQuantity: number; actualQuantity: number | null; completedAt: string | null; note: string | null; evidenceReference: string | null}[];
@@ -53,3 +64,6 @@ export interface Complaint {
 
 export const requestTypeLabel = (type?: string) => type === 'Return' ? 'Trả hàng' : type === 'DamagedCollection' ? 'Thu hồi hàng hỏng' : 'Khiếu nại đơn hàng';
 export const settlementLabel = (method?: string | null) => method === 'CashRefund' ? 'Hoàn tiền' : method === 'None' ? 'Thu hồi, không bồi hoàn' : 'Cấn trừ công nợ';
+export const complaintRefundStatus = (status?: string | null) => status === 'Refunded' ? 'Đã hoàn tiền'
+  : status === 'AwaitingVerification' ? 'Chờ xác minh chuyển tiền'
+    : status === 'EvidenceRejected' ? 'Cần bổ sung bằng chứng chuyển tiền' : 'Chờ chi trả';

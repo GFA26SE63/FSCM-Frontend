@@ -22,6 +22,7 @@ const mocks = {
   '@/features/runpicking/hooks': {},
   '../hooks': {},
   '../api': { shipmentsApi: {} },
+  './DeliveryOutcomeDialog': {},
   '../types': { HAS_LEFT: [] },
 };
 const filename = path.resolve(__dirname, '../src/features/shipments/components/ShipmentOperations.tsx');
@@ -147,7 +148,7 @@ test('keeper can start an assigned trip without assignment or exception-manageme
   assert.doesNotMatch(unassigned, /Bắt đầu giao/);
 });
 
-test('assigning an issued shipment starts delivery using the returned version', async () => {
+test('assigning an issued shipment leaves time to change or clear the assignment', async () => {
   const captured = [];
   const calls = [];
   const original = mocks['@/shared/hooks/useApiMutation'].useApiMutation;
@@ -157,8 +158,8 @@ test('assigning an issued shipment starts delivery using the returned version', 
   try {
     render([driver], [vehicle]);
     const result = await captured[0]({ shipment, driverId: driver.id, vehicleId: vehicle.id });
-    assert.equal(result.status, 'Delivering');
-    assert.deepEqual(calls, ['assign', ['dispatch', 8]]);
+    assert.equal(result.status, 'Issued');
+    assert.deepEqual(calls, ['assign']);
   } finally {
     mocks['@/shared/hooks/useApiMutation'].useApiMutation = original;
     delete mocks['../api'].shipmentsApi.assign;

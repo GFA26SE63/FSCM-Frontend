@@ -6,6 +6,7 @@ import { PalletReceiving } from "./PalletReceiving";
 import { PalletCamera } from './PalletCamera';
 import { FactoryPending, type FactoryInboundDispatch } from './FactoryPending';
 import { FactoryReceiptHistory } from './FactoryReceiptHistory';
+import { FactorySupplementPanel } from './FactorySupplementPanel';
 import { groupHistoryRows, type FactoryReceiptGroup } from './receiptHistoryModel';
 import './warehouse-work.css';
 import { useRef, useState } from 'react';
@@ -26,6 +27,7 @@ import { belongsToWorkflow, warehouseDocumentPath, warehouseScreens, type Wareho
 import { useStringParam } from '@/shared/router/listState';
 import { WarehouseOutboundTabs } from './WarehouseOutboundTabs';
 import { WarehouseInboundTabs } from './WarehouseInboundTabs';
+import { RedeliveryIssuesPanel, ReplacementIssuesPanel, WarehouseReturnsPanel } from './WarehouseReturnsPanel';
 
 interface Document { id: string; code: string; kind: 'Request' | 'Picking' | 'Issue' | 'Receipt'; reason: 'Transfer' | 'Order' | 'Factory'; warehouseId: string; destinationWarehouseId: string | null; sourceDocumentId: string | null; status: string; version: number; note: string | null; createdAt: string }
 interface Line { id: string; pickingListId?: string | null; sku: string; productName: string; batchCode: string | null; sourceLotCode: string | null; orderCode: string | null; quantity: number; expirationDate: string }
@@ -417,6 +419,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           {createChildAction}
         </div>
       ) : undefined : !selected && !creating ? <div className="row-wrap" style={{ gap: 8 }}><Button loading={exporting} disabled={docs.isLoading || (isOutbound && activeTab === 'todo' ? pendingOutboundRows.length === 0 : visibleRows.length === 0)} onClick={() => void exportDocuments()}>Xuất Excel</Button>{canCreate && <Link className="btn btn-primary" to={`${screen.path}/new`}>{screen.create}</Link>}</div> : undefined} />
+    {!selected && !creating && !factoryRequests && isInbound && <WarehouseReturnsPanel />}
     {!selected && !creating && !factoryRequests && isInbound && <WarehouseInboundTabs
       reason={operationReason === 'Transfer' ? 'Transfer' : 'Factory'}
       tab={activeTab}
@@ -424,6 +427,8 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
       onTabChange={next => { setTab(next); setStatusFilter(''); }}
     />}
 
+    {!selected && !creating && isOutbound && <RedeliveryIssuesPanel />}
+    {!selected && !creating && isOutbound && <ReplacementIssuesPanel />}
     {!selected && !creating && isOutbound && <WarehouseOutboundTabs
       reason={operationReason === 'Transfer' ? 'Transfer' : 'Order'}
       tab={activeTab}
@@ -717,6 +722,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
         <strong>Đã hoàn tất nhập kho luân chuyển:</strong>
         <p style={{ margin: '4px 0 0 0' }}>Tồn kho nhận <b>{whName(d.warehouseId)}</b> đã được ghi tăng theo số thùng thực nhận.</p>
       </div>}
+      {d.reason === 'Factory' && d.kind === 'Receipt' && <FactorySupplementPanel id={d.id} version={d.version} />}
       {d.reason !== 'Factory' && d.kind !== 'Receipt' && <><h3 style={{ marginBottom: 10 }}>Tổng hợp lấy hàng theo SKU / batch</h3>
         <SimpleTable rows={Object.values(active.lines.reduce<Record<string, { sku: string; batch: string; expiry: string; required: number; scanned: number }>>((result, line) => {
           const key = `${line.sku}:${line.batchCode ?? line.sourceLotCode}:${line.expirationDate}`;

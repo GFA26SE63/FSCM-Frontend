@@ -32,6 +32,10 @@ interface RawShipment {
   status: Shipment['status'];
   version: number;
   totalQuantity: number;
+  dispatchedAt?: string | null;
+  receivedAt?: string | null;
+  retryOfShipmentId?: string | null;
+  replacementCaseId?: string | null;
   driverId: string | null;
   vehicleId: string | null;
   exceptionReason: string | null;
@@ -44,7 +48,7 @@ export const SHIPMENTS_BY_ORDER_QUERY = `query ShipmentsByOrder($orderId: UUID!,
     shipments(first: 100, after: $after, where: { salesOrderId: { eq: $orderId } }, order: [{ createdAt: DESC }, { id: DESC }]) {
       pageInfo { hasNextPage endCursor }
       nodes {
-        id salesOrderId warehouseId shipmentCode status version totalQuantity
+        id salesOrderId warehouseId shipmentCode status version totalQuantity dispatchedAt receivedAt replacementCaseId retryOfShipmentId
         driverId vehicleId exceptionReason driverNameSnapshot plateNumberSnapshot
       }
     }
@@ -103,6 +107,10 @@ export async function fetchShipmentsForOrder(orderId: string): Promise<Shipment[
     status: s.status,
     version: s.version,
     totalQuantity: s.totalQuantity,
+    dispatchedAt: s.dispatchedAt,
+    receivedAt: s.receivedAt,
+    retryOfShipmentId: s.retryOfShipmentId,
+    replacementCaseId: s.replacementCaseId,
     driverId: s.driverId,
     driverName: s.driverNameSnapshot,
     vehicleId: s.vehicleId,

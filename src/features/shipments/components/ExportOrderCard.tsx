@@ -14,6 +14,7 @@ export const PART_STATUS: Record<ShipmentPartStatus, { tone: Tone; label: string
   Delivering: { tone: 'warn', label: 'Đang giao hàng' },
   Received: { tone: 'success', label: 'Đã nhận' },
   Exception: { tone: 'danger', label: 'Ngoại lệ' },
+  ClosedUndelivered: { tone: 'neutral', label: 'Đã chốt ngừng giao' },
 };
 
 export function ExportOrderDetailModal({ order, shipmentId, pickingReads = [], readiness, loading, failed, sort, retry, open, onClose }: {
