@@ -7,7 +7,9 @@ import { canAccessReport, normalizeReportKind } from '@/features/reports/reportL
 import { APP_ROUTES, type AppRoute } from '../routes';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
 
-const FSCM_LOGO_URL = '/src/assets/branding/fscm-logo.png';
+import { branding } from '@/shared/lib/branding';
+
+const FSCM_LOGO_URL = branding.logo;
 
 const initials = (name: string) => name.split(' ').slice(-2).map((s) => s[0]).join('');
 
@@ -74,8 +76,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
             src={FSCM_LOGO_URL}
             onError={(e) => {
               const target = e.currentTarget;
-              if (target.src !== window.location.origin + '/fscm-logo.png') {
-                target.src = '/fscm-logo.png';
+              if (target.src !== window.location.origin + branding.logo) {
+                target.src = branding.logo;
               }
             }}
             alt="Biểu trưng FSCM"

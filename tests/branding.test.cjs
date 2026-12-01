@@ -32,7 +32,7 @@ test('Branding Sidebar: displays fscm-logo with object-fit: contain and proper a
     'utf8',
   );
 
-  assert.ok(sidebarCode.includes('fscm-logo.png'), 'Sidebar must reference fscm-logo.png');
+  assert.ok(sidebarCode.includes('branding.logo'), 'Sidebar must use the deployment logo');
   assert.ok(sidebarCode.includes('alt="Biểu trưng FSCM"'), 'Sidebar logo must have alt text');
   assert.ok(sidebarCode.includes('brand-logo-img'), 'Sidebar logo must use brand-logo-img class');
   assert.ok(sidebarCode.includes('NavLink to="/" exact className="brand"'), 'Sidebar brand must navigate to the role default page');
@@ -54,7 +54,7 @@ test('Branding LoginPage: displays fscm-logo on login card with object-fit: cont
     'utf8',
   );
 
-  assert.ok(loginCode.includes('fscm-logo.png'), 'LoginPage must reference fscm-logo.png');
+  assert.ok(loginCode.includes('src={branding.logo}'), 'LoginPage must use the deployment logo');
   assert.ok(loginCode.includes('alt="Biểu trưng FSCM"'), 'LoginPage logo must have alt text');
   assert.ok(loginCode.includes("objectFit: 'contain'"), 'LoginPage logo must specify objectFit: contain');
   assert.ok(loginCode.includes('Cổng quản trị FSCM'), 'LoginPage must preserve portal title');

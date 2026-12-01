@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { OtpPolicyForm } from './OtpPolicyForm';
+import { PasswordResetPolicyForm } from './PasswordResetPolicyForm';
 import { Callout, QueryState, Tabs } from '@/shared/ui';
 import { useEmailTemplates, useSaveConfigurationEntries } from '../hooks';
 import { EmailTemplateEditor } from './EmailTemplateEditor';
 
 export function EmailSettingsSection() {
-  const [tab, setTab] = useState<'policy' | 'account-created' | 'otp-email'>('policy');
+  const [tab, setTab] = useState<'policy' | 'account-created' | 'otp-email' | 'password-reset'>('policy');
   const query = useEmailTemplates();
   const save = useSaveConfigurationEntries();
   return <QueryState query={query}>{templates => <div>
@@ -14,6 +15,7 @@ export function EmailSettingsSection() {
         { key: 'policy', label: 'Quy tắc OTP' },
         { key: 'account-created', label: 'Email tạo tài khoản' },
         { key: 'otp-email', label: 'Email OTP' },
+        { key: 'password-reset', label: 'Email đặt lại mật khẩu' },
       ]} value={tab} onChange={setTab} />
     </div>
     {save.error && <Callout tone="danger">{save.error.message}</Callout>}
@@ -38,6 +40,15 @@ export function EmailSettingsSection() {
         key={JSON.stringify(templates.otp)} pending={save.isPending} requiredVariable="{{otp}}"
         variables={{ otpLifetimeMinutes: String(templates.policy.lifetimeMinutes), otpCodeLength: String(templates.policy.codeLength), otpMaxFailedAttempts: String(templates.policy.maxFailedAttempts), otpResendCooldownSeconds: String(templates.policy.resendCooldownSeconds), recipientName: 'Nguyễn Văn An', otp: '123456' }}
         onSave={value => save.mutate([{ key: 'email.retailer_activation_otp', value }])} />
+      </div>
+    </div>
+    <div role="tabpanel" aria-label="Email đặt lại mật khẩu" hidden={tab !== 'password-reset'} className="config-subpanel">
+      <div className="config-sections">
+        <PasswordResetPolicyForm initial={templates.passwordResetPolicy} key={JSON.stringify(templates.passwordResetPolicy)} />
+        <EmailTemplateEditor title="Đặt lại mật khẩu" initial={templates.passwordReset}
+        key={JSON.stringify(templates.passwordReset)} pending={save.isPending} requiredVariable="{{resetLink}}"
+        variables={{ recipientName: 'Nguyễn Văn An', resetLink: 'https://portal.fscm.vn/reset-password?token=...', resetLifetimeMinutes: String(templates.passwordResetPolicy.linkLifetimeMinutes) }}
+        onSave={value => save.mutate([{ key: 'email.password_reset', value }])} />
       </div>
     </div>
   </div>}</QueryState>;

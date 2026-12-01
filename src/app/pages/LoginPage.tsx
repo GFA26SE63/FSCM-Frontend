@@ -1,4 +1,5 @@
 import { matchPath } from 'react-router-dom';
+import { branding } from '@/shared/lib/branding';
 import {
   useRef,
   useState,
@@ -278,7 +279,7 @@ export function LoginPage() {
           );
 
         setResetMessage(
-          'Nếu tài khoản tồn tại, hướng dẫn đặt lại mật khẩu đã được tạo.',
+          'Nếu email thuộc một tài khoản FSCM, liên kết đặt lại mật khẩu đã được gửi tới email này.',
         );
       } catch (cause) {
         setResetError(
@@ -316,11 +317,11 @@ export function LoginPage() {
             }}
           >
             <img
-              src="/src/assets/branding/fscm-logo.png"
+              src={branding.logo}
               onError={(e) => {
                 const target = e.currentTarget;
-                if (target.src !== window.location.origin + '/fscm-logo.png') {
-                  target.src = '/fscm-logo.png';
+                if (target.src !== window.location.origin + branding.logo) {
+                  target.src = branding.logo;
                 }
               }}
               alt="Biểu trưng FSCM"

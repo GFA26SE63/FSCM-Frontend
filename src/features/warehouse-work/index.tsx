@@ -4,10 +4,11 @@ import { useRegions, useWarehouses } from '@/features/warehouses/hooks';
 import { hasOperation, hasScreen } from '@/shared/auth/permissions';
 import { PalletReceiving } from "./PalletReceiving";
 import { PalletCamera } from './PalletCamera';
-import { TransferReceipt, type TransferReceiptCarton } from './TransferReceipt';
+import { TransferReceipt, type TransferReceiptCarton, type TransferSupplement } from './TransferReceipt';
 import { FactoryPending, type FactoryInboundDispatch } from './FactoryPending';
 import { FactoryReceiptHistory } from './FactoryReceiptHistory';
 import { FactorySupplementPanel } from './FactorySupplementPanel';
+import { DocumentQuarantinePanel } from './DocumentQuarantinePanel';
 import { groupHistoryRows, type FactoryReceiptGroup } from './receiptHistoryModel';
 import './warehouse-work.css';
 import { useRef, useState } from 'react';
@@ -35,7 +36,7 @@ import { PickingShortagesPanel, type PickingShortage } from './PickingShortagesP
 interface Document { id: string; code: string; kind: 'Request' | 'Picking' | 'Issue' | 'Receipt'; reason: 'Transfer' | 'Order' | 'Factory'; warehouseId: string; destinationWarehouseId: string | null; sourceDocumentId: string | null; status: string; version: number; note: string | null; createdAt: string }
 interface Line { id: string; pickingListId?: string | null; sku: string; productName: string; batchCode: string | null; sourceLotCode: string | null; orderCode: string | null; quantity: number; expirationDate: string }
 type Carton = TransferReceiptCarton;
-interface Work { document: Document; lines: Line[]; cartons: Carton[]; transportStatus?: string | null; pallets?: { palletCode: string; cartonCode: string; unitsPerCarton: number }[]; pickingShortages?: PickingShortage[] | null }
+interface Work { document: Document; lines: Line[]; cartons: Carton[]; transportStatus?: string | null; pallets?: { palletCode: string; cartonCode: string; unitsPerCarton: number }[]; pickingShortages?: PickingShortage[] | null; transferSupplements?: TransferSupplement[] | null }
 interface TransferTransport { sourceIssueDocumentId: string; driverNameSnapshot: string | null; plateNumberSnapshot: string | null; dispatchedAt: string | null }
 const kinds = { Request: 'Yêu cầu kho', Picking: 'Phiếu soạn hàng', Issue: 'Phiếu xuất kho', Receipt: 'Phiếu nhập kho' };
 const reasons = { Transfer: 'Luân chuyển kho', Order: 'Xuất cho đơn hàng', Factory: 'Nhận từ nhà máy' };
@@ -224,7 +225,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
   const operationReason = factoryRequests ? 'Factory' : isInbound
     ? (operationSource === 'Transfer' ? 'Transfer' : 'Factory')
     : operationSource === 'Transfer' ? 'Transfer' : 'Order';
-  const [cartonEdit, setCartonEdit] = useState<{ documentId: string; cartonCode: string; replace: boolean; replacementCode: string; reason: string } | null>(null);
+  const [cartonEdit, setCartonEdit] = useState<{ documentId: string; cartonCode: string; replace: boolean; replacementCode: string; reason: string; quarantineLocation?: string } | null>(null);
   const scanInput = useRef<HTMLInputElement>(null);
   const operation = useRef<{ fingerprint: string; key: string } | null>(null);
   const inFlight = useRef(false);
@@ -732,6 +733,10 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
         <p style={{ margin: '4px 0 0 0' }}>Chỉ thùng đạt được cộng vào tồn kho <b>{whName(d.warehouseId)}</b>.</p>
       </div>}
       {d.reason === 'Factory' && d.kind === 'Receipt' && <FactorySupplementPanel id={d.id} version={d.version} />}
+      {d.kind !== 'Request' && hasOperation(user, 'api:WarehouseDocuments.ListDocumentQuarantine') &&
+        <DocumentQuarantinePanel key={d.id} id={d.id} version={d.version} busy={busy}
+          canResolve={user?.role === 'Admin' && hasOperation(user, 'api:WarehouseDocuments.ResolveDocumentQuarantine')}
+          resolve={payload => act(`${base}/${d.id}/quarantine/resolve`, payload)} />}
       {d.reason !== 'Factory' && d.kind !== 'Receipt' && <><h3 style={{ marginBottom: 10 }}>Tổng hợp lấy hàng theo SKU / batch</h3>
         <SimpleTable rows={Object.values(active.lines.reduce<Record<string, { sku: string; batch: string; expiry: string; required: number; scanned: number }>>((result, line) => {
           const key = `${line.sku}:${line.batchCode ?? line.sourceLotCode}:${line.expirationDate}`;
@@ -779,11 +784,15 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
         </>}{d.reason !== 'Factory' && !transferReceipt && <p>Tiến độ: {active.cartons.filter(c => c.scannedAt).length} / {active.lines.reduce((s, l) => s + l.quantity, 0)} thùng. Mỗi mã QR đại diện một thùng chứa một SKU.</p>}
         {(d.kind === 'Picking' || d.kind === 'Issue') && d.status === 'Open' && active.lines.some(l => !l.sourceLotCode?.startsWith('BID-')) && <div className="row-wrap" style={{ gap: 12 }}><button className="btn" disabled={busy} onClick={() => void act(`${base}/${d.id}/prepare-cartons`)}>Chuẩn bị nhãn một thùng cho hàng tồn</button><button className="btn" onClick={() => void printLabels(true)}>Mở nhãn hàng tồn để in</button><span className="muted">Dán nhãn mới lên từng thùng; nhãn gộp cũ sau khi tách sẽ hết hiệu lực.</span></div>}{active.cartons.length > 0 && d.reason !== 'Factory' && d.kind !== 'Receipt' && <button className="btn" style={{ marginBottom: 12 }} onClick={() => void printLabels()}>In nhãn QR thùng</button>}
         {transferReceipt && <TransferReceipt key={d.id} cartons={active.cartons} posted={d.status === 'Posted'} busy={busy}
+          supplements={active.transferSupplements ?? undefined}
           editable={d.status === 'Open' && hasOperation(user, 'api:WarehouseDocuments.Post')
+            && (user?.role === 'Admin' || !!user?.scope?.warehouseIds.includes(d.warehouseId))}
+          canSupplement={(d.status === 'Open' || d.status === 'Posted') && hasOperation(user, 'api:WarehouseDocuments.Post')
             && (user?.role === 'Admin' || !!user?.scope?.warehouseIds.includes(d.warehouseId))}
           sku={carton => active.lines.find(line => line.id === carton.lineId)?.sku}
           scan={code => act(`${base}/${d.id}/scans`, { cartonId: code.trim(), expectedVersion: d.version })}
-          post={cartonExceptions => act(`${base}/${d.id}/post`, { expectedVersion: d.version, cartonExceptions })} />}
+          post={cartonExceptions => act(`${base}/${d.id}/post`, { expectedVersion: d.version, cartonExceptions })}
+          postSupplement={transferSupplement => act(`${base}/${d.id}/post`, { expectedVersion: d.version, transferSupplement })} />}
         {d.reason !== 'Factory' && d.kind !== 'Receipt' && (d.status === 'Open' || d.status === 'Prepared') && <section className="warehouse-carton-scanner"><h3>Quét thùng xuất kho</h3><PalletCamera target="thùng" disabled={busy || d.status !== 'Open'} onScan={async code => { if (code.trim()) await act(`${base}/${d.id}/scans`, { cartonId: code.trim(), expectedVersion: d.version }); }} /><form onSubmit={e => { e.preventDefault(); if (scan.trim()) void act(`${base}/${d.id}/scans`, { cartonId: scan.trim(), expectedVersion: d.version }); }} className="row-wrap" style={{ gap: 12, margin: '14px 0' }}>
           <FormField label="Mã thùng / QR"><Input ref={scanInput} autoComplete="off" value={scan} onChange={e => setScan(e.target.value)} placeholder="Nhập mã hoặc quét bằng máy đọc QR" disabled={busy || d.status !== 'Open'} /></FormField>
           <button className="btn" disabled={busy || !scan.trim() || d.status !== 'Open'}>Ghi nhận thùng</button>
@@ -791,15 +800,19 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
         </form></section>}
         {cartonEdit?.documentId === d.id && (d.kind === 'Picking' || d.kind === 'Issue') && ['Open', 'Prepared'].includes(d.status) && <form aria-label="Sửa thùng đang soạn" onSubmit={e => {
           e.preventDefault();
-          if (!cartonEdit.reason.trim() || cartonEdit.replace && !cartonEdit.replacementCode.trim()) return;
+          if (!cartonEdit.reason.trim() || cartonEdit.replace && !cartonEdit.replacementCode.trim() ||
+            cartonEdit.quarantineLocation !== undefined && !cartonEdit.quarantineLocation.trim()) return;
           void act(`${base}/${d.id}/remove-carton`, {
             cartonCode: cartonEdit.cartonCode, reason: cartonEdit.reason.trim(), expectedVersion: d.version,
-            ...(cartonEdit.replace ? { replacementCode: cartonEdit.replacementCode.trim() } : {})
+            ...(cartonEdit.replace ? { replacementCode: cartonEdit.replacementCode.trim() } : {}),
+            ...(cartonEdit.quarantineLocation !== undefined ? { quarantineLocation: cartonEdit.quarantineLocation.trim() } : {})
           });
         }}>
-          <p>{cartonEdit.replace ? 'Đổi' : 'Bỏ'} thùng: {cartonEdit.cartonCode}</p>
+          <p>{cartonEdit.quarantineLocation !== undefined ? 'Cách ly' : cartonEdit.replace ? 'Đổi' : 'Bỏ'} thùng: {cartonEdit.cartonCode}</p>
           {cartonEdit.replace && <label>CID thay thế cùng lô hàng <input required disabled={busy} value={cartonEdit.replacementCode} onChange={e => setCartonEdit({ ...cartonEdit, replacementCode: e.target.value })} /></label>}
-          <label>Lý do sửa thùng <input required disabled={busy} value={cartonEdit.reason} onChange={e => setCartonEdit({ ...cartonEdit, reason: e.target.value })} /></label>
+          {cartonEdit.quarantineLocation !== undefined && <label>Vị trí cách ly <input required maxLength={100} disabled={busy}
+            value={cartonEdit.quarantineLocation} onChange={e => setCartonEdit({ ...cartonEdit, quarantineLocation: e.target.value })} /></label>}
+          <label>Lý do sửa thùng <input required maxLength={300} disabled={busy} value={cartonEdit.reason} onChange={e => setCartonEdit({ ...cartonEdit, reason: e.target.value })} /></label>
           <button className="btn" disabled={busy}>Xác nhận sửa thùng</button>
           <button className="btn" type="button" disabled={busy} onClick={() => setCartonEdit(null)}>Hủy sửa thùng</button>
         </form>}
@@ -807,8 +820,9 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           { header: 'Mã thùng / QR', cell: c => c.cartonId },
           ...(d.kind === 'Receipt' ? [] : [{
             header: 'Sửa khi đang soạn', cell: (c: Carton) => (d.kind === 'Picking' || d.kind === 'Issue') && ['Open', 'Prepared'].includes(d.status) ? <div className="row-wrap">
-              <button className="btn btn-sm" disabled={busy} onClick={() => setCartonEdit({ documentId: d.id, cartonCode: c.cartonId, replace: false, replacementCode: '', reason: '' })}>Bỏ thùng</button>
-              <button className="btn btn-sm" disabled={busy} onClick={() => setCartonEdit({ documentId: d.id, cartonCode: c.cartonId, replace: true, replacementCode: '', reason: '' })}>Đổi thùng</button>
+              <button className="btn btn-sm" disabled={busy} onClick={() => setCartonEdit({ documentId: d.id, cartonCode: c.cartonId, replace: false, replacementCode: '', reason: '' })}>Trả thùng đạt về kệ</button>
+              <button className="btn btn-sm" disabled={busy} onClick={() => setCartonEdit({ documentId: d.id, cartonCode: c.cartonId, replace: true, replacementCode: '', reason: '' })}>Đổi thùng đạt</button>
+              <button className="btn btn-sm" disabled={busy} onClick={() => setCartonEdit({ documentId: d.id, cartonCode: c.cartonId, replace: false, replacementCode: '', reason: '', quarantineLocation: '' })}>Cách ly thùng hỏng</button>
             </div> : 'Đã khóa / không áp dụng'
           }]), { header: 'Pallet gốc / sản phẩm trong thùng', cell: c => { const m = active.pallets?.find(p => p.cartonCode === c.cartonId); return m ? `${m.palletCode} · ${m.unitsPerCarton} sản phẩm` : 'Hàng tồn cũ'; } }, { header: 'SKU', cell: c => active.lines.find(l => l.id === c.lineId)?.sku },
           { header: 'Quét lúc', cell: c => c.scannedAt ? formatInstantDateTime(c.scannedAt) : 'Chờ quét' },
