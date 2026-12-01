@@ -24,7 +24,11 @@ const path = require('node:path');
 // ─── Source readers ──────────────────────────────────────────────────────────
 
 const frontendRoot = path.resolve(__dirname, '..');
-const backendRoot = path.resolve(frontendRoot, '..', 'FSCM-Backend', 'src');
+const backendCandidates = ['FSCM-Backend', 'Backend'].map(name => path.resolve(frontendRoot, '..', name, 'src'));
+const backendRoot = process.env.FSCM_BACKEND_SOURCE
+  ? path.resolve(process.env.FSCM_BACKEND_SOURCE)
+  : backendCandidates.find(candidate => fs.existsSync(path.join(candidate, 'FSCM.Domain/Authorization/SystemRoles.cs')));
+assert.ok(backendRoot, 'Set FSCM_BACKEND_SOURCE to the backend src directory or check out the backend alongside Portal.');
 const readFe = (rel) => fs.readFileSync(path.join(frontendRoot, rel), 'utf8');
 const readBe = (rel) => fs.readFileSync(path.join(backendRoot, rel), 'utf8');
 

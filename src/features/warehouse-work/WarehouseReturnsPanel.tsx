@@ -32,6 +32,7 @@ export function ReplacementIssuesPanel() {
         options={query.data.map(row => ({ value: row.claimId, label: `${row.orderCode} · ${row.sku} · ${row.outstandingQuantity} thùng` }))}
         onChange={event => { setSelected(event.target.value); setCodes(''); }} /></label>
       {candidate && mayIssue && <><label>Tem thùng thay thế <Input value={codes} onChange={event => setCodes(event.target.value)} /></label>
+        <p>Có thể xuất từng phần, tối đa {candidate.outstandingQuantity} thùng trong lần này.</p>
         <Button loading={issue.isPending} disabled={!codes.trim()} onClick={() => issue.mutate({
           claimId: candidate.claimId, version: candidate.version, qrCodes: codes.trim().split(/[\s,;]+/),
         }, { onSuccess: () => { setSelected(''); setCodes(''); } })}>Xác nhận xuất hàng thay thế</Button></>}
@@ -102,15 +103,16 @@ function ReturnInspection({ receipt, mayInspect, mayPost, mayDispose }: { receip
   const [discrepancyReason, setDiscrepancyReason] = useState('');
   const [disposeCode, setDisposeCode] = useState('');
   const [disposeReason, setDisposeReason] = useState('');
+  const [quarantineDecision, setQuarantineDecision] = useState('Dispose');
   const inspect = useApiMutation(warehouseReturnsApi.inspect, { success: 'Đã lưu kết quả kiểm đếm.' });
   const post = useApiMutation(warehouseReturnsApi.post, { success: 'Đã ghi sổ hàng về.' });
-  const dispose = useApiMutation(warehouseReturnsApi.dispose, { success: 'Đã ghi nhận tiêu hủy.' });
-  const counted = receipt.cartons.filter(row => ['Accepted', 'Quarantined', 'Disposed'].includes(row.disposition ?? '')).reduce((sum, row) => sum + (row.inspectedQuantity ?? row.quantity), 0);
+  const dispose = useApiMutation(warehouseReturnsApi.dispose, { success: 'Đã ghi nhận xử lý hàng cách ly.' });
+  const counted = receipt.cartons.filter(row => ['Accepted', 'Quarantined', 'Disposed', 'Released'].includes(row.disposition ?? '')).reduce((sum, row) => sum + (row.inspectedQuantity ?? row.quantity), 0);
   const quarantined = receipt.cartons.filter(row => row.disposition === 'Quarantined');
   return <div className="stack">
     <p>Thực nhận {counted} / {receipt.expectedQuantity} thùng</p>
     {receipt.collectionRetryAt && <p>Hẹn thu hồi lại {new Date(receipt.collectionRetryAt).toLocaleString('vi-VN')}</p>}
-    <ul>{receipt.cartons.map(row => <li key={row.labelId}>{row.qrCode} · {row.quantity} thùng · {row.disposition === 'Disposed' ? 'Đã tiêu hủy' : dispositions.find(option => option.value === row.disposition)?.label ?? 'Chưa kiểm'}{row.sourceQrCode && !row.posted ? ' · Tem phần còn tại retailer' : ''}{row.location ? ` · ${row.location}` : ''}</li>)}</ul>
+    <ul>{receipt.cartons.map(row => <li key={row.labelId}>{row.qrCode} · {row.quantity} thùng · {row.disposition === 'Disposed' ? 'Đã tiêu hủy' : row.disposition === 'Released' ? 'Kiểm lại đạt, đã nhập tồn' : dispositions.find(option => option.value === row.disposition)?.label ?? 'Chưa kiểm'}{row.sourceQrCode && !row.posted ? ' · Tem phần còn tại retailer' : ''}{row.location ? ` · ${row.location}` : ''}</li>)}</ul>
     {receipt.status !== 'Posted' && mayInspect && <form className="row-wrap" onSubmit={event => {
       event.preventDefault();
       inspect.mutate({ receipt, qrCode, disposition, note, location,
@@ -134,11 +136,14 @@ function ReturnInspection({ receipt, mayInspect, mayPost, mayDispose }: { receip
         onClick={() => post.mutate({ receipt, discrepancyReason, retryAt: retryAt && counted < receipt.expectedQuantity ? new Date(retryAt).toISOString() : undefined })}>{retryAt && counted < receipt.expectedQuantity ? 'Ghi nhận và hẹn thu hồi tiếp' : 'Ghi sổ hàng về'}</Button>
     </div>}
     {receipt.status === 'Posted' && mayDispose && quarantined.length > 0 && <div className="row-wrap">
-      <label>Tem đã tiêu hủy <Select value={disposeCode} placeholder="Chọn tem cách ly"
+      <label>Tem cần xử lý <Select value={disposeCode} placeholder="Chọn tem cách ly"
         options={quarantined.map(row => ({ value: row.qrCode, label: row.qrCode }))} onChange={event => setDisposeCode(event.target.value)} /></label>
-      <label>Lý do tiêu hủy <Input value={disposeReason} maxLength={500} onChange={event => setDisposeReason(event.target.value)} /></label>
+      <label>Kết quả kiểm lại <Select value={quarantineDecision} options={[
+        {value:'Dispose',label:'Đã tiêu hủy'}, {value:'Release',label:'Kiểm lại đạt, nhập tồn'},
+      ]} onChange={event => setQuarantineDecision(event.target.value)} /></label>
+      <label>Lý do <Input value={disposeReason} maxLength={500} onChange={event => setDisposeReason(event.target.value)} /></label>
       <Button disabled={!quarantined.some(row => row.qrCode === disposeCode) || !disposeReason.trim()} loading={dispose.isPending}
-        onClick={() => dispose.mutate({ receipt, qrCode: disposeCode, reason: disposeReason })}>Xác nhận tiêu hủy</Button>
+        onClick={() => dispose.mutate({ receipt, qrCode: disposeCode, reason: disposeReason, releaseToStock: quarantineDecision === 'Release' })}>Xác nhận xử lý</Button>
     </div>}
   </div>;
 }

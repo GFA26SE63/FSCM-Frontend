@@ -41,8 +41,8 @@ export const warehouseReturnsApi = {
   }) => post<WarehouseReturn>(`${base}/${id}/zero-collection`, { expectedVersion: version, ...body }),
   closeUndelivered: ({ id, version, reason }: { id: string; version: number; reason: string }) =>
     post<WarehouseReturn>(`${base}/${id}/close-undelivered`, { expectedVersion: version, reason }),
-  dispose: ({ receipt, qrCode, reason }: { receipt: WarehouseReturn; qrCode: string; reason: string }) =>
-    post<WarehouseReturn>(`${base}/${receipt.id}/dispose`, { expectedVersion: receipt.version, qrCode, reason }),
+  dispose: ({ receipt, qrCode, reason, releaseToStock }: { receipt: WarehouseReturn; qrCode: string; reason: string; releaseToStock: boolean }) =>
+    post<WarehouseReturn>(`${base}/${receipt.id}/dispose`, { expectedVersion: receipt.version, qrCode, reason, releaseToStock }),
   issueReplacement: ({ claimId, version, qrCodes }: { claimId: string; version: number; qrCodes: string[] }) =>
     post<Shipment>(`/warehouse-documents/replacement-issues/${claimId}`, { expectedVersion: version, qrCodes }),
   replacementIssues: () => http.get<{ claimId: string; orderCode: string; sku: string; outstandingQuantity: number; version: number }[]>('/warehouse-documents/replacement-issues').then(response => response.data),

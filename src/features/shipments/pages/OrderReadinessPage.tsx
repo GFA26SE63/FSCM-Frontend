@@ -12,6 +12,7 @@ import { shipmentsApi } from '../api';
 import { useOrdersReadiness } from '../hooks';
 import { ExportOrderDetailModal, PART_STATUS } from '../components/ExportOrderCard';
 import { TransferDispatchGoods } from '../components/TransferDispatchGoods';
+import { PickingShortageQueue } from '../components/PickingShortageQueue';
 import { exportStatus, isDispatchInTab, sortExportOrders, type ExportOrderSort } from '../exportList';
 import { type ExportOrder, type ShipmentReadinessPart } from '../types';
 import { useAuth } from '@/shared/auth/AuthContext';
@@ -34,6 +35,9 @@ export function OrderReadinessPage() {
         { key: 'history', label: `Lịch sử Điều phối ${operation}` },
       ]} value={tab} onChange={setTab} />
     </div>
+    {tab === 'requests' && transport === 'delivery' && hasOperation(user, 'api:WarehouseDocuments.ListPickingShortages') &&
+      <PickingShortageQueue canAcknowledge={hasOperation(user, 'api:WarehouseDocuments.AcknowledgePickingShortage')}
+        canProposeLot={hasOperation(user, 'api:WarehouseDocuments.ProposePickingLot')} />}
     {keeper || transport === 'delivery' ? <DeliveryDispatchPanel tab={tab} /> : <TransferDispatchPanel key={tab} tab={tab} />}
   </>;
 }

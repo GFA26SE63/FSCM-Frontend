@@ -16,13 +16,14 @@ const mocks = {
     Callout: ({ children }) => React.createElement('p', null, children),
   },
   '@/shared/lib': { formatNumber: value => String(value) },
-  '@/shared/auth/AuthContext': {},
+  '@/shared/auth/AuthContext': { useAuth: () => ({ user: null }) },
   '@/shared/hooks/useApiMutation': { useApiMutation: () => ({ mutate() {}, isPending: false }) },
   '@/shared/api/errors': { errorMessage: error => String(error?.message ?? error ?? '') },
   '@/features/runpicking/hooks': {},
   '../hooks': {},
   '../api': { shipmentsApi: {} },
   './DeliveryOutcomeDialog': {},
+  './ReceiptCorrectionDialog': { ReceiptCorrectionDialog: () => null },
   '../types': { HAS_LEFT: [] },
 };
 const filename = path.resolve(__dirname, '../src/features/shipments/components/ShipmentOperations.tsx');
