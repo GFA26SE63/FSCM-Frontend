@@ -12,6 +12,7 @@ import { formatDateTime } from '@/shared/lib';
 import { roleLabel } from '@/shared/auth/roles';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/permissions';
+import { useCurrentTime } from '@/shared/hooks';
 import { useUsers } from '../hooks';
 import { UserDialog } from '../components/UserDialog';
 import { UserStatusButton } from '../components/UserStatusButton';
@@ -47,6 +48,7 @@ function useUserFilters() {
 export function UsersPage() {
   const navigate = useNavigate();
   const auth = useAuth();
+  const now = useCurrentTime();
   const [creating, setCreating] = useState(false);
   const { filters, setParams } = useUserFilters();
   const query = useUsers(filters);
@@ -76,9 +78,11 @@ export function UsersPage() {
       key: 'active',
       header: 'Trạng thái',
       text: (user) =>
-        user.isActive
-          ? 'Hoạt động'
-          : 'Không hoạt động',
+        !user.isActive
+          ? 'Không hoạt động'
+          : user.lockedUntil && Date.parse(user.lockedUntil) > now
+            ? `Tạm khóa đăng nhập đến ${formatDateTime(user.lockedUntil)}`
+            : 'Hoạt động',
     },
     {
       key: 'created',

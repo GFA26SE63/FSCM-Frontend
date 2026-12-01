@@ -40,6 +40,7 @@ test('forgot-password submits only the normalized email to the backend contract'
     '../api/graphql': {},
     axios: { __esModule: true, default: { create: () => identityHttp } },
     '../api/http': { get: async () => ({}) },
+    './tokenStore': {},
     '../api/errors': errors,
     '../lib/env': { env: { apiBaseUrl: 'https://api.example.test' } },
     './roles': { isPortalRole: () => true },
@@ -57,13 +58,28 @@ test('forgot-password submits only the normalized email to the backend contract'
 test('reset-password confirms with the emailed token and the new password', async () => {
   const calls = [];
   const identityHttp = { post: async (url, body) => { calls.push({ url, body }); return { data: undefined }; } };
+test('changing a password replaces the tokens without changing the active session', async () => {
+  const tokens = {
+    accessToken: 'new-access',
+    accessTokenExpiresAt: '2099-01-01T00:00:00Z',
+    refreshToken: 'new-refresh',
+    refreshTokenExpiresAt: '2099-01-10T00:00:00Z',
+  };
+  const calls = [];
   const errors = source('shared/api/errors.ts', {
     axios: { __esModule: true, default: { isAxiosError: () => false } },
   });
   const { authApi } = source('shared/auth/authApi.ts', {
     '../api/graphql': {},
-    axios: { __esModule: true, default: { create: () => identityHttp } },
-    '../api/http': { get: async () => ({}) },
+    axios: { __esModule: true, default: { create: () => ({}) } },
+    '../api/http': { http: { post: async (path, body) => {
+      calls.push([path, body]);
+      return { data: { ...tokens, user: { id: 'user', fullName: 'Test', role: 'Admin' } } };
+    } } },
+    './tokenStore': { tokenStore: {
+      getSession: () => ({ id: 'active-session' }),
+      rotate: (id, updated) => { calls.push([id, updated]); return true; },
+    } },
     '../api/errors': errors,
     '../lib/env': { env: { apiBaseUrl: 'https://api.example.test' } },
     './roles': { isPortalRole: () => true },
@@ -93,6 +109,11 @@ test('reset-password page is public and mirrors the backend password rule', () =
   assert.equal(passwordRuleError('Another#Pass2'), null);
   for (const weak of ['Short#1a', 'another#pass2', 'ANOTHER#PASS2', 'Another#Passx', 'AnotherPass22'])
     assert.notEqual(passwordRuleError(weak), null, weak);
+  await authApi.changePassword('Old#Password1', 'New#Password2', 'New#Password2');
+  assert.deepEqual(calls, [
+    ['/auth/password/change', { currentPassword: 'Old#Password1', newPassword: 'New#Password2', confirmPassword: 'New#Password2' }],
+    ['active-session', tokens],
+  ]);
 });
 
 test('remember-login UI never persists the password', () => {

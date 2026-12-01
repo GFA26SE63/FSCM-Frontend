@@ -91,6 +91,8 @@ test('overview shows reports granted by the server and highlights the active rep
     '@/features/reports/reportLayout': reportLayout,
     '@/shared/auth/AuthContext': { useAuth: () => ({ user: current, logout() {} }) },
     '@/shared/auth/roles': source('shared/auth/roles.ts'),
+    '@/shared/ui': { useToast: () => ({ show() {} }) },
+    './ChangePasswordDialog': {},
     '../routes': routes,
   });
   const render = (url) => renderToStaticMarkup(React.createElement(MemoryRouter, {
@@ -151,6 +153,7 @@ test('sidebar and direct URL guard handle all Portal roles, loading and anonymou
     '@/shared/lib/env': { env: { useMock: false } },
     '@/shared/ui': ui,
     '@/features/notifications': { useMenuBadges: () => ({ data: {} }) },
+    './ChangePasswordDialog': {},
     '../routes': routes,
   });
   const { RequireRole, RequireAuth } = source('shared/auth/guards.tsx', {
@@ -163,6 +166,8 @@ test('sidebar and direct URL guard handle all Portal roles, loading and anonymou
     session = { status: 'authenticated', user: user(role) };
     const menu = renderToStaticMarkup(React.createElement(Sidebar));
     assert.equal(menu.includes('href="/users"'), role === 'Admin');
+    assert.match(menu, /Hồ sơ tài khoản/);
+    assert.match(menu, /Đổi mật khẩu/);
     const direct = renderToStaticMarkup(React.createElement(RequireRole, { roles: ['Admin'] }, 'SECRET'));
     assert.equal(direct.includes('SECRET'), role === 'Admin');
     assert.equal(direct.includes('403'), role !== 'Admin');

@@ -1,6 +1,8 @@
 import axios from 'axios';
 
 import { graphql } from '../api/graphql';
+import { http } from '../api/http';
+import { tokenStore } from './tokenStore';
 import {
   ApiError,
   toApiError,
@@ -152,6 +154,23 @@ function mapAuthenticationResult(
 }
 
 export const authApi = {
+  async verifyCurrentPassword(currentPassword: string): Promise<void> {
+    await http.post('/auth/password/change/verify', { currentPassword });
+  },
+
+  async changePassword(currentPassword: string, newPassword: string, confirmPassword: string): Promise<void> {
+    const session = tokenStore.getSession();
+    if (!session) throw new ApiError(401, 'Phiên đăng nhập đã hết hạn.');
+    const response = await http.post<BackendAuthenticationResult>(
+      '/auth/password/change', { currentPassword, newPassword, confirmPassword },
+    );
+    const { accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt } = mapAuthenticationResult(response.data);
+    if (!tokenStore.rotate(session.id, { accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt })) {
+      void authApi.logout(refreshToken).catch(() => undefined);
+      throw new ApiError(401, 'Phiên đăng nhập đã thay đổi.');
+    }
+  },
+
   async loginLocal(
     email: string,
     password: string,

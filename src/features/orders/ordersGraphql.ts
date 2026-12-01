@@ -64,9 +64,9 @@ export interface OrdersPageQuery {
   status?: string;
   source?: string;
   search?: string;
-  /** Vietnam local date yyyy-MM-dd — backend receives as ISO DateTime (Vietnam midnight UTC+7). */
+  /** Vietnam local date yyyy-MM-dd, inclusive. */
   from?: string;
-  /** Vietnam local date yyyy-MM-dd — inclusive through the final millisecond of the day. */
+  /** Vietnam local date yyyy-MM-dd, inclusive. */
   to?: string;
   /** User-selected sort. Default when absent: createdAt DESC, id DESC. */
   sort?: { field: OrderSortField; direction: 'asc' | 'desc' };
@@ -179,12 +179,14 @@ function buildFilter(q: OrdersPageQuery) {
     // Backend stores in UTC; Vietnam midnight (00:00:00+07:00) = UTC 17:00 previous day.
     conditions.push('{ createdAt: { gte: $from } }');
     declarations.push('$from: DateTime!');
-    variables.from = `${q.from}T00:00:00+07:00`;
+    variables.from = new Date(`${q.from}T00:00:00+07:00`).toISOString();
   }
   if (q.to) {
-    conditions.push('{ createdAt: { lte: $to } }');
+    conditions.push('{ createdAt: { lt: $to } }');
     declarations.push('$to: DateTime!');
-    variables.to = `${q.to}T23:59:59.999+07:00`;
+    const endDate = new Date(`${q.to}T00:00:00+07:00`);
+    endDate.setUTCDate(endDate.getUTCDate() + 1);
+    variables.to = endDate.toISOString();
   }
   if (q.source) {
     conditions.push('{ source: { eq: $source } }');

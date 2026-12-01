@@ -191,12 +191,12 @@ test('OrdersPage and OrderDetailPage source files contain correct unified labels
   const ordersPageSrc = fs.readFileSync(path.resolve(__dirname, '../src/features/orders/pages/OrdersPage.tsx'), 'utf8');
   const orderDetailSrc = fs.readFileSync(path.resolve(__dirname, '../src/features/orders/pages/OrderDetailPage.tsx'), 'utf8');
 
-  // OrdersPage column and filter use unified "Người đặt đơn"
+  // The column uses the unified label and the search help matches the fields queried.
   assert.ok(ordersPageSrc.includes("header: 'Người đặt đơn'"));
   assert.ok(ordersPageSrc.includes("key: 'sales'"));
   assert.ok(ordersPageSrc.includes('salesSearchTextOf('));
   assert.ok(ordersPageSrc.includes('salesNameOf('));
-  assert.ok(ordersPageSrc.includes("searchPlaceholder=\"Mã đơn, nhà bán lẻ, người đặt, trạng thái…\""));
+  assert.ok(ordersPageSrc.includes("searchPlaceholder=\"Mã đơn, mã hoặc tên nhà bán lẻ…\""));
 
   // OrderDetailPage detail display uses unified "Người đặt đơn"
   assert.ok(orderDetailSrc.includes("'Người đặt đơn'"));

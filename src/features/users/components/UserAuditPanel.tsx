@@ -8,6 +8,7 @@ import { useUserAudit } from '../hooks';
 const actionLabels: Record<string, string> = {
   Created: 'Tạo tài khoản',
   ProfileUpdated: 'Cập nhật thông tin',
+  PasswordChanged: 'Đổi mật khẩu',
   RoleUpdated: 'Đổi vai trò',
   Activated: 'Bật tài khoản',
   Deactivated: 'Khóa tài khoản',
