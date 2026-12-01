@@ -15,6 +15,8 @@ export type ShipmentPartStatus =
   | 'ClosedUndelivered';
 
 export interface ShipmentReadinessPart {
+  pickingListId?: string | null;
+  backorderPart?: number;
   /**
    * Null while that warehouse has not closed its picking sheet: a shipment part is only created
    * at that point. Such a warehouse is still reported, because it is the one holding the order —
@@ -65,6 +67,9 @@ export interface Shipment {
   receivedQuantity?: number;
   deliveryOutcome?: { onVehicleQuantity: number; missingQuantity: number; scheduledRetryAt?: string | null } | null;
   warehouseReturn?: { id: string; code: string; sourceKind?: string; status: string; receivedQuantity: number; version: number; settlementAt?: string | null; debtOffsetAmount: number; refundAmount: number } | null;
+  lossDocument?: Shipment['warehouseReturn'];
+  receipt?: { qrCodes: string[]; lines: { batchId: string; expectedQuantity: number; damagedQuantity: number }[] } | null;
+  lines?: { batchId: string; batchCode: string }[];
   id: string;
   orderId: string;
   orderCode: string;

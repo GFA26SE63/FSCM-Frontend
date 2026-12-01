@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from '@/shared/router/compat';
 import { useAuth } from '@/shared/auth/AuthContext';
-import { can } from '@/shared/auth/permissions';
+import { can, hasOperation } from '@/shared/auth/permissions';
 import { useEnumParam, useQueryParams } from '@/shared/router/listState';
 import { useRestPagination } from '@/shared/pagination';
 import {
@@ -16,17 +16,11 @@ import {
   StatusChip,
   type Column,
 } from '@/shared/ui';
-import { DATE_SORT_OPTIONS, formatDate, formatMoney, statusLabels, toIsoDateTime, vietnamDateTimeToIso, type DateSortOrder } from '@/shared/lib';
+import { DATE_SORT_OPTIONS, formatDate, formatMoney, statusLabels, type DateSortOrder } from '@/shared/lib';
 import { useCollectReceivable, useReceivables } from '../hooks';
 import type { Receivable } from '../types';
 import { useOrderSales } from '@/features/orders/orderSales';
-import {
-  useCreateRefund,
-  useRefunds,
-  useSubmitRefundEvidence,
-  useVerifyRefund,
-  type Refund,
-} from '../refunds';
+import { PayOsReconciliationTable } from '../components/PayOsReconciliationTable';
 
 const RECEIVABLE_STATUSES = ['', 'Unpaid', 'PartiallyPaid', 'Paid', 'Overdue', 'Cancelled'] as const;
 type ReceivableStatusFilter = (typeof RECEIVABLE_STATUSES)[number];
@@ -52,30 +46,9 @@ export function DebtsPage() {
   const hasActiveFilters = !!(search || statusFilter || dateSort !== 'newest');
   const clearFilters = () => setParams({ status: null, q: null, sort: null, page: null });
 
-  // ── Refunds: separate URL-persisted pagination (stateKey namespaces the URL params)
-  const {
-    page: refundPage,
-    pageSize: refundPageSize,
-    search: refundSearch,
-    pagingProps: refundBasePagingProps,
-  } = useRestPagination({
-    defaultPageSize: 20,
-    pageSizeOptions: [10, 20, 50],
-    urlState: true,
-    stateKey: 'ref',
-  });
-
   const query = useReceivables({ page, pageSize, status: statusFilter, search, oldestFirst: dateSort === 'oldest' });
   const collect = useCollectReceivable();
-  const refunds = useRefunds({ page: refundPage, pageSize: refundPageSize, search: refundSearch });
-  const createRefund = useCreateRefund();
-  const submitEvidence = useSubmitRefundEvidence();
-  const verifyRefund = useVerifyRefund();
-
   const [target, setTarget] = useState<Receivable | null>(null);
-  const [refundTarget, setRefundTarget] = useState<Receivable | null>(null);
-  const [evidenceTarget, setEvidenceTarget] = useState<Refund | null>(null);
-  const [verifyTarget, setVerifyTarget] = useState<Refund | null>(null);
 
   const pageRows = query.data?.items ?? [];
   const totals = query.data?.totals;
@@ -83,14 +56,6 @@ export function DebtsPage() {
   const totalCount = query.data?.totalCount ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const pagingProps = { ...basePagingProps, page: query.data?.page ?? page, total: totalCount, totalPages };
-
-  const refundTotalCount = refunds.data?.totalCount ?? 0;
-  const refundPagingProps = {
-    ...refundBasePagingProps,
-    page: refunds.data?.page ?? refundPage,
-    total: refundTotalCount,
-    totalPages: Math.max(1, Math.ceil(refundTotalCount / refundPageSize)),
-  };
 
   const columns: Column<Receivable>[] = [
     { key: 'orderCode', header: 'Mã đơn', width: '104px', render: (r) => <span className="bold">{r.orderCode}</span> },
@@ -132,25 +97,11 @@ export function DebtsPage() {
         server={pagingProps}
         onRowClick={(r) => navigate(`/orders/${r.orderId}`)}
         rowActionsWidth="150px"
-        rowActions={(r) => {
-          const showCollect = mayCollect && (r.status === 'Unpaid' || r.status === 'Overdue');
-          const showRefund = can(user, 'refunds.manage') && r.refundDueAmount > 0;
-          if (!showCollect && !showRefund) return null;
-          return (
-            <>
-              {showCollect && (
-                <Button size="sm" variant="primary" onClick={() => setTarget(r)}>
-                  Ghi nhận đã thu
-                </Button>
-              )}
-              {showRefund && (
-                <Button size="sm" variant="primary" onClick={() => setRefundTarget(r)}>
-                  Tạo phiếu hoàn
-                </Button>
-              )}
-            </>
-          );
-        }}
+        rowActions={(r) => mayCollect && (r.status === 'Unpaid' || r.status === 'Overdue') ? (
+          <Button size="sm" variant="primary" onClick={() => setTarget(r)}>
+            Ghi nhận đã thu
+          </Button>
+        ) : null}
       />
 
       <FormDialog
@@ -178,127 +129,10 @@ export function DebtsPage() {
         }}
       />
 
-      <DataTable
-        stateKey="refunds"
-        title="Phiếu hoàn tiền"
-        rows={refunds.data?.items}
-        loading={refunds.isLoading}
-        error={refunds.error}
-        rowKey={(refund) => refund.id}
-        columns={[
-          { key: 'order', header: 'Đơn', text: (refund) => refund.orderCode },
-          { key: 'recipient', header: 'Người nhận', text: (refund) => refund.recipient },
-          { key: 'amount', header: 'Số tiền', align: 'right', text: (refund) => formatMoney(refund.amount) },
-          { key: 'reason', header: 'Lý do', text: (refund) => refund.reason },
-          { key: 'status', header: 'Trạng thái', text: (refund) => refund.status === 'PendingRefund' ? 'Chờ hoàn' : refund.status === 'AwaitingVerification' ? 'Chờ quản trị viên xác minh' : 'Đã hoàn' },
-        ]}
-        server={refundPagingProps}
-        rowActions={(refund) => (
-          <>
-            {can(user, 'refunds.manage') && refund.status === 'PendingRefund' && (
-              <Button size="sm" onClick={() => setEvidenceTarget(refund)}>Nộp bằng chứng</Button>
-            )}
-            {can(user, 'refunds.verify') && refund.status === 'AwaitingVerification' && (
-              <Button size="sm" variant="primary" onClick={() => setVerifyTarget(refund)}>Xác minh</Button>
-            )}
-          </>
-        )}
-      />
+      {hasOperation(user, 'api:Payments.ListPayOsReconciliations') && (
+        <PayOsReconciliationTable mayResolve={can(user, 'payments.reconcilePayOs')} />
+      )}
 
-      <FormDialog
-        open={can(user, 'refunds.manage') && !!refundTarget}
-        width={560}
-        columns={1}
-        title={`Tạo phiếu hoàn · ${refundTarget?.orderCode ?? ''}`}
-        submitLabel="Tạo phiếu"
-        initial={{
-          amount: refundTarget?.refundDueAmount ?? 0,
-          recipient: refundTarget?.retailerName ?? '',
-          reason: 'Hoàn chênh lệch sau điều chỉnh được duyệt',
-        }}
-        fields={[
-          { key: 'amount', type: 'number', required: true, label: 'Số tiền hoàn' },
-          { key: 'recipient', required: true, label: 'Người nhận' },
-          { key: 'reason', type: 'textarea', required: true, label: 'Lý do' },
-        ]}
-        onClose={() => setRefundTarget(null)}
-        onSubmit={async (values) => {
-          if (!refundTarget) return;
-          await createRefund.mutateAsync({
-            salesOrderId: refundTarget.orderId,
-            amount: values.amount,
-            recipient: values.recipient,
-            reason: values.reason,
-            operationKey: crypto.randomUUID(),
-          });
-          setRefundTarget(null);
-        }}
-      />
-
-      <FormDialog
-        open={can(user, 'refunds.manage') && !!evidenceTarget}
-        width={560}
-        columns={1}
-        title={`Bằng chứng hoàn tiền · ${evidenceTarget?.orderCode ?? ''}`}
-        submitLabel="Gửi quản trị viên xác minh"
-        initial={{ transferredAt: toIsoDateTime(new Date()), transactionReference: '', evidenceReference: '' }}
-        fields={[
-          {
-            key: 'transferredAt', type: 'datetime-local', required: true, label: 'Thời điểm chuyển (giờ Việt Nam)',
-            validate: value => {
-              try {
-                return Date.parse(vietnamDateTimeToIso(String(value))) > Date.now() ? 'Thời điểm chuyển không được ở tương lai.' : undefined;
-              } catch { return 'Nhập ngày và giờ hợp lệ.'; }
-            },
-          },
-          { key: 'transactionReference', required: true, label: 'Mã giao dịch' },
-          { key: 'evidenceReference', required: true, label: 'Link / mã bằng chứng' },
-        ]}
-        onClose={() => setEvidenceTarget(null)}
-        onSubmit={async (values) => {
-          if (!evidenceTarget) return;
-          await submitEvidence.mutateAsync({
-            id: evidenceTarget.id,
-            expectedVersion: evidenceTarget.version,
-            transferredAt: vietnamDateTimeToIso(values.transferredAt),
-            transactionReference: values.transactionReference,
-            evidenceReference: values.evidenceReference,
-            operationKey: crypto.randomUUID(),
-          });
-          setEvidenceTarget(null);
-        }}
-      />
-
-      <FormDialog
-        open={can(user, 'refunds.verify') && !!verifyTarget}
-        width={560}
-        columns={1}
-        title={`Xác minh hoàn tiền · ${verifyTarget?.orderCode ?? ''}`}
-        submitLabel="Xác nhận quyết định"
-        initial={{ decision: 'approve', note: '' }}
-        fields={[
-          {
-            key: 'decision', type: 'select', required: true, label: 'Quyết định',
-            options: [
-              { value: 'approve', label: 'Duyệt bằng chứng' },
-              { value: 'reject', label: 'Sai bằng chứng – yêu cầu nộp lại' },
-            ],
-          },
-          { key: 'note', type: 'textarea', label: 'Ghi chú', required: true },
-        ]}
-        onClose={() => setVerifyTarget(null)}
-        onSubmit={async (values) => {
-          if (!verifyTarget) return;
-          await verifyRefund.mutateAsync({
-            id: verifyTarget.id,
-            expectedVersion: verifyTarget.version,
-            approved: values.decision === 'approve',
-            note: values.note,
-            operationKey: crypto.randomUUID(),
-          });
-          setVerifyTarget(null);
-        }}
-      />
     </>
   );
 }

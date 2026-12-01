@@ -16,6 +16,7 @@ export interface User {
   fullName: string;
   role: UserRole;
   isActive: boolean;
+  lockedUntil?: string | null;
   identityProvider: IdentityProvider;
   createdAt: string;
   updatedAt: string;
@@ -40,6 +41,7 @@ export interface UserDetail {
   businessRole?: string;
   roleDefinitionId?: string;
   mustChangePassword: boolean;
+  lockedUntil?: string | null;
   scope: UserScope;
 }
 
