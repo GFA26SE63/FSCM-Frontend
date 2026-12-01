@@ -1,6 +1,6 @@
 import { graphql } from '@/shared/api/graphql';
 import { post, put } from '@/shared/api/http';
-import type { EmailTemplate, EmailTemplates, BackgroundJobs, ConfigDraft, PublishTransitTablePayload, RunSchedule, RunSchedulePayload, SystemSettings, TransitTable } from './types';
+import type { RetailerOtpPolicy, EmailTemplate, EmailTemplates, BackgroundJobs, ConfigDraft, PublishTransitTablePayload, RunSchedule, RunSchedulePayload, SystemSettings, TransitTable } from './types';
 
 export const configApi = {
   saveEntries: (entries: { key: string; value: unknown }[]) => put('/configurations/batch', { entries }),
@@ -94,6 +94,8 @@ export const emailTemplatesApi = {
         throw new Error('Không tải được mẫu email. Vui lòng kiểm tra phiên bản backend.');
       return { subject: value.subject, body: value.body };
     };
-    return { accountCreated: read('email.retailer_account_created'), otp: read('email.retailer_activation_otp') };
+    const policy = values.get('auth.retailer_otp') as RetailerOtpPolicy | undefined;
+    if (!policy || typeof policy.lifetimeMinutes !== 'number') throw new Error('Không tải được quy tắc OTP.');
+    return { accountCreated: read('email.retailer_account_created'), otp: read('email.retailer_activation_otp'), policy };
   },
 };

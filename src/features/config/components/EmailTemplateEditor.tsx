@@ -3,9 +3,9 @@ import { Button, Callout, Card, FormField, Input, TextArea } from '@/shared/ui';
 import type { EmailTemplate } from '../types';
 
 /** Shared editor for transactional email templates; preview renders text safely. */
-export function EmailTemplateEditor({ title, initial, variables, requiredVariable, pending, onSave }: {
+export function EmailTemplateEditor({ title, initial, variables, requiredVariable, pending, onSave, footer }: {
   title: string; initial: EmailTemplate; variables: Record<string, string>; requiredVariable: string;
-  pending: boolean; onSave: (value: EmailTemplate) => void;
+  pending: boolean; footer?: string; onSave: (value: EmailTemplate) => void;
 }) {
   const [value, setValue] = useState(initial);
   const preview = (text: string) => text.replace(/\{\{([A-Za-z][A-Za-z0-9]*)\}\}/g,
@@ -24,7 +24,7 @@ export function EmailTemplateEditor({ title, initial, variables, requiredVariabl
       <details>
         <summary>Xem trước với dữ liệu minh họa</summary>
         <p><strong>{preview(value.subject)}</strong></p>
-        <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{preview(value.body)}</div>
+        <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{preview(value.body)}{footer && <p>{footer}</p>}</div>
       </details>
       {!valid && <Callout tone="danger">Nhập tiêu đề và nội dung trong giới hạn cho phép.</Callout>}
       <div className="config-actions">

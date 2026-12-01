@@ -86,4 +86,8 @@ export interface BackgroundJobs {
 }
 
 export interface EmailTemplate { subject: string; body: string }
-export interface EmailTemplates { accountCreated: EmailTemplate; otp: EmailTemplate }
+export interface RetailerOtpPolicy {
+  codeLength: number; lifetimeMinutes: number; maxFailedAttempts: number; resendCooldownSeconds: number;
+  accountRequestsPerHour: number; ipRequestsPerHour: number; setupTokenLifetimeMinutes: number;
+}
+export interface EmailTemplates { accountCreated: EmailTemplate; otp: EmailTemplate; policy: RetailerOtpPolicy }
