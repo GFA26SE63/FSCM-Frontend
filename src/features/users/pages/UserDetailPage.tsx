@@ -10,6 +10,7 @@ import {
 import { roleLabel } from '@/shared/auth/roles';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can, hasOperation } from '@/shared/auth/permissions';
+import { useCurrentTime } from '@/shared/hooks';
 import { formatDateTime } from '@/shared/lib';
 import { useUser } from '../hooks';
 import { UserDialog } from '../components/UserDialog';
@@ -22,6 +23,7 @@ export function UserDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const auth = useAuth();
+  const now = useCurrentTime();
   const query = useUser(id);
   const [editing, setEditing] = useState(false);
   const [assigningRole, setAssigningRole] = useState(false);
@@ -98,7 +100,7 @@ export function UserDetailPage() {
                   },
                 ]}
               />
-              {user.lockedUntil && Date.parse(user.lockedUntil) > Date.now() && (
+              {user.lockedUntil && Date.parse(user.lockedUntil) > now && (
                 <p>Tạm khóa đăng nhập đến {formatDateTime(user.lockedUntil)}</p>
               )}
             </Card>
