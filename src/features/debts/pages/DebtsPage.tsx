@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from '@/shared/router/compat';
 import { useAuth } from '@/shared/auth/AuthContext';
-import { can } from '@/shared/auth/permissions';
+import { can, hasOperation } from '@/shared/auth/permissions';
 import { useEnumParam, useQueryParams } from '@/shared/router/listState';
 import { useRestPagination } from '@/shared/pagination';
 import {
@@ -20,6 +20,7 @@ import { DATE_SORT_OPTIONS, formatDate, formatMoney, statusLabels, toIsoDateTime
 import { useCollectReceivable, useReceivables } from '../hooks';
 import type { Receivable } from '../types';
 import { useOrderSales } from '@/features/orders/orderSales';
+import { PayOsReconciliationTable } from '../components/PayOsReconciliationTable';
 import {
   useCreateRefund,
   useRefunds,
@@ -177,6 +178,10 @@ export function DebtsPage() {
           setTarget(null);
         }}
       />
+
+      {hasOperation(user, 'api:Payments.ListPayOsReconciliations') && (
+        <PayOsReconciliationTable mayResolve={can(user, 'payments.reconcilePayOs')} />
+      )}
 
       <DataTable
         stateKey="refunds"
