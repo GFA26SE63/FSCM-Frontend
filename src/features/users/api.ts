@@ -54,6 +54,7 @@ interface RawUserItem {
   name?: string;
   role?: UserRole;
   isActive?: boolean;
+  lockedUntil?: string | null;
   status?: string;
   identityProvider?: IdentityProvider;
   createdAt?: string;
@@ -77,6 +78,7 @@ function normalizeUser(u: RawUserItem): User {
     fullName: String(u.fullName ?? u.name ?? u.email ?? ''),
     role: (u.role ?? 'Sales') as UserRole,
     isActive: typeof u.isActive === 'boolean' ? u.isActive : u.status === 'Active',
+    lockedUntil: u.lockedUntil,
     identityProvider: (u.identityProvider ?? 'Local') as IdentityProvider,
     createdAt: u.createdAt ?? new Date().toISOString(),
     updatedAt: u.updatedAt ?? new Date().toISOString(),
@@ -104,7 +106,7 @@ function normalizeUserPage(raw: RawUserPage | RawUserItem[] | null | undefined, 
 export const userApi = {
   list: async (filters: UserFilters): Promise<UserPage> => {
     const variables = { search: filters.search.trim() || undefined, role: filters.role || undefined, isActive: filters.activity === '' ? undefined : filters.activity === 'active', page: filters.page, pageSize: filters.pageSize, sort: filters.sort };
-    const data = await graphql<{ entities: { userReads: RawUserPage } }>(`query UserReads($search: String, $role: String, $isActive: Boolean, $page: Int!, $pageSize: Int!, $sort: String!) { entities { userReads(search: $search, role: $role, isActive: $isActive, page: $page, pageSize: $pageSize, sort: $sort) { items { id email phone fullName role isActive identityProvider createdAt updatedAt } page pageSize totalCount } } }`, variables);
+    const data = await graphql<{ entities: { userReads: RawUserPage } }>(`query UserReads($search: String, $role: String, $isActive: Boolean, $page: Int!, $pageSize: Int!, $sort: String!) { entities { userReads(search: $search, role: $role, isActive: $isActive, page: $page, pageSize: $pageSize, sort: $sort) { items { id email phone fullName role isActive identityProvider createdAt updatedAt lockedUntil } page pageSize totalCount } } }`, variables);
     const raw = data.entities.userReads;
     return normalizeUserPage(raw, filters);
   },
@@ -112,7 +114,7 @@ export const userApi = {
   get: async (id: string): Promise<UserDetail> => {
     const data = await graphql<{ entities: { userRead: UserDetail & { roleCode?: string } } }>(
       `query User($id: UUID!) { entities { userRead(id: $id) {
-        id email fullName role roleCode roleDefinitionId mustChangePassword
+        id email fullName role roleCode roleDefinitionId mustChangePassword lockedUntil
         scope { warehouseIds regionIds salesGroupIds retailerIds }
       } } }`, { id });
     const user = data.entities.userRead;
@@ -160,10 +162,10 @@ export const userApi = {
       },
     ),
 
-  async setStatus(input: { id: string; isActive: boolean }) {
+  async setStatus(input: { id: string; isActive: boolean; reason?: string }) {
     await http.patch(
       `/users/${encodeURIComponent(input.id)}/status`,
-      { isActive: input.isActive },
+      { isActive: input.isActive, reason: input.reason },
     );
   },
 

@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from '@/shared/router/compat';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { isPortalRole, roleLabel } from '@/shared/auth/roles';
 import { hasScreen } from '@/shared/auth/permissions';
 import { canAccessReport, normalizeReportKind } from '@/features/reports/reportLayout';
 import { APP_ROUTES, type AppRoute } from '../routes';
+import { ChangePasswordDialog } from './ChangePasswordDialog';
 
 const FSCM_LOGO_URL = '/src/assets/branding/fscm-logo.png';
 
@@ -49,7 +50,20 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
   const activeGroup = groups.find((g) => g.items.some((r) => isActivePath(pathname, r.key)))?.key ?? null;
   // Accordion: only one topic is open at a time; starts with the topic of the current page.
   const [openGroup, setOpenGroup] = useState<string | null>(activeGroup);
+  const [changingPassword, setChangingPassword] = useState(false);
+  const profile = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function closeOnOutsideClick(event: PointerEvent) {
+      if (profile.current?.open && event.target instanceof Node && !profile.current.contains(event.target)) {
+        profile.current.open = false;
+      }
+    }
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
+  }, []);
+  const focusProfile = () => profile.current?.querySelector('summary')?.focus();
   if (!user) return null;
+  const profileRole = user.roleName ?? roleLabel[user.role];
   const { kind: activeReport } = normalizeReportKind(new URLSearchParams(search).get('kind'), user);
 
   return (
@@ -108,13 +122,38 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
       </nav>
 
       <div className="sidebar-user">
-        <div className="avatar">{initials(user.name)}</div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="bold" style={{ fontSize: 13 }}>{user.name}</div>
-          <div style={{ fontSize: 11.5, color: 'var(--c-sidebar-sub)' }}>{user.roleName ?? roleLabel[user.role]}</div>
-        </div>
+        <details ref={profile} className="sidebar-profile" onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !event.currentTarget.open) return;
+          event.currentTarget.open = false;
+          focusProfile();
+        }}>
+          <summary aria-label="Hồ sơ tài khoản">
+            <span className="avatar" aria-hidden="true">{initials(user.name)}</span>
+            <span className="sidebar-profile-name">
+              <span className="bold">{user.name}</span>
+              <span>{profileRole}</span>
+            </span>
+          </summary>
+          <div className="sidebar-profile-panel">
+            <strong>{user.name}</strong>
+            <span>{profileRole}</span>
+            <span>{user.email}</span>
+            <button type="button" className="btn btn-sm" onClick={(event) => {
+              event.currentTarget.closest('details')?.removeAttribute('open');
+              setChangingPassword(true);
+            }}>Đổi mật khẩu</button>
+          </div>
+        </details>
         <button className="btn btn-sm btn-sidebar" onClick={logout}>Thoát</button>
       </div>
+      {changingPassword && <ChangePasswordDialog
+        key={user.id}
+        onClose={() => {
+          setChangingPassword(false);
+          focusProfile();
+        }}
+        onLogout={logout}
+      />}
     </aside>
   );
 }

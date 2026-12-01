@@ -30,6 +30,7 @@ import {
   statusLabel,
 } from '@/shared/lib';
 import { useOrder } from '../hooks';
+import { OrderTotals } from '../components/OrderTotals';
 import { OrderCartons } from '../components/OrderCartons';
 import { useOrderSales } from '../orderSales';
 import {
@@ -589,35 +590,10 @@ function OrderBody({
                 },
               ]}
             />
+          </Card>
 
-            <div
-              className="kv"
-              style={{
-                padding:
-                  '12px 16px',
-              }}
-            >
-              <span>
-                Dự kiến:{' '}
-                <b>
-                  {formatMoney(
-                    order.indicativeAmount,
-                  )}
-                </b>
-              </span>
-
-              <span>
-                Chính thức:{' '}
-                <b>
-                  {order.officialAmount ==
-                  null
-                    ? 'Chưa có kết quả phân bổ'
-                    : formatMoney(
-                        order.officialAmount,
-                      )}
-                </b>
-              </span>
-            </div>
+          <Card title="Tổng tiền đơn hàng">
+            <OrderTotals order={order} />
           </Card>
 
           <Card

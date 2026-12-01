@@ -1,6 +1,6 @@
 import { graphql } from '@/shared/api/graphql';
 import { post, put } from '@/shared/api/http';
-import type { BackgroundJobs, ConfigDraft, PublishTransitTablePayload, RunSchedule, RunSchedulePayload, SystemSettings, TransitTable } from './types';
+import type { RetailerOtpPolicy, EmailTemplate, EmailTemplates, BackgroundJobs, ConfigDraft, PublishTransitTablePayload, RunSchedule, RunSchedulePayload, SystemSettings, TransitTable } from './types';
 
 export const configApi = {
   saveEntries: (entries: { key: string; value: unknown }[]) => put('/configurations/batch', { entries }),
@@ -78,4 +78,24 @@ export const backgroundJobsApi = {
     { key: 'jobs.order_deadline', value: settings.orderDeadline },
     { key: 'jobs.allocation_recovery', value: settings.allocationRecovery },
   ].filter(entry => entry.value !== undefined) }),
+};
+
+
+// Defaults and validation belong to the backend; the client only selects displayed fields.
+export const emailTemplatesApi = {
+  current: async (): Promise<EmailTemplates> => {
+    const { businessConfigurations: rows } = await graphql<{
+      businessConfigurations: { key: string; value: unknown }[];
+    }>('query { businessConfigurations { key value } }');
+    const values = new Map(rows.map(row => [row.key, row.value]));
+    const read = (key: string): EmailTemplate => {
+      const value = values.get(key) as Partial<EmailTemplate> | undefined;
+      if (!value || typeof value.subject !== 'string' || typeof value.body !== 'string')
+        throw new Error('Không tải được mẫu email. Vui lòng kiểm tra phiên bản backend.');
+      return { subject: value.subject, body: value.body };
+    };
+    const policy = values.get('auth.retailer_otp') as RetailerOtpPolicy | undefined;
+    if (!policy || typeof policy.lifetimeMinutes !== 'number') throw new Error('Không tải được quy tắc OTP.');
+    return { accountCreated: read('email.retailer_account_created'), otp: read('email.retailer_activation_otp'), policy };
+  },
 };
