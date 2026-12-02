@@ -6,7 +6,7 @@ import { ApiError } from '@/shared/api/errors';
 import { Button, Callout, Card, Checkbox, FormField, Input, PageHeader, Select } from '@/shared/ui';
 import { WeightsEditor } from '@/features/config/components/WeightsEditor';
 import { validAllocationWeights } from '@/features/config/validation';
-import { downloadTemplate, exportReport, metricKeys, metrics, number, profiles, profileWeights, readOrderFile, scenarios,
+import { downloadTemplate, exportReport, metricKeys, metrics, number, profiles, profileRule, profileWeights, readOrderFile, scenarios,
   type BenchmarkReport, type Metric, type OrderLine, type Scenario, type Weights } from './benchmark';
 import './allocation-comparison.css';
 
@@ -18,7 +18,7 @@ const message = (error: unknown, fallback: string) =>
   error instanceof ApiError ? error.detail || error.message : error instanceof Error ? error.message : fallback;
 
 type FileOrders = { name: string; lines: OrderLine[] };
-type RunInput = { orderCount: number | null; orderLines: OrderLine[] | null; weights: Weights | null; seed: number; horizonDays: number; scenario: Scenario };
+type RunInput = { orderCount: number | null; orderLines: OrderLine[] | null; weights: Weights | null; seed: number; horizonDays: number; scenario: Scenario; includeFefo: boolean };
 
 export function AllocationComparisonPage() {
   const published = useQuery({
@@ -63,7 +63,7 @@ export function AllocationComparisonPage() {
     if (run.isPending || reading || (source === 'import' && !file) || (trial && !validWeights)) return;
     setError('');
     run.mutate({
-      seed: Number(seed), horizonDays: Number(horizon), scenario,
+      seed: Number(seed), horizonDays: Number(horizon), scenario, includeFefo: true,
       orderCount: source === 'generated' ? Number(count) : null,
       orderLines: source === 'import' ? file?.lines ?? null : null,
       weights: trial ? { shelfLife: Number(weights.wE), distance: Number(weights.wD), coverage: Number(weights.wQ) } : null,
@@ -121,7 +121,7 @@ export function AllocationComparisonPage() {
           <Checkbox label="Chạy thêm với bộ trọng số thử nghiệm" checked={trial} onChange={setTrial} />
           {trial && <WeightsEditor value={weights} onChange={setEditedWeights} />}
         </div>
-        <p className="muted small">Tất cả phương án bắt đầu từ cùng tồn kho giả lập, dùng cùng tuyến, yêu cầu HSD tối thiểu, hạn giao và thứ tự đơn. FIFO lấy lô đủ điều kiện theo thứ tự nhập kho. Kết quả chạy chỉ dùng để phân tích.</p>
+        <p className="muted small">Tất cả phương án bắt đầu từ cùng tồn kho giả lập, dùng cùng tuyến, yêu cầu HSD tối thiểu, hạn giao và thứ tự đơn. Kho gần rồi FEFO ưu tiên kho theo từng SKU. Khi kho gần hết hàng đủ điều kiện, phương án xét kho tiếp theo.</p>
         {error && <Callout tone="danger">{error}</Callout>}
         <div><Button type="submit" variant="primary" loading={run.isPending}
           disabled={reading || (source === 'import' && !file) || (trial && !validWeights)}>Chạy mô phỏng</Button></div>
@@ -135,14 +135,16 @@ function Report({ report }: { report: BenchmarkReport }) {
   const [metric, setMetric] = useState<Metric>('atRiskRemainingQuantity');
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState(false);
-  const fifo = report.profiles.find(profile => profile.key === 'fifo')!;
-  const current = report.profiles[0];
+  const baselines = report.profiles.filter(profile => profile.key !== 'current' && profile.key !== 'trial');
+  const [baselineKey, setBaselineKey] = useState<string>('fefo');
+  const baseline = baselines.find(profile => profile.key === baselineKey) ?? baselines[0];
+  const current = report.profiles.find(profile => profile.key === 'current')!;
   const isTransfer = report.scenario === 'transfer';
   const [selectedOrder, setSelectedOrder] = useState(isTransfer ? current.orders[0]?.orderCode ?? '' : '');
   const availableMetrics = metricKeys(report.scenario);
   const trial = report.profiles.find(profile => profile.key === 'trial');
   const chart = report.profiles.map(profile => ({ ...profiles[profile.key], value: profile.metrics[metric] }));
-  const saved = (value: number) => fifo.metrics.atRiskRemainingQuantity - value;
+  const saved = (value: number) => baseline.metrics.atRiskRemainingQuantity - value;
 
   return <section className="comparison-stack" aria-label="Báo cáo so sánh" aria-live="polite">
     <Card title="Kết quả mô phỏng" actions={<Button size="sm" loading={exporting} onClick={async () => {
@@ -163,8 +165,9 @@ function Report({ report }: { report: BenchmarkReport }) {
             <span style={{ color: profiles[profile.key].color }}>{profiles[profile.key].label}</span>
             <strong>{number(profile.metrics.fulfillmentPercent)}%</strong>
             <span>{profile.metrics.fulfilledOrders}/{report.orderCount} đơn phân bổ đủ</span>
-            <span className="muted small">{profileWeights(profile.weights)}</span>
-            {profile.key !== 'fifo' && <span>{delta(saved(profile.metrics.atRiskRemainingQuantity))} thùng giảm tồn hết hạn so với FIFO</span>}
+            <span className="muted small">{profileRule(profile)}</span>
+            {(profile.key === 'current' || profile.key === 'trial') &&
+              <span>{delta(saved(profile.metrics.atRiskRemainingQuantity))} thùng giảm tồn hết hạn so với {profiles[baseline.key].label}</span>}
           </div>)}
         </div>
         {exportError && <Callout tone="danger">Không xuất được báo cáo Excel.</Callout>}
@@ -178,11 +181,11 @@ function Report({ report }: { report: BenchmarkReport }) {
         </FormField>
       </div>
       <div className="comparison-chart" aria-hidden="true">
-        <ResponsiveContainer width="100%" height={250}>
+        <ResponsiveContainer width="100%" height={Math.max(250, 52 * report.profiles.length)}>
           <BarChart data={chart} layout="vertical" margin={{ right: 30, left: 6 }}>
             <CartesianGrid strokeDasharray="3 3" horizontal={false} />
             <XAxis type="number" domain={[0, metric === 'fulfillmentPercent' ? 100 : 'auto']} tickFormatter={number} />
-            <YAxis type="category" dataKey="label" width={132} tick={{ fontSize: 12 }} />
+            <YAxis type="category" dataKey="label" width={140} tick={{ fontSize: 12 }} />
             <Tooltip formatter={(value) => `${number(Number(value))} ${metrics[metric][1]}`} />
             <Bar dataKey="value" name={metrics[metric][0]} maxBarSize={34}>
               {chart.map(item => <Cell key={item.label} fill={item.color} />)}
@@ -192,15 +195,21 @@ function Report({ report }: { report: BenchmarkReport }) {
       </div>
     </Card>
     <Card title="Bảng so sánh">
+      <div className="comparison-chart-filter">
+        <FormField label="Mốc tính chênh lệch">
+          <Select value={baseline.key} options={baselines.map(profile => ({ value: profile.key, label: profiles[profile.key].label }))}
+            onChange={event => setBaselineKey(event.target.value)} />
+        </FormField>
+      </div>
       <div className="comparison-table-wrap"><table className="comparison-table">
         <thead><tr><th scope="col">Chỉ số</th><th scope="col">Đơn vị</th>
           {report.profiles.map(profile => <th scope="col" key={profile.key}>{profiles[profile.key].label}</th>)}
-          <th scope="col">FSCM − FIFO</th>{trial && <th scope="col">Thử nghiệm − hiện hành</th>}
+          <th scope="col">FSCM − {profiles[baseline.key].label}</th>{trial && <th scope="col">Thử nghiệm − hiện hành</th>}
         </tr></thead>
         <tbody>{availableMetrics.map(key => <tr key={key}>
           <th scope="row">{metrics[key][0]}</th><td>{metrics[key][1]}</td>
           {report.profiles.map(profile => <td key={profile.key}>{number(profile.metrics[key])}</td>)}
-          <td>{delta(current.metrics[key] - fifo.metrics[key])}{key === 'fulfillmentPercent' && ' đ. %'}</td>
+          <td>{delta(current.metrics[key] - baseline.metrics[key])}{key === 'fulfillmentPercent' && ' đ. %'}</td>
           {trial && <td>{delta(trial.metrics[key] - current.metrics[key])}{key === 'fulfillmentPercent' && ' đ. %'}</td>}
         </tr>)}</tbody>
       </table></div>
@@ -209,7 +218,7 @@ function Report({ report }: { report: BenchmarkReport }) {
         <ul>
           <li><b>Lô còn nguyên</b> có tồn cuối bằng tồn đầu. <b>Lô bị xé lẻ, còn tồn</b> đã cấp một phần và vẫn còn hàng cuối lượt chạy.</li>
           <li><b>Lô được chia cho nhiều đơn</b> đã cấp hàng cho ít nhất hai đơn, kể cả khi đã xuất hết.</li>
-          <li><b>Hàng giảm tồn hết hạn so với FIFO</b> bằng tồn đến hạn của FIFO trừ tồn đến hạn của phương án. Số âm nghĩa là phương án còn nhiều hàng đến hạn hơn FIFO. Ước tính dùng tồn cuối và ngày hết hạn trong kỳ.</li>
+          <li><b>Hàng giảm tồn hết hạn</b> bằng tồn đến hạn ở mốc so sánh trừ tồn đến hạn của phương án. Số âm thể hiện tồn đến hạn tăng. Ước tính dựa trên tồn cuối và ngày hết hạn trong kỳ.</li>
           <li><b>Tổng quãng đường</b> cộng khoảng cách từ mỗi kho cấp hàng đến nhà bán lẻ theo từng đơn. <b>HSD bình quân</b> tính theo số thùng đã phân bổ.</li>
         </ul>
       </details>
