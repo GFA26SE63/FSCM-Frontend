@@ -68,7 +68,7 @@ export function PalletReceiving({ documentId, version, editable, receivedCount =
     finally { running.current = false; setBusy(false); }
   }
   async function refresh() {
-    await Promise.all(['receipt-scans', 'receipt-inspection', 'receipt-expected', 'warehouse-documents', 'factory-pending', 'inventory', 'qr-inventory', 'batches', 'qr-labels'].map(key => client.invalidateQueries({ queryKey: [key] })));
+    await Promise.all(['receipt-scans', 'receipt-inspection', 'receipt-expected', 'warehouse-documents', 'factory-pending', 'factory-supplement', 'inventory', 'qr-inventory', 'batches', 'qr-labels'].map(key => client.invalidateQueries({ queryKey: [key] })));
   }
   async function close() {
     if (running.current) return;
