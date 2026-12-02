@@ -6,8 +6,8 @@ import { ApiError } from '@/shared/api/errors';
 import { Button, Callout, Card, Checkbox, FormField, Input, PageHeader, Select } from '@/shared/ui';
 import { WeightsEditor } from '@/features/config/components/WeightsEditor';
 import { validAllocationWeights } from '@/features/config/validation';
-import { downloadTemplate, exportReport, metricKeys, metrics, number, profiles, profileWeights, readOrderFile,
-  type BenchmarkReport, type Metric, type OrderLine, type Weights } from './benchmark';
+import { downloadTemplate, exportReport, metricKeys, metrics, number, profiles, profileWeights, readOrderFile, scenarios,
+  type BenchmarkReport, type Metric, type OrderLine, type Scenario, type Weights } from './benchmark';
 import './allocation-comparison.css';
 
 const date = (value: string) => new Intl.DateTimeFormat('vi-VN', {
@@ -18,7 +18,7 @@ const message = (error: unknown, fallback: string) =>
   error instanceof ApiError ? error.detail || error.message : error instanceof Error ? error.message : fallback;
 
 type FileOrders = { name: string; lines: OrderLine[] };
-type RunInput = { orderCount: number | null; orderLines: OrderLine[] | null; weights: Weights | null; seed: number; horizonDays: number };
+type RunInput = { orderCount: number | null; orderLines: OrderLine[] | null; weights: Weights | null; seed: number; horizonDays: number; scenario: Scenario };
 
 export function AllocationComparisonPage() {
   const published = useQuery({
@@ -29,6 +29,7 @@ export function AllocationComparisonPage() {
     mutationFn: async (input: RunInput) => (await http.post<BenchmarkReport>('/allocation-comparisons', input)).data,
   });
   const [source, setSource] = useState('generated');
+  const [scenario, setScenario] = useState<Scenario>('mixed');
   const [count, setCount] = useState('40');
   const [seed, setSeed] = useState('42');
   const [horizon, setHorizon] = useState('7');
@@ -62,7 +63,7 @@ export function AllocationComparisonPage() {
     if (run.isPending || reading || (source === 'import' && !file) || (trial && !validWeights)) return;
     setError('');
     run.mutate({
-      seed: Number(seed), horizonDays: Number(horizon),
+      seed: Number(seed), horizonDays: Number(horizon), scenario,
       orderCount: source === 'generated' ? Number(count) : null,
       orderLines: source === 'import' ? file?.lines ?? null : null,
       weights: trial ? { shelfLife: Number(weights.wE), distance: Number(weights.wD), coverage: Number(weights.wQ) } : null,
@@ -77,6 +78,17 @@ export function AllocationComparisonPage() {
     <Card title="Thiết lập mô phỏng">
       <form onSubmit={submit} className="comparison-stack">
         <div className="comparison-fields">
+          <FormField label="Kịch bản tồn kho">
+            <Select value={scenario} disabled={run.isPending}
+              options={Object.entries(scenarios).map(([value, option]) => ({ value, label: option.label }))}
+              onChange={event => {
+                const selected = event.target.value as Scenario;
+                setScenario(selected);
+                setHorizon(String(scenarios[selected].horizon));
+                if (selected === 'transfer' && count === '40') setCount('1');
+                if (scenario === 'transfer' && selected !== 'transfer' && count === '1') setCount('40');
+              }} />
+          </FormField>
           <FormField label="Nguồn đơn hàng">
             <Select value={source} options={[{ value: 'generated', label: 'Sinh đơn tự động' }, { value: 'import', label: 'Nhập tệp Excel' }]}
               onChange={event => { setSource(event.target.value); setError(''); }} disabled={run.isPending || reading} />
@@ -91,6 +103,7 @@ export function AllocationComparisonPage() {
             <Input type="number" required min={1} max={30} value={horizon} onChange={event => setHorizon(event.target.value)} />
           </FormField>
         </div>
+        <p className="muted small">{scenarios[scenario].description}</p>
         {source === 'import' && <div className="comparison-import">
           <FormField label="Tệp đơn hàng" hint="Dùng mã RT-1 đến RT-3 và SKU-1 đến SKU-3 trong tệp mẫu.">
             <Input type="file" accept=".xlsx" disabled={reading || run.isPending}
@@ -122,9 +135,11 @@ function Report({ report }: { report: BenchmarkReport }) {
   const [metric, setMetric] = useState<Metric>('atRiskRemainingQuantity');
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState('');
   const fifo = report.profiles.find(profile => profile.key === 'fifo')!;
   const current = report.profiles[0];
+  const isTransfer = report.scenario === 'transfer';
+  const [selectedOrder, setSelectedOrder] = useState(isTransfer ? current.orders[0]?.orderCode ?? '' : '');
+  const availableMetrics = metricKeys(report.scenario);
   const trial = report.profiles.find(profile => profile.key === 'trial');
   const chart = report.profiles.map(profile => ({ ...profiles[profile.key], value: profile.metrics[metric] }));
   const saved = (value: number) => fifo.metrics.atRiskRemainingQuantity - value;
@@ -139,7 +154,7 @@ function Report({ report }: { report: BenchmarkReport }) {
     }}>Xuất báo cáo Excel</Button>}>
       <div className="comparison-stack">
         <p className="muted small">
-          {report.imported ? 'Đơn nhập từ Excel' : 'Đơn sinh tự động'} · {number(report.orderCount)} đơn · {number(report.requestedQuantity)} thùng cần phân bổ ·
+          {scenarios[report.scenario ?? 'mixed'].label} · {report.imported ? 'Đơn nhập từ Excel' : 'Đơn sinh tự động'} · {number(report.orderCount)} đơn · {number(report.requestedQuantity)} thùng cần phân bổ ·
           Seed {report.seed} · Bán kính {number(report.maximumDistanceMeters / 1000)} km
         </p>
         <p className="muted small">Kỳ theo dõi {date(report.asOf)} – {date(report.horizonEnd)} · {number(report.atRiskStartingQuantity)} thùng cận hạn ban đầu</p>
@@ -158,7 +173,7 @@ function Report({ report }: { report: BenchmarkReport }) {
     <Card title="Biểu đồ đối chứng">
       <div className="comparison-chart-filter">
         <FormField label="Chỉ số hiển thị">
-          <Select value={metric} options={metricKeys.map(key => ({ value: key, label: metrics[key][0] }))}
+          <Select value={metric} options={availableMetrics.map(key => ({ value: key, label: metrics[key][0] }))}
             onChange={event => setMetric(event.target.value as Metric)} />
         </FormField>
       </div>
@@ -182,7 +197,7 @@ function Report({ report }: { report: BenchmarkReport }) {
           {report.profiles.map(profile => <th scope="col" key={profile.key}>{profiles[profile.key].label}</th>)}
           <th scope="col">FSCM − FIFO</th>{trial && <th scope="col">Thử nghiệm − hiện hành</th>}
         </tr></thead>
-        <tbody>{metricKeys.map(key => <tr key={key}>
+        <tbody>{availableMetrics.map(key => <tr key={key}>
           <th scope="row">{metrics[key][0]}</th><td>{metrics[key][1]}</td>
           {report.profiles.map(profile => <td key={profile.key}>{number(profile.metrics[key])}</td>)}
           <td>{delta(current.metrics[key] - fifo.metrics[key])}{key === 'fulfillmentPercent' && ' đ. %'}</td>
@@ -199,6 +214,21 @@ function Report({ report }: { report: BenchmarkReport }) {
         </ul>
       </details>
     </Card>
+    {isTransfer && <Card title="Lô nhập mới và lô luân chuyển">
+      <div className="comparison-table-wrap"><table className="comparison-table">
+        <thead><tr>
+          <th scope="col">Lô</th><th scope="col">Nguồn</th><th scope="col">Vào kho</th><th scope="col">Hết hạn</th>
+          <th scope="col">Tồn đầu</th>
+          {report.profiles.map(profile => <th scope="col" key={profile.key}>Tồn cuối · {profiles[profile.key].label}</th>)}
+        </tr></thead>
+        <tbody>{report.stock.map((batch, index) => <tr key={batch.batchCode}>
+          <th scope="row">{batch.batchCode}</th>
+          <td>{batch.transferredFrom ? `${batch.transferredFrom} → ${batch.warehouseCode}` : `Nhập mới tại ${batch.warehouseCode}`}</td>
+          <td>{date(batch.receivedAt)}</td><td>{date(batch.expiresAt)}</td><td>{number(batch.startingQuantity)}</td>
+          {report.profiles.map(profile => <td key={profile.key}>{number(profile.batches[index].remainingQuantity)}</td>)}
+        </tr>)}</tbody>
+      </table></div>
+    </Card>}
     <Card title="Chi tiết theo đơn">
       <div className="comparison-chart-filter"><FormField label="Đơn hàng">
         <Select placeholder="Chọn mã đơn để xem lô đã lấy" value={selectedOrder} onChange={event => setSelectedOrder(event.target.value)}
