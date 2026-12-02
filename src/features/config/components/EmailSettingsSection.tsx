@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { OtpPolicyForm } from './OtpPolicyForm';
 import { PasswordResetPolicyForm } from './PasswordResetPolicyForm';
+import { PasswordSecurityPolicyForm } from './PasswordSecurityPolicyForm';
 import { Callout, QueryState, Tabs } from '@/shared/ui';
 import { useEmailTemplates, useSaveConfigurationEntries } from '../hooks';
 import { EmailTemplateEditor } from './EmailTemplateEditor';
 
 export function EmailSettingsSection() {
-  const [tab, setTab] = useState<'policy' | 'account-created' | 'otp-email' | 'password-reset'>('policy');
+  const [tab, setTab] = useState<'policy' | 'account-created' | 'otp-email' | 'password-reset' | 'password-security'>('policy');
   const query = useEmailTemplates();
   const save = useSaveConfigurationEntries();
   return <QueryState query={query}>{templates => <div>
@@ -16,9 +17,29 @@ export function EmailSettingsSection() {
         { key: 'account-created', label: 'Email tạo tài khoản' },
         { key: 'otp-email', label: 'Email OTP' },
         { key: 'password-reset', label: 'Email đặt lại mật khẩu' },
+        { key: 'password-security', label: 'Sai mật khẩu & Khóa tài khoản' },
       ]} value={tab} onChange={setTab} />
     </div>
     {save.error && <Callout tone="danger">{save.error.message}</Callout>}
+    <div role="tabpanel" aria-label="Sai mật khẩu & Khóa tài khoản" hidden={tab !== 'password-security'} className="config-subpanel">
+      <div className="config-sections">
+        <PasswordSecurityPolicyForm initial={templates.passwordSecurityPolicy} key={JSON.stringify(templates.passwordSecurityPolicy)} />
+        <EmailTemplateEditor title="Cảnh báo nhập sai mật khẩu" initial={templates.failedPassword}
+          key={JSON.stringify(templates.failedPassword)} pending={save.isPending} requiredVariable="{{failedAttempts}}"
+          variables={{ recipientName: 'Nguyễn Văn An', occurredAt: '02/12/2026 10:00:00 UTC+07:00', failedAttempts: '1',
+            maxFailedAttempts: String(templates.passwordSecurityPolicy.maxFailedAttempts),
+            remainingAttempts: String(Math.max(0, templates.passwordSecurityPolicy.maxFailedAttempts - 1)),
+            lockoutMinutes: String(templates.passwordSecurityPolicy.lockoutMinutes) }}
+          onSave={value => save.mutate([{ key: 'email.failed_password', value }])} />
+        <EmailTemplateEditor title="Thông báo khóa tài khoản" initial={templates.accountLocked}
+          key={JSON.stringify(templates.accountLocked)} pending={save.isPending} requiredVariable="{{lockedUntil}}"
+          variables={{ recipientName: 'Nguyễn Văn An', occurredAt: '02/12/2026 10:00:00 UTC+07:00',
+            failedAttempts: String(templates.passwordSecurityPolicy.maxFailedAttempts),
+            maxFailedAttempts: String(templates.passwordSecurityPolicy.maxFailedAttempts), remainingAttempts: '0',
+            lockoutMinutes: String(templates.passwordSecurityPolicy.lockoutMinutes), lockedUntil: '02/12/2026 10:15:00 UTC+07:00' }}
+          onSave={value => save.mutate([{ key: 'email.account_locked', value }])} />
+      </div>
+    </div>
     <div role="tabpanel" aria-label="Quy tắc OTP" hidden={tab !== 'policy'} className="config-subpanel">
       <div className="config-sections">
         <OtpPolicyForm initial={templates.policy} key={JSON.stringify(templates.policy)} />
