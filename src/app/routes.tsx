@@ -140,6 +140,7 @@ export const APP_ROUTES: AppRoute[] = [
   { key: 'kpi', label: 'KPI & Xếp hạng kinh doanh', roles: [A, OP, SM], list: page(kpi, 'KpiPage'), sub: [{ path: 'sales/:salesUserId/:groupId', element: page(kpi, 'KpiDetailPage') }] },
   { key: 'complaints', label: 'Yêu cầu', roles: [A, OP], badge: 'complaints', list: page(complaints, 'ComplaintsPage'), sub: [{ path: ':code', element: page(complaints, 'ComplaintDetailPage') }] },
   { key: 'config', label: 'Cấu hình hệ thống', roles: [A], list: page(config, 'ConfigPage') },
+  { key: 'allocation-comparison', label: 'So sánh thuật toán phân bổ', roles: [A], list: page(() => import('@/features/allocation-comparison/AllocationComparisonPage'), 'AllocationComparisonPage') },
 
   /* Routes preserved for direct navigation / backward compatibility, not shown in prototype prod sidebar */
   { key: 'fleet', label: 'Xe & tài xế', roles: [A, OP], list: page(fleet, 'FleetPage'), sub: [{ path: ':kind/:id', element: page(fleet, 'FleetDetailPage') }] },
