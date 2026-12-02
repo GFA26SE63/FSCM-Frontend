@@ -2,6 +2,19 @@ import { graphql } from '@/shared/api/graphql';
 import { ApiError } from '@/shared/api/errors';
 import type { PageInfo } from '@/shared/pagination/types';
 import type { OrderStatus, OrderSummary, PaymentMethod } from './types';
+import type { OrderDisplayStatus } from './orderDisplayStatus';
+
+/** Translate list labels to the existing server contract; filtering stays server-side. */
+const ORDER_STATUS_FILTERS: Record<OrderDisplayStatus, OrderStatus> = {
+  Ordered: 'Allocating',
+  'Waiting Confirm': 'Quoted',
+  Confirmed: 'ConvertedToPo',
+  Picking: 'Picking',
+  Issued: 'Issued',
+  Delivering: 'Delivering',
+  Delivered: 'Delivered',
+  Completed: 'Completed',
+};
 
 /**
  * Sales Orders via GraphQL `entities.salesOrders` (Backend cursor pagination).
@@ -61,7 +74,7 @@ export interface OrdersPageQuery {
   size: OrderPageSize;
   after?: string;
   before?: string;
-  status?: string;
+  status?: OrderDisplayStatus;
   source?: string;
   search?: string;
   /** Vietnam local date yyyy-MM-dd, inclusive. */
@@ -127,6 +140,7 @@ function mapNode(n: SalesOrderNode): OrderSummary {
     salesGroupId: n.salesGroupId,
     createdByUserId: n.createdByUserId,
     status: n.status as OrderStatus,
+    displayStatus: (Object.entries(ORDER_STATUS_FILTERS).find(([, status]) => status === n.status)?.[0] as OrderDisplayStatus | undefined) ?? null,
     paymentMethod: (n.paymentMethod ?? null) as PaymentMethod | null,
     // Derived from domain entity (confirmed in OrderContracts.cs OrderSummaryResult):
     finalAmount: n.finalAmount,
@@ -168,11 +182,11 @@ function buildFilter(q: OrdersPageQuery) {
   const declarations: string[] = [];
   const variables: Record<string, unknown> = {};
 
-  if (q.status) {
-    // status is stored as string in SalesOrder domain entity — String! filter type is correct.
+  const businessStatus = q.status ? ORDER_STATUS_FILTERS[q.status] : undefined;
+  if (businessStatus) {
     conditions.push('{ status: { eq: $st } }');
     declarations.push('$st: String!');
-    variables.st = q.status;
+    variables.st = businessStatus;
   }
   if (q.from) {
     // createdAt is DateTimeOffset on the domain entity; HotChocolate maps it to DateTime scalar.
