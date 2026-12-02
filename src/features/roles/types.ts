@@ -121,6 +121,7 @@ export const WEB_SCREEN_GROUPS: ScreenGroup[] = [
       { key: 'users', name: 'Người dùng & Tài khoản', description: 'Tạo tài khoản, gán vai trò và quản lý quyền hoạt động' },
       { key: 'roles', name: 'Vai trò & Phân quyền', description: 'Định nghĩa vai trò và phân quyền màn hình chức năng' },
       { key: 'config', name: 'Cấu hình hệ thống', description: 'Cài đặt tham số vận hành cốt lõi và tích hợp ngoại vi' },
+      { key: 'allocation-comparison', name: 'So sánh thuật toán phân bổ', description: 'Mô phỏng FSCM và FIFO, thử trọng số và xuất báo cáo' },
     ],
   },
 ];
