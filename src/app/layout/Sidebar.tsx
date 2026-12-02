@@ -20,7 +20,7 @@ const MENU_GROUPS: { key: string; label: string; keys: string[] }[] = [
   { key: 'warehouse', label: 'Kho vận', keys: ['warehouse-factory-requests', 'warehouse-inbound', 'warehouse-outbound', 'warehouse-transfers', 'readiness', 'fleet', 'batches', 'stocktakes', 'warehouse-trace', 'batchpromo', 'disposal'] },
   { key: 'customer', label: 'Khách hàng & Khuyến mãi', keys: ['retailers', 'promos', 'loyalty', 'redeem', 'gifts'] },
   { key: 'catalog', label: 'Danh mục', keys: ['regions', 'cats', 'catmlor', 'skus', 'whs'] },
-  { key: 'system', label: 'Hệ thống', keys: ['notifications', 'users', 'roles', 'config'] },
+  { key: 'system', label: 'Hệ thống', keys: ['notifications', 'users', 'roles', 'config', 'allocation-comparison'] },
 ];
 
 function buildGroups(items: AppRoute[]) {
