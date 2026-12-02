@@ -1,3 +1,5 @@
+import type { OrderDisplayStatus } from './orderDisplayStatus';
+
 export type OrderStatus =
   | 'Allocating'
   | 'Quoted'
@@ -10,8 +12,6 @@ export type OrderStatus =
   | 'PaymentPending'
   | 'ConvertedToPo'
   | 'Picking'
-  | 'Rejected'
-  | 'Cancelled'
   | 'Issued'
   | 'Delivering'
   | 'Delivered'
@@ -27,6 +27,7 @@ export interface OrderSummary {
   salesGroupId: string;
   createdByUserId: string;
   status: OrderStatus;
+  displayStatus?: OrderDisplayStatus | null;
   paymentMethod: PaymentMethod | null;
   finalAmount: number;
   indicativeAmount: number;
