@@ -10,7 +10,9 @@ import { Button, Callout, Input, Select, TextArea } from '@/shared/ui';
 interface Report {
   palletCode: string;
   missingCartonCodes?: string[];
-  supplements?: { receiptId: string; receiptCode: string; receivedCodes: string[]; traceabilitySyncStatus?: 'Pending' | 'Retrying' | 'Synced' }[];
+  cartons?: { disposition: string }[];
+  supplements?: { receiptId: string; receiptCode: string; palletCode: string; receivedCodes: string[]; dispatchCode?: string; traceabilitySyncStatus?: 'Pending' | 'Retrying' | 'Synced' }[];
+  replacementDispatches?: { id: string; code: string; cartonCount: number; palletCodes: string[] }[];
 }
 
 export function FactorySupplementPanel({ id, version }: { id: string; version: number }) {
@@ -22,6 +24,11 @@ export function FactorySupplementPanel({ id, version }: { id: string; version: n
     queryFn: () => http.get<Report[]>(`${url}/receipt-reports`).then(response => response.data),
     refetchInterval: current => current.state.data?.some(row =>
       row.supplements?.some(receipt => receipt.traceabilitySyncStatus === 'Pending' || receipt.traceabilitySyncStatus === 'Retrying')) ? 30_000 : false,
+  });
+  const dispatches = useQuery({
+    queryKey: ['factory-supplement', id, 'dispatches'],
+    queryFn: () => http.get<Report[]>(`${url}/receipt-reports?includeReplacementDispatches=true`).then(response => response.data),
+    enabled: !!query.data?.some(row => row.cartons?.some(carton => carton.disposition === 'Missing')),
   });
   const [original, setOriginal] = useState('');
   const [pallet, setPallet] = useState('');
@@ -39,8 +46,28 @@ export function FactorySupplementPanel({ id, version }: { id: string; version: n
   if (!pending.length && !history.length) return null;
   return <section className="stack">
     <h3>Nhận bổ sung theo phiếu thiếu</h3>
+    {dispatches.isError && <Callout tone="warn">Chưa tải được số liệu xuất bù từ nhà máy. {errorMessage(dispatches.error)}</Callout>}
+    {query.data?.filter(row => row.cartons?.some(carton => carton.disposition === 'Missing')).map(row => {
+      const linked = dispatches.data?.find(item => item.palletCode === row.palletCode)?.replacementDispatches ?? [];
+      const received = row.supplements?.reduce((total, receipt) => total + receipt.receivedCodes.length, 0) ?? 0;
+      return <div key={row.palletCode}>
+        <strong>{row.palletCode}</strong>
+        <p>Đã xuất bù {dispatches.isSuccess ? linked.reduce((total, note) => total + note.cartonCount, 0) : '—'} · Kho đã nhập bổ sung {received} · Còn thiếu {row.missingCartonCodes?.length ?? 0} thùng</p>
+        {linked.map(note => <div key={note.id}>
+          <b>{note.code}</b> · Đã xuất {note.cartonCount} · Đã nhận {row.supplements?.filter(receipt => note.palletCodes.includes(receipt.palletCode))
+            .reduce((total, receipt) => total + receipt.receivedCodes.length, 0) ?? 0} thùng
+          {note.palletCodes.map(code => {
+            const canReceive = allowed && !!row.missingCartonCodes?.length;
+            return canReceive ? <button type="button" className="btn btn-sm" key={code}
+              onClick={() => { setOriginal(row.palletCode); setPallet(code); setCartons(''); }}>
+              Nhận pallet {code}
+            </button> : <div key={code}>{code}</div>;
+          })}
+        </div>)}
+      </div>;
+    })}
     {history.map(row => <div key={row.receiptId}>
-      <a href={`/warehouse-inbound/${row.receiptId}`}>{row.receiptCode}</a> · {row.receivedCodes.length} thùng
+      <a href={`/warehouse-inbound/${row.receiptId}`}>{row.receiptCode}</a> · {row.receivedCodes.length} thùng{row.dispatchCode && ` · ${row.dispatchCode}`}
       {row.traceabilitySyncStatus === 'Synced' && ' · Nhà máy đã xác nhận'}
       {row.traceabilitySyncStatus === 'Pending' && ' · Chờ gửi về nhà máy'}
       {row.traceabilitySyncStatus === 'Retrying' && ' · Đang thử gửi lại về nhà máy'}

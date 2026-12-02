@@ -16,7 +16,15 @@ export interface Weights {
 export const profiles = {
   current: { label: 'FSCM hiện hành', color: '#157468' },
   fifo: { label: 'FIFO', color: '#576681' },
+  fefo: { label: 'FEFO toàn mạng', color: '#385c9b' },
+  nearestFefo: { label: 'Kho gần rồi FEFO', color: '#7048a2' },
   trial: { label: 'FSCM thử nghiệm', color: '#975519' },
+};
+
+export const baselineRules = {
+  fifo: 'Lô nhập trước trong toàn mạng',
+  fefo: 'Lô hết hạn sớm nhất trong toàn mạng',
+  nearestFefo: 'Theo từng SKU, lấy lô hết hạn sớm nhất trong kho gần. Hết hàng đủ điều kiện thì chuyển sang kho tiếp theo.',
 };
 
 export const scenarios = {
@@ -132,13 +140,18 @@ export async function readOrderFile(file: File): Promise<OrderLine[]> {
 
 const columns = (...headers: string[]) => headers.map(header => ({ header }));
 export const number = (value: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(value);
-export const profileWeights = (weights: Weights | null) => weights
-  ? [weights.shelfLife, weights.distance, weights.coverage].map(value => `${number(value * 100)}%`).join(' / ')
-  : 'Theo thời điểm nhập kho';
+export const profileWeights = (weights: Weights) =>
+  [weights.shelfLife, weights.distance, weights.coverage].map(value => `${number(value * 100)}%`).join(' / ');
+
+export const profileRule = (profile: BenchmarkReport['profiles'][number]) =>
+  profile.key === 'current' || profile.key === 'trial'
+    ? (profile.weights ? profileWeights(profile.weights) : '')
+    : baselineRules[profile.key];
 
 export function exportReport(report: BenchmarkReport) {
-  const baseline = report.profiles.find(profile => profile.key === 'fifo')!;
-  const current = report.profiles[0];
+  const current = report.profiles.find(profile => profile.key === 'current')!;
+  const trial = report.profiles.find(profile => profile.key === 'trial');
+  const baselines = report.profiles.filter(profile => profile.key !== 'current' && profile.key !== 'trial');
   const sheets: ExcelSheet[] = [{
     name: 'Tong hop', title: 'So sánh thuật toán phân bổ',
     info: [
@@ -146,17 +159,15 @@ export function exportReport(report: BenchmarkReport) {
       `${report.imported ? 'Đơn nhập từ Excel' : 'Đơn sinh tự động'} · Seed ${report.seed} · ${report.orderCount} đơn · ${report.requestedQuantity} thùng`,
       `Mốc mô phỏng ${report.asOf} · Hết kỳ ${report.horizonEnd} · Bán kính ${report.maximumDistanceMeters / 1000} km`,
       `Tồn cận hạn ban đầu ${report.atRiskStartingQuantity} thùng · Trọng số theo thứ tự HSD / Khoảng cách / Độ phủ`,
-      ...report.profiles.map(profile => `${profiles[profile.key].label} · ${profileWeights(profile.weights)}`),
-      'Cùng đơn, tồn, tuyến, MLOR, hạn giao và quy tắc phân bổ đủ đơn. FIFO xét thời điểm nhập của các lô đủ điều kiện.',
+      ...report.profiles.map(profile => `${profiles[profile.key].label} · ${profileRule(profile)}`),
+      'Cùng đơn, tồn, tuyến, MLOR, hạn giao và quy tắc phân bổ đủ đơn.',
       'Hàng còn tồn đến hạn trong kỳ là ước tính từ mô phỏng với tồn và tuyến giả lập.',
     ],
     blocks: [{
-      columns: columns('Chỉ số', 'Đơn vị', ...report.profiles.map(p => profiles[p.key].label), 'FSCM − FIFO',
-        ...(report.profiles.length > 2 ? ['Thử nghiệm − hiện hành'] : [])),
-      rows: [...metricKeys(report.scenario).map(key => [metrics[key][0], metrics[key][1], ...report.profiles.map(p => p.metrics[key]),
-        current.metrics[key] - baseline.metrics[key], ...(report.profiles[2] ? [report.profiles[2].metrics[key] - current.metrics[key]] : [])]),
-      ['Hàng giảm tồn hết hạn so với FIFO', 'thùng',
-        ...report.profiles.map(p => baseline.metrics.atRiskRemainingQuantity - p.metrics.atRiskRemainingQuantity)]],
+      columns: columns('Chỉ số', 'Đơn vị', ...report.profiles.map(p => profiles[p.key].label),
+        ...baselines.map(p => `FSCM − ${profiles[p.key].label}`), ...(trial ? ['Thử nghiệm − hiện hành'] : [])),
+      rows: metricKeys(report.scenario).map(key => [metrics[key][0], metrics[key][1], ...report.profiles.map(p => p.metrics[key]),
+        ...baselines.map(p => current.metrics[key] - p.metrics[key]), ...(trial ? [trial.metrics[key] - current.metrics[key]] : [])]),
     }],
   }, {
     name: 'DonHang', title: 'Đơn hàng theo thứ tự xử lý', blocks: [{
