@@ -17,17 +17,15 @@ import {
   formatShortDateTime,
   vietnamDate,
   paymentLabel,
-  statusLabels, statusLabel,
+  statusLabel,
 } from '@/shared/lib';
 import { useOrdersPage } from '../hooks';
 import { ORDER_PAGE_SIZES, ORDER_SORT_MAP, ORDER_SORTABLE_FIELDS, type OrderPageSize, type OrderSortField } from '../ordersGraphql';
 import type { OrderSummary } from '../types';
 import { useOrderSales } from '../orderSales';
+import { ORDER_DISPLAY_STATUSES, ORDER_DISPLAY_STATUS_LABELS } from '../orderDisplayStatus';
 
-const STATUS_VALUES = ['', 'Allocating', 'Quoted', 'AllocationFailed', 'OutOfStock',
-  'AllocationConflict', 'Withdrawn', 'QuoteRejected', 'QuoteExpired', 'PaymentPending',
-  'ConvertedToPo', 'Picking', 'Rejected', 'Cancelled', 'Issued', 'Delivering', 'Delivered',
-  'Completed'] as const;
+const STATUS_VALUES = ['', ...ORDER_DISPLAY_STATUSES] as const;
 type StatusFilterValue = (typeof STATUS_VALUES)[number];
 
 const PAGE_RESETS = PAGINATION_RESETS;
@@ -40,7 +38,7 @@ const sourceFilterOptions = [
 
 const statusFilterOptions = [
   { label: 'Tất cả', value: '' },
-  ...Object.entries(statusLabels.order).map(([value, label]) => ({ label, value })),
+  ...ORDER_DISPLAY_STATUSES.map(value => ({ label: ORDER_DISPLAY_STATUS_LABELS[value], value })),
 ];
 
 export function OrdersPage() {
@@ -197,9 +195,12 @@ export function OrdersPage() {
       key: 'status',
       header: 'Trạng thái',
       width: '150px',
+      text: (order) => order.displayStatus ? ORDER_DISPLAY_STATUS_LABELS[order.displayStatus] : statusLabel('order', order.status),
       render: (order) => (
         <div className="order-status-cell">
-          <StatusChip domain="order" value={order.status} />
+          {order.displayStatus
+            ? <StatusChip value={ORDER_DISPLAY_STATUS_LABELS[order.displayStatus]} />
+            : <span title="Thông tin nghiệp vụ riêng">{statusLabel('order', order.status)}</span>}
         </div>
       ),
     },
