@@ -47,7 +47,7 @@ test('screen totals exclude API permissions, duplicates and unknown screen keys'
     ...Array.from({ length: 200 }, (_, index) => `api:Controller.Action${index}`),
     'mobile-unknown', 'unknown-web-screen',
   ]);
-  assert.equal(grants.web.length, 33);
+  assert.equal(grants.web.length, 34);
   assert.equal(grants.mobile.length, 23);
   assert.deepEqual(types.roleScreenGrants(['api:PickingLists.Scan']), { web: [], mobile: [] });
 });
@@ -55,10 +55,12 @@ test('screen totals exclude API permissions, duplicates and unknown screen keys'
 test('RoleDialog UI layout guarantees flexShrink: 0 and accordion toggle on screen groups with dedicated Mobile tab', () => {
   const roleTypes = source('features/roles/types.ts');
   assert.equal(roleTypes.WEB_SCREEN_GROUPS.length, 6, 'Should have 6 web screen groups');
-  assert.equal(roleTypes.ALL_WEB_SCREEN_KEYS.length, 33, 'Should have 33 web screens');
+  assert.equal(roleTypes.ALL_WEB_SCREEN_KEYS.length, 34, 'Should have 34 web screens');
   assert.equal(roleTypes.MOBILE_SCREEN_GROUPS.length, 3, 'Should have 3 mobile screen groups');
   assert.equal(roleTypes.ALL_MOBILE_SCREEN_KEYS.length, 23, 'Should have 23 mobile screens');
-  assert.equal(roleTypes.ALL_SCREEN_KEYS.length, 56, 'Should have 56 total screens');
+  assert.equal(roleTypes.ALL_SCREEN_KEYS.length, 57, 'Should have 57 total screens');
+  assert.ok(roleTypes.WEB_SCREEN_GROUPS.find(group => group.key === 'system').screens
+    .some(screen => screen.key === 'allocation-comparison'));
 
   const roleDialogSource = fs.readFileSync(path.resolve(__dirname, '../src/features/roles/components/RoleDialog.tsx'), 'utf8');
 
