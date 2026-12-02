@@ -19,6 +19,15 @@ export const profiles = {
   trial: { label: 'FSCM thử nghiệm', color: '#975519' },
 };
 
+export const scenarios = {
+  mixed: { label: 'Tồn kho hỗn hợp', horizon: 7, description: 'Nhiều SKU và kho, các lô có hạn dùng và thời điểm nhập khác nhau.' },
+  transfer: { label: 'Lô cận hạn luân chuyển đến sau', horizon: 10, description: 'Cùng tại WH-1, lô nhập mới hết hạn 30/12. Lô từ WH-4 đến sau, giữ hạn 15/12. Cả hai lô đủ hạn sử dụng tối thiểu khi giao trong kịch bản này.' },
+  routine: { label: 'Nhập hàng thông thường', horizon: 7, description: 'Lô nhập sớm cũng hết hạn sớm. Dùng cùng đơn và lượng tồn đầu với kịch bản hỗn hợp khi seed và số đơn giống nhau.' },
+  shortage: { label: 'Thiếu hàng, tồn lệch kho', horizon: 7, description: 'Nhu cầu giữ như kịch bản hỗn hợp khi dùng cùng seed. Tồn giảm và tập trung nhiều hơn ở một kho, giúp kiểm tra khả năng đáp ứng đơn và chia kho.' },
+};
+
+export type Scenario = keyof typeof scenarios;
+
 export const metrics = {
   fulfilledOrders: ['Đơn phân bổ đủ', 'đơn'],
   fulfillmentPercent: ['Tỷ lệ đơn phân bổ đủ', '%'],
@@ -29,6 +38,7 @@ export const metrics = {
   partialBatches: ['Lô bị xé lẻ, còn tồn', 'lô'],
   sharedBatches: ['Lô được chia cho nhiều đơn', 'lô'],
   atRiskAllocatedQuantity: ['Hàng cận hạn đã phân bổ', 'thùng'],
+  transferredAllocatedQuantity: ['Hàng luân chuyển đã phân bổ', 'thùng'],
   atRiskRemainingQuantity: ['Hàng còn tồn đến hạn trong kỳ', 'thùng'],
   atRiskClearedBatches: ['Lô cận hạn đã phân bổ hết', 'lô'],
   atRiskRemainingBatches: ['Lô cận hạn còn tồn', 'lô'],
@@ -39,9 +49,11 @@ export const metrics = {
 } as const;
 
 export type Metric = keyof typeof metrics;
-export const metricKeys = Object.keys(metrics) as Metric[];
+export const metricKeys = (scenario?: Scenario) => (Object.keys(metrics) as Metric[]).filter(key =>
+  key !== 'transferredAllocatedQuantity' || scenario === 'transfer');
 
 export interface BenchmarkReport {
+  scenario?: Scenario;
   seed: number;
   imported: boolean;
   asOf: string;
@@ -52,7 +64,7 @@ export interface BenchmarkReport {
   atRiskStartingQuantity: number;
   orderLines: OrderLine[];
   stock: { batchCode: string; sku: string; warehouseCode: string; receivedAt: string; expiresAt: string;
-    startingQuantity: number; atRisk: boolean }[];
+    startingQuantity: number; atRisk: boolean; transferredFrom?: string | null }[];
   profiles: {
     key: keyof typeof profiles;
     weights: Weights | null;
@@ -130,6 +142,7 @@ export function exportReport(report: BenchmarkReport) {
   const sheets: ExcelSheet[] = [{
     name: 'Tong hop', title: 'So sánh thuật toán phân bổ',
     info: [
+      `Kịch bản · ${scenarios[report.scenario ?? 'mixed'].label}`,
       `${report.imported ? 'Đơn nhập từ Excel' : 'Đơn sinh tự động'} · Seed ${report.seed} · ${report.orderCount} đơn · ${report.requestedQuantity} thùng`,
       `Mốc mô phỏng ${report.asOf} · Hết kỳ ${report.horizonEnd} · Bán kính ${report.maximumDistanceMeters / 1000} km`,
       `Tồn cận hạn ban đầu ${report.atRiskStartingQuantity} thùng · Trọng số theo thứ tự HSD / Khoảng cách / Độ phủ`,
@@ -140,7 +153,7 @@ export function exportReport(report: BenchmarkReport) {
     blocks: [{
       columns: columns('Chỉ số', 'Đơn vị', ...report.profiles.map(p => profiles[p.key].label), 'FSCM − FIFO',
         ...(report.profiles.length > 2 ? ['Thử nghiệm − hiện hành'] : [])),
-      rows: [...metricKeys.map(key => [metrics[key][0], metrics[key][1], ...report.profiles.map(p => p.metrics[key]),
+      rows: [...metricKeys(report.scenario).map(key => [metrics[key][0], metrics[key][1], ...report.profiles.map(p => p.metrics[key]),
         current.metrics[key] - baseline.metrics[key], ...(report.profiles[2] ? [report.profiles[2].metrics[key] - current.metrics[key]] : [])]),
       ['Hàng giảm tồn hết hạn so với FIFO', 'thùng',
         ...report.profiles.map(p => baseline.metrics.atRiskRemainingQuantity - p.metrics.atRiskRemainingQuantity)]],
@@ -160,12 +173,12 @@ export function exportReport(report: BenchmarkReport) {
     }],
   }, {
     name: 'Ton theo lo', title: 'Tồn theo lô', blocks: [{
-      columns: columns('Lô', 'SKU', 'Kho', 'Nhập kho', 'Hết hạn', 'Tồn đầu', 'Cận hạn',
+      columns: columns('Lô', 'SKU', 'Kho', 'Luân chuyển từ', 'Nhập kho', 'Hết hạn', 'Tồn đầu', 'Cận hạn',
         ...report.profiles.flatMap(p => [`${profiles[p.key].label} · Tồn cuối`, `${profiles[p.key].label} · Số đơn sử dụng`])),
-      rows: report.stock.map((batch, index) => [batch.batchCode, batch.sku, batch.warehouseCode, batch.receivedAt,
+      rows: report.stock.map((batch, index) => [batch.batchCode, batch.sku, batch.warehouseCode, batch.transferredFrom, batch.receivedAt,
         batch.expiresAt, batch.startingQuantity, batch.atRisk ? 'Có' : 'Không',
         ...report.profiles.flatMap(p => [p.batches[index].remainingQuantity, p.batches[index].ordersUsingBatch])]),
     }],
   }];
-  return downloadExcel(`so-sanh-phan-bo-seed-${report.seed}`, sheets);
+  return downloadExcel(`so-sanh-phan-bo-${report.scenario ?? 'mixed'}-seed-${report.seed}`, sheets);
 }
