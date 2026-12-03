@@ -95,7 +95,8 @@ export function ConfigPage() {
     <div role="tabpanel" aria-label="Báo giá & Thanh toán" hidden={tab !== 'payment'} className="config-panel">
       <QueryState query={jobs}>{s => <QueryState query={settings}>{business =>
         <PaymentSettingsForm deadline={s.orderDeadline} linkLifetime={business.payOsLinkLifetimeMinutes}
-          key={JSON.stringify([s.orderDeadline, business.payOsLinkLifetimeMinutes])} />
+          quoteResponseWindow={business.quoteResponseWindowMinutes}
+          key={JSON.stringify([s.orderDeadline, business.payOsLinkLifetimeMinutes, business.quoteResponseWindowMinutes])} />
       }</QueryState>}</QueryState>
     </div>
   </div>;
