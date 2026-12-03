@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from '@/shared/router/compat';
 import { ApiError } from '@/shared/api/errors';
 import { Button, Callout, Card, Checkbox, ConfirmDialog, FormField, Input, PageHeader, QueryState, Select, SimpleTable, TextArea } from '@/shared/ui';
 import { formatCases, formatDate, formatMoney } from '@/shared/lib';
+import { useDisposalReasonOptions } from '@/shared/hooks/useInventoryReasonOptions';
 import { useCreateDisposal, useDisposalCandidates, useLockedDisposalTargets } from '../hooks';
 import { disposalTargetNames, type Disposal, type DisposalCandidate, type LockedDisposalTarget } from '../types';
 
@@ -12,7 +13,6 @@ type DisposalRow =
 
 const rowLineStyle = { display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const;
 const maxSelection = 100;
-const disposalReasons = ['Hết hạn', 'Hư hỏng', 'Không đạt chất lượng', 'Thu hồi'];
 
 export function DisposalFormPage() {
   const navigate = useNavigate();
@@ -33,6 +33,8 @@ export function DisposalFormPage() {
   const [reasonChoice, setReasonChoice] = useState('');
   const [otherReason, setOtherReason] = useState('');
   const [confirming, setConfirming] = useState(false);
+  const reasonOptions = useDisposalReasonOptions(reviewing);
+  const disposalReasons = reasonOptions.data ?? [];
 
   const rows: DisposalRow[] = [
     ...(expired.data ?? []).map((row): DisposalRow => ({ ...row, source: 'expired', key: `expired:${row.batchCode}`, code: row.batchCode })),
@@ -65,7 +67,9 @@ export function DisposalFormPage() {
   const unselectedVisible = visibleExpired.filter(row => !picked.includes(row.key));
   const busy = create.isPending || confirming;
   const invalidSelection = !selected.length || selectionChanged || selectionOverlaps;
-  const reason = reasonChoice === 'other' ? otherReason.trim() : reasonChoice;
+  const reason = reasonChoice === 'other' ? otherReason.trim()
+    : disposalReasons.includes(reasonChoice) ? reasonChoice : '';
+  const reasonUnavailable = !reasonOptions.data || Boolean(reasonOptions.error);
 
   const updateSelection = (keys: string[]) => {
     setPicked(keys);
@@ -89,9 +93,9 @@ export function DisposalFormPage() {
             {selectionOverlaps && <Callout tone="warn">Bỏ chọn phần hàng đang khóa đã nằm trong lô hết hạn được chọn.</Callout>}
             {reviewing ? (
               <div className="form-grid cols-2" style={{ marginBottom: 16 }}>
-                <FormField label="Lý do hủy" required>
-                  <Select value={reasonChoice} disabled={busy}
-                    options={[{ value: '', label: 'Chọn lý do hủy' }, ...disposalReasons, { value: 'other', label: 'Khác' }]}
+                <FormField label="Lý do hủy" required error={reasonOptions.error ? 'Không tải được danh sách lý do hủy.' : undefined}>
+                  <Select value={reasonChoice} disabled={busy || reasonUnavailable}
+                    options={[{ value: '', label: reasonOptions.isLoading ? 'Đang tải lý do hủy…' : 'Chọn lý do hủy' }, ...disposalReasons, { value: 'other', label: 'Khác' }]}
                     onChange={event => {
                       if (busy) return;
                       setReasonChoice(event.target.value);
@@ -187,7 +191,7 @@ export function DisposalFormPage() {
             <div className="row-wrap" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
               <span>Đã chọn {selected.length}/{maxSelection} đối tượng · {formatCases(total)}</span>
               {reviewing ? (
-                <Button variant="danger" disabled={invalidSelection || !reason || busy} onClick={() => setConfirming(true)}>Tạo phiếu hủy</Button>
+                <Button variant="danger" disabled={invalidSelection || reasonUnavailable || !reason || busy} onClick={() => setConfirming(true)}>Tạo phiếu hủy</Button>
               ) : (
                 <Button variant="primary" disabled={invalidSelection || busy} onClick={() => setReviewing(true)}>Tiếp tục</Button>
               )}
@@ -199,7 +203,7 @@ export function DisposalFormPage() {
               </>}
               onClose={() => { if (!create.isPending) setConfirming(false); }}
               onConfirm={async () => {
-                if (!reviewing || !confirming || create.isPending || invalidSelection || !reason) return;
+                if (!reviewing || !confirming || create.isPending || invalidSelection || reasonUnavailable || !reason) return;
                 try {
                   const result = await create.mutateAsync({ batchCodes, method, reason, operationId, lockedTargetIds: selectedLocks.map(row => row.id) });
                   setConfirming(false);
