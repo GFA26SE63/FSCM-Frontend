@@ -95,6 +95,18 @@ test('return receipts open under their own inbound tab for authorized users', ()
   }
 });
 
+test('a return receipt link selects its own detail without opening the other inbound lists', () => {
+  const values = states();
+  values[13] = 'Return';
+  const queries = [];
+  const tree = page(values, [], undefined, { role: 'Admin', search: '?document=return-123', queries });
+  const [detail] = all(tree, node => node.type === 'warehouse-returns');
+  assert.equal(detail.props.receiptId, 'return-123');
+  assert.equal(detail.props.basePath, '/warehouse-inbound');
+  assert.equal(all(tree, node => node.type === 'inbound-tabs' || node.type === 'table').length, 0);
+  assert.equal(queries.find(q => q.queryKey[0] === 'warehouse-documents').enabled, false);
+});
+
 test('Admin can resolve quarantine from the original warehouse document', async () => {
   const writes = [];
   const document = { id: 'shortage', code: 'PNK-01', kind: 'Receipt', reason: 'Transfer', status: 'Posted', warehouseId: 'warehouse', version: 5 };
