@@ -28,11 +28,15 @@ export const useDisposalLineTotalsForPage = (ids: string[]) => {
 export const useDisposals = () => useQuery({ queryKey: ['disposal', 'list'], queryFn: disposalApi.list });
 export const useDisposal = (code: string) => useQuery({ queryKey: ['disposal', 'detail', code], queryFn: () => disposalApi.get(code) });
 export const useDisposalCandidates = () => useQuery({ queryKey: ['disposal', 'candidates'], queryFn: disposalApi.candidates });
+export const useLockedDisposalTargets = () => useQuery({ queryKey: ['disposal', 'locked-targets'], queryFn: disposalApi.lockedTargets });
 export const useCreateDisposal = () => {
   const queryClient = useQueryClient();
   return useApiMutation(disposalApi.create, {
-    success: (r) => `Đã lập phiếu hủy ${r.items.map((d) => d.code).join(', ')}; tồn lô hàng về 0.`,
+    success: (r) => `Đã lập phiếu hủy ${r.items.map((d) => d.code).join(', ')}.`,
     // The paged list is cached for 15s; drop it so the new phiếu shows immediately.
-    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['disposal'] }); },
+    onSuccess: () => {
+      for (const key of ['disposal', 'batches', 'inventory-locks', 'qr-labels', 'qr-inventory'])
+        void queryClient.invalidateQueries({ queryKey: [key] });
+    },
   });
 };

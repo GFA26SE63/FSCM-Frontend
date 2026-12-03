@@ -69,7 +69,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
   const scope = user.scopeLabels;
   const profileScope = [
     { label: 'Nhóm bán hàng', items: scope?.salesGroups, show: ['Sales', 'SalesManager'].includes(user.role) },
-    { label: 'Vùng quản lý', items: scope?.regions, show: ['Operator', 'Sales', 'SalesManager'].includes(user.role) },
+    { label: 'Vùng quản lý', items: scope?.regions, show: ['Sales', 'SalesManager'].includes(user.role) },
     { label: 'Kho phụ trách', items: scope?.warehouses, show: user.role === 'WarehouseKeeper' },
     { label: 'Cửa hàng', items: scope?.retailers, show: user.role === 'Retailer' },
   ];
@@ -152,7 +152,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
                 <strong>{label}</strong>
                 {items?.length ? items.map(item => (
                   <div key={item.id}>{item.name || item.code}{item.address && <div className="muted">{item.address}</div>}</div>
-                )) : <div className="muted">{user.role === 'Operator' ? 'Tất cả vùng' : 'Chưa được phân công'}</div>}
+                )) : <div className="muted">Chưa được phân công</div>}
               </div>
             ))}
             <button type="button" className="btn btn-sm" onClick={(event) => {

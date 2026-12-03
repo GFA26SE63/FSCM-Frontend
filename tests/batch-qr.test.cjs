@@ -38,10 +38,17 @@ const permissions = source('shared/auth/permissions.ts', {
 
 const user = (role) => ({ permissions: require('./authorization-fixtures.cjs').grantsFor(role, permissions), id: 'user-' + role, role, name: role, email: role + '@example.com' });
 
-function statusPanel({ labels, status = 'all', role = 'WarehouseKeeper', query: overrides = {} }) {
+function statusPanel({ labels, status = 'all', role = 'WarehouseKeeper', query: overrides = {}, batch, locks }) {
   const state = { status, rows: [], tabs: null, requests: [] };
+  const values = [];
+  let stateIndex = 0;
   const Tabs = source('shared/ui/Tabs.tsx').Tabs;
   const Panel = source('features/qr-labels/components/QrLabelsPanel.tsx', {
+    react: { ...React, useState: initial => {
+      const index = stateIndex++;
+      if (!(index in values)) values[index] = initial;
+      return [values[index], value => { values[index] = typeof value === 'function' ? value(values[index]) : value; }];
+    } },
     '@/shared/api/errors': { errorMessage: error => error.message },
     '@/shared/auth/AuthContext': { useAuth: () => ({ user: user(role) }) },
     '@/shared/auth/permissions': permissions,
@@ -64,19 +71,111 @@ function statusPanel({ labels, status = 'all', role = 'WarehouseKeeper', query: 
       SimpleTable: props => {
         state.rows = props.rows;
         state.resetPageKey = props.resetPageKey;
+        if (props.columns[0].header === 'Mã pallet') {
+          state.openPallet = props.onRowClick;
+          return React.createElement('ul', null, props.rows.map(row =>
+            React.createElement('li', { key: row.key }, row.code)));
+        }
         return React.createElement('table', null, React.createElement('tbody', null,
           props.rows.map(({ label, printable }) => React.createElement('tr', { key: label.id },
             React.createElement('td', null, label.qrCode),
+            React.createElement('td', null, props.columns.find(column => column.header === 'Trạng thái').cell({ label })),
             React.createElement('td', null, React.createElement('button', { disabled: !printable }, 'In tem'))))));
       },
     },
   }).QrLabelsPanel;
-  state.render = () => renderToStaticMarkup(React.createElement(Panel, { batchId: 'batch-1', batchCode: 'LOT-1' }));
+  state.render = () => {
+    stateIndex = 0;
+    return renderToStaticMarkup(React.createElement(Panel, { batchId: 'batch-1', batchCode: 'LOT-1', batch, locks }));
+  };
   return state;
 }
 
 const statusLabel = (status, i) => ({ id: `label-${i}`, qrCode: `CID-F01-20261124-A-0001-${String(i).padStart(4, '0')}`,
   qrPayload: `original-payload-${i}`, status, invalidatedAt: status === 'Invalidated' ? '2026-11-24' : null });
+
+test('a full Date Tracker hold shows formerly available cartons as locked inside their pallet', () => {
+  const labels = [1, 2].map(i => ({ ...statusLabel('Available', i), currentPalletCode: 'PID-1' }));
+  const locks = [{ reason: 'Expired', lockedByUserId: null, lockedQuantity: 2 }];
+  const panel = statusPanel({ labels, locks, batch: { onHandQuantity: 2, lockedQuantity: 2 } });
+  panel.render();
+  panel.openPallet(panel.rows[0]);
+  const html = panel.render();
+  assert.match(html, /Đã khóa · Date Tracker/);
+  assert.equal(panel.tabs.items.find(tab => tab.key === 'Available').count, 0);
+  assert.equal(panel.tabs.items.find(tab => tab.key === 'Locked').count, 2);
+  panel.tabs.onChange('Locked');
+  panel.render();
+  assert.equal(panel.rows.length, 2);
+
+  const partial = statusPanel({ labels, locks, batch: { onHandQuantity: 3, lockedQuantity: 2 } });
+  partial.render();
+  partial.openPallet(partial.rows[0]);
+  assert.doesNotMatch(partial.render(), /Đã khóa · Date Tracker/);
+  assert.equal(partial.tabs.items.find(tab => tab.key === 'UnassignedLock').count, 2);
+});
+
+test('a two-carton hold among four available cartons shows the held quantity without assigning arbitrary QR codes', () => {
+  const labels = [1, 2, 3, 4].map(i => ({ ...statusLabel('Available', i), currentPalletCode: 'PID-1' }));
+  const locks = [{ reason: 'Damaged', targetCode: null, lockedQuantity: 2 }];
+  const panel = statusPanel({ labels, locks, batch: { onHandQuantity: 4, lockedQuantity: 2 } });
+  panel.render();
+  panel.openPallet(panel.rows[0]);
+  const html = panel.render();
+  assert.match(html, /Có 2 thùng bị khóa theo số lượng của cả lô/);
+  assert.equal(panel.tabs.items.find(tab => tab.key === 'Available').count, 0);
+  assert.equal(panel.tabs.items.find(tab => tab.key === 'Locked').count, 0);
+  assert.equal(panel.tabs.items.find(tab => tab.key === 'UnassignedLock').count, 4);
+});
+
+test('available QR labels with an active matching pallet or carton lock display as locked', () => {
+  const labels = [
+    { ...statusLabel('Available', 1), currentPalletCode: 'PID-1' },
+    { ...statusLabel('Available', 2), currentPalletCode: 'PID-1' },
+    { ...statusLabel('Available', 3), currentPalletCode: 'PID-2' },
+    { ...statusLabel('Available', 4), currentPalletCode: 'PID-2' },
+  ];
+  const locks = [
+    { targetCode: 'PID-1', palletId: 'pallet-id', lockedQuantity: 2 },
+    { targetCode: labels[2].qrCode, lockedQuantity: 1 },
+  ];
+  const panel = statusPanel({ labels, locks, batch: { onHandQuantity: 4, lockedQuantity: 3 } });
+  panel.render();
+  panel.openPallet(panel.rows[1]);
+  panel.render();
+  assert.equal(panel.tabs.items.find(tab => tab.key === 'Locked').count, 1);
+  assert.equal(panel.tabs.items.find(tab => tab.key === 'Available').count, 1);
+});
+
+test('batch QR opens cartons by current pallet and keeps historical pallet identities separate', () => {
+  const current = { ...statusLabel('Available', 1), currentPalletCode: 'WPL-1', originalPalletCode: 'PID-1' };
+  const historical = { ...statusLabel('Delivered', 2), originalPalletCode: 'PID-1' };
+  const loose = statusLabel('Available', 3);
+  const panel = statusPanel({ labels: [current, historical, loose] });
+
+  const overview = panel.render();
+  assert.match(overview, /WPL-1/);
+  assert.match(overview, /PID-1/);
+  assert.match(overview, /Chưa gán pallet/);
+  assert.ok(!overview.includes(current.qrCode));
+  assert.equal(panel.tabs, null);
+  assert.deepEqual(panel.rows.map(row => row.key), ['current:WPL-1', 'original:PID-1', 'loose']);
+
+  const [first, second] = panel.rows;
+  panel.openPallet(first);
+  assert.match(panel.render(), new RegExp(current.qrCode));
+  assert.deepEqual(panel.rows.map(row => row.label), [current]);
+  panel.tabs.onChange('Delivered');
+  panel.render();
+  assert.equal(panel.rows.length, 0);
+  panel.openPallet(second);
+  panel.render();
+  assert.equal(panel.tabs.value, 'all');
+  assert.deepEqual(panel.rows.map(row => row.label), [historical]);
+  panel.openPallet(first);
+  panel.render();
+  assert.equal(panel.tabs.value, 'Delivered');
+});
 
 test('batch QR tabs count all seven backend statuses including split history and change only the displayed rows', () => {
   const labels = qrTypes.QR_LABEL_STATUSES.map(statusLabel);

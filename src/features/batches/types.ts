@@ -70,6 +70,8 @@ export interface InventoryLockItem {
  */
 export interface CreateInventoryLockInput {
   batchId: string;
+  quantity?: number;
+  wholeBatch?: boolean;
   cartonCode?: string;
   palletCode?: string;
   reason: string;

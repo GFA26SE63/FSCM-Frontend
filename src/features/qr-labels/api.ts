@@ -17,6 +17,7 @@ const labelFields = `
   id qrCode qrPayload batchId batchCode warehouseId warehouseCode productId sku productName
   productionDate expirationDate goodsReceiptId receiptCode quantity status parentLabelId parentQrCode
   rootLabelId rootQrCode blobUrl version generatedAt updatedAt invalidatedAt
+  currentPalletCode originalPalletCode
 `;
 
 async function listLabels(params?: { warehouseId?: string; batchId?: string }): Promise<QrLabel[]> {
@@ -63,7 +64,7 @@ export const qrLabelApi = {
         qrLabelRead(qrCode: $qrCode) {
           label { ${labelFields} }
           lineage { ${labelFields} }
-          events { id operationKey eventType warehouseId warehouseCode fromStatus toStatus quantity referenceCode note performedByUserId occurredAt }
+          events { id labelId operationKey eventType warehouseId warehouseCode fromStatus toStatus quantity referenceCode note performedByUserId occurredAt }
         }
       }
     `, { qrCode });

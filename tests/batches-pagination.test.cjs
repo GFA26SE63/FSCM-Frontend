@@ -394,9 +394,14 @@ describe('source assertions — BatchesPage.tsx', () => {
     assert.ok(pageCode.includes('qrLabelsByBatch'), 'qrLabelsByBatch map must still exist');
   });
 
-  test('Lock and Unlock dialogs are still wired', () => {
-    assert.ok(pageCode.includes('LockBatchDialog'), 'LockBatchDialog must still be wired');
-    assert.ok(pageCode.includes('ReleaseBatchLockDialog'), 'ReleaseBatchLockDialog must still be wired');
+  test('disposal is managed outside the batch list and lock dialogs stay attached to QR rows', () => {
+    assert.ok(!pageCode.includes('/disposal/new'));
+    assert.ok(!pageCode.includes('handleDisposalNotice'));
+    const detail = fs.readFileSync(path.resolve(__dirname, '../src/features/batches/pages/BatchDetailPage.tsx'), 'utf8');
+    assert.ok(detail.includes("setLockTarget({ kind: 'batch'"));
+    assert.ok(pageCode.includes("label: 'Khóa cả lô'"));
+    assert.ok(detail.includes('onLock={canLockThisBatch'));
+    assert.ok(detail.includes('onUnlock={canUnlock'));
   });
 
   test('LabelPrintDialog is still wired', () => {
