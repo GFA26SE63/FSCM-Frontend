@@ -29,6 +29,7 @@ export interface ProgramInput {
   retailerIds: string[];
 }
 export interface ProgramRetailerOption {
+  retailerType?: string;
   id: string; code: string; name: string; status: string;
   contactName?: string | null; phone?: string | null; email?: string | null; address?: string | null;
 }

@@ -90,13 +90,18 @@ test('create route precedes retailer-code detail and refuses Operator access', (
 test('inline retailer selection persists across pages/search and can filter and unselect chosen rows', () => {
   const react = hooks();
   let queryOptions; let value = []; let fetching = false; let error; let disabled = false;
+  const programTables = load('features/loyalty/components/programTables.ts', {
+    react, '@/shared/hooks/useRetailerModelTypes': { useRetailerModelTypes: () => ({}) },
+    '@/shared/lib/status': { statusLabel: (_, value) => value },
+  });
   const { ProgramRetailerTable } = load('features/loyalty/components/ProgramRetailerTable.tsx', {
+    './programTables': programTables,
     react, '@/shared/ui': ui,
     '@/shared/auth/permissions': { hasOperation: (user, key) => user?.role === 'Admin' || user?.permissions?.includes(key) === true, hasScreen: (user, key) => user?.role === 'Admin' || user?.permissions?.includes(key) === true },
     '@/shared/api/errors': errors,
     '@/shared/auth/AuthContext': { useAuth: () => ({ user: { id: 'admin', role: 'Admin' } }) },
     '@/shared/lib/status': { statusLabel: (_, value) => value }, '../api': { loyaltyApi: {} },
-    '@tanstack/react-query': { useQuery: options => { queryOptions = options; return { data: { items: [], totalCount: 21 }, isFetching: fetching, error }; } },
+    '@tanstack/react-query': { useQuery: options => { queryOptions = options; return { data: [], isFetching: fetching, error }; } },
   });
   const render = () => { react.reset(); return ProgramRetailerTable({ value, onChange: next => { value = next; }, disabled }); };
   let tree = render();
@@ -104,16 +109,15 @@ test('inline retailer selection persists across pages/search and can filter and 
   const row = { id: 'r1', code: '1001', name: 'Shop', status: 'Active', phone: '0900000000' };
   let table = nodes(tree, n => n.type === 'DataTable')[0];
   table.props.columns[0].render(row).props.onChange({ target: { checked: true } });
-  table.props.server.onPageChange(2); tree = render();
-  assert.equal(queryOptions.queryKey.at(-3), 2);
+  table.props.serverSort.onChange('code', 'desc'); tree = render();
+  assert.equal(nodes(tree, n => n.type === 'DataTable')[0].props.serverSort.direction, 'desc');
   assert.deepEqual(value, [row]);
   const second = { ...row, id: 'r2', code: '1002' };
   table = nodes(tree, n => n.type === 'DataTable')[0];
   table.props.columns[0].render(second).props.onChange({ target: { checked: true } }); tree = render();
   table = nodes(tree, n => n.type === 'DataTable')[0];
-  table.props.server.onSearchChange('milk'); tree = render();
-  assert.equal(queryOptions.queryKey.at(-3), 1);
-  assert.equal(queryOptions.queryKey.at(-2), 'milk');
+  assert.equal(table.props.matchesSearch({ ...row, name: 'Sữa' }, 'SUA'), true);
+  assert.equal(table.props.matchesSearch(row, 'milk'), false);
   const checkbox = () => nodes(tree, n => n.type === 'DataTable')[0].props.columns[0].render(row);
   assert.equal(checkbox().props.checked, true);
   fetching = true; tree = render(); assert.equal(checkbox().props.disabled, true);
@@ -123,14 +127,14 @@ test('inline retailer selection persists across pages/search and can filter and 
   table = nodes(tree, n => n.type === 'DataTable')[0];
   assert.equal(queryOptions.enabled, false);
   assert.equal(table.props.server, undefined);
-  assert.deepEqual(table.props.rows, [row, second]);
+  assert.deepEqual(table.props.rows, [second, row]);
   table.props.columns[0].render(row).props.onChange({ target: { checked: false } }); tree = render();
   assert.deepEqual(value, [second]);
   disabled = true; tree = render(); assert.equal(checkbox().props.disabled, true);
   checkbox().props.onChange({ target: { checked: true } }); assert.deepEqual(value, [second]);
   error = undefined;
   nodes(tree, n => n.type === 'Checkbox')[0].props.onChange(false); tree = render();
-  assert.equal(queryOptions.queryKey.at(-2), 'milk');
+  assert.equal(queryOptions.enabled, true);
   assert.deepEqual(value, [second]);
 });
 
@@ -196,13 +200,18 @@ test('select all reads every active GraphQL page and rejects partial or changing
 test('bulk selection commits only a complete result, blocks concurrent changes and preserves selection on failure', async () => {
   const react = hooks(); let value = [{ id: 'r1', code: '1001', name: 'One', status: 'Active' }];
   let resolve; let reject; const changes = [];
+  const programTables = load('features/loyalty/components/programTables.ts', {
+    react, '@/shared/hooks/useRetailerModelTypes': { useRetailerModelTypes: () => ({}) },
+    '@/shared/lib/status': { statusLabel: (_, value) => value },
+  });
   const { ProgramRetailerTable } = load('features/loyalty/components/ProgramRetailerTable.tsx', {
+    './programTables': programTables,
     react, '@/shared/ui': ui, '@/shared/api/errors': errors,
     '@/shared/auth/permissions': { hasOperation: (user, key) => user?.role === 'Admin' || user?.permissions?.includes(key) === true },
     '@/shared/auth/AuthContext': { useAuth: () => ({ user: { id: 'admin', role: 'Admin' } }) },
     '@/shared/lib/status': { statusLabel: (_, value) => value },
     '../api': { loyaltyApi: { activeProgramRetailers: () => new Promise((ok, fail) => { resolve = ok; reject = fail; }) } },
-    '@tanstack/react-query': { useQuery: () => ({ data: { items: value, totalCount: 1 } }) },
+    '@tanstack/react-query': { useQuery: () => ({ data: value }) },
   });
   const render = () => { react.reset(); return ProgramRetailerTable({ value, onChange: rows => { value = rows; }, onBusyChange: b => changes.push(b) }); };
   let tree = render();
@@ -223,16 +232,22 @@ test('bulk selection commits only a complete result, blocks concurrent changes a
 
 test('edit picker offers only active retailers without silently deleting existing inactive links', () => {
   const react = hooks(); let changed;
+  const programTables = load('features/loyalty/components/programTables.ts', {
+    react, '@/shared/hooks/useRetailerModelTypes': { useRetailerModelTypes: () => ({}) },
+    '@/shared/lib/status': { statusLabel: (_, value) => value },
+  });
   const { ProgramRetailerPicker } = load('features/loyalty/components/ProgramRetailerPicker.tsx', {
+    './programTables': programTables,
     react, '@/shared/ui': ui, '@/shared/api/errors': errors,
     '@/shared/lib/status': { statusLabel: (_, value) => value },
   });
   const tree = ProgramRetailerPicker({ value: ['inactive'], onChange: ids => { changed = ids; },
     options: [{ id: 'inactive', code: '1', name: 'Closed shop', status: 'Inactive' },
       { id: 'active', code: '2', name: 'Open shop', status: 'Active' }], loading: false });
-  const checkboxes = nodes(tree, n => n.type === 'Checkbox');
-  assert.equal(checkboxes.length, 1);
-  assert.match(checkboxes[0].props.label, /Open shop/);
-  checkboxes[0].props.onChange(true);
+  const table = nodes(tree, n => n.type === 'DataTable')[0];
+  assert.equal(table.props.rows.length, 1);
+  const checkbox = table.props.columns[0].render(table.props.rows[0]);
+  assert.match(checkbox.props.label, /Open shop/);
+  checkbox.props.onChange(true);
   assert.deepEqual(changed, ['inactive', 'active']);
 });
