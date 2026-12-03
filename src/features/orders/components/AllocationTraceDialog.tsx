@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Callout, Modal, SimpleTable, Tabs } from '@/shared/ui';
 import { formatDateTime, formatHours, formatMoney, formatNumber, formatPercent } from '@/shared/lib';
-import type { OrderDetail, OrderLineMlor, TraceCandidate, TraceReason, TraceStage } from '../types';
+import type { OrderDetail, OrderLineMlor, TraceCandidate, TraceScore, TraceWeights } from '../types';
 import './AllocationTraceDialog.css';
 
 const MLOR_SOURCE = {
@@ -11,30 +11,60 @@ const MLOR_SOURCE = {
   Default: 'mặc định hệ thống',
 } satisfies Record<OrderLineMlor['sourceScope'], string>;
 
-const FILTER_STAGE = {
-  Pool: { label: 'Tồn khả dụng', order: 0 },
-  Distance: { label: 'Tuyến giao và khoảng cách', order: 1 },
-  Delivery: { label: 'Giao hàng và HSD', order: 2 },
-} satisfies Record<TraceStage, { label: string; order: number }>;
-
-const FILTER_REASON = {
+const FILTER_REASON: Partial<Record<TraceCandidate['reason'], string>> = {
   Eligible: 'Đủ điều kiện',
-  NoRemainingQuantity: 'Hết tồn khả dụng',
-  RouteUnavailable: 'Không có tuyến giao',
-  OutsideServiceRadius: 'Ngoài bán kính phục vụ',
   ArrivesAfterDeadline: 'Đến sau hạn giao',
   BelowMlor: 'HSD dưới ngưỡng',
-} satisfies Record<TraceReason, string>;
+};
 
-function latestCandidateFilters(filters: TraceCandidate[]): TraceCandidate[] {
-  const latest = new Map<string, TraceCandidate>();
-  for (const filter of filters) {
-    const previous = latest.get(filter.batchId);
-    if (!previous || FILTER_STAGE[filter.stage].order > FILTER_STAGE[previous.stage].order) {
-      latest.set(filter.batchId, filter);
-    }
-  }
-  return [...latest.values()].sort((a, b) => FILTER_STAGE[b.stage].order - FILTER_STAGE[a.stage].order);
+function formatAvailableQuantity(quantity: number | null | undefined) {
+  return quantity == null ? '—' : formatNumber(quantity, 3);
+}
+
+function ScoreFormula({ score, candidate, totalShelfLifeHours, weights }: {
+  score: TraceScore;
+  candidate: TraceCandidate | undefined;
+  totalShelfLifeHours: number | null | undefined;
+  weights: TraceWeights | undefined;
+}) {
+  const remainingHours = candidate?.remainingShelfLifeHours;
+  const requiredHours = candidate?.requiredShelfLifeHours;
+  const distance = candidate?.distanceMeters;
+  const maxDistance = weights?.maximumDistanceMeters;
+  const quantity = candidate?.availableQuantity;
+  const number = (value: number) => formatNumber(value, 6);
+
+  return <details className="allocation-score-formula">
+    <summary aria-label={`Xem công thức chi tiết cho lô ${score.batchCode}, lượt ${score.iteration}`}>
+      Xem công thức chi tiết
+    </summary>
+    <dl>
+      <dt>HSD</dt>
+      <dd>
+        Giới hạn từ 0 đến 1: 1 − (HSD còn khi nhận − HSD yêu cầu) / (tổng HSD − HSD yêu cầu).
+        {' '}Nếu tổng HSD ≤ HSD yêu cầu thì điểm bằng 1.
+        {remainingHours != null && requiredHours != null && totalShelfLifeHours != null &&
+          <span>{totalShelfLifeHours <= requiredHours
+            ? `${number(totalShelfLifeHours)} ≤ ${number(requiredHours)} giờ → ${number(score.shelfLifeScore)}`
+            : `1 − (${number(remainingHours)} − ${number(requiredHours)}) / (${number(totalShelfLifeHours)} − ${number(requiredHours)}) (đơn vị giờ) → ${number(score.shelfLifeScore)}`}</span>}
+      </dd>
+      <dt>Khoảng cách</dt>
+      <dd>
+        Giới hạn từ 0 đến 1: 1 − khoảng cách giao / bán kính tối đa.
+        {distance != null && maxDistance != null &&
+          <span>1 − {number(distance)} m / {number(maxDistance)} m → {number(score.distanceScore)}</span>}
+      </dd>
+      <dt>Đáp ứng</dt>
+      <dd>
+        Lấy số nhỏ hơn giữa tồn khả dụng của lô và số thùng còn cần, rồi chia cho số thùng còn cần ở lượt này.
+        {quantity != null &&
+          <span>min({number(quantity)}, {number(score.remainingDemand)}) / {number(score.remainingDemand)} thùng → {number(score.coverageScore)}</span>}
+      </dd>
+    </dl>
+    {(remainingHours == null || requiredHours == null || totalShelfLifeHours == null ||
+      distance == null || maxDistance == null || quantity == null) &&
+      <p className="muted small">Nhật ký lượt này thiếu một số đầu vào để thay số vào công thức.</p>}
+  </details>;
 }
 
 function BatchIdentity({ batchCode, warehouseCode }: { batchCode: string; warehouseCode: string }) {
@@ -54,11 +84,10 @@ export function AllocationTraceDialog({ order, open, onClose }: {
   const allocated = fragments.reduce((sum, fragment) => sum + fragment.quantity, 0);
   const audit = order.allocationAudit?.lines.find(item => item.lineId === line?.id);
   const weights = order.allocationAudit?.weights;
-  const filters = audit ? latestCandidateFilters(audit.filters) : [];
-  const eligible = filters.filter(item => item.stage === 'Delivery' && item.passed).length;
-  const rejected = filters.filter(item => !item.passed).length;
-  const incomplete = filters.length - eligible - rejected;
-  const requiredHoursByBatch = new Map(filters.map(item => [item.batchId, item.requiredShelfLifeHours]));
+  const filters = audit?.filters.filter(item => item.stage === 'Delivery') ?? [];
+  const eligible = filters.filter(item => item.passed).length;
+  const rejected = filters.length - eligible;
+  const filterByBatch = new Map(filters.map(item => [item.batchId, item]));
 
   return (
     <Modal
@@ -98,7 +127,7 @@ export function AllocationTraceDialog({ order, open, onClose }: {
             {fragments.length === 0 ? <Callout tone="warn">Chưa có lô được cấp cho dòng này.</Callout> : (
               <ul className="allocation-lots">
                 {fragments.map(item => {
-                  const requiredHours = requiredHoursByBatch.get(item.batchId);
+                  const requiredHours = filterByBatch.get(item.batchId)?.requiredShelfLifeHours;
                   return <li className="allocation-lot" key={item.allocationId}>
                     <div className="allocation-lot-top">
                       <BatchIdentity batchCode={item.batchCode} warehouseCode={item.warehouseCode} />
@@ -127,18 +156,18 @@ export function AllocationTraceDialog({ order, open, onClose }: {
             <details className="allocation-disclosure">
               <summary>
                 <strong>Lọc lô hàng</strong>
-                <span>{formatNumber(eligible)} lô đủ điều kiện · {formatNumber(rejected)} lô bị loại{incomplete > 0 && ` · ${formatNumber(incomplete)} lô chưa lọc xong`}</span>
+                <span>{formatNumber(eligible)} lô đủ điều kiện · {formatNumber(rejected)} lô bị loại</span>
               </summary>
               <div className="allocation-disclosure-body">
-                <p className="muted small">Mỗi lô hiển thị kết quả ở bước kiểm tra cuối cùng đã tới. Thời gian giao và HSD xuất hiện khi đã kiểm tra giao hàng.</p>
+                <p className="muted small">Các lô còn tồn ở kho giao được cho nhà bán lẻ được kiểm tra hạn giao và HSD khi nhận.</p>
                 <SimpleTable compact rows={filters} paginate={filters.length > 10} empty="Không có ứng viên." columns={[
                   { header: 'Kho / lô hàng', cell: item => <BatchIdentity batchCode={item.batchCode} warehouseCode={item.warehouseCode} /> },
-                  { header: 'Bước lọc cuối', cell: item => FILTER_STAGE[item.stage].label },
-                  { header: 'Kết quả', cell: item => <span className={item.passed && item.stage === 'Delivery' ? 'allocation-positive' : undefined}>
-                    {item.passed && item.stage !== 'Delivery' ? 'Qua bước lọc' : FILTER_REASON[item.reason]}
+                  { header: 'Tồn khả dụng (thùng)', align: 'right', cell: item => formatAvailableQuantity(item.availableQuantity) },
+                  { header: 'Kết quả', cell: item => <span className={item.passed ? 'allocation-positive' : undefined}>
+                    {FILTER_REASON[item.reason] ?? '—'}
                   </span> },
-                  { header: 'Dự kiến nhận', cell: item => item.stage === 'Delivery' ? formatDateTime(item.estimatedArrivalAt) : '—' },
-                  { header: 'HSD còn / yêu cầu', align: 'right', cell: item => item.stage === 'Delivery' && item.remainingShelfLifeHours != null && item.requiredShelfLifeHours != null
+                  { header: 'Dự kiến nhận', cell: item => formatDateTime(item.estimatedArrivalAt) },
+                  { header: 'HSD còn / yêu cầu', align: 'right', cell: item => item.remainingShelfLifeHours != null && item.requiredShelfLifeHours != null
                     ? `${formatNumber(item.remainingShelfLifeHours, 3)} / ${formatNumber(item.requiredShelfLifeHours, 3)} giờ` : '—' },
                 ]} />
               </div>
@@ -157,12 +186,17 @@ export function AllocationTraceDialog({ order, open, onClose }: {
                 <SimpleTable compact rows={audit.scores} paginate={audit.scores.length > 10} empty="Không có điểm xếp hạng đã lưu." columns={[
                   { header: 'Lượt / hạng', cell: item => `${item.iteration} / ${item.rank}` },
                   { header: 'Kho / lô hàng', cell: item => <BatchIdentity batchCode={item.batchCode} warehouseCode={item.warehouseCode} /> },
+                  { header: 'Tồn khả dụng (thùng)', align: 'right', cell: item => formatAvailableQuantity(filterByBatch.get(item.batchId)?.availableQuantity) },
                   { header: 'HSD', align: 'right', cell: item => formatNumber(item.shelfLifeScore, 3) },
                   { header: 'Khoảng cách', align: 'right', cell: item => formatNumber(item.distanceScore, 3) },
                   { header: 'Đáp ứng', align: 'right', cell: item => formatNumber(item.coverageScore, 3) },
                   { header: 'Tổng điểm', align: 'right', cell: item => <strong>{formatNumber(item.weightedScore, 3)}</strong> },
                   { header: 'Kết quả lượt', cell: item => item.selected
                     ? <strong className="allocation-positive">Chọn {formatNumber(item.selectedQuantity, 3)} thùng</strong> : 'Không chọn' },
+                  { header: 'Công thức', cell: item => <ScoreFormula
+                    score={item} candidate={filterByBatch.get(item.batchId)}
+                    totalShelfLifeHours={audit.totalShelfLifeHours} weights={weights}
+                  /> },
                 ]} />
               </div>
             </details>
