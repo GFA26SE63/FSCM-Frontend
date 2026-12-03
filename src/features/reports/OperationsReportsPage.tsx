@@ -5,6 +5,7 @@ import { ClaimsReportView } from './ClaimsReportView';
 import { FinancialReportView } from './FinancialReportView';
 import { FulfillmentReportView } from './FulfillmentReportView';
 import { InventoryRiskReportView } from './InventoryRiskReportView';
+import { PickingLotDifferenceReportView } from './PickingLotDifferenceReportView';
 import { LoyaltyReportView } from './LoyaltyReportView';
 import { PromotionsReportView } from './PromotionsReportView';
 import { ReceivablesReportView } from './ReceivablesReportView';
@@ -28,6 +29,8 @@ export function OperationsReportsPage() {
   switch (kind) {
     case 'financial':
       return <FinancialReportView key="financial" />;
+    case 'picking-lot-differences':
+      return <PickingLotDifferenceReportView />;
     case 'receivables':
       return <ReceivablesReportView key="receivables" />;
     case 'promotions':

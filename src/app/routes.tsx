@@ -82,6 +82,7 @@ export const APP_ROUTES: AppRoute[] = [
   {
     key: 'reports', label: 'Báo cáo nghiệp vụ & tài chính', roles: [A, OP, SM, WK], list: page(reports, 'OperationsReportsPage'), menuLinks: [
       { key: 'report-financial', label: 'Báo cáo tài chính & dòng tiền', to: '/reports?kind=financial', kind: 'financial' },
+      { key: 'report-picking-lot-differences', label: 'Chênh lệch giá khi đổi lô', to: '/reports?kind=picking-lot-differences', kind: 'picking-lot-differences' },
       { key: 'report-receivables', label: 'Báo cáo công nợ & tuổi nợ', to: '/reports?kind=receivables', kind: 'receivables' },
       { key: 'report-promotions', label: 'Báo cáo khuyến mãi & HSD', to: '/reports?kind=promotions', kind: 'promotions' },
       { key: 'report-loyalty', label: 'Báo cáo Loyalty & đổi quà', to: '/reports?kind=loyalty', kind: 'loyalty' },

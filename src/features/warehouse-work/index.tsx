@@ -375,6 +375,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
       await client.invalidateQueries({ queryKey: ['warehouse-documents'] });
       await client.invalidateQueries({ queryKey: ['factory-pending'] });
       await client.invalidateQueries({ queryKey: ['warehouse-work'] });
+      await client.invalidateQueries({ queryKey: ['factory-supplement'] });
       await client.invalidateQueries({ queryKey: ['qr-inventory'] });
       await client.invalidateQueries({ queryKey: ['inventory'] });
       await client.invalidateQueries({ queryKey: ['batches'] });
@@ -388,6 +389,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
       await client.invalidateQueries({ queryKey: ['warehouse-documents'] });
       await client.invalidateQueries({ queryKey: ['factory-pending'] });
       await client.invalidateQueries({ queryKey: ['warehouse-work'] });
+      await client.invalidateQueries({ queryKey: ['factory-supplement'] });
       await client.invalidateQueries({ queryKey: ['qr-inventory'] });
       await client.invalidateQueries({ queryKey: ['batches'] });
     }

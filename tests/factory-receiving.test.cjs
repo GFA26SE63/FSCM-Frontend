@@ -136,12 +136,27 @@ test('the supplement form opens in a dialog and loads replacement dispatches on 
 
   const [dialog] = all(render(), node => node.type === 'modal');
   assert.equal(dialog.props.open, true);
-  assert.equal(all(dialog, node => node.type === 'select')[0].props.options[0].label, 'PID-1 · thiếu 1 thùng');
+  assert.equal(all(dialog, node => node.type === 'select')[0].props.options[0].label, 'PID-1 · cần bù 1 thùng');
   assert.equal(queries[1].enabled, true);
   await queries[1].queryFn();
   assert.deepEqual(reads[0][1], { id: 'receipt', includeReplacementDispatches: true });
+  assert.match(reads[0][0], /replacementCartonCodes outstandingReplacementCartonCodes/);
   dialog.props.onClose();
   assert.equal(all(render(), node => node.type === 'modal')[0].props.open, false);
+
+  reports[0] = {
+    palletCode: 'PID-2', missingCartonCodes: [], cartons: [{ disposition: 'Damaged' }],
+    replacementCartonCodes: ['CID-2'], outstandingReplacementCartonCodes: ['CID-2'],
+  };
+  const closed = render();
+  assert.equal(queries[1].enabled, false);
+  all(closed, node => node.type === 'button' && node.props['aria-haspopup'] === 'dialog')[0].props.onClick();
+  const damagedDialog = all(render(), node => node.type === 'modal')[0];
+  assert.equal(queries[1].enabled, true);
+  const palletSelect = all(damagedDialog, node => node.type === 'select')[0];
+  assert.equal(palletSelect.props.options[0].label, 'PID-2 · cần bù 1 thùng');
+  palletSelect.props.onChange({ target: { value: 'PID-2' } });
+  assert.equal(all(render(), node => node.type === 'input')[0].props.value, '');
 });
 
 test('Admin confirms cancellation of open transfer documents using the selected version', async () => {
