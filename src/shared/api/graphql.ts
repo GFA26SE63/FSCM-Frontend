@@ -15,6 +15,13 @@ interface GraphQlResponse<T> {
   errors?: GraphQlError[];
 }
 
+const errorStatuses = new Map([
+  ['AUTH_NOT_AUTHENTICATED', 401],
+  ['AUTH_NOT_AUTHORIZED', 403],
+  ['bad_gateway', 502],
+  ['service_unavailable', 503],
+]);
+
 export async function graphql<T>(
   query: string,
   variables: Record<string, unknown> = {},
@@ -29,12 +36,7 @@ export async function graphql<T>(
 
   if (errors?.length) {
     const code = errors[0].extensions?.code;
-    const status =
-      code === 'AUTH_NOT_AUTHENTICATED'
-        ? 401
-        : code === 'AUTH_NOT_AUTHORIZED'
-          ? 403
-          : 400;
+    const status = (code && errorStatuses.get(code)) || 400;
 
     if (status === 401) tokenStore.onUnauthorized();
 

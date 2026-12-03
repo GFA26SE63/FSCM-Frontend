@@ -120,6 +120,20 @@ h1, h2, h3 { margin: 0; }
 .inp-sm { height: 32px; font-size: 13px; }
 textarea.inp { height: auto; min-height: 88px; padding: 10px; resize: vertical; }
 .inp.invalid { border-color: var(--c-danger); }
+.option-select { position: relative; min-width: 0; }
+.option-select-control, .filter-grid select.inp {
+  appearance: none;
+  padding-right: 30px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--c-label) 50%),
+    linear-gradient(135deg, var(--c-label) 50%, transparent 50%);
+  background-position: right 15px center, right 10px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
 .field-err { color: var(--c-danger); font-size: 12px; font-weight: 500; }
 .field-hint { color: var(--c-muted); font-size: 12px; font-weight: 400; line-height: 1.4; }
 .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 18px; align-items: start; }
@@ -365,6 +379,8 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; table-lay
 .dispatch-warehouse-transport h4 { margin: 0; color: #52685e; font-size: 13px; }
 .dispatch-warehouse-transport .card { border: 0; padding: 0 !important; background: transparent; box-shadow: none; }
 .dispatch-warehouse-transport .card > .row-wrap:first-child > strong, .dispatch-warehouse-transport .card > .row-wrap:first-child > .chip { display: none; }
+.shipment-assignment-controls { align-items: flex-end; margin-top: 8px; }
+.shipment-assignment-controls > .lbl { flex: 1 1 220px; min-width: 0; }
 
 /* Accessible on/off control, shared by settings and other boolean forms. */
 .toggle-switch { display: flex; align-items: center; gap: 10px; min-height: 36px; flex-wrap: wrap; }
@@ -376,3 +392,14 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; table-lay
 .toggle-switch-control:disabled { opacity: .5; cursor: not-allowed; }
 .toggle-switch-label { color: var(--c-text); }
 .toggle-switch-state { color: var(--c-muted); font-size: 12px; font-weight: 600; }
+
+.category-tree-filters { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 8px; }
+.debts-filter-card .filter-grid { grid-template-columns: minmax(340px, 2fr) repeat(3, minmax(145px, 1fr)) auto; }
+.users-filter-card .filter-grid { grid-template-columns: minmax(240px, 1.5fr) repeat(4, minmax(135px, 1fr)) auto; }
+@media (max-width: 1280px) {
+  .debts-filter-card .filter-grid, .users-filter-card .filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .debts-filter-card .filter-grid > :first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 740px) {
+  .category-tree-filters, .debts-filter-card .filter-grid, .users-filter-card .filter-grid { grid-template-columns: 1fr; }
+}

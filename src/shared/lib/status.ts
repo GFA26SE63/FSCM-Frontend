@@ -9,7 +9,7 @@ export const statusLabels = {
   gift: { Requested: 'Chờ duyệt', Pending: 'Chờ duyệt', Approved: 'Đã duyệt', Delivered: 'Chờ điểm bán xác nhận', Done: 'Hoàn tất', Completed: 'Hoàn tất', Rejected: 'Bị từ chối' },
   vehicle: { Active: 'Hoạt động', Maintenance: 'Bảo trì' },
   driver: { Active: 'Hoạt động', OnLeave: 'Tạm nghỉ' },
-  active: { Active: 'Hoạt động', Inactive: 'Ngừng hoạt động', Locked: 'Đã khóa', Paused: 'Tạm ngừng' },
+  active: { Active: 'Hoạt động', Inactive: 'Ngừng hoạt động', Locked: 'Đã khóa', Paused: 'Tạm ngừng', OutOfStock: 'Hết quà' },
   promotion: { Draft: 'Bản nháp', Scheduled: 'Chưa đến thời gian áp dụng', Running: 'Đang chạy', Paused: 'Tạm dừng', Ended: 'Hết hiệu lực' },
   batchDiscount: { Active: 'Đang áp dụng', Ended: 'Hết hiệu lực' },
   expiry: { Normal: 'Còn hạn', 'Near-date': 'Cận hạn', NearExpiry: 'Cận hạn', Expired: 'Hết hạn', Disposed: 'Đã tiêu hủy' },
@@ -39,7 +39,7 @@ export const statusLabels = {
   documentKind: { Request: 'Yêu cầu kho', Picking: 'Phiếu soạn hàng', Issue: 'Phiếu xuất kho', Receipt: 'Phiếu nhập kho' },
   documentReason: { Transfer: 'Luân chuyển kho', Order: 'Xuất cho đơn hàng', Factory: 'Nhận từ nhà máy' },
   warehouseDocument: { Open: 'Chờ thực hiện', Prepared: 'Đã soạn đủ · chờ xuất', Posted: 'Đã ghi sổ', Fulfilled: 'Đã thực hiện', Cancelled: 'Đã hủy' },
-  retailer: { Active: 'Hoạt động', Inactive: 'Ngừng hoạt động', Pending: 'Chờ duyệt', Approved: 'Đã duyệt', Rejected: 'Bị từ chối', Suspended: 'Tạm ngừng' },
+  retailer: { Draft: 'Nháp', PendingApproval: 'Chờ duyệt', Locked: 'Đã khóa', Active: 'Hoạt động', Inactive: 'Ngừng hoạt động', Pending: 'Chờ duyệt', Approved: 'Đã duyệt', Rejected: 'Bị từ chối', Suspended: 'Tạm ngừng' },
   inventoryLockReason: {
     Expired: 'Hết hạn sử dụng',
     Damaged: 'Hàng bị hư hỏng',

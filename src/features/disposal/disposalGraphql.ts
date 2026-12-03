@@ -32,6 +32,7 @@ export interface DisposalsPageQuery {
   after?: string;
   before?: string;
   warehouseId?: string;
+  regionWarehouseIds?: string[];
   search?: string;
   /** Warehouse IDs whose name/code match `search` — resolved client-side from the warehouse list. */
   searchWarehouseIds?: string[];
@@ -73,21 +74,20 @@ export function buildDisposalsPageQuery(q: DisposalsPageQuery): { query: string;
   const declarations: string[] = [];
   const variables: Record<string, unknown> = {};
 
+  if (q.regionWarehouseIds) {
+    conditions.push('{ warehouseId: { in: $regionWarehouseIds } }');
+    declarations.push('$regionWarehouseIds: [UUID!]!');
+    variables.regionWarehouseIds = q.regionWarehouseIds;
+  }
   if (q.warehouseId) {
     conditions.push('{ warehouseId: { eq: $warehouseId } }');
     declarations.push('$warehouseId: UUID!');
     variables.warehouseId = q.warehouseId;
   }
   if (q.search) {
-    const or = ['{ writeOffCode: { contains: $search } }'];
-    declarations.push('$search: String!');
+    declarations.push('$search: String!', '$searchWarehouseIds: [UUID!]!');
     variables.search = q.search;
-    if (q.searchWarehouseIds?.length) {
-      or.push('{ warehouseId: { in: $searchWarehouseIds } }');
-      declarations.push('$searchWarehouseIds: [UUID!]!');
-      variables.searchWarehouseIds = q.searchWarehouseIds;
-    }
-    conditions.push(`{ or: [${or.join(', ')}] }`);
+    variables.searchWarehouseIds = q.searchWarehouseIds ?? [];
   }
 
   const backward = !!q.before;
@@ -111,7 +111,7 @@ export function buildDisposalsPageQuery(q: DisposalsPageQuery): { query: string;
 
   const query = `query DisposalsPage${decl} {
   entities {
-    page: writeOffs(${[paging, where, order].filter(Boolean).join(', ')}) {
+    page: writeOffs(${[paging, q.search ? 'search: $search, searchWarehouseIds: $searchWarehouseIds' : '', where, order].filter(Boolean).join(', ')}) {
       totalCount
       pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
       nodes { id writeOffCode warehouseId createdByUserId status reason createdAt }

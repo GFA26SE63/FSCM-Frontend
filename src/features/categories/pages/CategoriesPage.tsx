@@ -1,9 +1,9 @@
 import { can } from '@/shared/auth/permissions';
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from '@/shared/router/compat';
-import { useStringParam } from '@/shared/router/listState';
+import { useEnumParam, useStringParam } from '@/shared/router/listState';
 import { useAuth } from '@/shared/auth/AuthContext';
-import { ConfirmDialog, Modal, Button } from '@/shared/ui';
+import { ConfirmDialog, Modal, Button, Input, SearchSelect } from '@/shared/ui';
 import { formatMoney, statusLabel } from '@/shared/lib';
 import { downloadExcel } from '@/shared/lib/excel';
 import { useToast } from '@/shared/ui/Toast';
@@ -34,6 +34,7 @@ export function CategoriesPage() {
 
   const [selectedCode, setSelectedCode] = useStringParam('selected');
   const [searchTree, setSearchTree] = useStringParam('q');
+  const [treeStatus, setTreeStatus] = useEnumParam('status', ['', 'Active', 'Inactive'] as const, '');
   const [openState, setOpenState] = useState<Record<string, boolean>>({});
   const [treeInitialized, setTreeInitialized] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -79,8 +80,8 @@ export function CategoriesPage() {
 
   // Flattened tree rows with indentation and caret
   const flatRows = useMemo(
-    () => buildFlatTree(categories, openState, searchTree),
-    [categories, openState, searchTree],
+    () => buildFlatTree(categories, openState, searchTree, treeStatus),
+    [categories, openState, searchTree, treeStatus],
   );
   const exportExcel = async () => {
     if (!categories.length) return;
@@ -137,7 +138,7 @@ export function CategoriesPage() {
   );
 
   const productsList = useMemo(
-    () => detailQuery.data?.products ?? [],
+    () => [...(detailQuery.data?.products ?? [])].sort((a, b) => a.sku.localeCompare(b.sku, 'vi', { numeric: true })),
     [detailQuery.data?.products],
   );
 
@@ -328,13 +329,17 @@ export function CategoriesPage() {
               )}
             </div>
 
-            <input
-              className="inp"
-              placeholder="Tìm danh mục…"
-              aria-label="Tìm danh mục"
-              value={searchTree}
-              onChange={(e) => setSearchTree(e.target.value)}
-            />
+            <div className="category-tree-filters">
+              <label className="lbl">Tìm kiếm
+                <Input type="search" aria-label="Tìm danh mục" placeholder="Mã hoặc tên danh mục…" value={searchTree}
+                  onChange={event => setSearchTree(event.target.value)} />
+              </label>
+              <label className="lbl">Trạng thái
+                <SearchSelect searchable={false} ariaLabel="Trạng thái danh mục" value={treeStatus}
+                  onChange={value => setTreeStatus(value as typeof treeStatus)}
+                  options={[{ value: '', label: 'Tất cả trạng thái' }, { value: 'Active', label: 'Hoạt động' }, { value: 'Inactive', label: 'Ngừng hoạt động' }]} />
+              </label>
+            </div>
 
             <div style={{ display: 'flex', gap: 6 }}>
               <button type="button" className="btn btn-sm" onClick={handleExpandAll}>

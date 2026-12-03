@@ -436,7 +436,7 @@ describe('source assertions — BatchesPage.tsx', () => {
     // Phase C.2: clearFilters also clears the cursor params (after/before) since
     // filters now drive a server-side GraphQL query, not a client-side re-filter.
     assert.ok(
-      pageCode.includes("setParams({ status: null, wh: null, sku: null, [PAGINATION_PARAM_NAMES.SORT]: null, after: null, before: null, page: null })"),
+      pageCode.includes("setParams({ status: null, wh: null, region: null, sku: null, [PAGINATION_PARAM_NAMES.SORT]: null, after: null, before: null, page: null })"),
       'clearFilters must reset all filter + cursor params atomically',
     );
   });

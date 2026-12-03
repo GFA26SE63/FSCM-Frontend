@@ -1,3 +1,4 @@
+import { WarehouseRegionFilters } from '@/features/warehouses/components/WarehouseRegionFilters';
 import { loadQrInventory } from './inventoryGraphql';
 import { hasScreen } from '@/shared/auth/permissions';
 import './inventory.css';
@@ -17,10 +18,10 @@ import { statusLabel } from '@/shared/lib/status';
 
 export function InventoryPage() {
   const { user } = useAuth();
-  const [filters, setFilters] = useState({ warehouseId: '', status: '', syncStatus: '', search: '', page: 1, pageSize: 10 });
+  const [filters, setFilters] = useState({ warehouseId: '', regionId: '', status: '', syncStatus: '', search: '', page: 1, pageSize: 10 });
   const [search, setSearch] = useState('');
   const [selectedCode, setSelectedCode] = useState('');
-  const warehouses = useQuery({ queryKey: ['qr-inventory', 'warehouses'], queryFn: receiptApi.warehouses });
+  const warehouses = useQuery({ queryKey: ['qr-inventory', 'warehouses'], queryFn: () => receiptApi.warehouses(true) });
   const inventory = useQuery({
     queryKey: ['qr-inventory', filters],
     queryFn: () => loadQrInventory(filters),
@@ -30,7 +31,7 @@ export function InventoryPage() {
     queryKey: ['qr-inventory', 'detail', selectedCode],
     queryFn: () => qrLabelApi.detail(selectedCode), enabled: !!selectedCode,
   });
-  const changeFilter = (name: 'warehouseId' | 'status' | 'syncStatus', value: string) =>
+  const changeFilter = (name: 'warehouseId' | 'regionId' | 'status' | 'syncStatus', value: string) =>
     setFilters(current => ({ ...current, [name]: value, page: 1 }));
   return <div className="carton-inventory">
     <PageHeader title="Danh sách carton trong kho" subtitle="Theo dõi từng carton đã nhận vào FSCM, mapping pallet / batch / SKU và xác nhận nhập về Traceability." />
@@ -39,7 +40,9 @@ export function InventoryPage() {
       <p>Mỗi dòng là một carton. Pallet là pallet đóng gói gốc; kho và trạng thái QR phản ánh vị trí hiện tại hoặc kho xuất khi đang vận chuyển.</p>
       <p className="muted">Allocation giữ số lượng theo batch; QR “Sẵn sàng” chưa được soạn nhưng có thể thuộc batch đang giữ cho đơn. Xem tồn khả dụng ở bảng batch. Trạng thái xác nhận nhà máy không làm thay đổi tồn đã nhập.</p>
       <form className="inventory-filters" onSubmit={e => { e.preventDefault(); setFilters(current => ({ ...current, search: search.trim(), page: 1 })); }}>
-        <label>Kho <select value={filters.warehouseId} onChange={e => changeFilter('warehouseId', e.target.value)}><option value="">Tất cả kho được phép</option>{warehouses.data?.filter(w => user?.role !== 'WarehouseKeeper' || user.scope?.warehouseIds.includes(w.id)).map(w => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}</select></label>
+        <WarehouseRegionFilters warehouses={(warehouses.data ?? []).filter(w => user?.role !== 'WarehouseKeeper' || user.scope?.warehouseIds.includes(w.id))}
+          warehouseId={filters.warehouseId} regionId={filters.regionId}
+          onWarehouseChange={id => changeFilter('warehouseId', id)} onRegionChange={id => changeFilter('regionId', id)} />
         <label>Trạng thái QR <select value={filters.status} onChange={e => changeFilter('status', e.target.value)}><option value="">Tất cả</option>{['Available', 'Picked', 'InTransit', 'Delivered', 'Invalidated', 'Split'].map(s => <option key={s} value={s}>{labelStatusText(s)}</option>)}</select></label>
         <label>Xác nhận về nhà máy <select value={filters.syncStatus} onChange={e => changeFilter('syncStatus', e.target.value)}><option value="">Tất cả</option><option value="Pending">Chờ gửi / đang thử lại</option><option value="Synced">Đã xác nhận</option><option value="Legacy">Dữ liệu cũ chưa có xác nhận</option></select></label>
         <label>Tìm QR / pallet / lô hàng / SKU <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Quét CID, PID hoặc nhập mã" /></label>

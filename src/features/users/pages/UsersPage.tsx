@@ -5,7 +5,7 @@ import {
   Button,
   DataTable,
   PageHeader,
-  Select,
+  SearchSelect,
   type Column,
 } from '@/shared/ui';
 import { formatDateTime } from '@/shared/lib';
@@ -130,7 +130,9 @@ export function UsersPage() {
         loading={query.isLoading}
         error={query.error}
         rowKey={(user) => user.id}
-        searchPlaceholder="Họ tên hoặc email…"
+        searchPlaceholder="Họ tên, email hoặc số điện thoại…"
+        filterClassName="users-filter-card"
+        onClear={() => setParams({ q: null, role: null, activity: null, loginLockout: null, sort: null, page: null })}
         server={{
           page: filters.page,
           size: filters.pageSize,
@@ -148,7 +150,7 @@ export function UsersPage() {
           <>
             <label className="lbl">
               Vai trò
-              <Select
+              <SearchSelect searchable={false}
                 value={filters.role}
                 options={[
                   { value: '', label: 'Tất cả' },
@@ -159,15 +161,15 @@ export function UsersPage() {
                     }),
                   ),
                 ]}
-                onChange={(event) =>
-                  setParams({ role: event.target.value, page: null })
+                onChange={value =>
+                  setParams({ role: value, page: null })
                 }
               />
             </label>
 
             <label className="lbl">
               Trạng thái hoạt động
-              <Select
+              <SearchSelect searchable={false}
                 value={filters.activity}
                 options={[
                   { value: '', label: 'Tất cả' },
@@ -180,25 +182,18 @@ export function UsersPage() {
                     label: 'Đã vô hiệu hóa',
                   },
                 ]}
-                onChange={(event) =>
-                  setParams({ activity: event.target.value, page: null })
+                onChange={value =>
+                  setParams({ activity: value, page: null })
                 }
               />
             </label>
             <label className="lbl">Khóa đăng nhập
-              <Select value={filters.temporarilyLocked ? 'locked' : ''}
+              <SearchSelect searchable={false} value={filters.temporarilyLocked ? 'locked' : ''}
                 options={[{ value: '', label: 'Tất cả' }, { value: 'locked', label: 'Đang tạm khóa do sai mật khẩu' }]}
-                onChange={event => setParams({ loginLockout: event.target.value || null, page: null })} />
+                onChange={value => setParams({ loginLockout: value || null, page: null })} />
             </label>
-            <label className="lbl">Ngày tạo<Select value={filters.sort} options={[{ value: 'desc', label: 'Mới nhất' }, { value: 'asc', label: 'Cũ nhất' }]} onChange={event => setParams({ sort: event.target.value === 'asc' ? 'asc' : null, page: null })} /></label>
+            <label className="lbl">Ngày tạo<SearchSelect searchable={false} value={filters.sort} options={[{ value: 'desc', label: 'Mới nhất' }, { value: 'asc', label: 'Cũ nhất' }]} onChange={value => setParams({ sort: value === 'asc' ? 'asc' : null, page: null })} /></label>
 
-            <Button
-              onClick={() =>
-                setParams({ q: null, role: null, activity: null, loginLockout: null, sort: null, page: null })
-              }
-            >
-              Đặt lại tất cả
-            </Button>
           </>
         }
         actions={

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pencil } from 'lucide-react';
-import { ActionDropdown, AdvancedFilterCard, Button, Callout, Card, Input, PageHeader, Pagination, QueryState, Select, SimpleTable, StatusChip } from '@/shared/ui';
+import { ActionDropdown, AdvancedFilterCard, Button, Callout, Card, Input, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, StatusChip } from '@/shared/ui';
 import { formatNumber } from '@/shared/lib';
 import { downloadExcel } from '@/shared/lib/excel';
 import { parsePage, useEnumParam, useQueryParams, useStringParam } from '@/shared/router/listState';
@@ -37,7 +37,7 @@ export function GiftsPage() {
     try {
       await downloadExcel('danh-sach-qua-doi-diem.xlsx', [{ name: 'Quà đổi điểm', title: 'Danh sách quà đổi điểm', blocks: [{
         columns: ['Mã quà', 'Tên quà', 'Điểm / quà', 'Còn có thể cấp', 'Đã đổi', 'Trạng thái'].map((header) => ({ header })),
-        rows: gifts.map((gift) => [gift.code, gift.name, gift.points, gift.stock ?? 'Không giới hạn', gift.redeemed ?? 'Chưa xác định', gift.status]),
+        rows: gifts.map((gift) => [gift.code, gift.name, gift.points, gift.stock ?? 'Không giới hạn', gift.redeemed ?? 'Chưa xác định', gift.status === 'Active' && gift.stock === 0 ? 'Hết quà' : gift.status]),
       }] }]);
     } finally { setExporting(false); }
   };
@@ -52,11 +52,11 @@ export function GiftsPage() {
           <Input aria-label="Tìm quà" placeholder="Mã hoặc tên quà…" value={search} onChange={e => setSearch(e.target.value)} />
         </label>
         <label className="lbl">Trạng thái
-          <Select aria-label="Trạng thái quà" value={status} onChange={e => setStatus(e.target.value as typeof status)}
+          <SearchSelect searchable={false} ariaLabel="Trạng thái quà" value={status} onChange={value => setStatus(value as typeof status)}
             options={[{ value: '', label: 'Tất cả trạng thái' }, { value: 'Active', label: 'Hoạt động' }, { value: 'Paused', label: 'Tạm ngừng' }, { value: 'OutOfStock', label: 'Hết quà' }]} />
         </label>
         <label className="lbl">Sắp xếp danh sách
-          <Select aria-label="Sắp xếp quà" value={sort} onChange={e => setSort(e.target.value as typeof sort)}
+          <SearchSelect searchable={false} ariaLabel="Sắp xếp quà" value={sort} onChange={value => setSort(value as typeof sort)}
             options={[{ value: 'newest', label: 'Mới nhất' }, { value: 'oldest', label: 'Cũ nhất' }, { value: 'pointsAsc', label: 'Điểm tăng dần' }, { value: 'pointsDesc', label: 'Điểm giảm dần' }]} />
         </label>
         <div><Button onClick={() => setParams({ search: null, status: null, sort: null, page: null, after: null, before: null })}>Xóa lọc</Button></div>
@@ -77,7 +77,7 @@ export function GiftsPage() {
               { header: 'Điểm / quà', align: 'right', cell: g => formatNumber(g.points) },
               { header: 'Còn có thể cấp', align: 'right', cell: g => g.stock === null ? 'Không giới hạn' : g.stock === 0 ? 'Hết quà' : formatNumber(g.stock) },
               { header: 'Đã đổi', align: 'right', cell: g => g.redeemed === null ? 'Chưa xác định' : formatNumber(g.redeemed) },
-              { header: 'Trạng thái', cell: g => <StatusChip domain="active" value={g.status} /> },
+              { header: 'Trạng thái', cell: g => <StatusChip domain="active" value={g.status === 'Active' && g.stock === 0 ? 'OutOfStock' : g.status} /> },
               { header: 'Thao tác', width: '80px', cell: g => (
                 <div className="table-actions-inline">
                   <ActionDropdown triggerTitle={`Thao tác quà ${g.code}`} items={[{

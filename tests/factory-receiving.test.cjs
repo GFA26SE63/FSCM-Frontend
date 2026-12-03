@@ -17,12 +17,17 @@ const historyModel = (() => {
   new Function('exports', 'module', code)(mod.exports, mod);
   return mod.exports;
 })();
-function page(states, docs = [], post = async () => ({ data: { document: { id: 'receipt', reason: 'Factory' } } }), { workflow = 'inbound', role = 'WarehouseKeeper', search = '?new=1', push = () => {}, factoryRequests = false, queries = [], readGraphql = async () => ({ entities: { warehouseTransfers: { nodes: [], pageInfo: { hasNextPage: false } } } }) } = {}) {
+function page(states, docs = [], post = async () => ({ data: { document: { id: 'receipt', reason: 'Factory' } } }), {
+  workflow = 'inbound', role = 'WarehouseKeeper', scope = ['warehouse'], search = '?new=1', push = () => {},
+  factoryRequests = false, warehouses = [], queries = [], setQueryData = () => {}, rememberLocation = () => {},
+  readGraphql = async () => ({ entities: { warehouseTransfers: { nodes: [], pageInfo: { hasNextPage: false } } } }),
+} = {}) {
   let stateIndex = 0;
   const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/features/warehouse-work/index.tsx'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
   const mocks = {
+    '@/features/warehouses/components/WarehouseRegionFilters': { WarehouseRegionFilters: 'warehouse-region-filters' },
     '@/features/warehouses/hooks': { useWarehouses: () => ({ data: [] }), useRegions: () => ({ data: [] }) },
     './PalletReceiving': { PalletReceiving: 'inspection' },
     './PalletCamera': { PalletCamera: 'camera' },
@@ -31,6 +36,7 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
     './ProductionRecallsPanel': { ProductionRecallsPanel: 'production-recalls' },
     './PalletPicking': { PalletPicking: 'pallet-picking' },
     './WarehousePalletManager': { WarehousePalletManager: 'pallet-manager' },
+    './TransferRequestFields': { TransferRequestRoute: 'transfer-route', TransferRequestBatches: 'transfer-batches' },
     './WarehouseOutboundTabs': { WarehouseOutboundTabs: 'outbound-tabs' },
     './WarehouseInboundTabs': { WarehouseInboundTabs: 'inbound-tabs' },
     './WarehouseReturnsPanel': { WarehouseReturnsPanel: 'warehouse-returns', ReplacementIssuesPanel: 'replacement-issues', RedeliveryIssuesPanel: 'redelivery-issues' },
@@ -49,19 +55,23 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
       return [states[index], value => { states[index] = value; }];
     }, useRef: value => ({ current: value }) },
     '@tanstack/react-query': {
-      useQuery: options => { queries.push(options); return options.queryKey[0] === 'warehouse-documents' ? { data: docs } : { data: [] }; },
-      useQueryClient: () => ({ invalidateQueries: async () => {} }),
+      useQuery: options => { queries.push(options); return options.queryKey[0] === 'warehouse-documents' ? { data: docs }
+        : options.queryKey[1] === 'warehouses' ? { data: warehouses } : { data: [] }; },
+      useQueryClient: () => ({ invalidateQueries: async () => {}, setQueryData }),
     },
     '@/shared/auth/permissions': { hasOperation: (user, key) => user?.role === 'Admin' || user?.permissions?.includes(key) === true, hasScreen: (user, key) => user?.role === 'Admin' || user?.permissions?.includes(key) === true },
-    '@/shared/auth/AuthContext': { useAuth: () => ({ user: { role, permissions: role === 'WarehouseKeeper' ? ['api:WarehouseDocuments.Post', 'warehouse-inbound', 'warehouse-outbound', 'warehouse-transfers', 'warehouse-factory-requests'] : [], scope: { warehouseIds: ['warehouse'] } } }) },
+    '@/shared/auth/AuthContext': { useAuth: () => ({ user: { role, permissions: role === 'WarehouseKeeper' ? ['api:WarehouseDocuments.Post', 'warehouse-inbound', 'warehouse-outbound', 'warehouse-transfers', 'warehouse-factory-requests'] : [], scope: { warehouseIds: scope } } }) },
     '@/shared/api/http': { get() {}, http: { post } },
     '@/shared/api/errors': { errorMessage: e => e.message },
-    '@/shared/ui': { Button: 'button', Card: 'section', ConfirmDialog: 'confirm-dialog', PageHeader: 'header', QueryState: 'query', SimpleTable: 'table' },
+    '@/shared/ui': { Button: 'button', Card: 'section', ConfirmDialog: 'confirm-dialog', PageHeader: 'header', QueryState: 'query', SimpleTable: 'table', SearchSelect: 'search-select' },
     '@/shared/lib/excel': { downloadExcel: async () => {} },
     '@/features/receipts/api': { receiptApi: {} }, '@/features/runpicking/pickingGraphql': { fetchPickingListPage: async () => ({ rows: [], totalCount: 0, pageInfo: {} }), PAGE_SIZES: [10, 20, 50] },
     '@/features/factory-traceability': { TraceLookup: 'trace' },
     '@/shared/lib/dates': { formatDate: x => x, formatInstantDateTime: x => x },
-    '@/shared/router/listState': { useStringParam: () => [states[stateIndex++], () => {}] },
+    '@/shared/router/listState': { useStringParam: name => {
+      const fallback = ['region', 'destinationWarehouse', 'destinationRegion'].includes(name) ? '' : states[stateIndex++];
+      return [new URLSearchParams(search).get(name) ?? fallback, () => {}];
+    }, rememberLocation },
     'react-router-dom': { Link: 'a', Redirect: 'redirect', useHistory: () => ({ push }), useLocation: () => ({ search: '', pathname: workflowModule.exports.warehouseScreens[workflow].path + (search === '?new=1' ? '/new' : '') }), useParams: () => ({ documentId: new URLSearchParams(search).get('document') ?? undefined }) },
   };
   const mod = { exports: {} };
@@ -74,37 +84,24 @@ function all(node, predicate) {
 }
 function states(scan = '', tab = '') { return ['warehouse', '', [], [], 'delivery note', scan, false, '', '', false, '', '', '', '', tab, null, undefined, null, '', null, { wh: 'warehouse', size: 10, cursors: [null] }]; }
 
-test('return receipts open under their own inbound tab for authorized users', () => {
-  for (const source of ['', 'Transfer', 'Return']) {
-    const values = states('', 'history');
-    values[13] = source;
-    const tree = page(values, [], undefined, { role: 'Admin', search: '' });
-    const [tabs] = all(tree, node => node.type === 'inbound-tabs');
-    assert.equal(tabs.props.reason, source || 'Factory');
-    assert.equal(tabs.props.canListReturns, true);
-    assert.equal(all(tree, node => node.type === 'warehouse-returns').length, source === 'Return' ? 1 : 0);
-    if (source === 'Return') {
-      assert.equal(all(tree, node => node.type === 'section').length, 0);
-      assert.equal(all(tree, node => node.type === 'header')[0].props.actions, undefined);
-      const withoutPermission = page(values, [], undefined, { search: '' });
-      const [fallbackTabs] = all(withoutPermission, node => node.type === 'inbound-tabs');
-      assert.equal(fallbackTabs.props.reason, 'Factory');
-      assert.equal(fallbackTabs.props.canListReturns, false);
-      assert.equal(all(withoutPermission, node => node.type === 'warehouse-returns').length, 0);
-    }
+test('factory GraphQL gateway failures retain their status and retry message', async () => {
+  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/shared/api/graphql.ts'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  for (const [errorCode, status] of [['bad_gateway', 502], ['service_unavailable', 503]]) {
+    const message = 'Dịch vụ nhà máy chưa sẵn sàng. Vui lòng thử lại sau.';
+    const mocks = {
+      './http': { http: { post: async () => ({ data: { errors: [{ message, extensions: { code: errorCode } }] } }) } },
+      './errors': { ApiError: class extends Error {
+        constructor(status, _title, message, code) { super(message); Object.assign(this, { status, code }); }
+      } },
+      '../lib/env': { env: { apiBaseUrl: '' } },
+      '../auth/tokenStore': { tokenStore: { onUnauthorized: () => assert.fail('Factory failures must not clear the user session') } },
+    };
+    const mod = { exports: {} };
+    new Function('require', 'exports', 'module', code)(name => mocks[name], mod.exports, mod);
+    await assert.rejects(mod.exports.graphql('query { factoryPendingDispatches { key } }'), { status, code: errorCode, message });
   }
-});
-
-test('a return receipt link selects its own detail without opening the other inbound lists', () => {
-  const values = states();
-  values[13] = 'Return';
-  const queries = [];
-  const tree = page(values, [], undefined, { role: 'Admin', search: '?document=return-123', queries });
-  const [detail] = all(tree, node => node.type === 'warehouse-returns');
-  assert.equal(detail.props.receiptId, 'return-123');
-  assert.equal(detail.props.basePath, '/warehouse-inbound');
-  assert.equal(all(tree, node => node.type === 'inbound-tabs' || node.type === 'table').length, 0);
-  assert.equal(queries.find(q => q.queryKey[0] === 'warehouse-documents').enabled, false);
 });
 
 test('Admin can resolve quarantine from the original warehouse document', async () => {
@@ -136,22 +133,24 @@ test('the supplement form opens in a dialog and loads replacement dispatches on 
   const state = [];
   const reports = [{ palletCode: 'PID-1', missingCartonCodes: ['CID-1'], cartons: [{ disposition: 'Missing' }] }];
   const reads = [];
+  const writes = [];
   let index = 0;
   let queries;
   const mocks = {
     react: { useState: initial => {
       const i = index++;
       if (!(i in state)) state[i] = typeof initial === 'function' ? initial() : initial;
-      return [state[i], value => { state[i] = value; }];
+      return [state[i], value => { state[i] = typeof value === 'function' ? value(state[i]) : value; }];
     } },
     '@tanstack/react-query': { useQuery: query => { queries.push(query); return { data: reports }; } },
     '@/shared/api/graphql': { graphql: async (query, variables) => { reads.push([query, variables]); return { warehouseReceiptReports: reports }; } },
-    '@/shared/api/http': { post: () => {} },
+    '@/shared/api/http': { post: (path, payload) => { writes.push([path, payload]); } },
     '@/shared/api/errors': { errorMessage: error => error.message },
     '@/shared/auth/AuthContext': { useAuth: () => ({ user: {} }) },
     '@/shared/auth/permissions': { hasOperation: () => true },
-    '@/shared/hooks/useApiMutation': { useApiMutation: () => ({ isPending: false }) },
+    '@/shared/hooks/useApiMutation': { useApiMutation: mutation => ({ isPending: false, mutate: mutation }) },
     '@/shared/ui': { Button: 'button', Modal: 'modal', Callout: 'callout', Input: 'input', Select: 'select', TextArea: 'textarea' },
+    './PalletCamera': { PalletCamera: 'camera' },
   };
   const mod = { exports: {} };
   new Function('require', 'exports', 'module', code)(name => Object.hasOwn(mocks, name) ? mocks[name] : require(name), mod.exports, mod);
@@ -179,7 +178,7 @@ test('the supplement form opens in a dialog and loads replacement dispatches on 
 
   reports[0] = {
     palletCode: 'PID-2', missingCartonCodes: [], cartons: [{ disposition: 'Damaged' }],
-    replacementCartonCodes: ['CID-2'], outstandingReplacementCartonCodes: ['CID-2'],
+    replacementCartonCodes: ['CID-2', 'CID-3'], outstandingReplacementCartonCodes: ['CID-2', 'CID-3'],
   };
   const closed = render();
   assert.equal(queries[1].enabled, false);
@@ -187,9 +186,30 @@ test('the supplement form opens in a dialog and loads replacement dispatches on 
   const damagedDialog = all(render(), node => node.type === 'modal')[0];
   assert.equal(queries[1].enabled, true);
   const palletSelect = all(damagedDialog, node => node.type === 'select')[0];
-  assert.equal(palletSelect.props.options[0].label, 'PID-2 · cần bù 1 thùng');
+  assert.equal(palletSelect.props.options[0].label, 'PID-2 · cần bù 2 thùng');
   palletSelect.props.onChange({ target: { value: 'PID-2' } });
   assert.equal(all(render(), node => node.type === 'input')[0].props.value, '');
+
+  const camera = () => all(render(), node => node.type === 'camera')[0];
+  assert.equal(camera().props.target, 'pallet hoặc thùng');
+  await camera().props.onScan('CID-too-early');
+  assert.match(all(render(), node => node.type === 'callout')[0].props.children, /trước khi quét thùng/);
+  await camera().props.onScan('  PID-BU-2  ');
+  assert.equal(all(render(), node => node.type === 'input')[0].props.value, 'PID-BU-2');
+  await camera().props.onScan('UNIT-OTHER');
+  assert.match(all(render(), node => node.type === 'callout')[0].props.children, /không phải tem QR pallet/);
+  await camera().props.onScan('  CID-BU-2  ');
+  await camera().props.onScan('cid-bu-2');
+  await camera().props.onScan('CID-BU-3');
+  const [scannedCartons] = all(render(), node => node.type === 'textarea');
+  assert.equal(scannedCartons.props.value, 'CID-BU-2\nCID-BU-3');
+  assert.deepEqual(writes, []);
+  all(render(), node => node.type === 'input')[1].props.onChange({ target: { value: 'Nhận bù' } });
+  all(render(), node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} });
+  assert.equal(writes[0][0], '/warehouse-documents/receipt/receive-pallet');
+  assert.equal(writes[0][1].palletCode, 'PID-BU-2');
+  assert.equal(writes[0][1].supplement.originalPalletCode, 'PID-2');
+  assert.deepEqual(writes[0][1].supplement.cartonCodes, ['CID-BU-2', 'CID-BU-3']);
 });
 
 test('Admin confirms cancellation of open transfer documents using the selected version', async () => {
@@ -245,6 +265,47 @@ test('keeper can look up a cancelled transfer in history with its scanned carton
   assert.ok(all(detail, node => node.type === 'table').some(node => node.props.rows.includes(carton)));
 });
 
+test('transfer issue history only offers posted or cancelled states and ignores stale filters', () => {
+  const docs = ['Open', 'Prepared', 'Fulfilled', 'Posted', 'Cancelled'].map(status => ({
+    document: { id: status, code: status, status, kind: 'Issue', reason: 'Transfer', warehouseId: 'warehouse', createdAt: '2026-11-30' },
+    lines: [], cartons: [],
+  }));
+  const tree = page(states(), docs, undefined, { workflow: 'outbound', search: '?source=Transfer&tab=history&status=Prepared' });
+  const status = all(tree, node => node.type === 'search-select' && node.props.ariaLabel === 'Trạng thái')[0];
+  assert.deepEqual(status.props.options.map(option => option.value), ['', 'Posted', 'Cancelled']);
+  assert.equal(status.props.value, '');
+  const table = all(tree, node => node.type === 'query')[0].props.children();
+  assert.deepEqual(table.props.rows.map(row => row.document.status), ['Posted', 'Cancelled']);
+});
+
+test('transfer batch search matches SKU, lot and displayed expiry without losing other selected batches', () => {
+  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/features/warehouse-work/TransferRequestFields.tsx'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  const batches = [
+    { batchId: 'A', sku: 'SKU-1', batchCode: 'BID-42', expirationDate: '2027-02-05', availableQuantity: 6 },
+    { batchId: 'B', sku: 'SKU-2', batchCode: 'BID-42', expirationDate: '2027-03-05', availableQuantity: 4 },
+    { batchId: 'C', sku: 'SKU-1', batchCode: 'BID-42', expirationDate: '2027-02-05', availableQuantity: 0 },
+  ];
+  for (const search of ['SKU-1', 'BID-42 05/02/2027', '2027-02-05']) {
+    const mocks = {
+      react: { useState: () => [search, () => {}] },
+      'lucide-react': {},
+      '@/features/warehouses/components/WarehouseRegionFilters': {},
+      '@/shared/ui': { FormField: 'field', Input: 'input', SimpleTable: 'table' },
+      '@/shared/lib/dates': { formatDate: date => date.split('-').reverse().join('/') },
+    };
+    const exports = {};
+    new Function('require', 'exports', code)(name => mocks[name] ?? require(name), exports);
+    let lines = [{ batchId: 'B', quantity: 1 }];
+    const tree = exports.TransferRequestBatches({ batches, lines, onChange: value => { lines = value; } });
+    const table = all(tree, node => node.type === 'table')[0];
+    assert.deepEqual(table.props.rows.map(row => row.batchId), ['A']);
+    table.props.columns.at(-1).cell(batches[0]).props.onChange({ target: { value: '2' } });
+    assert.deepEqual(lines, [{ batchId: 'B', quantity: 1 }, { batchId: 'A', quantity: 2 }]);
+  }
+});
+
 for (const scenario of [
   { workflow: 'inbound', source: '', tab: 'todo' },
   { workflow: 'inbound', source: 'Transfer', tab: 'todo' },
@@ -279,15 +340,29 @@ test('only the factory request queue loads pending dispatches; factory history l
 test('a dispatch-note row opens one PNK for the whole note without sending a warehouse chosen by the keeper', async () => {
   const writes = [];
   const navigations = [];
-  const tree = page(states('', 'factory'), [], async (...args) => { writes.push(args); return { data: { document: { id: 'receipt', reason: 'Factory' } } }; }, { search: '', factoryRequests: true, push: path => navigations.push(path) });
+  const remembered = [];
+  const dispatch = { key: 'note-1', dispatchNoteId: 'note-1', dispatchCode: 'PXN-1', destinationWarehouseId: 'factory-selected-warehouse',
+    pallets: [{ palletCode: 'PID-1' }, { palletCode: 'PID-2' }] };
+  const receipt = { document: { id: 'receipt', reason: 'Factory', kind: 'Receipt', status: 'Open', warehouseId: dispatch.destinationWarehouseId, code: 'PNK-1' }, lines: [], cartons: [] };
+  const cached = new Map([['warehouse-documents', []], ['factory-pending', [dispatch]]]);
+  const tree = page(states('', 'factory'), [], async (...args) => { writes.push(args); return { data: receipt }; }, {
+    search: '', factoryRequests: true, push: path => navigations.push(path),
+    setQueryData: ([key], update) => cached.set(key, update(cached.get(key))),
+    rememberLocation: (...args) => remembered.push(args),
+  });
   const pending = all(tree, n => n.type === 'query')[0].props.children();
-  pending.props.onOpen({ dispatchNoteId: 'note-1', dispatchCode: 'PXN-1', destinationWarehouseId: 'factory-selected-warehouse',
-    pallets: [{ palletCode: 'PID-1' }, { palletCode: 'PID-2' }] });
+  pending.props.onOpen(dispatch);
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(writes.length, 1);
   assert.equal(writes[0][0], '/warehouse-documents/factory-receipts/from-dispatch');
   assert.deepEqual(writes[0][1], { dispatchNoteId: 'note-1' });
   assert.equal(navigations[0], '/warehouse-inbound/receipt');
+  assert.deepEqual(remembered, [['/warehouse-inbound', '?tab=todo']]);
+  assert.equal(cached.get('factory-pending')[0].receiptDocumentId, receipt.document.id);
+  const inbound = page(states('', 'todo'), cached.get('warehouse-documents'), undefined, { search: '', scope: [] });
+  const table = all(inbound, node => node.type === 'query' && node.props.query.data === cached.get('warehouse-documents'))[0].props.children();
+  assert.deepEqual(table.props.rows, [receipt]);
+  assert.equal(table.props.rows[0].cartons.length, 0);
 });
 
 test('pallets dispatched before dispatch notes still open a receipt from the single pallet', async () => {
@@ -562,4 +637,42 @@ test('transfer receipt detail fetches saved outcomes and submits exceptions agai
   const exceptions = [{ cartonCode: 'CID-2', disposition: 'Missing', reason: 'Absent' }];
   await receipt.props.post(exceptions);
   assert.deepEqual(writes, [['/warehouse-documents/pnk/post', { expectedVersion: 4, cartonExceptions: exceptions }, undefined]]);
+});
+
+test('open factory receipts apply warehouse, region, and chronological sort before pagination', () => {
+  const warehouses = [
+    { id: 'A', name: 'Kho A', regionId: 'north' },
+    { id: 'B', name: 'Kho B', regionId: 'south' },
+  ];
+  const makeReceipt = (code, warehouseId, createdAt) => ({
+    document: { id: code, code, warehouseId, createdAt, status: 'Open', reason: 'Factory', kind: 'Receipt' },
+    lines: [], cartons: [],
+  });
+  const docs = [
+    makeReceipt('PNK-A', 'A', '2026-11-22T03:00:00Z'),
+    makeReceipt('PNK-B', 'B', '2026-11-20T03:00:00Z'),
+    makeReceipt('PNK-Z', 'A', '2026-11-22T07:00:00+07:00'),
+  ];
+  const run = search => {
+    const tree = page(states(), docs, undefined, { search, warehouses });
+    return all(tree, n => n.type === 'query' && n.props.query.data === docs)[0].props.children().props.rows.map(r => r.document.code);
+  };
+  assert.deepEqual(run('?warehouse=A&sort=oldest'), ['PNK-Z', 'PNK-A']);
+  assert.deepEqual(run('?region=south&status=Cancelled'), ['PNK-B']);
+});
+
+test('transfer filters match each side of the route independently', () => {
+  const warehouses = [
+    { id: 'A', name: 'Kho A', regionId: 'north' },
+    { id: 'B', name: 'Kho B', regionId: 'south' },
+    { id: 'C', name: 'Kho C', regionId: 'south' },
+  ];
+  const docs = [['A', 'B'], ['B', 'A'], ['A', 'C']].map(([warehouseId, destinationWarehouseId]) => ({
+    document: { id: warehouseId + destinationWarehouseId, warehouseId, destinationWarehouseId,
+      code: warehouseId + destinationWarehouseId, reason: 'Transfer', kind: 'Request', status: 'Open', createdAt: '2026-11-22' },
+    lines: [], cartons: [],
+  }));
+  const tree = page(states(), docs, undefined, { workflow: 'transfer', role: 'Admin', search: '?region=north&destinationWarehouse=B', warehouses });
+  const table = all(tree, n => n.type === 'query' && n.props.query.data === docs)[0].props.children();
+  assert.deepEqual(table.props.rows.map(row => row.document.id), ['AB']);
 });

@@ -1,9 +1,10 @@
+import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useNavigate } from '@/shared/router/compat';
 import { useQueryParams } from '@/shared/router/listState';
 import { useCursorPagination } from '@/shared/pagination';
 import { decodeSort, PAGINATION_PARAM_NAMES, parsePageSize } from '@/shared/pagination/urlSync';
-import { Button, DataTable, PageHeader, Select, StatusChip, type Column } from '@/shared/ui';
+import { Button, DataTable, PageHeader, SearchSelect, StatusChip, type Column } from '@/shared/ui';
 import { formatNumber, statusLabels } from '@/shared/lib';
 import { formatInstantDateTime } from '@/shared/lib/dates';
 import { useRedeemScope, useRedemptionsPage } from '../hooks';
@@ -12,6 +13,7 @@ import { normalizeRedemption } from '../api';
 import {
   AGED_AFTER_MS,
   isUuid,
+  listRedeemRewardOptions,
   REDEEM_PAGE_SIZES,
   REDEEM_SORT_MAP,
   REDEEM_SORTABLE_FIELDS,
@@ -28,6 +30,8 @@ export function RedeemPage() {
   const navigate = useNavigate();
   const { params, setParams } = useQueryParams();
   const status = toScreenStatus(params.get('status'));
+  const reward = params.get('reward');
+  const rewards = useQuery({ queryKey: ['redeem', 'reward-options'], queryFn: listRedeemRewardOptions, staleTime: 60_000 });
   const aged = params.get('aged') === 'true';
   const regionId = params.get('regionId');
   const salesGroupId = params.get('salesGroupId');
@@ -61,6 +65,7 @@ export function RedeemPage() {
       searching: !!search,
       searchId: search && isUuid(search) ? search : undefined,
       searchRetailerIds: scope.searchRetailerIds,
+      rewardId: reward && isUuid(reward) ? reward : undefined,
       rewardIdIn: scope.searchRewardIds,
       sort: activeSort,
     },
@@ -103,19 +108,19 @@ export function RedeemPage() {
         searchPlaceholder="Mã yêu cầu, điểm bán, quà…"
         cursor={pagingProps}
         serverSort={{ ...sortProps, sortableFields: REDEEM_SORTABLE_FIELDS }}
-        filterExtra={
-          <label className="lbl">
-            Trạng thái
-            <Select
-              value={status ?? ''}
-              onChange={(e) => setParams({ status: e.target.value || null, after: null, before: null, page: null })}
-              options={[
-                { value: '', label: 'Tất cả' },
-                ...SCREEN_STATUSES.map((s) => ({ value: s, label: statusLabels.gift[s] })),
-              ]}
-            />
+        filterExtra={<>
+          <label className="lbl">Trạng thái
+            <SearchSelect searchable={false} ariaLabel="Trạng thái" value={status ?? ''}
+              onChange={value => setParams({ status: value || null, after: null, before: null, page: null })}
+              options={[{ value: '', label: 'Tất cả' }, ...SCREEN_STATUSES.map(value => ({ value, label: statusLabels.gift[value] }))]} />
           </label>
-        }
+          <label className="lbl">Quà
+            <SearchSelect ariaLabel="Quà" value={reward ?? ''} retainSelection placeholder="Tìm mã hoặc tên quà…"
+              onChange={value => setParams({ reward: value || null, after: null, before: null, page: null })}
+              options={[{ value: '', label: 'Tất cả quà' }, ...(rewards.data ?? []).map(item => ({ value: item.id, label: item.code + ' · ' + item.name }))]} />
+          </label>
+        </>}
+        onClear={() => setParams({ status: null, reward: null, aged: null, regionId: null, salesGroupId: null })}
         onRowClick={(x) => navigate(`/redeem/${x.code}`)}
         rowActionsWidth="80px"
         rowActions={(x) => (

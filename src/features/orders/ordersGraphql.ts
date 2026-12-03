@@ -208,7 +208,6 @@ function buildFilter(q: OrdersPageQuery) {
     variables.source = q.source === 'Online' ? 'Assisted' : q.source;
   }
   if (q.search?.trim()) {
-    conditions.push('{ or: [{ orderCode: { contains: $search } }, { retailerCodeSnapshot: { contains: $search } }, { retailerNameSnapshot: { contains: $search } }] }');
     declarations.push('$search: String!');
     variables.search = q.search.trim();
   }
@@ -242,7 +241,7 @@ export function buildOrdersPageQuery(q: OrdersPageQuery): { query: string; varia
   // Computed REST fields (indicativeAmount, officialAmount, allocation*, counts) are absent.
   const query = `query OrdersPage${decl} {
   entities {
-    page: salesOrders(${[paging, whereOf(conditions), order].filter(Boolean).join(', ')}) {
+    page: salesOrders(${[paging, q.search?.trim() ? 'search: $search' : '', whereOf(conditions), order].filter(Boolean).join(', ')}) {
       totalCount
       pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
       nodes {

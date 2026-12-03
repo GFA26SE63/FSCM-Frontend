@@ -37,10 +37,10 @@ test('FE-15: detail requests GraphQL keepers and shows all names; single batch/p
 test('FE-16: outbound queue has search + status + warehouse filters, reset and page reset, as sibling card', () => {
   const s = read('features/warehouse-work/index.tsx');
   const todo = s.slice(s.indexOf("(isOutbound && activeTab === 'todo')"), s.indexOf("workflow === 'transfer' ? ("));
-  assert.match(todo, /<AdvancedFilterCard>[\s\S]*Tìm chứng từ[\s\S]*value=\{stepFilter\}[\s\S]*Lọc theo kho[\s\S]*Xóa bộ lọc[\s\S]*<\/AdvancedFilterCard>\s*<Card/);
-  assert.match(todo, /resetPageKey=\{\[search, stepFilter, warehouseFilter, statusFilter, operationReason\]/);
+  assert.match(todo, /<AdvancedFilterCard>[\s\S]*Tìm chứng từ[\s\S]*value=\{stepFilter\}[\s\S]*\{warehouseFilters\}[\s\S]*Xóa bộ lọc[\s\S]*<\/AdvancedFilterCard>\s*<Card/);
+  assert.match(todo, /resetPageKey=\{filterPageKey \+ stepFilter\}/);
   // warehouse options stay limited to the user's scope
-  assert.match(todo, /admin \|\| user\?\.scope\?\.warehouseIds\.includes\(w\.id\)/);
+  assert.match(s, /user\.scope\?\.warehouseIds\.includes\(w\.id\) \|\| documentWarehouseIds\.has\(w\.id\)/);
   assert.match(s, /if \(stepFilter && w\.document\.kind !== stepFilter\) return false;/);
 });
 

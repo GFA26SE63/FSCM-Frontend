@@ -1,3 +1,4 @@
+import { WarehouseRegionFilters, type WarehouseFilterOption } from '@/features/warehouses/components/WarehouseRegionFilters';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/shared/auth/AuthContext';
@@ -12,18 +13,21 @@ import { usePalletMutation } from './usePalletMutation';
 
 type Operation = { kind: 'create'; warehouseId: string } | { kind: 'move'; payload: PalletMovePayload };
 
-export function WarehousePalletManager({ warehouses }: { warehouses: { id: string; name: string }[] }) {
+export function WarehousePalletManager({ warehouses }: { warehouses: WarehouseFilterOption[] }) {
   const { user } = useAuth();
   const allowed = warehouses.filter(w => user?.role === 'Admin' || user?.role === 'Operator' || user?.scope?.warehouseIds.includes(w.id));
   const [selected, setSelected] = useState('');
+  const [regionId, setRegionId] = useState('');
   const [locked, setLocked] = useState(false);
-  const warehouseId = allowed.some(w => w.id === selected) ? selected : allowed.length === 1 ? allowed[0].id : '';
+  const regionalWarehouses = allowed.filter(w => !regionId || w.regionId === regionId);
+  const warehouseId = regionalWarehouses.some(w => w.id === selected) ? selected : allowed.length === 1 && regionalWarehouses.length === 1 ? regionalWarehouses[0].id : '';
   if (!hasOperation(user, 'api:WarehousePallets.List')) return null;
   return <Card title="Pallet đang lưu kho · tách / gộp">
     <p>Chuyển tối đa 1000 thùng còn khả dụng mỗi lần giữa pallet trong cùng kho. Lô, SKU và hạn sử dụng của từng thùng được giữ nguyên.</p>
-    <label className="lbl">Kho thao tác pallet<select className="inp" value={warehouseId} disabled={locked} onChange={e => setSelected(e.target.value)}>
-      <option value="">Chọn kho được phân quyền</option>{allowed.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-    </select></label>
+    <div className="row-wrap">
+      <WarehouseRegionFilters warehouses={allowed} warehouseLabel="Kho thao tác pallet" warehouseAllLabel="Chọn kho được phân quyền"
+        warehouseId={warehouseId} regionId={regionId} onWarehouseChange={setSelected} onRegionChange={setRegionId} disabled={locked} />
+    </div>
     {warehouseId ? <PalletWorkspace key={warehouseId} warehouseId={warehouseId} onLockedChange={setLocked} /> : <p role="status">Chọn một kho để xem và sắp xếp pallet.</p>}
   </Card>;
 }
