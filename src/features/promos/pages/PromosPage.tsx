@@ -10,9 +10,9 @@ import { useActivatePromo, usePausePromo, usePromosPage } from '../hooks';
 import { promoStatus } from '../status';
 import {
   PROMOS_PAGE_SIZES,
-  PROMOS_SORT_MAP,
+  PROMOS_DEFAULT_SORT,
   PROMOS_SORTABLE_FIELDS,
-  type PromoSortField,
+  isPromoSortField,
   type PromosPageSize,
 } from '../promosGraphql';
 import type { PromoSummary } from '../types';
@@ -29,9 +29,9 @@ export function PromosPage() {
   const search = params.get('q') ?? undefined;
   const [statusFilter, setStatusFilter] = useEnumParam<PromoStatusValue>('status', PROMO_STATUSES, '', { resets: PAGINATION_RESETS });
   const rawSort = decodeSort(params.get(PAGINATION_PARAM_NAMES.SORT));
-  const activeSort = rawSort?.field && PROMOS_SORT_MAP[rawSort.field as PromoSortField]
-    ? { field: rawSort.field as PromoSortField, direction: rawSort.direction }
-    : undefined;
+  const activeSort = rawSort && isPromoSortField(rawSort.field)
+    ? { field: rawSort.field, direction: rawSort.direction }
+    : PROMOS_DEFAULT_SORT;
   // Minute precision keeps the query key stable between renders while the status stays accurate.
   const nowIso = useMemo(() => { const d = new Date(); d.setSeconds(0, 0); return d.toISOString(); }, []);
   const query = usePromosPage({
@@ -57,7 +57,6 @@ export function PromosPage() {
   const columns: Column<PromoSummary>[] = [
     { key: 'code', header: 'Mã', width: '110px', sortable: true, render: (p) => <span className="bold">{p.code}</span> },
     { key: 'name', header: 'Tên chương trình', sortable: true },
-    { key: 'type', header: 'Loại', text: (p) => p.campaignMode === 'PerSku' ? 'Loại 1 · Từng SKU' : 'Loại 2 · Nhóm SKU' },
     { key: 'min', header: 'Mua tối thiểu', width: '130px', align: 'right', text: (p) => p.campaignMode === 'PerSku' ? 'Theo từng SKU' : `${p.minimumQuantity} thùng / nhóm` },
     { key: 'pct', header: '% giảm', width: '90px', align: 'right', text: (p) => p.campaignMode === 'PerSku' ? 'Theo từng SKU' : formatPercent(p.discountPercent, 1) },
     { key: 'period', header: 'Hiệu lực', width: '180px', sortable: true, text: (p) => `${formatInstantDate(p.startAt)} – ${formatInstantDate(p.endAt)}` },
@@ -76,10 +75,10 @@ export function PromosPage() {
         error={query.isPlaceholderData ? undefined : query.error}
         rowKey={(p) => p.id}
         columns={columns}
-        summaryColumns={['code', 'name', 'type', 'period', 'status']}
+        summaryColumns={['code', 'name', 'period', 'status']}
         searchPlaceholder="Mã, tên chương trình…"
         cursor={pagingProps}
-        serverSort={{ ...sortProps, sortableFields: PROMOS_SORTABLE_FIELDS }}
+        serverSort={{ ...sortProps, ...activeSort, sortableFields: PROMOS_SORTABLE_FIELDS }}
         filterExtra={
           <label className="lbl">
             Trạng thái
