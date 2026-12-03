@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { Link, useHistory } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { hasOperation } from '@/shared/auth/permissions';
 import { useApiMutation } from '@/shared/hooks/useApiMutation';
-import { Button, Callout, Card, Input, Select, TextArea } from '@/shared/ui';
+import { Button, Callout, Card, Input, PageHeader, QueryState, Select, SimpleTable, TextArea } from '@/shared/ui';
 import { errorMessage } from '@/shared/api/errors';
 import { warehouseReturnsApi, type WarehouseReturn } from './returns';
 
@@ -69,24 +70,66 @@ export function RedeliveryIssuesPanel() {
   </Card>;
 }
 
-export function WarehouseReturnsPanel() {
+function receivedCount(receipt: WarehouseReturn) {
+  if (receipt.status === 'Posted') return receipt.receivedQuantity;
+  return receipt.cartons
+    .filter(row => ['Accepted', 'Quarantined', 'Disposed', 'Released'].includes(row.disposition ?? ''))
+    .reduce((sum, row) => sum + (row.inspectedQuantity ?? row.quantity), 0);
+}
+
+function returnSourceLabel(receipt: WarehouseReturn) {
+  return receipt.sourceKind === 'Delivery' ? 'Giao không thành công' : 'Trả hoặc thu hồi';
+}
+
+function returnStatus(receipt: WarehouseReturn) {
+  const posted = receipt.status === 'Posted';
+  return <span className={posted ? 'chip chip-ok' : 'chip chip-warn'}>{posted ? 'Đã ghi sổ' : 'Chờ kiểm đếm'}</span>;
+}
+
+export function WarehouseReturnsPanel({ basePath, receiptId, warehouseName }: {
+  basePath: string;
+  receiptId: string;
+  warehouseName: (id: string) => string;
+}) {
   const { user } = useAuth();
+  const history = useHistory();
   const canList = hasOperation(user, 'api:WarehouseDocuments.ListReturns');
   const mayInspect = hasOperation(user, 'api:WarehouseDocuments.InspectReturn');
   const mayPost = hasOperation(user, 'api:WarehouseDocuments.PostReturn');
   const mayDispose = hasOperation(user, 'api:WarehouseDocuments.DisposeReturn');
-  const [opened, setOpened] = useState(false);
-  const query = useQuery({ queryKey: ['warehouse-returns'], queryFn: warehouseReturnsApi.list, enabled: canList && opened });
-  if (!canList) return null;
-  return <Card title="Hàng về kho">
-    {!opened && <Button onClick={() => setOpened(true)}>Xem phiếu hàng về</Button>}
-    {opened && query.isPending && <p>Đang tải phiếu…</p>}
-    {opened && query.isError && <Callout tone="danger">{errorMessage(query.error)}</Callout>}
-    {opened && query.data?.length === 0 && <p>Chưa có phiếu hàng về.</p>}
-    {opened && query.data?.map(receipt => <details key={receipt.id}>
-      <summary>{receipt.code} · {receipt.sourceKind === 'Delivery' ? 'Giao không thành công' : 'Trả hoặc thu hồi'} · {receipt.status === 'Posted' ? 'Đã ghi sổ' : 'Chờ kiểm đếm'}</summary>
-      <ReturnInspection receipt={receipt} mayInspect={mayInspect} mayPost={mayPost} mayDispose={mayDispose} />
-    </details>)}
+  const query = useQuery({ queryKey: ['warehouse-returns'], queryFn: warehouseReturnsApi.list, enabled: canList });
+  const returnQuery = '?source=Return';
+  const detailPath = (receipt: WarehouseReturn) => `${basePath}/${encodeURIComponent(receipt.id)}${returnQuery}`;
+  if (receiptId) {
+    const receipt = canList ? query.data?.find(row => row.id === receiptId) : undefined;
+    return <>
+      <PageHeader title={receipt ? `Chi tiết phiếu nhập trả · ${receipt.code}` : 'Chi tiết phiếu nhập trả'}
+        back={canList ? basePath + returnQuery : basePath} chips={receipt && returnStatus(receipt)}
+        subtitle={receipt && `${warehouseName(receipt.warehouseId)} · ${returnSourceLabel(receipt)}`} />
+      {!canList ? <Callout tone="warn">Bạn không có quyền xem phiếu nhập trả.</Callout>
+        : <QueryState query={query}>{() => receipt
+          ? <Card title="Kiểm đếm hàng về">
+              <ReturnInspection key={receipt.id} receipt={receipt} mayInspect={mayInspect} mayPost={mayPost} mayDispose={mayDispose} />
+            </Card>
+          : <Callout tone="warn">Không tìm thấy phiếu nhập trả trong phạm vi kho của bạn.</Callout>}
+        </QueryState>}
+    </>;
+  }
+
+  return <Card title="Danh sách phiếu nhập trả (PNK)">
+    <QueryState query={query}>{receipts => <SimpleTable
+      rows={receipts} empty="Chưa có phiếu nhập trả." onRowClick={receipt => history.push(detailPath(receipt))}
+      columns={[
+        { header: 'Mã phiếu', cell: receipt => <b className="warehouse-document-code">{receipt.code}</b> },
+        { header: 'Kho nhận', cell: receipt => warehouseName(receipt.warehouseId) },
+        { header: 'Nguồn hàng về', cell: returnSourceLabel },
+        { header: 'Thùng dự kiến', align: 'right', cell: receipt => receipt.expectedQuantity },
+        { header: 'Thùng thực nhận', align: 'right', cell: receivedCount },
+        { header: 'Trạng thái', cell: returnStatus },
+        { header: 'Thao tác', cell: receipt => <Link className="btn btn-sm" to={detailPath(receipt)}
+          onClick={event => event.stopPropagation()}>Xem chi tiết</Link> },
+      ]}
+    />}</QueryState>
   </Card>;
 }
 
@@ -107,12 +150,29 @@ function ReturnInspection({ receipt, mayInspect, mayPost, mayDispose }: { receip
   const inspect = useApiMutation(warehouseReturnsApi.inspect, { success: 'Đã lưu kết quả kiểm đếm.' });
   const post = useApiMutation(warehouseReturnsApi.post, { success: 'Đã ghi sổ hàng về.' });
   const dispose = useApiMutation(warehouseReturnsApi.dispose, { success: 'Đã ghi nhận xử lý hàng cách ly.' });
-  const counted = receipt.cartons.filter(row => ['Accepted', 'Quarantined', 'Disposed', 'Released'].includes(row.disposition ?? '')).reduce((sum, row) => sum + (row.inspectedQuantity ?? row.quantity), 0);
+  const counted = receivedCount(receipt);
   const quarantined = receipt.cartons.filter(row => row.disposition === 'Quarantined');
   return <div className="stack">
     <p>Thực nhận {counted} / {receipt.expectedQuantity} thùng</p>
     {receipt.collectionRetryAt && <p>Hẹn thu hồi lại {new Date(receipt.collectionRetryAt).toLocaleString('vi-VN')}</p>}
-    <ul>{receipt.cartons.map(row => <li key={row.labelId}>{row.qrCode} · {row.quantity} thùng · {row.disposition === 'Disposed' ? 'Đã tiêu hủy' : row.disposition === 'Released' ? 'Kiểm lại đạt, đã nhập tồn' : dispositions.find(option => option.value === row.disposition)?.label ?? 'Chưa kiểm'}{row.sourceQrCode && !row.posted ? ' · Tem phần còn tại retailer' : ''}{row.location ? ` · ${row.location}` : ''}</li>)}</ul>
+    <SimpleTable rows={receipt.cartons} empty="Phiếu chưa có tem thùng." columns={[
+      { header: 'Mã thùng / QR', cell: row => <b className="warehouse-document-code">{row.qrCode}</b> },
+      { header: 'Số thùng theo tem', align: 'right', cell: row => row.quantity },
+      { header: 'Thùng thực nhận', align: 'right', cell: row => {
+        if (!row.disposition) return '—';
+        return row.disposition === 'Missing' ? 0 : (row.inspectedQuantity ?? row.quantity);
+      } },
+      { header: 'Kết quả', cell: row => {
+        if (row.disposition === 'Disposed') return 'Đã tiêu hủy';
+        if (row.disposition === 'Released') return 'Kiểm lại đạt, đã nhập tồn';
+        return dispositions.find(option => option.value === row.disposition)?.label ?? 'Chưa kiểm';
+      } },
+      { header: 'Vị trí cách ly', cell: row => row.location || '—' },
+      { header: 'Ghi chú', cell: row => [
+        row.note,
+        row.sourceQrCode && !row.posted ? 'Tem phần còn tại nhà bán lẻ' : '',
+      ].filter(Boolean).join(' · ') || '—' },
+    ]} />
     {receipt.status !== 'Posted' && mayInspect && <form className="row-wrap" onSubmit={event => {
       event.preventDefault();
       inspect.mutate({ receipt, qrCode, disposition, note, location,
