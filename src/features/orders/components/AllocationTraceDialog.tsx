@@ -1,4 +1,6 @@
 import { useId, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { fetchInventoryBalances, type BatchBalance } from '@/features/batches/batchesGraphql';
 import { Button, Callout, Modal, SimpleTable, Tabs, type SimpleColumn } from '@/shared/ui';
 import { formatDateTime, formatHours, formatMoney, formatNumber, formatPercent } from '@/shared/lib';
 import type { OrderDetail, OrderLineMlor, TraceCandidate } from '../types';
@@ -16,18 +18,6 @@ const FILTER_REASON: Partial<Record<TraceCandidate['reason'], string>> = {
   ArrivesAfterDeadline: 'Đến sau hạn giao',
   BelowMlor: 'HSD dưới ngưỡng',
 };
-
-function availabilityColumn<T>(rows: T[], quantityFor: (row: T) => number | null | undefined): SimpleColumn<T>[] {
-  if (!rows.some(row => quantityFor(row) != null)) return [];
-  return [{
-    header: 'Tồn khả dụng (thùng)',
-    align: 'right',
-    cell: row => {
-      const quantity = quantityFor(row);
-      return quantity == null ? 'Chưa lưu' : formatNumber(quantity, 3);
-    },
-  }];
-}
 
 function ScoreCell({ score, calculation }: { score: number; calculation?: string }) {
   return <div className="allocation-score">
@@ -59,9 +49,38 @@ export function AllocationTraceDialog({ order, open, onClose }: {
   const eligible = filters.filter(item => item.passed).length;
   const rejected = filters.length - eligible;
   const filterByBatch = new Map(filters.map(item => [item.batchId, item]));
-  const filterQuantity = availabilityColumn(filters, item => item.availableQuantity);
   const scores = audit?.scores ?? [];
-  const scoreQuantity = availabilityColumn(scores, item => filterByBatch.get(item.batchId)?.availableQuantity);
+  const missingBatchIds = [...new Set([...filters, ...scores]
+    .map(item => item.batchId)
+    .filter(id => filterByBatch.get(id)?.availableQuantity == null))].sort();
+  const { data: liveBalances, isFetching } = useQuery({
+    queryKey: ['order-allocation', 'current-lot-stock', missingBatchIds],
+    enabled: open && missingBatchIds.length > 0,
+    queryFn: async () => {
+      const balances = new Map<string, BatchBalance>();
+      for (let start = 0; start < missingBatchIds.length; start += 100) {
+        const page = await fetchInventoryBalances(missingBatchIds.slice(start, start + 100));
+        page.forEach((balance, batchId) => balances.set(batchId, balance));
+      }
+      return balances;
+    },
+    staleTime: 15_000,
+  });
+  const quantityColumn: SimpleColumn<{ batchId: string }> = {
+    header: 'Tồn theo lô (thùng)',
+    align: 'right',
+    cell: item => {
+      const snapshot = filterByBatch.get(item.batchId)?.availableQuantity;
+      const onHand = liveBalances?.get(item.batchId)?.onHandQuantity;
+      const quantity = snapshot ?? onHand;
+      return quantity == null
+        ? <span className="muted">{isFetching ? 'Đang tải…' : 'Không có số liệu'}</span>
+        : <div className="allocation-score">
+          <strong>{formatNumber(quantity, 3)}</strong>
+          <small>{snapshot == null ? 'Hiện có trong kho' : 'Khả dụng lúc phân bổ'}</small>
+        </div>;
+    },
+  };
   const fragmentByBatch = new Map(fragments.map(item => [item.batchId, item]));
   const totalHours = audit?.totalShelfLifeHours;
   const maxDistance = weights?.maximumDistanceMeters;
@@ -144,11 +163,12 @@ export function AllocationTraceDialog({ order, open, onClose }: {
               </summary>
               <div className="allocation-disclosure-body">
                 <p className="muted small">Các lô còn tồn ở kho giao được cho nhà bán lẻ được kiểm tra hạn giao và HSD khi nhận.</p>
-                {filters.length > 0 && filterQuantity.length === 0 &&
-                  <p className="muted small">Nhật ký phân bổ này chưa lưu tồn khả dụng theo lô.</p>}
+                {missingBatchIds.length > 0 && <p className="muted small">
+                  Lô thiếu số tồn lúc phân bổ hiển thị số thùng hiện có trong kho.
+                </p>}
                 <SimpleTable compact rows={filters} paginate={filters.length > 10} empty="Không có ứng viên." columns={[
                   { header: 'Kho / lô hàng', cell: item => <BatchIdentity batchCode={item.batchCode} warehouseCode={item.warehouseCode} /> },
-                  ...filterQuantity,
+                  quantityColumn,
                   { header: 'Kết quả', cell: item => <span className={item.passed ? 'allocation-positive' : undefined}>
                     {FILTER_REASON[item.reason] ?? '—'}
                   </span> },
@@ -202,7 +222,7 @@ export function AllocationTraceDialog({ order, open, onClose }: {
                   <SimpleTable compact rows={scores} paginate={scores.length > 10} empty="Không có điểm xếp hạng đã lưu." columns={[
                     { header: 'Lượt / hạng', cell: item => `${item.iteration} / ${item.rank}` },
                     { header: 'Kho / lô hàng', cell: item => <BatchIdentity batchCode={item.batchCode} warehouseCode={item.warehouseCode} /> },
-                    ...scoreQuantity,
+                    quantityColumn,
                     { header: 'HSD', align: 'right', cell: item => {
                       const candidate = filterByBatch.get(item.batchId);
                       const required = candidate?.requiredShelfLifeHours;

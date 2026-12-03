@@ -47,9 +47,20 @@ test('shipment exception resolution sends current version and a trimmed result',
   assert.deepEqual(calls, [{ url: '/shipments/part/exception/resolve', body: { reason: 'Settled shortage', expectedVersion: 7 } }]);
 });
 
-test('allocation explanation opens on the saved result and keeps filter and scoring records in closed details', () => {
+test('allocation explanation preserves saved stock and shows current stock for older lots', async () => {
+  let stockQuery;
+  let liveBalances = new Map([['selected', { onHandQuantity: 26 }], ['delivery', { onHandQuantity: 0 }]]);
+  const requestedPages = [];
   const Container = ({ children }) => React.createElement('div', null, children);
   const { AllocationTraceDialog } = load('features/orders/components/AllocationTraceDialog.tsx', {
+    '@tanstack/react-query': { useQuery: query => {
+      stockQuery = query;
+      return { data: liveBalances, isFetching: false };
+    } },
+    '@/features/batches/batchesGraphql': { fetchInventoryBalances: async ids => {
+      requestedPages.push(ids);
+      return new Map(ids.map(id => [id, { onHandQuantity: 12 }]));
+    } },
     '@/shared/ui': { Button: Container, Modal: Container, Callout: Container, Tabs: () => null,
       SimpleTable: ({ rows, columns }) => React.createElement('div', { 'data-table': true },
         React.createElement('div', null, columns.map(c => React.createElement('span', { key: c.header }, c.header))),
@@ -98,8 +109,11 @@ test('allocation explanation opens on the saved result and keeps filter and scor
   assert.equal([...html.matchAll(/REJECTED-BATCH/g)].length, 1);
   assert.doesNotMatch(html, /NO-ROUTE-BATCH|NO-STOCK-BATCH/);
   assert.match(html, /1 lô đủ điều kiện · 1 lô bị loại/);
-  assert.match(html, /Tồn khả dụng \(thùng\)/);
-  assert.match(html, /<span>16<\/span>/);
+  assert.match(html, /Tồn theo lô \(thùng\)/);
+  assert.match(html, /<strong>16<\/strong><small>Khả dụng lúc phân bổ<\/small>/);
+  assert.match(html, /<strong>0<\/strong><small>Hiện có trong kho<\/small>/);
+  assert.doesNotMatch(html, /<strong>26<\/strong>/);
+  assert.deepEqual(stockQuery.queryKey[2], ['delivery']);
   assert.match(html, /ETA<\/span><span>0 \/ 42 giờ/);
   assert.match(html, /HSD dưới ngưỡng/);
   assert.match(html, /Cách tính điểm<\/div><dialog class="allocation-formula-popup"/);
@@ -112,10 +126,23 @@ test('allocation explanation opens on the saved result and keeps filter and scor
     ...savedLine, totalShelfLifeHours: undefined, filters: savedLine.filters.slice(1),
   }] } });
   assert.match(oldAudit, /Nhật ký phân bổ này thiếu một số đầu vào/);
-  assert.match(oldAudit, /Nhật ký phân bổ này chưa lưu tồn khả dụng theo lô/);
+  assert.match(oldAudit, /Lô thiếu số tồn lúc phân bổ hiển thị số thùng hiện có trong kho/);
+  assert.match(oldAudit, /<strong>26<\/strong><small>Hiện có trong kho<\/small>/);
+  assert.doesNotMatch(oldAudit, /min\(26,/);
   assert.match(oldAudit, /1 − 10000 m \/ 35000 m/);
   assert.match(oldAudit, /4 \/ 4 → 1/);
-  assert.doesNotMatch(oldAudit, /Tồn khả dụng \(thùng\)/);
+  assert.match(oldAudit, /Tồn theo lô \(thùng\)/);
+
+  const historicalRows = Array.from({ length: 105 }, (_, i) => ({
+    ...savedLine.filters[0], batchId: `legacy-${i}`, availableQuantity: undefined,
+  }));
+  liveBalances = new Map();
+  render({ ...order, allocationAudit: { ...order.allocationAudit, lines: [{
+    ...savedLine, filters: historicalRows, scores: [],
+  }] } });
+  const fullBalances = await stockQuery.queryFn();
+  assert.deepEqual(requestedPages.map(ids => ids.length), [100, 5]);
+  assert.equal(fullBalances.size, 105);
   assert.match(html, /SELECTED-BATCH/);
   assert.match(html, /Chọn 4 thùng/);
   assert.match(html, /35 km/);
