@@ -1,6 +1,6 @@
 import { graphql } from '@/shared/api/graphql';
 import { post, put } from '@/shared/api/http';
-import type { RetailerOtpPolicy, PasswordResetPolicy, EmailTemplate, EmailTemplates, BackgroundJobs, ConfigDraft, PublishTransitTablePayload, RunSchedule, RunSchedulePayload, SystemSettings, TransitTable } from './types';
+import type { RetailerOtpPolicy, PasswordResetPolicy, PasswordSecurityPolicy, EmailTemplate, EmailTemplates, BackgroundJobs, ConfigDraft, PublishTransitTablePayload, RunSchedule, RunSchedulePayload, SystemSettings, TransitTable } from './types';
 
 export const configApi = {
   saveEntries: (entries: { key: string; value: unknown }[]) => put('/configurations/batch', { entries }),
@@ -100,7 +100,13 @@ export const emailTemplatesApi = {
     if (!passwordResetPolicy || typeof passwordResetPolicy.resendCooldownSeconds !== 'number' ||
       typeof passwordResetPolicy.linkLifetimeMinutes !== 'number')
       throw new Error('Không tải được quy tắc gửi email đặt lại mật khẩu.');
+    const passwordSecurityPolicy = values.get('auth.password_security') as PasswordSecurityPolicy | undefined;
+    if (!passwordSecurityPolicy || typeof passwordSecurityPolicy.maxFailedAttempts !== 'number' ||
+      typeof passwordSecurityPolicy.lockoutMinutes !== 'number' || typeof passwordSecurityPolicy.notifyFailedPassword !== 'boolean' ||
+      typeof passwordSecurityPolicy.notifyAccountLocked !== 'boolean')
+      throw new Error('Không tải được quy tắc nhập sai mật khẩu. Vui lòng kiểm tra phiên bản backend.');
     return {
+      failedPassword: read('email.failed_password'), accountLocked: read('email.account_locked'), passwordSecurityPolicy,
       accountCreated: read('email.retailer_account_created'), otp: read('email.retailer_activation_otp'), policy,
       passwordReset: read('email.password_reset'), passwordResetPolicy,
     };

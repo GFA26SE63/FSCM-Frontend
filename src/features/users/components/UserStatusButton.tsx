@@ -35,15 +35,15 @@ export function UserStatusButton({
           setOpen(true);
         }}
       >
-        {user.isActive ? 'Khóa' : 'Bật'}
+        {user.isActive ? 'Vô hiệu hóa' : 'Kích hoạt'}
       </Button>
 
       <Modal
         open={open}
         title={
           user.isActive
-            ? 'Khóa tài khoản'
-            : 'Bật tài khoản'
+            ? 'Vô hiệu hóa tài khoản'
+            : 'Kích hoạt tài khoản'
         }
         onClose={() => {
           if (!mutation.isPending) setOpen(false);
@@ -91,8 +91,8 @@ export function UserStatusButton({
 
         {user.isActive && (
           <>
-            <Callout tone="warn">Hãy đối chiếu và bàn giao công việc đang xử lý trước khi khóa tài khoản.</Callout>
-            <FormField label="Lý do khóa tài khoản" required>
+            <Callout tone="warn">Hãy đối chiếu và bàn giao công việc đang xử lý trước khi vô hiệu hóa tài khoản.</Callout>
+            <FormField label="Lý do vô hiệu hóa tài khoản" required>
               <TextArea value={reason} onChange={(event) => setReason(event.target.value)}
                 maxLength={2000} disabled={mutation.isPending} rows={3} />
             </FormField>
@@ -101,8 +101,8 @@ export function UserStatusButton({
 
         <p>
           {user.isActive
-            ? 'Khóa tài khoản và thu hồi refresh token đang hoạt động.'
-            : 'Bật tài khoản không thay thế bước kích hoạt và đặt mật khẩu của tài khoản Local.'}
+            ? 'Vô hiệu hóa tài khoản và thu hồi refresh token đang hoạt động. Khóa tạm do sai mật khẩu được giữ nguyên.'
+            : 'Kích hoạt tài khoản không gỡ khóa tạm do sai mật khẩu và không thay thế bước xác minh, đặt mật khẩu lần đầu.'}
         </p>
 
         {error && (
