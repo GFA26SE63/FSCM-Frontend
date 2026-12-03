@@ -56,6 +56,7 @@ export interface UserFilters {
   search: string;
   role: string;
   activity: '' | 'active' | 'inactive';
+  temporarilyLocked?: boolean;
   page: number;
   pageSize: number;
   sort: 'asc' | 'desc';

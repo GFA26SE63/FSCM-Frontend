@@ -105,8 +105,8 @@ function normalizeUserPage(raw: RawUserPage | RawUserItem[] | null | undefined, 
 
 export const userApi = {
   list: async (filters: UserFilters): Promise<UserPage> => {
-    const variables = { search: filters.search.trim() || undefined, role: filters.role || undefined, isActive: filters.activity === '' ? undefined : filters.activity === 'active', page: filters.page, pageSize: filters.pageSize, sort: filters.sort };
-    const data = await graphql<{ entities: { userReads: RawUserPage } }>(`query UserReads($search: String, $role: String, $isActive: Boolean, $page: Int!, $pageSize: Int!, $sort: String!) { entities { userReads(search: $search, role: $role, isActive: $isActive, page: $page, pageSize: $pageSize, sort: $sort) { items { id email phone fullName role isActive identityProvider createdAt updatedAt lockedUntil } page pageSize totalCount } } }`, variables);
+    const variables = { search: filters.search.trim() || undefined, role: filters.role || undefined, isActive: filters.activity === '' ? undefined : filters.activity === 'active', temporarilyLocked: filters.temporarilyLocked, page: filters.page, pageSize: filters.pageSize, sort: filters.sort };
+    const data = await graphql<{ entities: { userReads: RawUserPage } }>(`query UserReads($search: String, $role: String, $isActive: Boolean, $temporarilyLocked: Boolean, $page: Int!, $pageSize: Int!, $sort: String!) { entities { userReads(search: $search, role: $role, isActive: $isActive, temporarilyLocked: $temporarilyLocked, page: $page, pageSize: $pageSize, sort: $sort) { items { id email phone fullName role isActive identityProvider createdAt updatedAt lockedUntil } page pageSize totalCount } } }`, variables);
     const raw = data.entities.userReads;
     return normalizeUserPage(raw, filters);
   },
@@ -172,6 +172,12 @@ export const userApi = {
   async assignRole(id: string, role: string): Promise<void> {
     assertCreatableRole(role);
     await http.patch(`/users/${encodeURIComponent(id)}/role`, { role });
+  },
+
+  async unlockLogin(input: { id: string; reason: string; expectedLockedUntil: string }) {
+    await post(`/users/${encodeURIComponent(input.id)}/login-lockout/unlock`, {
+      reason: input.reason, expectedLockedUntil: input.expectedLockedUntil,
+    });
   },
 
   async scopeOptions(
