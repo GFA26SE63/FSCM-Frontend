@@ -94,6 +94,7 @@ test('promotion form has two selected tables, preserves SKU rules when adding, a
   const { PromoFormPage } = load('features/promos/pages/PromoFormPage.tsx', {
     react, '@/shared/ui': ui, '@/shared/router/compat': { useNavigate: () => () => {} },
     '@/shared/lib': dates, '@/shared/api/errors': { errorMessage: String },
+    './promoForm.css': {},
     '../components/PromoSelectionModal': { PromoSelectionModal: 'Picker' },
     '../hooks': { usePromoLookups: () => ({ products: { data: products }, retailers: { data: retailers } }),
       useCreatePromo: () => ({ mutateAsync: async input => { writes.push(input); return { id: 'saved' }; } }) },
@@ -133,7 +134,7 @@ test('promotion form has two selected tables, preserves SKU rules when adding, a
   modeSelect.props.onChange({ target: { value: 'ProductGroup' } }); tree = render();
   button('Thêm sản phẩm').props.onClick(); tree = render();
   nodes(tree, n => n.type === 'Picker')[0].props.onApply(['b']); tree = render();
-  for (const [label, value] of [['Tổng số lượng tối thiểu của nhóm', '30'], ['% giảm chung', '8']])
+  for (const [label, value] of [['Tổng số lượng tối thiểu của nhóm', '30'], ['Phần trăm giảm chung', '8']])
     nodes(tree, n => n.type === 'FormField' && n.props.label === label)[0].props.children.props.onChange({ target: { value } });
   tree = render();
   await button('Lưu nháp').props.onClick();

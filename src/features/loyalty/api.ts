@@ -50,7 +50,7 @@ export const loyaltyApi = {
     const data = await graphql<{ entities: { retailerProfiles: { items: ProgramRetailerOption[]; totalCount: number } } }>(`
       query ProgramRetailerPage($page: Int!, $search: String) {
         entities { retailerProfiles(page: $page, pageSize: ${pageSize}, search: $search, status: "Active") {
-          items { id code name status contactName phone email address } totalCount
+          items { id code name status retailerType contactName phone email address } totalCount
         } }
       }`, { page, search: search.trim() || null });
     const result = data.entities?.retailerProfiles;
@@ -89,21 +89,29 @@ export const loyaltyApi = {
     post<LoyaltyProgram>(`/loyalty/programs/${encodeURIComponent(v.id)}/${v.active ? 'activate' : 'deactivate'}`).then(requireProgram),
   programRetailers: async (): Promise<ProgramRetailerOption[]> => {
     const result: ProgramRetailerOption[] = [];
+    const seen = new Set<string>();
+    let total: number | undefined;
     for (let page = 1; ; page += 1) {
       const response = await graphql<{ entities: { retailerProfiles: { items: ProgramRetailerOption[]; totalCount: number } } }>(`
         query ProgramRetailerOptions($page: Int!) { entities { retailerProfiles(page: $page, pageSize: 100) {
-          items { id code name status } totalCount
+          items { id code name status retailerType contactName phone email address } totalCount
         } } }`, { page });
       const data = response.entities?.retailerProfiles;
       if (!data || !Array.isArray(data.items) || !Number.isInteger(data.totalCount) || data.totalCount < 0 ||
           data.items.some((r) => !r.id || !r.code || !r.name || typeof r.status !== 'string')) {
         throw new ApiError(502, 'Phản hồi danh sách nhà bán lẻ không hợp lệ.');
       }
-      if (data.items.length === 0 && result.length < data.totalCount) {
+      total ??= data.totalCount;
+      if (data.totalCount !== total || result.length + data.items.length > total ||
+          (data.items.length === 0 && result.length < total)) {
         throw new ApiError(502, 'Danh sách nhà bán lẻ chưa được tải đầy đủ.');
       }
-      result.push(...data.items);
-      if (result.length >= data.totalCount) return result;
+      for (const row of data.items) {
+        if (seen.has(row.id)) throw new ApiError(409, 'Danh sách nhà bán lẻ đã thay đổi. Vui lòng tải lại.');
+        seen.add(row.id);
+        result.push(row);
+      }
+      if (result.length === total) return result;
     }
   },
   program: () => loadPrograms(false).then((items) => items[0]),

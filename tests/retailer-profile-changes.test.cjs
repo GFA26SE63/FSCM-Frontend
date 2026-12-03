@@ -61,6 +61,7 @@ test('unchanged submit shows information without calling mutation or closing; ch
     '@/shared/lib': { IdFormat: {} },
     '../profileForm': profile,
     '../useCreditTermOptions': { useCreditTermOptions: () => ({ options: [0, 7, 14, 30].map(days => ({ value: String(days), label: String(days) })) }) },
+    '@/shared/hooks/useRetailerModelTypes': { useRetailerModelTypes: () => ({ data: [{ code: 'GroceryStore', label: 'Tạp hóa', enabled: true }] }) },
     '../hooks': {
       useRetailerLookups: () => ({ areas: { data: [] }, groups: { data: [] } }),
       useCreateRetailer: () => ({ mutateAsync: async () => { throw new Error('Must not create'); } }),

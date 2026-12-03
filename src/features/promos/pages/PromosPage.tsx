@@ -4,20 +4,20 @@ import { useNavigate } from '@/shared/router/compat';
 import { useEnumParam, useQueryParams } from '@/shared/router/listState';
 import { useCursorPagination } from '@/shared/pagination';
 import { decodeSort, PAGINATION_PARAM_NAMES, PAGINATION_RESETS, parsePageSize } from '@/shared/pagination/urlSync';
-import { ActionDropdown, Button, DataTable, PageHeader, Select, StatusChip, type Column } from '@/shared/ui';
+import { ActionDropdown, Button, DataTable, PageHeader, SearchSelect, StatusChip, type Column } from '@/shared/ui';
 import { formatInstantDate, formatPercent, statusLabels } from '@/shared/lib';
 import { useActivatePromo, usePausePromo, usePromosPage } from '../hooks';
 import { promoStatus } from '../status';
 import {
   PROMOS_PAGE_SIZES,
-  PROMOS_SORT_MAP,
+  PROMOS_DEFAULT_SORT,
   PROMOS_SORTABLE_FIELDS,
-  type PromoSortField,
+  isPromoSortField,
   type PromosPageSize,
 } from '../promosGraphql';
 import type { PromoSummary } from '../types';
 
-const PROMO_STATUSES = ['', 'Running', 'Scheduled', 'Paused', 'Ended'] as const;
+const PROMO_STATUSES = ['', 'Draft', 'Running', 'Scheduled', 'Paused', 'Ended'] as const;
 type PromoStatusValue = (typeof PROMO_STATUSES)[number];
 
 export function PromosPage() {
@@ -29,9 +29,9 @@ export function PromosPage() {
   const search = params.get('q') ?? undefined;
   const [statusFilter, setStatusFilter] = useEnumParam<PromoStatusValue>('status', PROMO_STATUSES, '', { resets: PAGINATION_RESETS });
   const rawSort = decodeSort(params.get(PAGINATION_PARAM_NAMES.SORT));
-  const activeSort = rawSort?.field && PROMOS_SORT_MAP[rawSort.field as PromoSortField]
-    ? { field: rawSort.field as PromoSortField, direction: rawSort.direction }
-    : undefined;
+  const activeSort = rawSort && isPromoSortField(rawSort.field)
+    ? { field: rawSort.field, direction: rawSort.direction }
+    : PROMOS_DEFAULT_SORT;
   // Minute precision keeps the query key stable between renders while the status stays accurate.
   const nowIso = useMemo(() => { const d = new Date(); d.setSeconds(0, 0); return d.toISOString(); }, []);
   const query = usePromosPage({
@@ -57,7 +57,6 @@ export function PromosPage() {
   const columns: Column<PromoSummary>[] = [
     { key: 'code', header: 'Mã', width: '110px', sortable: true, render: (p) => <span className="bold">{p.code}</span> },
     { key: 'name', header: 'Tên chương trình', sortable: true },
-    { key: 'type', header: 'Loại', text: (p) => p.campaignMode === 'PerSku' ? 'Loại 1 · Từng SKU' : 'Loại 2 · Nhóm SKU' },
     { key: 'min', header: 'Mua tối thiểu', width: '130px', align: 'right', text: (p) => p.campaignMode === 'PerSku' ? 'Theo từng SKU' : `${p.minimumQuantity} thùng / nhóm` },
     { key: 'pct', header: '% giảm', width: '90px', align: 'right', text: (p) => p.campaignMode === 'PerSku' ? 'Theo từng SKU' : formatPercent(p.discountPercent, 1) },
     { key: 'period', header: 'Hiệu lực', width: '180px', sortable: true, text: (p) => `${formatInstantDate(p.startAt)} – ${formatInstantDate(p.endAt)}` },
@@ -76,16 +75,18 @@ export function PromosPage() {
         error={query.isPlaceholderData ? undefined : query.error}
         rowKey={(p) => p.id}
         columns={columns}
-        summaryColumns={['code', 'name', 'type', 'period', 'status']}
+        summaryColumns={['code', 'name', 'period', 'status']}
         searchPlaceholder="Mã, tên chương trình…"
         cursor={pagingProps}
-        serverSort={{ ...sortProps, sortableFields: PROMOS_SORTABLE_FIELDS }}
+        serverSort={{ ...sortProps, ...activeSort, sortableFields: PROMOS_SORTABLE_FIELDS }}
+        hideDefaultSortOption
+        onClear={() => setStatusFilter('')}
         filterExtra={
           <label className="lbl">
             Trạng thái
-            <Select
+            <SearchSelect searchable={false} ariaLabel="Trạng thái"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as PromoStatusValue)}
+              onChange={value => setStatusFilter(value as PromoStatusValue)}
               options={[
                 { value: '', label: 'Tất cả' },
                 ...PROMO_STATUSES.filter(Boolean).map((s) => ({ value: s, label: statusLabels.promotion[s as Exclude<PromoStatusValue, ''>] })),
@@ -99,7 +100,9 @@ export function PromosPage() {
         rowActions={(p) => {
           const items = promoStatus(p) === 'Running' || promoStatus(p) === 'Scheduled'
             ? [{ key: 'pause', label: 'Tạm dừng', icon: <Pause size={16} />, color: 'var(--c-danger)', onClick: () => pause.mutate(p.id) }]
-            : promoStatus(p) === 'Paused'
+            : promoStatus(p) === 'Draft'
+              ? [{ key: 'edit', label: 'Chỉnh sửa', onClick: () => navigate(`/promos/${p.id}/edit`) }]
+              : promoStatus(p) === 'Paused'
               ? [{ key: 'activate', label: 'Kích hoạt', icon: <Play size={16} />, onClick: () => activate.mutate(p.id) }]
               : [];
           return items.length > 0 ? (

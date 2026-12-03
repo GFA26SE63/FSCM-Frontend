@@ -7,13 +7,11 @@ import {
   Input,
   Modal,
   Select,
+  TextArea,
   useToast,
 } from '@/shared/ui';
-import {
-  INVENTORY_LOCK_REASONS,
-  formatLockReason,
-  type InventoryLockReason,
-} from '@/shared/lib/status';
+import { formatLockReason } from '@/shared/lib/status';
+import { useInventoryLockReasonOptions } from '@/shared/hooks/useInventoryReasonOptions';
 import { useCreateInventoryLock, useReleaseInventoryLock } from '../hooks';
 import type { BatchInventoryItem, InventoryLockItem } from '../types';
 
@@ -43,6 +41,8 @@ export function LockBatchDialog({
   const createLock = useCreateInventoryLock();
   const toast = useToast();
   const batchId = batch?.batchId;
+  const reasonOptions = useInventoryLockReasonOptions(open && Boolean(batchId && target));
+  const activeReasons = reasonOptions.data?.filter(option => option.enabled) ?? [];
 
   useEffect(() => {
     if (open && batchId) {
@@ -63,10 +63,12 @@ export function LockBatchDialog({
     setGeneralError(null);
     setReasonError(null);
 
-    if (!reason || !INVENTORY_LOCK_REASONS.some((r) => r.value === reason)) {
+    const selectedReason = activeReasons.find(option => option.code === reason);
+    if (reasonOptions.error || !selectedReason) {
       setReasonError('Vui lòng chọn lý do khóa hàng hợp lệ.');
       return;
     }
+    if (reason === 'Other' && !customReason.trim()) return;
 
     const fullNote = [
       reason === 'Other' && customReason.trim() ? customReason.trim() : null,
@@ -80,7 +82,7 @@ export function LockBatchDialog({
         batchId: batch.batchId,
         ...(target.kind === 'batch' ? { wholeBatch: true, quantity: remaining }
           : target.kind === 'pallet' ? { palletCode: target.code } : { cartonCode: target.code }),
-        reason: reason as InventoryLockReason,
+        reason: selectedReason.code,
         note: fullNote,
       });
 
@@ -123,11 +125,13 @@ export function LockBatchDialog({
           </span>
         </div>
 
+        {reasonOptions.error && <Callout tone="danger">Không tải được danh sách lý do khóa hàng.</Callout>}
         <FormField label="Lý do khóa hàng" required error={reasonError}>
           <Select
-            placeholder="-- Chọn lý do khóa hàng --"
-            options={INVENTORY_LOCK_REASONS.map((r) => ({
-              value: r.value,
+            placeholder={reasonOptions.isLoading ? 'Đang tải lý do khóa hàng…' : '-- Chọn lý do khóa hàng --'}
+            disabled={reasonOptions.isLoading || Boolean(reasonOptions.error)}
+            options={activeReasons.map((r) => ({
+              value: r.code,
               label: r.label,
             }))}
             value={reason}
@@ -139,9 +143,11 @@ export function LockBatchDialog({
         </FormField>
 
         {reason === 'Other' && (
-          <FormField label="Mô tả lý do cụ thể">
-            <Input
-              placeholder="Nhập mô tả chi tiết lý do khác…"
+          <FormField label="Nhập lý do khóa hàng" required>
+            <TextArea
+              rows={2}
+              maxLength={500}
+              disabled={createLock.isPending}
               value={customReason}
               onChange={(e) => setCustomReason(e.target.value)}
             />
@@ -163,7 +169,9 @@ export function LockBatchDialog({
           <Button
             type="submit"
             className="btn-danger-solid"
-            disabled={createLock.isPending || (target.kind === 'batch' ? remaining === 0 : batch.onHandQuantity <= 0)}
+            disabled={createLock.isPending || Boolean(reasonOptions.error) || !activeReasons.some(option => option.code === reason)
+              || (reason === 'Other' && !customReason.trim())
+              || (target.kind === 'batch' ? remaining === 0 : batch.onHandQuantity <= 0)}
           >
             {createLock.isPending ? 'Đang khóa…' : 'Khóa hàng'}
           </Button>

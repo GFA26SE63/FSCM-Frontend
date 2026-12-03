@@ -9,6 +9,7 @@ import { formatInstantDateTime, formatMoney } from '@/shared/lib';
 import { usePrograms, useProgramRetailers, useSetProgramActive } from '../hooks';
 import { programStatus } from '../programForm';
 import type { LoyaltyProgram } from '../types';
+import { matchesText, useAudienceTable, useProgramTableSort } from './programTables';
 import { ProgramDialog } from './ProgramDialog';
 
 export function LoyaltyProgramsPanel() {
@@ -25,6 +26,9 @@ export function LoyaltyProgramsPanel() {
   const [editing, setEditing] = useState<{ program?: LoyaltyProgram } | null>(null);
   const [detail, setDetail] = useState<LoyaltyProgram | null>(null);
   const [confirm, setConfirm] = useState<LoyaltyProgram | null>(null);
+  const sort = useProgramTableSort(query.data, {
+    code: p => p.code, name: p => p.name, rate: p => p.spendAmountPerPoint, period: p => Date.parse(p.startAt),
+  }, 'code', 'desc');
   const columns: Column<LoyaltyProgram>[] = [
     { key: 'code', header: 'Mã', text: (p) => p.code, width: '110px' },
     { key: 'name', header: 'Tên chương trình', text: (p) => p.name },
@@ -36,7 +40,10 @@ export function LoyaltyProgramsPanel() {
   ];
 
   return <>
-    <DataTable stateKey="programs" title="Chương trình khách hàng thân thiết" rows={query.data}
+    <DataTable stateKey="programs" title="Chương trình khách hàng thân thiết" {...sort} showSortDropdown hideDefaultSortOption
+      matchesSearch={(program, search) => matchesText(search, program.code, program.name)}
+      filters={[{ label: 'Trạng thái', value: program => programStatus(program, now),
+        options: ['Đang hiệu lực', 'Đã bật · chờ hiệu lực', 'Chưa kích hoạt / tạm dừng', 'Đã hết hạn'] }]}
       loading={query.isLoading} error={query.error} columns={columns}
       summaryColumns={['code', 'name', 'rate', 'period', 'status']}
       rowKey={(p) => p.id} searchPlaceholder="Mã hoặc tên chương trình…"
@@ -56,7 +63,7 @@ export function LoyaltyProgramsPanel() {
             onClick: () => { change.reset(); setConfirm(p); } },
         ]} />
       ) : undefined} />
-    {detail && <Modal open width={720} title={`${detail.code} · ${detail.name}`} onClose={() => setDetail(null)}>
+    {detail && <Modal open width={980} title={`${detail.code} · ${detail.name}`} onClose={() => setDetail(null)}>
       <Card><Fields cols={2} items={[
         { label: 'Trạng thái', value: programStatus(detail, now) },
         { label: 'Quy đổi', value: `${formatMoney(detail.spendAmountPerPoint)} = 1 điểm` },
@@ -91,21 +98,13 @@ function ProgramAudience({ ids }: { ids: string[] }) {
   const query = useProgramRetailers();
   const retailers = query.data;
   const byId = new Map(retailers?.map(retailer => [retailer.id, retailer]));
-  const audience = ids.map(id => ({ id, retailer: byId.get(id) })).sort((a, b) => {
-    if (!a.retailer) return b.retailer ? 1 : a.id.localeCompare(b.id);
-    if (!b.retailer) return -1;
-    return a.retailer.code.localeCompare(b.retailer.code, 'vi', { numeric: true }) || a.id.localeCompare(b.id);
-  });
-  return <div>
-    <h3>Nhà bán lẻ áp dụng</h3>
-    {query.isLoading && <p>Đang tải thông tin nhà bán lẻ…</p>}
-    {query.error && <div className="callout callout-danger">
-      {errorMessage(query.error)} <Button size="sm" onClick={() => void query.refetch()}>Tải lại nhà bán lẻ</Button>
-    </div>}
-    {!query.isLoading && !query.error && retailers && <ul>
-      {audience.map(({ id, retailer }) => {
-        return <li key={id}>{retailer ? `${retailer.code} · ${retailer.name}` : `Không tìm thấy thông tin nhà bán lẻ (${id})`}</li>;
-      })}
-    </ul>}
-  </div>;
+  const table = useAudienceTable(retailers && ids.map(id => byId.get(id) ?? {
+    id, code: id, name: 'Không tìm thấy thông tin nhà bán lẻ', status: '',
+  }));
+  return <Card className="loyalty-audience" title="Nhà bán lẻ áp dụng">
+    <DataTable {...table} urlState={false} rowKey={row => row.id} loading={query.isLoading}
+      error={query.error} searchPlaceholder="Tìm mã, tên hoặc loại nhà bán lẻ…"
+      actions={query.error && <Button size="sm" onClick={() => void query.refetch()}>Tải lại nhà bán lẻ</Button>}
+      emptyText="Không có nhà bán lẻ phù hợp." />
+  </Card>;
 }

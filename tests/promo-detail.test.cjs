@@ -84,18 +84,21 @@ function renderDetail(p = promotion, overrides = {}) {
     [key, { data, refetch() {}, ...overrides[key] }]));
   const wrap = ({ title, children, actions: buttons }) => React.createElement('section', null, title, buttons, children);
   const { PromoDetailPage } = load('features/promos/pages/PromoDetailPage.tsx', {
-    '@/shared/pagination': { Pagination: () => null, useRestPagination: () => ({ page: 1, pageSize: 10 }) },
+    './promoDetail.css': {},
+    '@/shared/pagination': { useRestPagination: ({ initialSort }) => ({ page: 1, pageSize: 10, sort: initialSort }) },
+    '@/shared/router/listState': { paramName: (prefix, key) => prefix + '.' + key, useStringParam: () => ['', () => {}] },
     '@/shared/router/compat': { useParams: () => ({ id: p.id }), useNavigate: () => () => {} },
     '../hooks': { usePromo: () => ({ data: p }), usePromoTargets: () => targets,
       usePausePromo: () => ({}), useActivatePromo: () => ({}),
-      usePromoUsage: () => ({ data: { items: [], totalCount: 0 }, isLoading: false }) },
+      usePromoUsage: () => ({ data: { items: [], totalCount: 0, summary: { appliedOrderCount: 0, totalQuantity: 0, totalDiscountAmount: 0 } }, isLoading: false }) },
     '../status': { promoStatus: () => 'Running' },
-    '@/shared/lib': { ...load('shared/lib/format.ts'), ...load('shared/lib/dates.ts'), statusLabel: (_, value) => value },
+    '@/shared/lib': { ...load('shared/lib/format.ts'), ...load('shared/lib/dates.ts'), statusLabel: (_, value) => value, statusLabels: { order: { Completed: 'Hoàn tất' } } },
     '@/shared/ui': {
       QueryState: ({ query, children }) => children(query.data), Card: wrap, PageHeader: wrap,
       Callout: ({ children }) => React.createElement('p', null, children), StatusChip: () => null,
       Fields: ({ items }) => React.createElement('dl', null, items.map(item => React.createElement('div', { key: item.label }, item.label, ': ', item.value))),
       Button: props => { actions.push(props); return React.createElement('button', null, props.children); },
+      Stat: () => null, SearchSelect: () => null,
       DataTable: props => {
         tables.push(props);
         return React.createElement('table', null,
@@ -110,9 +113,13 @@ function renderDetail(p = promotion, overrides = {}) {
 
 test('detail presents separate searchable product/customer tables with full customer fields and inactive selected products', () => {
   const { html, tables } = renderDetail();
-  assert.equal(tables.length, 2);
+  assert.equal(tables.length, 3);
   assert.equal(tables[0].rows.length, 2);
-  assert.ok(tables.every(table => table.pageSize === 5 && table.searchPlaceholder));
+  assert.ok(tables.slice(0, 2).every(table => table.pageSize === 5 && table.searchPlaceholder));
+  assert.ok(tables[0].matchesSearch(products[0], 'SUA TUOI'));
+  assert.ok(tables[1].matchesSearch(customers[0], 'NGUYEN AN'));
+  assert.deepEqual(tables[0].filters.map(filter => filter.label), ['Danh mục', 'Trạng thái']);
+  assert.deepEqual(tables[1].filters.map(filter => filter.label), ['Nhóm bán hàng', 'Trạng thái']);
   for (const value of ['SKU001', 'SKU002', 'Sữa tươi', 'Sữa chua', 'Thùng', 'Inactive', '10004127', 'Nguyễn An',
     '0901000006', 'shop@example.test', 'Địa chỉ cửa hàng', 'HCM-A', '14 ngày']) assert.ok(html.includes(value), value);
   assert.ok(!html.includes('SKU001 · Sữa tươi, SKU002'));
@@ -138,9 +145,9 @@ test('single-SKU legacy response displays its saved threshold and discount witho
   assert.ok(!html.includes('Tổng số lượng tối thiểu của nhóm'));
 });
 
-test('all-customer scope stays explicit, while failed detail lookups hide stale rows and can be retried', () => {
+test('all-customer scope displays rows, while failed detail lookups hide stale rows and can be retried', () => {
   const all = renderDetail({ ...promotion, retailerIds: [] });
-  assert.ok(all.html.includes('tất cả cửa hàng đủ điều kiện'));
+  assert.ok(!all.html.includes('tất cả cửa hàng đủ điều kiện'));
   assert.equal(all.tables[1].rows.length, 1);
   let retries = 0;
   const error = new Error('offline');

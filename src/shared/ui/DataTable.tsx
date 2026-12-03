@@ -50,6 +50,9 @@ interface DataTableProps<T> {
   titleAboveFilters?: boolean;
   /** Custom sort control placed inside the filter card; replaces the standalone "Sắp xếp danh sách" selector. */
   sortSlot?: ReactNode;
+  /** Omit the default choice when the page already supplies a concrete sort. */
+  hideDefaultSortOption?: boolean;
+  showSortDropdown?: boolean;
   /** Extra reset for feature-owned filter state (called by "Xóa lọc"). */
   onClear?: () => void;
   columns: Column<T>[];
@@ -69,6 +72,7 @@ interface DataTableProps<T> {
   onRowClick?: (row: T) => void;
   selectedKey?: string | null;
   searchPlaceholder?: string;
+  matchesSearch?: (row: T, search: string) => boolean;
   /** false hides the "Advanced filter" card. */
   searchable?: boolean;
   filters?: FilterDef<T>[];
@@ -231,6 +235,8 @@ export function DataTable<T>({
   subtitle,
   titleAboveFilters = false,
   sortSlot,
+  hideDefaultSortOption = false,
+  showSortDropdown = false,
   onClear,
   columns,
   summaryColumns,
@@ -246,6 +252,7 @@ export function DataTable<T>({
   onRowClick,
   selectedKey,
   searchPlaceholder = 'Tìm kiếm…',
+  matchesSearch,
   searchable = true,
   filters = [],
   filterExtra,
@@ -283,10 +290,10 @@ export function DataTable<T>({
     const all = rows ?? [];
     if (mode === 'cursor') return all; // Cursor mode data is already sliced and filtered by GraphQL
     return all.filter((r) => {
-      if (q && !columns.some((c) => cellText(c, r).toLowerCase().includes(q))) return false;
+      if (q && !(matchesSearch?.(r, q) ?? columns.some((c) => cellText(c, r).toLowerCase().includes(q)))) return false;
       return filters.every((f) => !fv[f.label] || fv[f.label] === ALL || f.value(r) === fv[f.label]);
     });
-  }, [rows, q, fv, filters, columns, mode]);
+  }, [rows, q, fv, filters, columns, mode, matchesSearch]);
 
   // Derived totals and page sizes
   const total = cursor
@@ -354,7 +361,7 @@ export function DataTable<T>({
   const titleRow = (
       <>
       {(title || actions || effectiveExcelFileName) && (
-        <div className="row" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="row data-table-toolbar" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
           <div className="spacer" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <div>
               <span className={titleAboveFilters ? 'page-title' : 'bold'} style={titleAboveFilters ? undefined : { fontSize: 15 }}>
@@ -406,11 +413,11 @@ export function DataTable<T>({
             ))}
             {filterExtra}
             {sortSlot}
-            {hasSecondaryColumns && serverSort && !sortSlot && (
+            {(hasSecondaryColumns || showSortDropdown) && serverSort && !sortSlot && (
               <label className="lbl">Sắp xếp danh sách
                 <SearchSelect searchable={false} ariaLabel="Sắp xếp danh sách" value={serverSort.field && serverSort.direction ? `${serverSort.field}:${serverSort.direction}` : ''}
                   onChange={value => { const [field, direction] = value.split(':'); serverSort.onChange(field || serverSort.field || columns[0].key, direction as SortDirection | undefined); }}
-                  options={[{ value: '', label: 'Mặc định' }, ...columns.filter(c => c.sortable || serverSort.sortableFields?.includes(c.key)).flatMap(c => [
+                  options={[...(hideDefaultSortOption ? [] : [{ value: '', label: 'Mặc định' }]), ...columns.filter(c => c.sortable || serverSort.sortableFields?.includes(c.key)).flatMap(c => [
                     { value: `${c.key}:asc`, label: `${c.header} · tăng dần` }, { value: `${c.key}:desc`, label: `${c.header} · giảm dần` },
                   ])]} />
               </label>

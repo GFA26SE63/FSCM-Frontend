@@ -218,6 +218,7 @@ test('Operator can view loyalty but cannot open its edit form or run program mut
       actions, rows?.map((r) => React.createElement('div', { key: r.id }, rowActions?.(r)))),
   };
   const { LoyaltyProgramsPanel } = source('features/loyalty/components/LoyaltyProgramsPanel.tsx', {
+    './programTables': { useProgramTableSort: rows => ({ rows }) },
     '@/shared/router/compat': { useNavigate: () => () => {} },
     '@/shared/auth/permissions': { hasOperation: (user, key) => user?.role === 'Admin' || user?.permissions?.includes(key) === true, hasScreen: (user, key) => user?.role === 'Admin' || user?.permissions?.includes(key) === true },
     '@/shared/auth/AuthContext': auth,

@@ -44,6 +44,7 @@ function formHarness(search = '', extraLocks = []) {
       ConfirmDialog: 'confirm', FormField: 'field', Input: 'input', PageHeader: 'header',
       QueryState: 'query', Select: 'select', SimpleTable: 'table', TextArea: 'textarea' },
     '@/shared/lib': { formatCases: String, formatDate: String, formatMoney: String },
+    '@/shared/hooks/useInventoryReasonOptions': { useDisposalReasonOptions: () => ({ data: ['Hết hạn', 'Hư hỏng', 'Không đạt chất lượng', 'Thu hồi'] }) },
     '../hooks': {
       useLockedDisposalTargets: () => ({ data: [...locked, ...extraLocks] }),
       useDisposalCandidates: () => ({ data: expired }),
