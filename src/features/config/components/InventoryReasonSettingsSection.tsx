@@ -1,38 +1,60 @@
 import { useState } from 'react';
-import { Button, Callout, Card, FormField, QueryState, Tabs, TextArea } from '@/shared/ui';
+import { Button, Callout, Card, FormField, QueryState, Select, Tabs, TextArea } from '@/shared/ui';
 import { formatLockReason } from '@/shared/lib/status';
 import { useDisposalReasonOptions, useInventoryLockReasonOptions, type StockLockReasonOption } from '@/shared/hooks/useInventoryReasonOptions';
 import { useSaveConfigurationEntries } from '../hooks';
 
 function LockReasonsForm({ initial }: { initial: StockLockReasonOption[] }) {
   const editable = initial.filter(reason => reason.code !== 'Other');
-  const [text, setText] = useState(() => editable.map(reason => reason.enabled ? reason.label : '').join('\n'));
+  const [text, setText] = useState(() => editable.filter(reason => reason.enabled).map(reason => reason.label).join('\n'));
+  const [groups, setGroups] = useState<Map<string, string>>(() => new Map());
   const save = useSaveConfigurationEntries();
-  const lines = text.split(/\r?\n/).map(line => line.trim());
-  const lineOrder = editable.map((reason, index) => `${index + 1}. ${formatLockReason(reason.code)}`).join(' · ');
-  const error = lines.length !== editable.length
-    ? `Cần giữ đúng ${editable.length} dòng theo thứ tự bên dưới.`
-    : lines.some(line => line.length > 100) ? 'Mỗi lý do được nhập tối đa 100 ký tự.' : undefined;
+  const labels = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const existing = new Map(editable.map(reason => [reason.label.toLowerCase(), reason.code]));
+  const selected = labels.map(label => {
+    const name = label.toLowerCase();
+    const existingCode = existing.get(name);
+    return { label, code: existingCode ?? groups.get(name), renamed: !existingCode };
+  });
+  const assigned = selected.flatMap(reason => reason.code ? [reason.code] : []);
+  const knownCodes = new Set(selected.filter(reason => !reason.renamed).map(reason => reason.code));
+  const names = new Set(labels.map(label => label.toLowerCase()));
+  const error = labels.length > editable.length ? `Nhập tối đa ${editable.length} lý do khóa hàng.`
+    : labels.some(label => label.length > 100) ? 'Mỗi lý do được nhập tối đa 100 ký tự.'
+    : names.size !== labels.length || names.has('khác') ? 'Tên lý do phải khác nhau. Mục Khác đã có sẵn.'
+    : undefined;
+  const canSave = !error && assigned.length === labels.length && new Set(assigned).size === assigned.length;
   return <Card title="Lý do khóa hàng">
     <div className="config-section-body">
-      <FormField label="Danh sách lý do" hint={<>
-        Nhập tên hiển thị theo thứ tự dưới đây. Để trống nội dung của dòng muốn tắt và giữ nguyên vị trí dòng.
-        <br />{lineOrder}
-        <br />Mục Khác đã có sẵn để nhập nội dung riêng.
-      </>}>
-        <TextArea rows={8} wrap="off" value={text} readOnly={save.isPending} invalid={Boolean(error)}
+      <FormField label="Danh sách lý do" hint="Nhập mỗi lý do trên một dòng theo thứ tự muốn hiển thị. Xóa dòng để tắt lý do. Mục Khác đã có sẵn.">
+        <TextArea rows={8} value={text} readOnly={save.isPending} invalid={Boolean(error)}
           aria-invalid={Boolean(error)} onChange={event => setText(event.target.value)} />
       </FormField>
       {error && <Callout tone="danger">{error}</Callout>}
+      {!error && selected.filter(reason => reason.renamed).map(reason => <FormField
+        key={reason.label} label={`Nhóm lý do cho “${reason.label}”`} required>
+        <Select placeholder="Chọn nhóm lý do" value={reason.code ?? ''} disabled={save.isPending}
+          options={editable.map(group => ({
+            value: group.code,
+            label: formatLockReason(group.code),
+            disabled: knownCodes.has(group.code) || selected.some(other => other !== reason && other.code === group.code),
+          }))}
+          onChange={event => {
+            const code = event.target.value;
+            setGroups(current => new Map(current).set(reason.label.toLowerCase(), code));
+          }} />
+      </FormField>)}
       {save.error && <Callout tone="danger">{save.error.message}</Callout>}
       <div className="config-actions">
-        <Button variant="primary" loading={save.isPending} disabled={Boolean(error)}
-          onClick={() => save.mutate([{
-            key: 'inventory.lock_reasons',
-            value: [...editable.map((reason, index) => ({
-              code: reason.code, label: lines[index] || reason.label, enabled: Boolean(lines[index]),
-            })), ...initial.filter(reason => reason.code === 'Other')],
-          }])}>
+        <Button variant="primary" loading={save.isPending} disabled={!canSave}
+          onClick={() => {
+            if (!canSave) return;
+            save.mutate([{ key: 'inventory.lock_reasons', value: [
+              ...selected.map(({ code, label }) => ({ code, label, enabled: true })),
+              ...editable.filter(reason => !assigned.includes(reason.code)).map(reason => ({ ...reason, enabled: false })),
+              ...initial.filter(reason => reason.code === 'Other'),
+            ] }]);
+          }}>
           Lưu lý do khóa hàng
         </Button>
       </div>
