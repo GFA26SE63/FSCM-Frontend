@@ -104,6 +104,10 @@ export async function loadPromotionsReport(query: {
   retailer?: string;
   program?: string;
   exactProgramCode?: string;
+  itemSearch?: string;
+  itemOrderStatus?: string;
+  itemSort?: string;
+  itemSortDescending?: boolean;
   discountType?: string;
   status?: string;
   completedOnly?: boolean;

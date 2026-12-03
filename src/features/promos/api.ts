@@ -102,15 +102,21 @@ export const promoApi = {
   appliedRetailers: (ids: string[]) => ids.length
     ? retailers(ids)
     : retailers(undefined, 'Active'),
-  usage: async (programCode: string, page: number, pageSize: number) => {
+  usage: async (programCode: string, filters: {
+    page: number;
+    pageSize: number;
+    itemSearch?: string;
+    itemOrderStatus?: string;
+    itemSort?: string;
+    itemSortDescending?: boolean;
+  }) => {
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
     const from = new Date(Date.parse(`${today}T00:00:00Z`) - 365 * 86_400_000).toISOString().slice(0, 10);
     const res = await loadPromotionsReport({
       fromDate: from,
       toDate: today,
       exactProgramCode: programCode,
-      page,
-      pageSize,
+      ...filters,
     });
     return {
       totalCount: res.items.totalCount,
