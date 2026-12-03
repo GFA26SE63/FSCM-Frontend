@@ -63,7 +63,10 @@ test('allocation explanation opens on the saved result and keeps filter and scor
         weightedScore: .6, baseUnitPrice: 221, shelfLifeDiscountPerUnit: 11, finalUnitPrice: 210 },
     ], mlor: { sourceScope: 'CategoryDefault', minimumLifeRatio: .25, minimumLifeHours: 42, sourceVersion: 1 } }],
     allocationAudit: { weights: { shelfLife: .7, distance: .2, coverage: .1, maximumDistanceMeters: 35000 }, lines: [
-      { lineId: 'line', filters: [
+      { lineId: 'line', totalShelfLifeHours: 72, filters: [
+        { batchId: 'selected', warehouseCode: 'WH-A', batchCode: 'SELECTED-BATCH', stage: 'Delivery', passed: true,
+          reason: 'Eligible', estimatedArrivalAt: 'SELECTED-ETA', remainingShelfLifeHours: 54,
+          requiredShelfLifeHours: 42, availableQuantity: 16, distanceMeters: 21000 },
         { batchId: 'stock', warehouseCode: 'WH-A', batchCode: 'NO-STOCK-BATCH', stage: 'Pool', passed: false, reason: 'NoRemainingQuantity' },
         { batchId: 'delivery', warehouseCode: 'WH-A', batchCode: 'REJECTED-BATCH', stage: 'Pool', passed: true, reason: 'Eligible' },
         { batchId: 'route', warehouseCode: 'WH-A', batchCode: 'NO-ROUTE-BATCH', stage: 'Pool', passed: true, reason: 'Eligible' },
@@ -71,12 +74,13 @@ test('allocation explanation opens on the saved result and keeps filter and scor
         { batchId: 'delivery', warehouseCode: 'WH-A', batchCode: 'REJECTED-BATCH', stage: 'Distance', passed: true, reason: 'Eligible' },
         { batchId: 'route', warehouseCode: 'WH-A', batchCode: 'NO-ROUTE-BATCH', stage: 'Distance', passed: false, reason: 'RouteUnavailable' },
       ],
-        scores: [{ iteration: 2, rank: 1, batchCode: 'SELECTED-BATCH', shelfLifeScore: .5, distanceScore: .4, coverageScore: 1, weightedScore: .53, selected: true, selectedQuantity: 4 }] },
+        scores: [{ iteration: 2, rank: 1, batchId: 'selected', batchCode: 'SELECTED-BATCH', remainingDemand: 4,
+          shelfLifeScore: .6, distanceScore: .4, coverageScore: 1, weightedScore: .6, selected: true, selectedQuantity: 4 }] },
     ] },
   };
   const render = order => renderToStaticMarkup(React.createElement(AllocationTraceDialog, { open: true, onClose() {}, order }));
   const html = render(order);
-  assert.equal([...html.matchAll(/<details\b[^>]*>/g)].length, 2);
+  assert.equal([...html.matchAll(/<details\b[^>]*class="allocation-disclosure"/g)].length, 2);
   assert.doesNotMatch(html, /<details\b[^>]*\bopen\b/);
   const result = html.slice(0, html.indexOf('<details'));
   assert.match(result, /Kết quả phân bổ/);
@@ -90,13 +94,20 @@ test('allocation explanation opens on the saved result and keeps filter and scor
   assert.match(html, /mặc định danh mục \(v1\)/);
   assert.match(html, /Chấm điểm theo lượt/);
   assert.equal([...html.matchAll(/REJECTED-BATCH/g)].length, 1);
-  assert.equal([...html.matchAll(/NO-ROUTE-BATCH/g)].length, 1);
-  assert.ok(html.indexOf('REJECTED-BATCH') < html.indexOf('NO-STOCK-BATCH'));
-  assert.match(html, /Giao hàng và HSD/);
+  assert.doesNotMatch(html, /NO-ROUTE-BATCH|NO-STOCK-BATCH/);
+  assert.match(html, /1 lô đủ điều kiện · 1 lô bị loại/);
+  assert.match(html, /<span>16<\/span>/);
   assert.match(html, /ETA<\/span><span>0 \/ 42 giờ/);
   assert.match(html, /HSD dưới ngưỡng/);
-  assert.match(html, /Không có tuyến giao/);
-  assert.match(html, /Hết tồn khả dụng/);
+  assert.match(html, /Xem công thức chi tiết cho lô SELECTED-BATCH, lượt 2/);
+  assert.match(html, /1 − \(54 − 42\) \/ \(72 − 42\)/);
+  assert.match(html, /1 − 21000 m \/ 35000 m → 0.4/);
+  assert.match(html, /min\(16, 4\) \/ 4 thùng → 1/);
+  const savedLine = order.allocationAudit.lines[0];
+  const oldAudit = render({ ...order, allocationAudit: { ...order.allocationAudit, lines: [{
+    ...savedLine, totalShelfLifeHours: undefined, filters: savedLine.filters.slice(1),
+  }] } });
+  assert.match(oldAudit, /Nhật ký lượt này thiếu một số đầu vào/);
   assert.match(html, /SELECTED-BATCH/);
   assert.match(html, /Chọn 4 thùng/);
   assert.match(html, /35 km/);

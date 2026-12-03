@@ -155,6 +155,26 @@
 .allocation-disclosure-body > p { margin: 0 0 8px; }
 .allocation-disclosure-body .tbl { min-width: 650px; }
 .allocation-disclosure-body .tbl-wrap { overflow-x: auto; }
+.allocation-score-formula > summary {
+  width: max-content;
+  padding: 4px 7px;
+  border: 1px solid var(--c-border-soft);
+  border-radius: 6px;
+  color: var(--c-primary);
+  cursor: pointer;
+}
+
+.allocation-score-formula > summary:focus-visible {
+  outline: 2px solid var(--c-primary);
+  outline-offset: 2px;
+}
+
+.allocation-score-formula dl { width: 220px; margin: 8px 0; }
+.allocation-score-formula dt { font-weight: 600; }
+.allocation-score-formula dd { margin: 2px 0 8px; }
+.allocation-score-formula dd > span { display: block; margin-top: 3px; font-weight: 600; }
+.allocation-score-formula > p { max-width: 220px; }
+
 .allocation-positive { color: var(--c-success); }
 .allocation-audit-empty { margin: 0 2px; }
 
