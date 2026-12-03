@@ -7,6 +7,7 @@ export const useUsers = (filters: UserFilters) =>
   useQuery({
     queryKey: ['users', 'list', filters],
     queryFn: () => userApi.list(filters),
+    refetchInterval: filters.temporarilyLocked === true ? 15000 : false,
   });
 
 export const useUser = (id: string) =>
@@ -28,6 +29,11 @@ export const useSetUserStatus = () =>
     permission: 'users.status',
     success: (_, input) =>
       input.isActive
-        ? 'Đã bật tài khoản.'
-        : 'Đã khóa tài khoản.',
+        ? 'Đã kích hoạt tài khoản.'
+        : 'Đã vô hiệu hóa tài khoản.',
   });
+
+export const useUnlockUserLogin = () => useApiMutation(userApi.unlockLogin, {
+  permission: 'users.unlockLogin',
+  success: 'Đã gỡ khóa đăng nhập. Trạng thái hoạt động của tài khoản được giữ nguyên.',
+});

@@ -108,7 +108,7 @@ test('history is Admin-only and renders backend audit metadata without inventing
   });
   const render = () => renderToStaticMarkup(React.createElement(UserAuditPanel, { userId: 'target-user' }));
   const html = render();
-  assert.match(html, /Khóa tài khoản/);
+  assert.match(html, /Vô hiệu hóa tài khoản/);
   assert.match(html, /actor-id/);
   assert.match(html, /Không được ghi nhận/);
   assert.deepEqual(requests.at(-1), ['target-user', null, true, 20]);

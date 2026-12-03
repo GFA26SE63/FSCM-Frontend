@@ -91,7 +91,12 @@ export interface RetailerOtpPolicy {
   accountRequestsPerHour: number; ipRequestsPerHour: number; setupTokenLifetimeMinutes: number;
 }
 export interface PasswordResetPolicy { resendCooldownSeconds: number; linkLifetimeMinutes: number }
+export interface PasswordSecurityPolicy {
+  maxFailedAttempts: number; lockoutMinutes: number;
+  notifyFailedPassword: boolean; notifyAccountLocked: boolean;
+}
 export interface EmailTemplates {
   accountCreated: EmailTemplate; otp: EmailTemplate; policy: RetailerOtpPolicy;
   passwordReset: EmailTemplate; passwordResetPolicy: PasswordResetPolicy;
+  failedPassword: EmailTemplate; accountLocked: EmailTemplate; passwordSecurityPolicy: PasswordSecurityPolicy;
 }

@@ -16,6 +16,7 @@ import { useCurrentTime } from '@/shared/hooks';
 import { useUsers } from '../hooks';
 import { UserDialog } from '../components/UserDialog';
 import { UserStatusButton } from '../components/UserStatusButton';
+import { UserLoginUnlockButton } from '../components/UserLoginUnlockButton';
 import type { User, UserFilters } from '../types';
 
 const PAGE_SIZE = 20;
@@ -27,6 +28,7 @@ function useUserFilters() {
   const search = params.get('q') ?? '';
   const rawRole = params.get('role') ?? '';
   const rawActivity = params.get('activity') ?? '';
+  const temporarilyLocked = params.get('loginLockout') === 'locked' ? true : undefined;
   const page = parsePage(params.get('page'));
   const requestedSize = Number(params.get('size'));
   const pageSize = [10, 20, 50].includes(requestedSize) ? requestedSize : PAGE_SIZE;
@@ -36,11 +38,12 @@ function useUserFilters() {
       search,
       role: rawRole ?? '',
       activity: (ACTIVITIES as string[]).includes(rawActivity) ? (rawActivity as UserFilters['activity']) : '',
+      temporarilyLocked,
       page,
       pageSize,
       sort,
     }),
-    [search, rawRole, rawActivity, page, pageSize, sort],
+    [search, rawRole, rawActivity, temporarilyLocked, page, pageSize, sort],
   );
   return { filters, setParams };
 }
@@ -76,13 +79,15 @@ export function UsersPage() {
     },
     {
       key: 'active',
-      header: 'Trạng thái',
-      text: (user) =>
-        !user.isActive
-          ? 'Không hoạt động'
-          : user.lockedUntil && Date.parse(user.lockedUntil) > now
-            ? `Tạm khóa đăng nhập đến ${formatDateTime(user.lockedUntil)}`
-            : 'Hoạt động',
+      header: 'Trạng thái hoạt động',
+      text: (user) => user.isActive ? 'Hoạt động' : 'Đã vô hiệu hóa',
+    },
+    {
+      key: 'loginLockout',
+      header: 'Khóa đăng nhập do sai mật khẩu',
+      text: (user) => user.lockedUntil && Date.parse(user.lockedUntil) > now
+        ? `Tạm khóa đến ${formatDateTime(user.lockedUntil)} · còn ${Math.ceil((Date.parse(user.lockedUntil) - now) / 60000)} phút`
+        : 'Không tạm khóa',
     },
     {
       key: 'created',
@@ -120,7 +125,7 @@ export function UsersPage() {
         title="Danh sách tài khoản"
         nowrap
         columns={columns}
-        summaryColumns={['fullName', 'email', 'phone', 'role', 'active', 'created']}
+        summaryColumns={['fullName', 'email', 'phone', 'role', 'active', 'loginLockout', 'created']}
         rows={query.data?.items}
         loading={query.isLoading}
         error={query.error}
@@ -161,7 +166,7 @@ export function UsersPage() {
             </label>
 
             <label className="lbl">
-              Trạng thái
+              Trạng thái hoạt động
               <Select
                 value={filters.activity}
                 options={[
@@ -172,7 +177,7 @@ export function UsersPage() {
                   },
                   {
                     value: 'inactive',
-                    label: 'Không hoạt động',
+                    label: 'Đã vô hiệu hóa',
                   },
                 ]}
                 onChange={(event) =>
@@ -180,11 +185,16 @@ export function UsersPage() {
                 }
               />
             </label>
+            <label className="lbl">Khóa đăng nhập
+              <Select value={filters.temporarilyLocked ? 'locked' : ''}
+                options={[{ value: '', label: 'Tất cả' }, { value: 'locked', label: 'Đang tạm khóa do sai mật khẩu' }]}
+                onChange={event => setParams({ loginLockout: event.target.value || null, page: null })} />
+            </label>
             <label className="lbl">Ngày tạo<Select value={filters.sort} options={[{ value: 'desc', label: 'Mới nhất' }, { value: 'asc', label: 'Cũ nhất' }]} onChange={event => setParams({ sort: event.target.value === 'asc' ? 'asc' : null, page: null })} /></label>
 
             <Button
               onClick={() =>
-                setParams({ q: null, role: null, activity: null, sort: null, page: null })
+                setParams({ q: null, role: null, activity: null, loginLockout: null, sort: null, page: null })
               }
             >
               Đặt lại tất cả
@@ -206,8 +216,11 @@ export function UsersPage() {
             `/users/${encodeURIComponent(user.id)}`,
           )
         }
-        rowActionsWidth="120px"
-        rowActions={(user) => <UserStatusButton user={user} />}
+        rowActionsWidth="340px"
+        rowActions={(user) => <div style={{ display: 'flex', gap: 8 }}>
+          <UserStatusButton user={user} />
+          <UserLoginUnlockButton user={user} />
+        </div>}
       />
 
       {creating && (
