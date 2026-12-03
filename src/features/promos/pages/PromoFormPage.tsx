@@ -92,7 +92,7 @@ export function PromoFormPage() {
             aria-label={`Phần trăm giảm ${p.sku}`} type="number" min={1} max={100} step="0.01"
             value={rows.find(r => r.productId === p.id)?.discountPercent ?? ''}
             onChange={e => update(p.id, { discountPercent: e.target.value })} /> },
-        ] : productColumns} rows={selectedProducts} rowKey={p => p.id} searchable={false} pageSize={5}
+        ] : productColumns} rows={selectedProducts} rowKey={p => p.id} searchable={false}
         loading={products.isLoading} error={products.error} emptyText="Chưa thêm sản phẩm. Nhấn Thêm để tìm kiếm và chọn SKU."
         rowActionsWidth="100px" rowActions={p => <Button size="sm" onClick={() => mode === 'PerSku'
           ? setRows(items => items.filter(r => r.productId !== p.id))
@@ -113,7 +113,7 @@ export function PromoFormPage() {
       <DataTable urlState={false} title={`Cửa hàng đã thêm · ${retailerIds.length}`}
         columns={retailerColumns} rows={(retailers.data ?? []).filter((r) => retailerIds.includes(r.id))}
         loading={retailers.isLoading} error={retailers.error}
-        rowKey={(r) => r.id} searchable={false} pageSize={5}
+        rowKey={(r) => r.id} searchable={false}
         emptyText="Chưa thêm cửa hàng: áp dụng cho tất cả cửa hàng đủ điều kiện."
         rowActionsWidth="100px" rowActions={(r) => <Button size="sm" onClick={() => setRetailerIds((ids) => ids.filter((id) => id !== r.id))}>Bỏ chọn</Button>} />
       </div>

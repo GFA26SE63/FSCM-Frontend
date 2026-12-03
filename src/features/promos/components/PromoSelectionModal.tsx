@@ -62,7 +62,7 @@ export function PromoSelectionModal<T extends { id: string }>({
       <Button disabled={draft.length === 0} onClick={() => setDraft([])}>Bỏ chọn tất cả</Button>
       <span className="muted small">Chọn tất cả nhà bán lẻ trong danh sách, gồm các trang khác và ngoài kết quả tìm kiếm.</span>
       </div>}
-      rowKey={row => row.id} pageSize={5} searchPlaceholder={searchPlaceholder}
+      rowKey={row => row.id} searchPlaceholder={searchPlaceholder}
       emptyText="Không tìm thấy mục phù hợp."
       columns={[{ key: 'select', header: 'Chọn', width: '80px',
         render: row => <label className="check"><input type="checkbox" aria-label={`Chọn ${rowLabel(row)}`}
