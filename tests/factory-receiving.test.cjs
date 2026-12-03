@@ -74,6 +74,27 @@ function all(node, predicate) {
 }
 function states(scan = '', tab = '') { return ['warehouse', '', [], [], 'delivery note', scan, false, '', '', false, '', '', '', '', tab, null, undefined, null, '', null, { wh: 'warehouse', size: 10, cursors: [null] }]; }
 
+test('return receipts open under their own inbound tab for authorized users', () => {
+  for (const source of ['', 'Transfer', 'Return']) {
+    const values = states('', 'history');
+    values[13] = source;
+    const tree = page(values, [], undefined, { role: 'Admin', search: '' });
+    const [tabs] = all(tree, node => node.type === 'inbound-tabs');
+    assert.equal(tabs.props.reason, source || 'Factory');
+    assert.equal(tabs.props.canListReturns, true);
+    assert.equal(all(tree, node => node.type === 'warehouse-returns').length, source === 'Return' ? 1 : 0);
+    if (source === 'Return') {
+      assert.equal(all(tree, node => node.type === 'section').length, 0);
+      assert.equal(all(tree, node => node.type === 'header')[0].props.actions, undefined);
+      const withoutPermission = page(values, [], undefined, { search: '' });
+      const [fallbackTabs] = all(withoutPermission, node => node.type === 'inbound-tabs');
+      assert.equal(fallbackTabs.props.reason, 'Factory');
+      assert.equal(fallbackTabs.props.canListReturns, false);
+      assert.equal(all(withoutPermission, node => node.type === 'warehouse-returns').length, 0);
+    }
+  }
+});
+
 test('Admin can resolve quarantine from the original warehouse document', async () => {
   const writes = [];
   const document = { id: 'shortage', code: 'PNK-01', kind: 'Receipt', reason: 'Transfer', status: 'Posted', warehouseId: 'warehouse', version: 5 };
