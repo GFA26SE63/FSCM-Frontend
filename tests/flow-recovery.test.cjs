@@ -98,7 +98,7 @@ test('allocation explanation displays only stock known at allocation time', () =
   assert.equal([...html.matchAll(/REJECTED-BATCH/g)].length, 1);
   assert.doesNotMatch(html, /NO-ROUTE-BATCH|NO-STOCK-BATCH/);
   assert.match(html, /1 lô đủ điều kiện · 1 lô bị loại/);
-  assert.match(html, /Khả dụng lúc phân bổ \(thùng\)/);
+  assert.match(html, /Có thể cấp lúc phân bổ \(thùng\)/);
   assert.match(html, /<strong>16<\/strong>/);
   assert.match(html, /<span class="muted">Chưa lưu<\/span>/);
   assert.match(html, /ETA<\/span><span>0 \/ 42 giờ/);
@@ -113,8 +113,8 @@ test('allocation explanation displays only stock known at allocation time', () =
     ...savedLine, totalShelfLifeHours: undefined, filters: savedLine.filters.slice(1),
   }] } });
   assert.match(oldAudit, /Nhật ký phân bổ này thiếu một số đầu vào/);
-  assert.match(oldAudit, /Một số lô chưa lưu tồn lúc phân bổ/);
-  assert.match(oldAudit, /<strong>≥ 4<\/strong>/);
+  assert.match(oldAudit, /Một số lô chưa có số Có thể cấp được lưu lúc phân bổ/);
+  assert.doesNotMatch(oldAudit, /<strong>≥ 4<\/strong>/);
   assert.match(oldAudit, /1 − 10000 m \/ 35000 m/);
   assert.match(oldAudit, /4 \/ 4 → 1/);
 
@@ -122,7 +122,8 @@ test('allocation explanation displays only stock known at allocation time', () =
     ...savedLine, filters: savedLine.filters.slice(1),
     scores: [{ ...savedLine.scores[0], remainingDemand: 5, selectedQuantity: 3, coverageScore: .6 }],
   }] } });
-  assert.match(oldPartial, /<strong>3<\/strong>/);
+  assert.match(oldPartial, /<span class="muted">Chưa lưu<\/span>/);
+  assert.doesNotMatch(oldPartial, /<strong>3<\/strong>/);
   assert.doesNotMatch(oldPartial, /<strong>≥ 3<\/strong>/);
   assert.match(html, /SELECTED-BATCH/);
   assert.match(html, /Chọn 4 thùng/);
