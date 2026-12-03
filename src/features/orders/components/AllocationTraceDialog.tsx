@@ -48,20 +48,16 @@ export function AllocationTraceDialog({ order, open, onClose }: {
   const rejected = filters.length - eligible;
   const filterByBatch = new Map(filters.map(item => [item.batchId, item]));
   const scores = audit?.scores ?? [];
-  const chosenByBatch = new Map(scores.filter(item => item.selected).map(item => [item.batchId, item]));
   const hasMissingSnapshot = [...filters, ...scores]
     .some(item => filterByBatch.get(item.batchId)?.availableQuantity == null);
   const quantityColumn: SimpleColumn<{ batchId: string }> = {
-    header: 'Khả dụng lúc phân bổ (thùng)',
+    header: 'Có thể cấp lúc phân bổ (thùng)',
     align: 'right',
     cell: item => {
       const snapshot = filterByBatch.get(item.batchId)?.availableQuantity;
-      if (snapshot != null) return <strong>{formatNumber(snapshot, 3)}</strong>;
-      const chosen = chosenByBatch.get(item.batchId);
-      if (!chosen) return <span className="muted">Chưa lưu</span>;
-      // The engine takes min(batch availability, remaining demand) in each selected round.
-      const quantity = formatNumber(chosen.selectedQuantity, 3);
-      return <strong>{chosen.selectedQuantity < chosen.remainingDemand ? quantity : `≥ ${quantity}`}</strong>;
+      return snapshot == null
+        ? <span className="muted">Chưa lưu</span>
+        : <strong>{formatNumber(snapshot, 3)}</strong>;
     },
   };
   const fragmentByBatch = new Map(fragments.map(item => [item.batchId, item]));
@@ -147,7 +143,7 @@ export function AllocationTraceDialog({ order, open, onClose }: {
               <div className="allocation-disclosure-body">
                 <p className="muted small">Các lô còn tồn ở kho giao được cho nhà bán lẻ được kiểm tra hạn giao và HSD khi nhận.</p>
                 {hasMissingSnapshot && <p className="muted small">
-                  Một số lô chưa lưu tồn lúc phân bổ. Dấu ≥ là mức tối thiểu xác nhận được từ số đã chọn trong lượt.
+                  Một số lô chưa có số Có thể cấp được lưu lúc phân bổ.
                 </p>}
                 <SimpleTable compact rows={filters} paginate={filters.length > 10} empty="Không có ứng viên." columns={[
                   { header: 'Kho / lô hàng', cell: item => <BatchIdentity batchCode={item.batchCode} warehouseCode={item.warehouseCode} /> },
