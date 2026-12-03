@@ -50,9 +50,11 @@ test('shipment exception resolution sends current version and a trimmed result',
 test('allocation explanation opens on the saved result and keeps filter and scoring records in closed details', () => {
   const Container = ({ children }) => React.createElement('div', null, children);
   const { AllocationTraceDialog } = load('features/orders/components/AllocationTraceDialog.tsx', {
-    '@/shared/ui': { Modal: Container, Callout: Container, Chip: Container, Tabs: () => null,
-      SimpleTable: ({ rows, columns }) => React.createElement('div', null, rows.map((row, i) =>
-        React.createElement('div', { key: i }, columns.map((c, j) => React.createElement('span', { key: j }, c.cell(row)))))),
+    '@/shared/ui': { Button: Container, Modal: Container, Callout: Container, Tabs: () => null,
+      SimpleTable: ({ rows, columns }) => React.createElement('div', { 'data-table': true },
+        React.createElement('div', null, columns.map(c => React.createElement('span', { key: c.header }, c.header))),
+        rows.map((row, i) => React.createElement('div', { key: i },
+          columns.map((c, j) => React.createElement('span', { key: j }, c.cell(row)))))),
     }, '@/shared/lib': { formatDateTime: v => v ?? '—', formatHours: v => v == null ? '—' : `${v} giờ`, formatMoney: String, formatNumber: String, formatPercent: String },
     './AllocationTraceDialog.css': {},
   });
@@ -96,18 +98,24 @@ test('allocation explanation opens on the saved result and keeps filter and scor
   assert.equal([...html.matchAll(/REJECTED-BATCH/g)].length, 1);
   assert.doesNotMatch(html, /NO-ROUTE-BATCH|NO-STOCK-BATCH/);
   assert.match(html, /1 lô đủ điều kiện · 1 lô bị loại/);
+  assert.match(html, /Tồn khả dụng \(thùng\)/);
   assert.match(html, /<span>16<\/span>/);
   assert.match(html, /ETA<\/span><span>0 \/ 42 giờ/);
   assert.match(html, /HSD dưới ngưỡng/);
-  assert.match(html, /Xem công thức chi tiết cho lô SELECTED-BATCH, lượt 2/);
-  assert.match(html, /1 − \(54 − 42\) \/ \(72 − 42\)/);
+  assert.match(html, /Cách tính điểm<\/div><dialog class="allocation-formula-popup"/);
+  assert.match(html, /<dialog[^>]*>.*Nếu tổng HSD ≤ HSD yêu cầu thì điểm bằng 1.*<\/dialog><details/);
+  assert.match(html, /data-table=.*1 − \(54 − 42\) \/ \(72 − 42\) → 0.6/);
   assert.match(html, /1 − 21000 m \/ 35000 m → 0.4/);
-  assert.match(html, /min\(16, 4\) \/ 4 thùng → 1/);
+  assert.match(html, /min\(16, 4\) \/ 4 → 1/);
   const savedLine = order.allocationAudit.lines[0];
   const oldAudit = render({ ...order, allocationAudit: { ...order.allocationAudit, lines: [{
     ...savedLine, totalShelfLifeHours: undefined, filters: savedLine.filters.slice(1),
   }] } });
-  assert.match(oldAudit, /Nhật ký lượt này thiếu một số đầu vào/);
+  assert.match(oldAudit, /Nhật ký phân bổ này thiếu một số đầu vào/);
+  assert.match(oldAudit, /Nhật ký phân bổ này chưa lưu tồn khả dụng theo lô/);
+  assert.match(oldAudit, /1 − 10000 m \/ 35000 m/);
+  assert.match(oldAudit, /4 \/ 4 → 1/);
+  assert.doesNotMatch(oldAudit, /Tồn khả dụng \(thùng\)/);
   assert.match(html, /SELECTED-BATCH/);
   assert.match(html, /Chọn 4 thùng/);
   assert.match(html, /35 km/);

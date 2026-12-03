@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { Callout, Modal, SimpleTable, Tabs } from '@/shared/ui';
+import { useId, useRef, useState } from 'react';
+import { Button, Callout, Modal, SimpleTable, Tabs, type SimpleColumn } from '@/shared/ui';
 import { formatDateTime, formatHours, formatMoney, formatNumber, formatPercent } from '@/shared/lib';
-import type { OrderDetail, OrderLineMlor, TraceCandidate, TraceScore, TraceWeights } from '../types';
+import type { OrderDetail, OrderLineMlor, TraceCandidate } from '../types';
 import './AllocationTraceDialog.css';
 
 const MLOR_SOURCE = {
@@ -17,54 +17,23 @@ const FILTER_REASON: Partial<Record<TraceCandidate['reason'], string>> = {
   BelowMlor: 'HSD dưới ngưỡng',
 };
 
-function formatAvailableQuantity(quantity: number | null | undefined) {
-  return quantity == null ? '—' : formatNumber(quantity, 3);
+function availabilityColumn<T>(rows: T[], quantityFor: (row: T) => number | null | undefined): SimpleColumn<T>[] {
+  if (!rows.some(row => quantityFor(row) != null)) return [];
+  return [{
+    header: 'Tồn khả dụng (thùng)',
+    align: 'right',
+    cell: row => {
+      const quantity = quantityFor(row);
+      return quantity == null ? 'Chưa lưu' : formatNumber(quantity, 3);
+    },
+  }];
 }
 
-function ScoreFormula({ score, candidate, totalShelfLifeHours, weights }: {
-  score: TraceScore;
-  candidate: TraceCandidate | undefined;
-  totalShelfLifeHours: number | null | undefined;
-  weights: TraceWeights | undefined;
-}) {
-  const remainingHours = candidate?.remainingShelfLifeHours;
-  const requiredHours = candidate?.requiredShelfLifeHours;
-  const distance = candidate?.distanceMeters;
-  const maxDistance = weights?.maximumDistanceMeters;
-  const quantity = candidate?.availableQuantity;
-  const number = (value: number) => formatNumber(value, 6);
-
-  return <details className="allocation-score-formula">
-    <summary aria-label={`Xem công thức chi tiết cho lô ${score.batchCode}, lượt ${score.iteration}`}>
-      Xem công thức chi tiết
-    </summary>
-    <dl>
-      <dt>HSD</dt>
-      <dd>
-        Giới hạn từ 0 đến 1: 1 − (HSD còn khi nhận − HSD yêu cầu) / (tổng HSD − HSD yêu cầu).
-        {' '}Nếu tổng HSD ≤ HSD yêu cầu thì điểm bằng 1.
-        {remainingHours != null && requiredHours != null && totalShelfLifeHours != null &&
-          <span>{totalShelfLifeHours <= requiredHours
-            ? `${number(totalShelfLifeHours)} ≤ ${number(requiredHours)} giờ → ${number(score.shelfLifeScore)}`
-            : `1 − (${number(remainingHours)} − ${number(requiredHours)}) / (${number(totalShelfLifeHours)} − ${number(requiredHours)}) (đơn vị giờ) → ${number(score.shelfLifeScore)}`}</span>}
-      </dd>
-      <dt>Khoảng cách</dt>
-      <dd>
-        Giới hạn từ 0 đến 1: 1 − khoảng cách giao / bán kính tối đa.
-        {distance != null && maxDistance != null &&
-          <span>1 − {number(distance)} m / {number(maxDistance)} m → {number(score.distanceScore)}</span>}
-      </dd>
-      <dt>Đáp ứng</dt>
-      <dd>
-        Lấy số nhỏ hơn giữa tồn khả dụng của lô và số thùng còn cần, rồi chia cho số thùng còn cần ở lượt này.
-        {quantity != null &&
-          <span>min({number(quantity)}, {number(score.remainingDemand)}) / {number(score.remainingDemand)} thùng → {number(score.coverageScore)}</span>}
-      </dd>
-    </dl>
-    {(remainingHours == null || requiredHours == null || totalShelfLifeHours == null ||
-      distance == null || maxDistance == null || quantity == null) &&
-      <p className="muted small">Nhật ký lượt này thiếu một số đầu vào để thay số vào công thức.</p>}
-  </details>;
+function ScoreCell({ score, calculation }: { score: number; calculation?: string }) {
+  return <div className="allocation-score">
+    <strong>{formatNumber(score, 3)}</strong>
+    {calculation && <small>{calculation} → {formatNumber(score, 6)}</small>}
+  </div>;
 }
 
 function BatchIdentity({ batchCode, warehouseCode }: { batchCode: string; warehouseCode: string }) {
@@ -78,6 +47,8 @@ export function AllocationTraceDialog({ order, open, onClose }: {
   onClose: () => void;
 }) {
   const [idx, setIdx] = useState(0);
+  const formulaDialog = useRef<HTMLDialogElement>(null);
+  const formulaTitleId = useId();
   const lineIndex = Math.min(idx, Math.max(order.lines.length - 1, 0));
   const line = order.lines[lineIndex];
   const fragments = line ? [...line.allocationFragments].sort((a, b) => a.sequence - b.sequence) : [];
@@ -88,6 +59,19 @@ export function AllocationTraceDialog({ order, open, onClose }: {
   const eligible = filters.filter(item => item.passed).length;
   const rejected = filters.length - eligible;
   const filterByBatch = new Map(filters.map(item => [item.batchId, item]));
+  const filterQuantity = availabilityColumn(filters, item => item.availableQuantity);
+  const scores = audit?.scores ?? [];
+  const scoreQuantity = availabilityColumn(scores, item => filterByBatch.get(item.batchId)?.availableQuantity);
+  const fragmentByBatch = new Map(fragments.map(item => [item.batchId, item]));
+  const totalHours = audit?.totalShelfLifeHours;
+  const maxDistance = weights?.maximumDistanceMeters;
+  const number = (value: number) => formatNumber(value, 6);
+  const incompleteScores = scores.some(item => {
+    const candidate = filterByBatch.get(item.batchId);
+    return totalHours == null || candidate?.remainingShelfLifeHours == null ||
+      candidate.requiredShelfLifeHours == null || candidate.availableQuantity == null ||
+      (candidate.distanceMeters ?? fragmentByBatch.get(item.batchId)?.distanceMeters) == null || maxDistance == null;
+  });
 
   return (
     <Modal
@@ -160,9 +144,11 @@ export function AllocationTraceDialog({ order, open, onClose }: {
               </summary>
               <div className="allocation-disclosure-body">
                 <p className="muted small">Các lô còn tồn ở kho giao được cho nhà bán lẻ được kiểm tra hạn giao và HSD khi nhận.</p>
+                {filters.length > 0 && filterQuantity.length === 0 &&
+                  <p className="muted small">Nhật ký phân bổ này chưa lưu tồn khả dụng theo lô.</p>}
                 <SimpleTable compact rows={filters} paginate={filters.length > 10} empty="Không có ứng viên." columns={[
                   { header: 'Kho / lô hàng', cell: item => <BatchIdentity batchCode={item.batchCode} warehouseCode={item.warehouseCode} /> },
-                  { header: 'Tồn khả dụng (thùng)', align: 'right', cell: item => formatAvailableQuantity(item.availableQuantity) },
+                  ...filterQuantity,
                   { header: 'Kết quả', cell: item => <span className={item.passed ? 'allocation-positive' : undefined}>
                     {FILTER_REASON[item.reason] ?? '—'}
                   </span> },
@@ -173,33 +159,84 @@ export function AllocationTraceDialog({ order, open, onClose }: {
               </div>
             </details>
 
-            <details className="allocation-disclosure">
-              <summary>
-                <strong>Chấm điểm theo lượt</strong>
-                <span>{formatNumber(new Set(audit.scores.map(item => item.iteration)).size)} lượt chấm điểm</span>
-              </summary>
-              <div className="allocation-disclosure-body">
-                {weights && <p className="muted small">
-                  Trọng số khi chạy: HSD <b>{formatPercent(weights.shelfLife * 100, 1)}</b> · Khoảng cách <b>{formatPercent(weights.distance * 100, 1)}</b>
-                  {' · '}Đáp ứng <b>{formatPercent(weights.coverage * 100, 1)}</b> · Bán kính <b>{formatNumber(weights.maximumDistanceMeters / 1000, 1)} km</b>
-                </p>}
-                <SimpleTable compact rows={audit.scores} paginate={audit.scores.length > 10} empty="Không có điểm xếp hạng đã lưu." columns={[
-                  { header: 'Lượt / hạng', cell: item => `${item.iteration} / ${item.rank}` },
-                  { header: 'Kho / lô hàng', cell: item => <BatchIdentity batchCode={item.batchCode} warehouseCode={item.warehouseCode} /> },
-                  { header: 'Tồn khả dụng (thùng)', align: 'right', cell: item => formatAvailableQuantity(filterByBatch.get(item.batchId)?.availableQuantity) },
-                  { header: 'HSD', align: 'right', cell: item => formatNumber(item.shelfLifeScore, 3) },
-                  { header: 'Khoảng cách', align: 'right', cell: item => formatNumber(item.distanceScore, 3) },
-                  { header: 'Đáp ứng', align: 'right', cell: item => formatNumber(item.coverageScore, 3) },
-                  { header: 'Tổng điểm', align: 'right', cell: item => <strong>{formatNumber(item.weightedScore, 3)}</strong> },
-                  { header: 'Kết quả lượt', cell: item => item.selected
-                    ? <strong className="allocation-positive">Chọn {formatNumber(item.selectedQuantity, 3)} thùng</strong> : 'Không chọn' },
-                  { header: 'Công thức', cell: item => <ScoreFormula
-                    score={item} candidate={filterByBatch.get(item.batchId)}
-                    totalShelfLifeHours={audit.totalShelfLifeHours} weights={weights}
-                  /> },
-                ]} />
-              </div>
-            </details>
+            <div className="allocation-score-section">
+              <Button className="allocation-formula-trigger" size="sm" aria-haspopup="dialog"
+                onClick={() => formulaDialog.current?.showModal()}>Cách tính điểm</Button>
+              <dialog
+                className="allocation-formula-popup"
+                ref={formulaDialog}
+                aria-labelledby={formulaTitleId}
+                onKeyDown={event => {
+                  if (event.key === 'Escape') event.stopPropagation();
+                }}
+              >
+                <header>
+                  <h4 id={formulaTitleId}>Cách tính điểm phân bổ</h4>
+                  <Button size="sm" onClick={() => formulaDialog.current?.close()}>Đóng</Button>
+                </header>
+                <dl>
+                  <dt>HSD</dt>
+                  <dd>Giới hạn từ 0 đến 1 giá trị 1 − (HSD còn khi nhận − HSD yêu cầu) / (tổng HSD − HSD yêu cầu).
+                    Nếu tổng HSD ≤ HSD yêu cầu thì điểm bằng 1.</dd>
+                  <dt>Khoảng cách</dt>
+                  <dd>Giới hạn từ 0 đến 1 giá trị 1 − khoảng cách giao / bán kính tối đa.</dd>
+                  <dt>Đáp ứng</dt>
+                  <dd>Chia số nhỏ hơn giữa tồn khả dụng của lô và số thùng còn cần cho số thùng còn cần ở lượt đó.</dd>
+                  <dt>Tổng điểm</dt>
+                  <dd>Nhân từng điểm với trọng số tương ứng lúc chạy, rồi cộng ba kết quả.</dd>
+                </dl>
+              </dialog>
+              <details className="allocation-disclosure">
+                <summary>
+                  <strong>Chấm điểm theo lượt</strong>
+                  <span>{formatNumber(new Set(scores.map(item => item.iteration)).size)} lượt chấm điểm</span>
+                </summary>
+                <div className="allocation-disclosure-body">
+                  {weights && <p className="muted small">
+                    Trọng số khi chạy: HSD <b>{formatPercent(weights.shelfLife * 100, 1)}</b> · Khoảng cách <b>{formatPercent(weights.distance * 100, 1)}</b>
+                    {' · '}Đáp ứng <b>{formatPercent(weights.coverage * 100, 1)}</b> · Bán kính <b>{formatNumber(weights.maximumDistanceMeters / 1000, 1)} km</b>
+                  </p>}
+                  {incompleteScores && <p className="muted small">
+                    Nhật ký phân bổ này thiếu một số đầu vào. Các điểm đã lưu vẫn được hiển thị.
+                  </p>}
+                  <SimpleTable compact rows={scores} paginate={scores.length > 10} empty="Không có điểm xếp hạng đã lưu." columns={[
+                    { header: 'Lượt / hạng', cell: item => `${item.iteration} / ${item.rank}` },
+                    { header: 'Kho / lô hàng', cell: item => <BatchIdentity batchCode={item.batchCode} warehouseCode={item.warehouseCode} /> },
+                    ...scoreQuantity,
+                    { header: 'HSD', align: 'right', cell: item => {
+                      const candidate = filterByBatch.get(item.batchId);
+                      const required = candidate?.requiredShelfLifeHours;
+                      const remaining = candidate?.remainingShelfLifeHours;
+                      const ratio = line.mlor.minimumLifeRatio;
+                      // For older runs, MLOR identifies total shelf life when it exceeded the minimum-hours rule.
+                      const total = totalHours ?? (required != null && required > (line.mlor.minimumLifeHours ?? 0) && ratio > 0
+                        ? required / ratio : undefined);
+                      const calculation = required != null && total != null && remaining != null
+                        ? total <= required
+                          ? `${number(total)} ≤ ${number(required)} giờ`
+                          : `1 − (${number(remaining)} − ${number(required)}) / (${number(total)} − ${number(required)})`
+                        : undefined;
+                      return <ScoreCell score={item.shelfLifeScore} calculation={calculation} />;
+                    } },
+                    { header: 'Khoảng cách', align: 'right', cell: item => {
+                      const meters = filterByBatch.get(item.batchId)?.distanceMeters ?? fragmentByBatch.get(item.batchId)?.distanceMeters;
+                      return <ScoreCell score={item.distanceScore}
+                        calculation={meters != null && maxDistance != null ? `1 − ${number(meters)} m / ${number(maxDistance)} m` : undefined} />;
+                    } },
+                    { header: 'Đáp ứng', align: 'right', cell: item => {
+                      const quantity = filterByBatch.get(item.batchId)?.availableQuantity;
+                      const demand = number(item.remainingDemand);
+                      const covered = quantity != null ? `min(${number(quantity)}, ${demand})`
+                        : item.selected ? number(item.selectedQuantity) : undefined;
+                      return <ScoreCell score={item.coverageScore} calculation={covered == null ? undefined : `${covered} / ${demand}`} />;
+                    } },
+                    { header: 'Tổng điểm', align: 'right', cell: item => <strong>{formatNumber(item.weightedScore, 3)}</strong> },
+                    { header: 'Kết quả lượt', cell: item => item.selected
+                      ? <strong className="allocation-positive">Chọn {formatNumber(item.selectedQuantity, 3)} thùng</strong> : 'Không chọn' },
+                  ]} />
+                </div>
+              </details>
+            </div>
           </> : <p className="allocation-audit-empty muted small">Chưa có nhật ký lọc và chấm điểm cho dòng này.</p>}
         </div> : <Callout tone="warn">Đơn chưa có dòng hàng để hiển thị.</Callout>}
       </div>
