@@ -75,15 +75,13 @@ export function WarehouseReturnsPanel() {
   const mayInspect = hasOperation(user, 'api:WarehouseDocuments.InspectReturn');
   const mayPost = hasOperation(user, 'api:WarehouseDocuments.PostReturn');
   const mayDispose = hasOperation(user, 'api:WarehouseDocuments.DisposeReturn');
-  const [opened, setOpened] = useState(false);
-  const query = useQuery({ queryKey: ['warehouse-returns'], queryFn: warehouseReturnsApi.list, enabled: canList && opened });
+  const query = useQuery({ queryKey: ['warehouse-returns'], queryFn: warehouseReturnsApi.list, enabled: canList });
   if (!canList) return null;
-  return <Card title="Hàng về kho">
-    {!opened && <Button onClick={() => setOpened(true)}>Xem phiếu hàng về</Button>}
-    {opened && query.isPending && <p>Đang tải phiếu…</p>}
-    {opened && query.isError && <Callout tone="danger">{errorMessage(query.error)}</Callout>}
-    {opened && query.data?.length === 0 && <p>Chưa có phiếu hàng về.</p>}
-    {opened && query.data?.map(receipt => <details key={receipt.id}>
+  return <Card title="Phiếu nhập trả">
+    {query.isPending && <p>Đang tải phiếu…</p>}
+    {query.isError && <Callout tone="danger">{errorMessage(query.error)}</Callout>}
+    {query.data?.length === 0 && <p>Chưa có phiếu nhập trả.</p>}
+    {query.data?.map(receipt => <details key={receipt.id}>
       <summary>{receipt.code} · {receipt.sourceKind === 'Delivery' ? 'Giao không thành công' : 'Trả hoặc thu hồi'} · {receipt.status === 'Posted' ? 'Đã ghi sổ' : 'Chờ kiểm đếm'}</summary>
       <ReturnInspection receipt={receipt} mayInspect={mayInspect} mayPost={mayPost} mayDispose={mayDispose} />
     </details>)}
