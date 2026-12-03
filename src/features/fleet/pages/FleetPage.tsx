@@ -1,3 +1,4 @@
+import { getWarehouseIdsInRegion, WarehouseRegionFilters } from '@/features/warehouses/components/WarehouseRegionFilters';
 import { useMemo, useState } from 'react';
 
 import { useNavigate } from '@/shared/router/compat';
@@ -51,7 +52,7 @@ export function FleetPage() {
 
   // Switching tabs must drop the other tab's cursor, sort, search and filters.
   const [tab, setTab] = useEnumParam('tab', FLEET_TABS, 'vehicles', {
-    resets: [...PAGINATION_RESETS, PAGINATION_PARAM_NAMES.SORT, PAGINATION_PARAM_NAMES.SEARCH, 'status', 'wh'],
+    resets: [...PAGINATION_RESETS, PAGINATION_PARAM_NAMES.SORT, PAGINATION_PARAM_NAMES.SEARCH, 'status', 'wh', 'region'],
   });
   const kind: FleetKind = tab;
   const { params } = useQueryParams();
@@ -63,6 +64,7 @@ export function FleetPage() {
     'status', ['', 'active', 'inactive'] as const, '', { resets: PAGINATION_RESETS },
   );
   const [warehouseId, setWarehouseId] = useStringParam('wh', { resets: PAGINATION_RESETS });
+  const [regionId, setRegionId] = useStringParam('region', { resets: PAGINATION_RESETS });
   const sortable = FLEET_SORTABLE_FIELDS[kind];
   const rawSort = decodeSort(params.get(PAGINATION_PARAM_NAMES.SORT));
   const activeSort = rawSort?.field && sortable.includes(rawSort.field)
@@ -84,6 +86,7 @@ export function FleetPage() {
     before,
     activity,
     warehouseId: warehouseId || undefined,
+    regionWarehouseIds: getWarehouseIdsInRegion(warehouses.data ?? [], regionId),
     search,
     searchWarehouseIds: search ? searchWarehouseIds : undefined,
     sort: activeSort,
@@ -117,17 +120,8 @@ export function FleetPage() {
           ]}
         />
       </label>
-      <label className="lbl">
-        Kho
-        <Select
-          value={warehouseId}
-          onChange={(e) => setWarehouseId(e.target.value)}
-          options={[
-            { value: '', label: 'Tất cả' },
-            ...(warehouses.data ?? []).map((w) => ({ value: w.id, label: w.name })),
-          ]}
-        />
-      </label>
+      <WarehouseRegionFilters warehouses={warehouses.data ?? []}
+            warehouseId={warehouseId} regionId={regionId} onWarehouseChange={setWarehouseId} onRegionChange={setRegionId} />
     </>
   );
   const [vehicleDialog, setVehicleDialog] =

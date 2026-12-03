@@ -8,7 +8,7 @@ import {
   DataTable,
   DateInput,
   PageHeader,
-  Select,
+  SearchSelect,
   StatusChip,
   type Column,
 } from '@/shared/ui';
@@ -253,14 +253,14 @@ export function OrdersPage() {
         sortSlot={
           <label className="lbl">
             Thời gian
-            <Select
+            <SearchSelect searchable={false}
               value={timeSort}
               options={[
                 ...(timeSort === 'other' ? [{ value: 'other', label: 'Theo cột khác' }] : []),
                 { value: 'newest', label: 'Mới nhất' },
                 { value: 'oldest', label: 'Cũ nhất' },
               ]}
-              onChange={(e) => sortProps.onChange('createdAt', e.target.value === 'oldest' ? 'asc' : 'desc')}
+              onChange={value => sortProps.onChange('createdAt', value === 'oldest' ? 'asc' : 'desc')}
             />
           </label>
         }
@@ -268,14 +268,14 @@ export function OrdersPage() {
           <>
             <label className="lbl">
               Nguồn
-              <Select value={source ?? ''} options={sourceFilterOptions} onChange={(e) => setSource(e.target.value)} />
+              <SearchSelect searchable={false} value={source ?? ''} options={sourceFilterOptions} onChange={setSource} />
             </label>
             <label className="lbl">
               Trạng thái
-              <Select
+              <SearchSelect searchable={false}
                 value={statusFilter}
                 options={statusFilterOptions}
-                onChange={(e) => setStatusFilter(e.target.value as StatusFilterValue)}
+                onChange={value => setStatusFilter(value as StatusFilterValue)}
               />
             </label>
             <label className="lbl">

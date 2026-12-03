@@ -1,19 +1,18 @@
+import { getWarehouseIdsInRegion, WarehouseRegionFilters } from '@/features/warehouses/components/WarehouseRegionFilters';
+import { useWarehouseFilterOptions } from '@/features/warehouses/hooks';
 import { useMemo } from 'react';
 import { useNavigate } from '@/shared/router/compat';
 import { useQueryParams, useStringParam } from '@/shared/router/listState';
 import { useCursorPagination } from '@/shared/pagination';
 import { decodeSort, PAGINATION_PARAM_NAMES, PAGINATION_RESETS, parsePageSize } from '@/shared/pagination/urlSync';
-import { Button, Callout, DataTable, PageHeader, Select, StatusChip, type Column } from '@/shared/ui';
+import { Button, Callout, DataTable, PageHeader, SearchSelect, StatusChip, type Column } from '@/shared/ui';
 import { formatCases, formatDateTime, formatMoney } from '@/shared/lib';
 import { useWarehouses } from '@/features/warehouses/hooks';
 import { useReceiptUserNames } from '@/features/receipts/userNames';
 import { useDisposalCandidates, useDisposalLineTotalsForPage, useDisposalsPage } from '../hooks';
 import {
   DISPOSALS_PAGE_SIZES,
-  DISPOSALS_SORT_MAP,
-  DISPOSALS_SORTABLE_FIELDS,
   disposalMethodOf,
-  type DisposalSortField,
   type DisposalsPageSize,
 } from '../disposalGraphql';
 import type { Disposal } from '../types';
@@ -22,7 +21,7 @@ const PAGE_RESETS = PAGINATION_RESETS;
 
 export function DisposalPage() {
   const navigate = useNavigate();
-  const { params } = useQueryParams();
+  const { params, setParams } = useQueryParams();
   const candidates = useDisposalCandidates();
 
   const after = params.get('after') ?? undefined;
@@ -30,14 +29,20 @@ export function DisposalPage() {
   const pageSize = parsePageSize(params.get('size'), DISPOSALS_PAGE_SIZES, 20) as DisposalsPageSize;
   const search = params.get('q') ?? undefined;
   const [warehouseId, setWarehouseId] = useStringParam('wh', { resets: PAGE_RESETS });
+  const [regionId, setRegionId] = useStringParam('region', { resets: PAGE_RESETS });
 
   const rawSort = decodeSort(params.get(PAGINATION_PARAM_NAMES.SORT));
-  const activeSort = rawSort?.field && DISPOSALS_SORT_MAP[rawSort.field as DisposalSortField]
-    ? { field: rawSort.field as DisposalSortField, direction: rawSort.direction }
-    : undefined;
+  const sortDirection = rawSort?.field === 'at' && rawSort.direction === 'asc' ? 'asc' : 'desc';
 
   // Warehouse names/codes stay on REST (WriteOff has no navigation to Warehouse).
   const { data: warehouses = [] } = useWarehouses();
+  const { data: warehouseDirectory = [] } = useWarehouseFilterOptions();
+  const filterWarehouses = useMemo(() => {
+    const regionNameByWarehouse = new Map(warehouseDirectory.map(w => [w.id, w.regionName]));
+    return warehouses.flatMap(({ id, code, name, regionId, regionName }) => id
+      ? [{ id, code, name, regionId, regionName: regionNameByWarehouse.get(id) ?? regionName }]
+      : []);
+  }, [warehouses, warehouseDirectory]);
   const warehouseById = useMemo(() => new Map(warehouses.map((w) => [w.id, w])), [warehouses]);
   const searchWarehouseIds = useMemo(() => {
     if (!search) return [];
@@ -53,9 +58,10 @@ export function DisposalPage() {
     after,
     before,
     warehouseId: warehouseId || undefined,
+    regionWarehouseIds: getWarehouseIdsInRegion(filterWarehouses, regionId),
     search,
     searchWarehouseIds: search ? searchWarehouseIds : undefined,
-    sort: activeSort,
+    sort: { field: 'at', direction: sortDirection },
   });
 
   const { pagingProps, sortProps } = useCursorPagination({
@@ -94,9 +100,9 @@ export function DisposalPage() {
   );
 
   const columns: Column<Disposal>[] = [
-    { key: 'code', header: 'Mã phiếu', width: '130px', sortable: true, render: (d) => <span className="bold">{d.code}</span> },
+    { key: 'code', header: 'Mã phiếu', width: '130px', render: (d) => <span className="bold">{d.code}</span> },
     { key: 'wh', header: 'Kho', text: (d) => d.warehouseName },
-    { key: 'at', header: 'Thời gian', width: '150px', sortable: true, text: (d) => formatDateTime(d.createdAt) },
+    { key: 'at', header: 'Thời gian', width: '150px', text: (d) => formatDateTime(d.createdAt) },
     { key: 'by', header: 'Người lập', width: '150px', text: (d) => d.createdBy },
     { key: 'method', header: 'Hình thức', width: '150px', text: (d) => d.method },
     { key: 'batches', header: 'Số lô hàng', width: '85px', align: 'right', text: (d) => d.batchCount },
@@ -119,19 +125,15 @@ export function DisposalPage() {
         summaryColumns={['code', 'wh', 'at', 'qty', 'value', 'status']}
         searchPlaceholder="Mã phiếu, kho…"
         cursor={pagingProps}
-        serverSort={{ ...sortProps, sortableFields: DISPOSALS_SORTABLE_FIELDS }}
+        sortSlot={<label className="lbl">Sắp xếp
+          <SearchSelect searchable={false} ariaLabel="Sắp xếp phiếu hủy" value={sortDirection}
+            onChange={value => sortProps.onChange('at', value as 'asc' | 'desc')}
+            options={[{ value: 'desc', label: 'Mới nhất' }, { value: 'asc', label: 'Cũ nhất' }]} />
+        </label>}
+        onClear={() => setParams({ wh: null, region: null, [PAGINATION_PARAM_NAMES.SORT]: null })}
         filterExtra={
-          <label className="lbl">
-            Kho
-            <Select
-              value={warehouseId}
-              onChange={(e) => setWarehouseId(e.target.value)}
-              options={[
-                { value: '', label: 'Tất cả' },
-                ...warehouses.filter((w) => w.id).map((w) => ({ value: w.id as string, label: w.name })),
-              ]}
-            />
-          </label>
+          <WarehouseRegionFilters warehouses={filterWarehouses}
+            warehouseId={warehouseId} regionId={regionId} onWarehouseChange={setWarehouseId} onRegionChange={setRegionId} />
         }
         onRowClick={(d) => navigate(`/disposal/${d.code}`)}
       />

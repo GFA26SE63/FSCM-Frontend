@@ -8,7 +8,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { graphql } from '@/shared/api/graphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useAuth } from '@/shared/auth/AuthContext';
-import { Button, Callout, Card, Chip, DateInput, EmptyState, Fields, Modal, PageHeader, QueryState, Stat, SearchSelect } from '@/shared/ui';
+import { Button, Callout, Card, Chip, DateInput, EmptyState, Fields, Input, Modal, PageHeader, QueryState, Stat, SearchSelect } from '@/shared/ui';
 import { formatDate, formatNumber } from '@/shared/lib';
 import { formatInstantDateTime } from '@/shared/lib/dates';
 import { downloadExcel } from '@/shared/lib/excel';
@@ -88,6 +88,7 @@ export function WarehouseReportPage() {
   }));
   const [initializedPick, setInitializedPick] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [warehouseSearch, setWarehouseSearch] = useState('');
   const [selectedProductId, setSelectedProductId] = useState('');
   const [activeTab, setActiveTab] = useState<'overview' | 'compare' | 'detail'>('overview');
   const [detailWarehouseId, setDetailWarehouseId] = useState('');
@@ -113,6 +114,8 @@ export function WarehouseReportPage() {
     return wIds.includes(w.id) || rIds.includes(w.regionId);
   });
   const options = selectableWarehouses(scopedWarehouses, filters.regionId);
+  const warehouseSearchTerm = warehouseSearch.trim().toLocaleLowerCase('vi');
+  const matchingWarehouses = options.filter(w => `${w.name} ${w.code}`.toLocaleLowerCase('vi').includes(warehouseSearchTerm));
   const picked = filters.warehouseIds ?? [];
 
   useEffect(() => {
@@ -686,12 +689,16 @@ export function WarehouseReportPage() {
           </div>
         }
       >
+        <label className="lbl">Tìm kho
+          <Input value={warehouseSearch} onChange={event => setWarehouseSearch(event.target.value)} placeholder="Tên hoặc mã kho" />
+        </label>
         <QueryState query={warehouseList}>
           {() => options.length === 0 ? (
             <p className="muted">Không có kho đang hoạt động trong khu vực đã chọn.</p>
           ) : (
             <div className="wr-picker" role="group" aria-label="Chọn kho hiển thị">
-              {options.map((w) => {
+              {!matchingWarehouses.length && <p className="muted">Không tìm thấy kho phù hợp.</p>}
+              {matchingWarehouses.map((w) => {
                 const on = picked.includes(w.id);
                 return (
                   <label key={w.id} className={`wr-pick${on ? ' on' : ''}`}>

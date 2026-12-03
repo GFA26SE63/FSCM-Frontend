@@ -85,10 +85,11 @@
   background: var(--c-surface, #fff);
 }
 .factory-pending-filters .filter-grid {
-  grid-template-columns: minmax(420px, 2fr) minmax(240px, 1fr) minmax(220px, 1fr) auto;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
 }
-@media (max-width: 1100px) {
-  .factory-pending-filters .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.factory-pending-search {
+  grid-column: 1 / -1;
+  width: min(100%, 560px);
 }
 
 .warehouse-work-filters input, .warehouse-work-filters select {
@@ -287,6 +288,24 @@
 .pallet-expected { margin: 12px 0 16px; padding: 12px 14px; border: 1px solid var(--c-border-soft, #e2e5e0); border-radius: 8px; background: var(--c-bg, #f3f4f1); }
 
 .warehouse-request-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 420px)); gap: 20px; margin: 20px 0; }
+.transfer-request-route { display: grid; grid-template-columns: minmax(0, 1fr) 122px minmax(0, 1fr); align-items: center; gap: 20px; margin: 20px auto; max-width: 980px; }
+.transfer-request-arrow { --truck-travel: 82px; position: relative; height: 36px; display: flex; align-items: center; color: var(--c-primary); }
+.transfer-request-arrow-line { width: 100%; border-top: 2px dashed var(--c-border); }
+.transfer-request-arrow-tip { position: absolute; right: 0; }
+.transfer-request-truck { position: absolute; left: 0; top: 0; animation: transfer-request-drive 3s ease-in-out infinite; }
+.transfer-request-search { width: min(100%, 440px); }
+@keyframes transfer-request-drive {
+  0% { transform: translateX(0); opacity: 0; }
+  18%, 78% { opacity: 1; }
+  100% { transform: translateX(var(--truck-travel)); opacity: 0; }
+}
+@media (max-width: 740px) {
+  .transfer-request-route { grid-template-columns: 1fr; gap: 10px; }
+  .transfer-request-arrow { --truck-travel: 40px; width: 80px; justify-self: center; margin-block: 22px; transform: rotate(90deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .transfer-request-truck { animation: none; left: calc(50% - 12px); }
+}
 .warehouse-request-note { max-width: 860px; margin-top: 24px; }
 .warehouse-request-actions { display: flex; justify-content: flex-end; gap: 12px; padding-top: 20px; margin-top: 20px; border-top: 1px solid #dce5df; }
 

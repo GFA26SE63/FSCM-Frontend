@@ -31,6 +31,8 @@ function formHarness(search = '', extraLocks = []) {
     return { items: [{ code: 'HUY-TEST' }] };
   } };
   const mocks = {
+    '@/features/warehouses/components/WarehouseRegionFilters': { WarehouseRegionFilters: 'warehouse-region-filters' },
+    '@/features/warehouses/hooks': { useWarehouseFilterOptions: () => ({ data: [] }) },
     react: { useState: initial => {
       const index = cursor++;
       if (!(index in state)) state[index] = typeof initial === 'function' ? initial() : initial;
@@ -63,6 +65,7 @@ function formHarness(search = '', extraLocks = []) {
     cursor = 0;
     return find(mod.exports.DisposalFormPage(), matches);
   }
+  const warehouseFilters = () => get(node => node.type === 'warehouse-region-filters').props;
   const field = label => get(node => node.type === 'field' && node.props.label === label)?.props.children;
   const table = () => get(node => node.type === 'table');
   const checkbox = code => {
@@ -75,13 +78,17 @@ function formHarness(search = '', extraLocks = []) {
   const review = () => button('Tiếp tục').props.onClick();
   const back = () => get(node => node.type === 'header').props.actions.props.onClick();
   const submit = () => button('Tạo phiếu hủy').props.onClick();
-  const change = (label, value) => field(label).props.onChange({ target: { value } });
+  const change = (label, value) => {
+    if (label === 'Kho') warehouseFilters().onWarehouseChange(value);
+    else if (label === 'Vùng') warehouseFilters().onRegionChange(value);
+    else field(label).props.onChange({ target: { value } });
+  };
   async function confirmSubmit() {
     submit();
     assert.equal(confirm().props.open, true);
     await confirm().props.onConfirm();
   }
-  return { field, table, checkbox, confirm, change, button, review, back, submit, confirmSubmit, calls, navigation, mutation };
+  return { field, warehouseFilters, table, checkbox, confirm, change, button, review, back, submit, confirmSubmit, calls, navigation, mutation };
 }
 
 test('disposal uses one list with condition-specific filters and supports the old locked URL', () => {
@@ -89,7 +96,7 @@ test('disposal uses one list with condition-specific filters and supports the ol
   assert.equal(h.table().props.rows.length, expired.length + locked.length);
   assert.equal(h.field('Đối tượng'), undefined);
   assert.equal(h.field('Thời gian quá hạn'), undefined);
-  assert.deepEqual(h.field('Kho').props.options.map(option => option.value), ['', 'A', 'B']);
+  assert.deepEqual(h.warehouseFilters().warehouses.map(option => option.id), ['A', 'B']);
   h.change('Tình trạng', 'expired');
   assert.equal(h.field('Đối tượng'), undefined);
   h.change('Thời gian quá hạn', '30');

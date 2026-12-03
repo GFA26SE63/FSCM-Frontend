@@ -2,8 +2,9 @@ import { can } from '@/shared/auth/permissions';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { graphql } from '@/shared/api/graphql';
+import { useEnumParam } from '@/shared/router/listState';
 import { useAuth } from '@/shared/auth/AuthContext';
-import { Button, Chip, DataTable, FormDialog, PageHeader, type Column } from '@/shared/ui';
+import { Button, Chip, DataTable, FormDialog, PageHeader, SearchSelect, type Column } from '@/shared/ui';
 import { formatDate } from '@/shared/lib';
 import { useApiMutation } from '@/shared/hooks';
 import { categoryApi } from '../api';
@@ -46,6 +47,7 @@ export function CategoryMlorPage() {
       return raw == null ? null : Number(raw);
     },
   });
+  const [sort, setSort] = useEnumParam('sort', ['asc', 'desc'] as const, 'asc', { resets: ['page'] });
   const [editing, setEditing] = useState<Category | null>(null);
   const save = useApiMutation(
     ({ id, ratio }: { id: string; ratio: number | null }) => categoryApi.setDefaultMlor(id, ratio),
@@ -101,7 +103,14 @@ export function CategoryMlorPage() {
       <DataTable
         title="Danh mục sản phẩm"
         nowrap
-        rows={categories}
+        rows={[...categories].sort((a, b) => (sort === 'desc' ? -1 : 1) * a.code.localeCompare(b.code, 'vi', { numeric: true }))}
+        filters={[{ label: 'Danh mục', searchable: true, value: category => category.id ?? category.code,
+          options: categories.map(category => ({ value: category.id ?? category.code, label: category.code + ' · ' + category.name })) }]}
+        sortSlot={<label className="lbl">Sắp xếp
+          <SearchSelect searchable={false} ariaLabel="Sắp xếp mã danh mục" value={sort} onChange={value => setSort(value === 'desc' ? 'desc' : 'asc')}
+            options={[{ value: 'asc', label: 'Mã CAT tăng dần' }, { value: 'desc', label: 'Mã CAT giảm dần' }]} />
+        </label>}
+        onClear={() => setSort('asc')}
         loading={query.isLoading}
         error={query.error}
         rowKey={(c) => c.id || c.code}

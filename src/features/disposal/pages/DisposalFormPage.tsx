@@ -1,3 +1,5 @@
+import { useWarehouseFilterOptions } from '@/features/warehouses/hooks';
+import { WarehouseRegionFilters } from '@/features/warehouses/components/WarehouseRegionFilters';
 import { useState } from 'react';
 import { useLocation, useNavigate } from '@/shared/router/compat';
 import { ApiError } from '@/shared/api/errors';
@@ -20,12 +22,14 @@ export function DisposalFormPage() {
   const expired = useDisposalCandidates();
   const locked = useLockedDisposalTargets();
   const create = useCreateDisposal();
+  const { data: warehouseDirectory = [] } = useWarehouseFilterOptions();
 
   const [source, setSource] = useState(() => new URLSearchParams(locationSearch).get('scope') === 'locked' ? 'locked' : '');
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState('');
   const [overdue, setOverdue] = useState('');
   const [warehouse, setWarehouse] = useState('');
+  const [region, setRegion] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [method, setMethod] = useState<Disposal['method']>('Tiêu hủy tại kho');
   const [operationId, setOperationId] = useState(() => crypto.randomUUID());
@@ -38,12 +42,15 @@ export function DisposalFormPage() {
     ...(expired.data ?? []).map((row): DisposalRow => ({ ...row, source: 'expired', key: `expired:${row.batchCode}`, code: row.batchCode })),
     ...(locked.data ?? []).map((row): DisposalRow => ({ ...row, source: 'locked', key: `locked:${row.id}` })),
   ];
-  const warehouses = new Map(rows.map(row => [row.warehouseCode, row.warehouseName]));
-  const warehouseOptions = [...warehouses].map(([code, name]) => ({ value: code, label: name ? `${code} · ${name}` : code }))
-    .sort((a, b) => a.label.localeCompare(b.label, 'vi'));
+  const directoryByCode = new Map(warehouseDirectory.map(warehouse => [warehouse.code, warehouse]));
+  const warehousesByCode = new Map(rows.map(row => [row.warehouseCode, {
+    ...directoryByCode.get(row.warehouseCode), id: row.warehouseCode, code: row.warehouseCode,
+    name: row.warehouseName || row.warehouseCode,
+  }]));
   const term = search.trim().toLowerCase();
   const filtered = rows.filter(row => {
-    if ((source && row.source !== source) || (warehouse && row.warehouseCode !== warehouse)) return false;
+    if ((source && row.source !== source) || (warehouse && row.warehouseCode !== warehouse)
+      || (region && warehousesByCode.get(row.warehouseCode)?.regionId !== region)) return false;
     if (source === 'expired' && row.source === 'expired' && overdue && row.daysOverdue <= Number(overdue)) return false;
     if (source === 'locked' && row.source === 'locked' && kind && row.kind !== kind) return false;
     const extra = row.source === 'expired' ? [row.sku, row.productName] : row.batchCodes;
@@ -124,10 +131,8 @@ export function DisposalFormPage() {
                 <Select value={kind} onChange={event => setKind(event.target.value)}
                   options={[{ value: '', label: 'Tất cả' }, ...Object.entries(disposalTargetNames).map(([value, label]) => ({ value, label }))]} />
               </FormField>}
-              <FormField label="Kho">
-                <Select value={warehouse} onChange={event => setWarehouse(event.target.value)}
-                  options={[{ value: '', label: 'Tất cả kho' }, ...warehouseOptions]} />
-              </FormField>
+              <WarehouseRegionFilters warehouses={[...warehousesByCode.values()]}
+                warehouseId={warehouse} regionId={region} onWarehouseChange={setWarehouse} onRegionChange={setRegion} />
               <FormField label="Hình thức xử lý">
                 <Select value={method} disabled={busy} options={['Tiêu hủy tại kho', 'Trả nhà cung cấp']}
                   onChange={event => {

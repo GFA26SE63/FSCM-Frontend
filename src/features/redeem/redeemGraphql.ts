@@ -66,6 +66,7 @@ export interface RedeemPageQuery {
   searchRetailerIds?: string[];
   /** Resolved reward id match for search. */
   rewardIdIn?: string[];
+  rewardId?: string;
   /** Exact redemption id from the search box, when it is a UUID. */
   searchId?: string;
   /** True when a text search is active (decides whether an empty resolution means "no rows"). */
@@ -112,6 +113,11 @@ export function buildRedeemPageQuery(q: RedeemPageQuery): { query: string; varia
     conditions.push('{ retailerId: { in: $scopeRetailerIds } }');
     declarations.push('$scopeRetailerIds: [UUID!]!');
     variables.scopeRetailerIds = q.retailerIdIn.length ? q.retailerIdIn : [NO_MATCH_ID];
+  }
+  if (q.rewardId) {
+    conditions.push('{ loyaltyRewardId: { eq: $rewardId } }');
+    declarations.push('$rewardId: UUID!');
+    variables.rewardId = q.rewardId;
   }
   if (q.searching) {
     const or: string[] = [];
@@ -223,14 +229,13 @@ export function lookupRetailerIds(opts: { search?: string; regionId?: string }):
     vars.regionId = opts.regionId;
   }
   if (opts.search) {
-    conds.push('{ or: [{ code: { contains: $search } }, { name: { contains: $search } }] }');
     decls.push('$search: String!');
     vars.search = opts.search;
   }
   const where = conds.length ? `where: { and: [${conds.join(', ')}] }, ` : '';
   return collectIds(
     `query RedeemRetailerLookup(${decls.join(', ')}) {
-  entities { retailers(first: 100, after: $after, ${where}order: [{ id: ASC }]) { pageInfo { hasNextPage endCursor } nodes { id } } }
+  entities { retailers(first: 100, after: $after, ${opts.search ? 'search: $search, ' : ''}${where}order: [{ id: ASC }]) { pageInfo { hasNextPage endCursor } nodes { id } } }
 }`,
     vars,
     'retailers',
@@ -259,8 +264,7 @@ export function lookupRewardIds(search: string): Promise<string[]> {
   return collectIds(
     `query RedeemRewardLookup($search: String!, $after: String) {
   entities {
-    loyaltyRewards(first: 100, after: $after,
-      where: { or: [{ code: { contains: $search } }, { name: { contains: $search } }] },
+    loyaltyRewards(first: 100, after: $after, search: $search,
       order: [{ id: ASC }]) { pageInfo { hasNextPage endCursor } nodes { id } }
   }
 }`,
@@ -301,6 +305,14 @@ async function enrichmentRows<T>(query: string, variables: Record<string, unknow
     seen.add(next);
     after = next;
   }
+}
+
+export function listRedeemRewardOptions() {
+  return enrichmentRows<RewardInfo>(`query RedeemRewardOptions($after: String) {
+    entities { page: loyaltyRewards(first: 50, after: $after, order: [{ code: ASC }, { id: ASC }]) {
+      nodes { id code name } pageInfo { hasNextPage endCursor }
+    } }
+  }`, {});
 }
 
 /** Joins retailer, reward, loyalty balance and sales-group data onto raw redemptions. */

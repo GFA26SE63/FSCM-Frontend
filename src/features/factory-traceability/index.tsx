@@ -13,11 +13,11 @@ interface Unit { id: string; code: string; sequence: number }
 interface Trace { currentStock: { cartonId: string; warehouseId: string; status: string; stockBatchId: string }[]; batch: Batch; sku: string; pallet: Pallet | null; carton: Carton | null; unit: Unit | null; units: Unit[]; history: { cartonId: string; code: string; kind: string; reason: string; status: string; warehouseId: string; scannedAt: string | null }[] }
 const status: Record<string, string> = { Packed: 'Đã đóng pallet', Dispatched: 'Đã xuất nhà máy', Received: 'Kho đã nhận' };
 
-export function TraceLookup({ initialCode = '' }: { initialCode?: string }) {
+export function TraceLookup({ initialCode = '', title = 'Truy xuất nguồn gốc nhà máy' }: { initialCode?: string; title?: string }) {
   const [input, setInput] = useState(initialCode);
   const [code, setCode] = useState(initialCode);
   const trace = useQuery({ queryKey: ['factory-trace', code], queryFn: () => graphql<{ factoryTrace: Trace }>(`query FactoryTrace($code: String!) { factoryTrace(code: $code) { sku batch { id code factoryCode productionLine productionDate expirationDate unitsPerCarton } pallet { id code status destinationWarehouseId receivedAt } carton { id code sequence } unit { id code sequence } units { id code sequence } history { cartonId code kind reason status warehouseId scannedAt } currentStock { cartonId warehouseId status stockBatchId } } }`, { code }).then(data => data.factoryTrace), enabled: !!code, retry: false });
-  return <Card title="Truy xuất nguồn gốc nhà máy">
+  return <Card title={title}>
     <form className="row-wrap" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); setCode(input.trim()); }}>
       <label>Mã lô hàng / pallet / thùng / sản phẩm <input required value={input} onChange={e => setInput(e.target.value)} placeholder="BID / PID / CID / UID" /></label>
       <button className="btn" disabled={trace.isFetching}>Tra cứu</button>

@@ -29,6 +29,7 @@ export interface BatchesPageQuery {
   after?: string;
   before?: string;
   warehouseId?: string;
+  regionWarehouseIds?: string[];
   productId?: string;
   status?: BatchManagementStatus;
   search?: string;
@@ -116,6 +117,11 @@ function buildFilter(q: BatchesPageQuery): {
   const declarations: string[] = [];
   const variables: Record<string, unknown> = {};
 
+  if (q.regionWarehouseIds) {
+    conditions.push('{ warehouseId: { in: $regionWarehouseIds } }');
+    declarations.push('$regionWarehouseIds: [UUID!]!');
+    variables.regionWarehouseIds = q.regionWarehouseIds;
+  }
   if (q.warehouseId) {
     conditions.push('{ warehouseId: { eq: $warehouseId } }');
     declarations.push('$warehouseId: UUID!');

@@ -54,6 +54,7 @@ interface RetailerTerritoryAssignmentResult {
   retailerId: string;
   retailerCode: string | null;
   retailerName: string | null;
+  retailerStatus?: string | null;
   address?: string | null;
   contactName?: string | null;
   phone?: string | null;
@@ -322,6 +323,7 @@ export const regionApi = {
       const memberRows = matchedSales.map((a) => ({
         userId: a.userId,
         name: a.userFullName || '—',
+        email: a.userEmail ?? undefined,
         groupCode: code,
         revenueAfterPromo: 0,
         revenueBeforePromo: 0,
@@ -407,6 +409,7 @@ export const regionApi = {
       memberRows: matchedSales.map((a) => ({
         userId: a.userId,
         name: a.userFullName || '—',
+        email: a.userEmail ?? undefined,
         groupCode: code,
         revenueAfterPromo: 0,
         revenueBeforePromo: 0,
@@ -678,6 +681,7 @@ export const regionApi = {
     const assigns = await listRetailerAssignmentReads<RetailerTerritoryAssignmentResult>({
       salesGroupId: targetGroupId,
       includeInactive: false,
+      includeRetailerStatus: true,
     });
 
     return assigns.map((a) => ({
@@ -688,7 +692,7 @@ export const regionApi = {
       contact: a.contactName?.trim() || 'Chưa cập nhật người liên hệ',
       phone: a.phone?.trim() || 'Chưa cập nhật số điện thoại',
       kind: a.retailerType?.trim() || undefined,
-      status: a.isActive ? 'Active' : 'Locked',
+      status: a.retailerStatus || (a.isActive ? 'Active' : 'Locked'),
     }));
   },
 

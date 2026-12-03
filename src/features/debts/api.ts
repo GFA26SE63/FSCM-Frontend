@@ -7,6 +7,7 @@ export interface ReceivablesPageQuery {
   pageSize: number;
   status: string;
   search: string;
+  sortField?: 'delivered' | 'due';
   oldestFirst: boolean;
 }
 
@@ -23,8 +24,8 @@ const fields = 'id orderId orderCode orderStatus orderPaymentMethod retailerId r
 export const debtApi = {
   page: async (query: ReceivablesPageQuery): Promise<ReceivablesPage> => {
     const data = await graphql<{ receivablesPage: ReceivablesPage }>(`
-      query ReceivablesPage($page: Int!, $pageSize: Int!, $status: String, $search: String, $oldestFirst: Boolean!) {
-        receivablesPage(page: $page, pageSize: $pageSize, status: $status, search: $search, oldestFirst: $oldestFirst) {
+      query ReceivablesPage($page: Int!, $pageSize: Int!, $status: String, $search: String, $oldestFirst: Boolean!, $sortField: String) {
+        receivablesPage(page: $page, pageSize: $pageSize, status: $status, search: $search, oldestFirst: $oldestFirst, sortField: $sortField) {
           items { ${fields} }
           page pageSize totalCount
           totals { unpaidAmount overdueAmount overdueCount paidCount }

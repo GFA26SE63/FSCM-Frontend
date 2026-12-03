@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from
 import { paramName, parsePage, useQueryParams, type ParamUpdates } from '../router/listState';
 import { UrlStateScope } from './urlStateScope';
 import { Button } from './Button';
-import { Input, Select } from './FormField';
+import { Input } from './FormField';
 import { EmptyState } from './EmptyState';
 import { errorMessage } from '../api/errors';
 import { SearchSelect } from './SearchSelect';
@@ -399,19 +399,17 @@ export function DataTable<T>({
             {filters.map((f) => (
               <label className="lbl" key={f.label}>
                 {f.label}
-                {f.searchable ? (
-                  <SearchSelect value={fv[f.label] ?? ALL} options={[ALL, ...f.options]} onChange={(v) => state.setFilter(f.label, v || ALL)} />
-                ) : (
-                  <Select value={fv[f.label] ?? ALL} options={[ALL, ...f.options]} onChange={(e) => state.setFilter(f.label, e.target.value)} />
-                )}
+                <SearchSelect ariaLabel={f.label} searchable={!!f.searchable} retainSelection
+                  placeholder={f.searchable ? `Tìm ${f.label.toLocaleLowerCase('vi')}…` : undefined}
+                  value={fv[f.label] ?? ALL} options={[ALL, ...f.options]} onChange={v => state.setFilter(f.label, v || ALL)} />
               </label>
             ))}
             {filterExtra}
             {sortSlot}
             {hasSecondaryColumns && serverSort && !sortSlot && (
               <label className="lbl">Sắp xếp danh sách
-                <Select value={serverSort.field && serverSort.direction ? `${serverSort.field}:${serverSort.direction}` : ''}
-                  onChange={e => { const [field, direction] = e.target.value.split(':'); serverSort.onChange(field || serverSort.field || columns[0].key, direction as SortDirection | undefined); }}
+                <SearchSelect searchable={false} ariaLabel="Sắp xếp danh sách" value={serverSort.field && serverSort.direction ? `${serverSort.field}:${serverSort.direction}` : ''}
+                  onChange={value => { const [field, direction] = value.split(':'); serverSort.onChange(field || serverSort.field || columns[0].key, direction as SortDirection | undefined); }}
                   options={[{ value: '', label: 'Mặc định' }, ...columns.filter(c => c.sortable || serverSort.sortableFields?.includes(c.key)).flatMap(c => [
                     { value: `${c.key}:asc`, label: `${c.header} · tăng dần` }, { value: `${c.key}:desc`, label: `${c.header} · giảm dần` },
                   ])]} />
