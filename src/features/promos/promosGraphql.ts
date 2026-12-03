@@ -35,7 +35,7 @@ export function isPromoSortField(field: string): field is PromoSortField {
   return Object.prototype.hasOwnProperty.call(PROMOS_SORT_MAP, field);
 }
 
-export type PromoStatusFilter = 'Running' | 'Scheduled' | 'Paused' | 'Ended';
+export type PromoStatusFilter = 'Draft' | 'Running' | 'Scheduled' | 'Paused' | 'Ended';
 
 export interface PromosPageQuery {
   size: PromosPageSize;
@@ -58,6 +58,7 @@ export interface PromoListRow {
   startAt: string;
   endAt: string;
   isActive: boolean;
+  isDraft?: boolean;
 }
 
 export interface PromosPage {
@@ -73,10 +74,12 @@ function statusCondition(status: PromoStatusFilter, nowIso: string): string {
   if (!ISO_INSTANT.test(nowIso)) throw new Error('invalid nowIso');
   const now = `"${nowIso}"`;
   switch (status) {
+    case 'Draft':
+      return '{ isDraft: { eq: true } }';
     case 'Ended':
-      return `{ endAt: { lt: ${now} } }`;
+      return `{ and: [{ isDraft: { eq: false } }, { endAt: { lt: ${now} } }] }`;
     case 'Paused':
-      return `{ and: [{ endAt: { gte: ${now} } }, { isActive: { eq: false } }] }`;
+      return `{ and: [{ endAt: { gte: ${now} } }, { isActive: { eq: false } }, { isDraft: { eq: false } }] }`;
     case 'Scheduled':
       return `{ and: [{ endAt: { gte: ${now} } }, { isActive: { eq: true } }, { startAt: { gt: ${now} } }] }`;
     case 'Running':
@@ -124,7 +127,7 @@ export function buildPromosPageQuery(q: PromosPageQuery): { query: string; varia
     page: promotions(${args.join(', ')}) {
       totalCount
       pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
-      nodes { id code name promotionType minimumQuantity discountPercent startAt endAt isActive }
+      nodes { id code name promotionType minimumQuantity discountPercent startAt endAt isActive isDraft }
     }
   }
 }`;

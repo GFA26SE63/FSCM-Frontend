@@ -129,11 +129,12 @@ export function PromoDetailPage() {
               actions={
                 <>
                   {(status === 'Running' || status === 'Scheduled') && <Button variant="danger" loading={pause.isPending} onClick={() => pause.mutate(p.id)}>Tạm dừng</Button>}
-                  {status === 'Paused' && <Button variant="primary" loading={activate.isPending} onClick={() => activate.mutate(p.id)}>Kích hoạt lại</Button>}
+                  {status === 'Draft' && <Button variant="primary" onClick={() => navigate(`/promos/${p.id}/edit`)}>Chỉnh sửa bản nháp</Button>}
+                  {status === 'Paused'  && <Button variant="primary" loading={activate.isPending} onClick={() => activate.mutate(p.id)}>Kích hoạt lại</Button>}
                 </>
               }
             />
-            {!p.isActive && status !== 'Ended' && <Callout tone="info">Chương trình đã được lưu và đang tạm dừng. Chọn “Kích hoạt lại” để áp dụng cho đơn mới.</Callout>}
+            {status === 'Paused' && <Callout tone="info">Chương trình đã được lưu và đang tạm dừng. Chọn “Kích hoạt lại” để áp dụng cho đơn mới.</Callout>}
             <Card title="Thông tin chương trình"><Fields cols={3} items={[
               { label: 'Mã chương trình', value: p.code },
               { label: 'Tên chương trình', value: p.name },

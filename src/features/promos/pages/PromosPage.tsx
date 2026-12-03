@@ -17,7 +17,7 @@ import {
 } from '../promosGraphql';
 import type { PromoSummary } from '../types';
 
-const PROMO_STATUSES = ['', 'Running', 'Scheduled', 'Paused', 'Ended'] as const;
+const PROMO_STATUSES = ['', 'Draft', 'Running', 'Scheduled', 'Paused', 'Ended'] as const;
 type PromoStatusValue = (typeof PROMO_STATUSES)[number];
 
 export function PromosPage() {
@@ -99,7 +99,9 @@ export function PromosPage() {
         rowActions={(p) => {
           const items = promoStatus(p) === 'Running' || promoStatus(p) === 'Scheduled'
             ? [{ key: 'pause', label: 'Tạm dừng', icon: <Pause size={16} />, color: 'var(--c-danger)', onClick: () => pause.mutate(p.id) }]
-            : promoStatus(p) === 'Paused'
+            : promoStatus(p) === 'Draft'
+              ? [{ key: 'edit', label: 'Chỉnh sửa', onClick: () => navigate(`/promos/${p.id}/edit`) }]
+              : promoStatus(p) === 'Paused'
               ? [{ key: 'activate', label: 'Kích hoạt', icon: <Play size={16} />, onClick: () => activate.mutate(p.id) }]
               : [];
           return items.length > 0 ? (

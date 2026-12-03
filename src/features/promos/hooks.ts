@@ -35,7 +35,7 @@ export const usePromoTargets = (promotion: PromoDetail | undefined) => {
       enabled: enabled && !!promotion.categoryIds.length }),
   };
 };
-export const useCreatePromo = () => useApiMutation(promoApi.create, { success: (p) => p.isActive ? `Đã lưu và kích hoạt ${p.name}.` : `Đã lưu nháp ${p.name}. Kích hoạt khi sẵn sàng áp dụng.` });
+export const useCreatePromo = (draft?: PromoDetail) => useApiMutation(draft ? (input: Parameters<typeof promoApi.create>[0]) => promoApi.updateDraft(draft, input) : promoApi.create, { success: (p) => p.isActive ? `Đã lưu và kích hoạt ${p.name}.` : `Đã lưu nháp ${p.name}. Kích hoạt khi sẵn sàng áp dụng.` });
 export const usePausePromo = () => useApiMutation(promoApi.pause, { success: (p) => `Đã tạm dừng ${p.name}. Đơn mới tính giá không còn khuyến mãi này.` });
 export const useActivatePromo = () => useApiMutation(promoApi.activate, { success: (p) => `Đã kích hoạt lại ${p.name}.` });
 export const usePromoUsage = (code: string | undefined, filters: Parameters<typeof promoApi.usage>[1]) =>

@@ -110,7 +110,7 @@ export const APP_ROUTES: AppRoute[] = [
   },
   {
     key: 'promos', label: 'Khuyến mãi', roles: [A], list: page(promos, 'PromosPage'),
-    sub: [{ path: 'new', element: page(promos, 'PromoFormPage') }, { path: ':id', element: page(promos, 'PromoDetailPage') }],
+    sub: [{ path: 'new', element: page(promos, 'PromoFormPage') }, { path: ':id/edit', element: page(promos, 'PromoDraftPage') }, { path: ':id', element: page(promos, 'PromoDetailPage') }],
   },
   { key: 'retailers', label: 'Nhà bán lẻ', roles: [A, OP], badge: 'retailers', list: page(retailers, 'RetailersPage'), sub: [{ path: ':id', element: page(retailers, 'RetailerDetailPage') }] },
   { key: 'loyalty', label: 'Khách hàng thân thiết', roles: [A, OP], list: page(loyalty, 'LoyaltyPage'), sub: [

@@ -17,9 +17,11 @@ test('sort keys equal DataTable column keys and map to Promotion scalars', () =>
   assert.ok(/code: 'code',\s*name: 'name',\s*period: 'startAt'/.test(gql));
   for (const k of ['code', 'name', 'period']) assert.ok(page.includes(`key: '${k}'`), k);
 });
-test('status filter mirrors promoStatus: Ended > Paused > Scheduled > Running', () => {
+test('status filter mirrors promoStatus: Draft > Ended > Paused > Scheduled > Running', () => {
   assert.ok(gql.includes('{ endAt: { lt: ${now} } }'));
   assert.ok(gql.includes('{ isActive: { eq: false } }'));
+  assert.ok(gql.includes('{ isDraft: { eq: true } }'));
+  assert.ok(gql.includes('{ isDraft: { eq: false } }'));
   assert.ok(gql.includes('{ startAt: { gt: ${now} } }') && gql.includes('{ startAt: { lte: ${now} } }'));
   assert.ok(gql.includes('ISO_INSTANT'));
 });

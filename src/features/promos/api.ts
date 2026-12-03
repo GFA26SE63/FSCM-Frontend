@@ -1,5 +1,5 @@
 import { loadPromotionsReport } from '@/features/reports/reportsGraphql';
-import { post } from '@/shared/api/http';
+import { post, put } from '@/shared/api/http';
 import { graphql } from '@/shared/api/graphql';
 import type { CategoryOption, ProductOption, PromoDetail, PromoInput, PromoSummary, RetailerOption } from './types';
 
@@ -85,12 +85,15 @@ export const promoApi = {
     `, { includeInactive: true });
     return data.entities.promotionReads;
   },
-  get: (id: string) => graphql<{ promotionRead: PromoDetail }>(`query PromotionRead($id: UUID!) { promotionRead(id: $id) { id code name promotionType minimumQuantity discountPercent startAt endAt isActive createdByUserId createdAt updatedAt productIds categoryIds retailerIds campaignMode productRules { productId minimumQuantity discountPercent } } }`, { id }).then(data => data.promotionRead),
+  get: (id: string) => graphql<{ promotionRead: PromoDetail }>(`query PromotionRead($id: UUID!) { promotionRead(id: $id) { id code name promotionType minimumQuantity discountPercent startAt endAt isActive createdByUserId createdAt updatedAt isDraft productIds categoryIds retailerIds campaignMode productRules { productId minimumQuantity discountPercent } } }`, { id }).then(data => data.promotionRead),
   create: async (input: PromoInput): Promise<PromoDetail> => {
     const saved = await post<PromoDetail[]>('/promotions/campaigns', input);
     if (saved.length === 0) throw new Error('Máy chủ chưa xác nhận chương trình khuyến mãi.');
     return saved[0];
   },
+  updateDraft: (draft: PromoDetail, input: PromoInput) => put<PromoDetail>(`/promotions/${draft.id}/draft`, {
+    ...input, expectedUpdatedAt: draft.updatedAt,
+  }),
   /** The server calls it deactivate; the screen says "tạm dừng", which is what it means. */
   pause: (id: string) => post<PromoDetail>(`/promotions/${id}/deactivate`),
   activate: (id: string) => post<PromoDetail>(`/promotions/${id}/activate`),
