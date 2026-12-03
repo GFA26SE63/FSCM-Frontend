@@ -33,7 +33,7 @@ export const RETAILERS_SORT_MAP = {
 } as const;
 export type RetailerSortField = keyof typeof RETAILERS_SORT_MAP;
 export const RETAILERS_SORTABLE_FIELDS = Object.keys(RETAILERS_SORT_MAP) as readonly RetailerSortField[];
-export const RETAILERS_DEFAULT_SORT = { field: 'code', direction: 'asc' } as const;
+export const RETAILERS_DEFAULT_SORT = { field: 'code', direction: 'desc' } as const;
 
 export function isRetailerSortField(field: string): field is RetailerSortField {
   return Object.prototype.hasOwnProperty.call(RETAILERS_SORT_MAP, field);
@@ -46,7 +46,7 @@ export interface RetailersPageQuery {
   status?: string;
   retailerType?: string;
   search?: string;
-  /** User-selected sort. Default when absent: code ASC, id DESC. */
+  /** User-selected sort. Default when absent: code DESC, id DESC. */
   sort?: { field: RetailerSortField; direction: 'asc' | 'desc' };
 }
 
