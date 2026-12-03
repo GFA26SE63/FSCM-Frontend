@@ -160,12 +160,13 @@ export interface DisposalLineTotals {
  */
 export async function fetchDisposalLineTotals(ids: string[]): Promise<Map<string, DisposalLineTotals>> {
   const totals = new Map<string, DisposalLineTotals>();
+  const countedBatches = new Map<string, Set<string>>();
   if (ids.length === 0) return totals;
   const query = `query DisposalLineTotals($ids: [UUID!]!, $after: String) {
   entities {
     writeOffItems(first: 100, after: $after, where: { writeOffId: { in: $ids } }, order: [{ id: ASC }]) {
       pageInfo { hasNextPage endCursor }
-      nodes { writeOffId quantity }
+      nodes { writeOffId batchId quantity }
     }
   }
 }`;
@@ -177,7 +178,7 @@ export async function fetchDisposalLineTotals(ids: string[]): Promise<Map<string
         entities: {
           writeOffItems: {
             pageInfo?: { hasNextPage: boolean; endCursor: string | null };
-            nodes: { writeOffId: string; quantity: number }[] | null;
+            nodes: { writeOffId: string; batchId: string; quantity: number }[] | null;
           };
         };
       } = await graphql(query, { ids, after });
@@ -185,7 +186,10 @@ export async function fetchDisposalLineTotals(ids: string[]): Promise<Map<string
       if (!conn || !Array.isArray(conn.nodes)) return new Map();
       for (const n of conn.nodes) {
         const t = totals.get(n.writeOffId) ?? { batchCount: 0, totalQty: 0 };
-        t.batchCount += 1;
+        const batchIds = countedBatches.get(n.writeOffId) ?? new Set<string>();
+        if (!n.batchId || !batchIds.has(n.batchId)) t.batchCount += 1;
+        if (n.batchId) batchIds.add(n.batchId);
+        countedBatches.set(n.writeOffId, batchIds);
         t.totalQty += n.quantity || 0;
         totals.set(n.writeOffId, t);
       }

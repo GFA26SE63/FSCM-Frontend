@@ -17,6 +17,8 @@ import {
 import { useCreateInventoryLock, useReleaseInventoryLock } from '../hooks';
 import type { BatchInventoryItem, InventoryLockItem } from '../types';
 
+export interface InventoryLockTarget { kind: 'carton' | 'pallet' | 'batch'; code: string }
+
 /* -------------------------------------------------------------------------- */
 /*                       Khóa hàng hỏng / hết hạn                             */
 /* -------------------------------------------------------------------------- */
@@ -24,13 +26,14 @@ import type { BatchInventoryItem, InventoryLockItem } from '../types';
 export function LockBatchDialog({
   open,
   batch,
+  target,
   onClose,
 }: {
   open: boolean;
   batch: BatchInventoryItem | null;
+  target: InventoryLockTarget | null;
   onClose: () => void;
 }) {
-  const [quantity, setQuantity] = useState<number | ''>('');
   const [reason, setReason] = useState<string>('');
   const [customReason, setCustomReason] = useState('');
   const [note, setNote] = useState('');
@@ -39,40 +42,26 @@ export function LockBatchDialog({
 
   const createLock = useCreateInventoryLock();
   const toast = useToast();
+  const batchId = batch?.batchId;
 
   useEffect(() => {
-    if (open && batch) {
-      setQuantity(batch.availableQuantity > 0 ? Math.min(10, batch.availableQuantity) : '');
+    if (open && batchId) {
       setReason('');
       setCustomReason('');
       setNote('');
       setGeneralError(null);
       setReasonError(null);
     }
-  }, [open, batch]);
+  }, [open, batchId, target?.kind, target?.code]);
 
-  if (!batch) return null;
-
-  const maxOnHand = batch.onHandQuantity;
-  const avail = batch.availableQuantity;
-  const numQty = typeof quantity === 'number' ? quantity : 0;
-  const isOverAvail = numQty > avail;
-  const overAmount = numQty - avail;
+  if (!batch || !target) return null;
+  const targetName = target.kind === 'batch' ? 'cả lô' : target.kind === 'pallet' ? 'pallet' : 'thùng';
+  const remaining = Math.max(0, batch.onHandQuantity - batch.lockedQuantity);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setGeneralError(null);
     setReasonError(null);
-
-    const qty = Number(quantity);
-    if (!qty || qty <= 0) {
-      setGeneralError('Vui lòng nhập số lượng khóa lớn hơn 0.');
-      return;
-    }
-    if (qty > maxOnHand) {
-      setGeneralError(`Không thể khóa vượt quá lượng tồn thực tế trong kho (${maxOnHand} thùng).`);
-      return;
-    }
 
     if (!reason || !INVENTORY_LOCK_REASONS.some((r) => r.value === reason)) {
       setReasonError('Vui lòng chọn lý do khóa hàng hợp lệ.');
@@ -89,12 +78,13 @@ export function LockBatchDialog({
     try {
       await createLock.mutateAsync({
         batchId: batch.batchId,
-        quantity: qty,
+        ...(target.kind === 'batch' ? { wholeBatch: true, quantity: remaining }
+          : target.kind === 'pallet' ? { palletCode: target.code } : { cartonCode: target.code }),
         reason: reason as InventoryLockReason,
         note: fullNote,
       });
 
-      toast.show(`Đã khóa ${qty} thùng của lô hàng ${batch.batchCode}.`);
+      toast.show(`Đã khóa ${targetName} ${target.code}.`);
       onClose();
     } catch (err) {
       const apiErr = toApiError(err);
@@ -106,7 +96,7 @@ export function LockBatchDialog({
     <Modal
       open={open}
       onClose={onClose}
-      title="Khóa hàng hỏng / hết hạn"
+      title={`Khóa ${targetName} ${target.code}`}
       subtitle={`Lô hàng ${batch.batchCode} · ${batch.sku} - ${batch.productName} (${batch.warehouseName})`}
       width={560}
     >
@@ -115,10 +105,8 @@ export function LockBatchDialog({
           <Callout tone="danger">{generalError}</Callout>
         )}
 
-        <div style={{ fontSize: 13, color: '#5B625E', lineHeight: 1.5 }}>
-          Hàng bị khóa sẽ không được xuất bán cho đơn hàng mới và không thể khóa vượt quá lượng tồn thực tế trong kho.
-          Nếu số lượng khóa ảnh hưởng đến các đơn hàng đang giữ, vui lòng xử lý các đơn hàng liên quan trước khi xuất hủy.
-        </div>
+        {target.kind === 'pallet' && <p>Khóa pallet áp dụng cho toàn bộ thùng đang lưu trên pallet.</p>}
+        {target.kind === 'batch' && <p>Sẽ khóa toàn bộ phần tồn chưa khóa của lô ({remaining.toLocaleString('vi-VN')} thùng).</p>}
 
         <div
           style={{
@@ -134,27 +122,6 @@ export function LockBatchDialog({
             {batch.onHandQuantity} / {batch.reservedQuantity} / {batch.availableQuantity} thùng
           </span>
         </div>
-
-        <FormField
-          label="Số lượng khóa (thùng) *"
-          required
-          hint={
-            isOverAvail && overAmount > 0
-              ? `Vượt số lượng có thể cấp ${overAmount} thùng (ảnh hưởng đến đơn hàng đang giữ)`
-              : undefined
-          }
-        >
-          <Input
-            type="number"
-            min={1}
-            max={maxOnHand}
-            step={1}
-            placeholder={`Tối đa ${maxOnHand} thùng`}
-            value={quantity}
-            onChange={(e) => setQuantity(e.target.value === '' ? '' : Number(e.target.value))}
-            autoFocus
-          />
-        </FormField>
 
         <FormField label="Lý do khóa hàng" required error={reasonError}>
           <Select
@@ -196,7 +163,7 @@ export function LockBatchDialog({
           <Button
             type="submit"
             className="btn-danger-solid"
-            disabled={createLock.isPending || maxOnHand <= 0}
+            disabled={createLock.isPending || (target.kind === 'batch' ? remaining === 0 : batch.onHandQuantity <= 0)}
           >
             {createLock.isPending ? 'Đang khóa…' : 'Khóa hàng'}
           </Button>
@@ -260,7 +227,9 @@ export function ReleaseBatchLockDialog({
       open={open}
       onClose={onClose}
       title={`Mở khóa hàng · ${lock.batchCode}`}
-      subtitle={`Mở khóa ${lock.lockedQuantity} thùng - SKU: ${lock.sku}`}
+      subtitle={lock.targetCode
+        ? lock.palletId ? `Mở khóa toàn bộ pallet ${lock.targetCode}` : `Mở khóa thùng ${lock.targetCode}`
+        : `Mở khóa ${lock.lockedQuantity} thùng - SKU: ${lock.sku}`}
       width={520}
     >
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -285,7 +254,7 @@ export function ReleaseBatchLockDialog({
           }}
         >
           <div>
-            <b>Số lượng đang khóa:</b>{' '}
+            <b>{lock.palletId ? 'Số thùng đang khóa trong lô này' : 'Số lượng đang khóa'}</b>{' '}
             <span style={{ color: '#B42318', fontWeight: 700 }}>
               {lock.lockedQuantity} thùng
             </span>

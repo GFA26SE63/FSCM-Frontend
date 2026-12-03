@@ -1,184 +1,220 @@
 import { useState } from 'react';
-import { useNavigate } from '@/shared/router/compat';
-import { Button, Callout, Card, Checkbox, FormField, PageHeader, QueryState, Select, SimpleTable } from '@/shared/ui';
+import { useLocation, useNavigate } from '@/shared/router/compat';
+import { ApiError } from '@/shared/api/errors';
+import { Button, Callout, Card, Checkbox, ConfirmDialog, FormField, Input, PageHeader, QueryState, Select, SimpleTable, TextArea } from '@/shared/ui';
 import { formatCases, formatDate, formatMoney } from '@/shared/lib';
-import { useCreateDisposal, useDisposalCandidates } from '../hooks';
-import type { Disposal, DisposalCandidate } from '../types';
+import { useCreateDisposal, useDisposalCandidates, useLockedDisposalTargets } from '../hooks';
+import { disposalTargetNames, type Disposal, type DisposalCandidate, type LockedDisposalTarget } from '../types';
 
-/** Pick expired batches (only expired batches can be disposed); one document is created per warehouse. */
+type DisposalRow =
+  | (DisposalCandidate & { source: 'expired'; key: string; code: string })
+  | (LockedDisposalTarget & { source: 'locked'; key: string });
+
+const rowLineStyle = { display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const;
+const maxSelection = 100;
+const disposalReasons = ['Hết hạn', 'Hư hỏng', 'Không đạt chất lượng', 'Thu hồi'];
+
 export function DisposalFormPage() {
   const navigate = useNavigate();
-  const query = useDisposalCandidates();
+  const { search: locationSearch } = useLocation();
+  const expired = useDisposalCandidates();
+  const locked = useLockedDisposalTargets();
   const create = useCreateDisposal();
+
+  const [source, setSource] = useState(() => new URLSearchParams(locationSearch).get('scope') === 'locked' ? 'locked' : '');
+  const [search, setSearch] = useState('');
+  const [kind, setKind] = useState('');
+  const [overdue, setOverdue] = useState('');
+  const [warehouse, setWarehouse] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [method, setMethod] = useState<Disposal['method']>('Tiêu hủy tại kho');
   const [operationId, setOperationId] = useState(() => crypto.randomUUID());
-  const [search, setSearch] = useState('');
-  const [warehouseFilter, setWarehouseFilter] = useState('');
-  const [overdueFilter, setOverdueFilter] = useState('');
+  const [reviewing, setReviewing] = useState(false);
+  const [reasonChoice, setReasonChoice] = useState('');
+  const [otherReason, setOtherReason] = useState('');
+  const [confirming, setConfirming] = useState(false);
 
-  const toggle = (c: string, on: boolean) => {
-    if (create.isPending) return;
-    setPicked((p) => (on ? [...p, c] : p.filter((x) => x !== c)));
+  const rows: DisposalRow[] = [
+    ...(expired.data ?? []).map((row): DisposalRow => ({ ...row, source: 'expired', key: `expired:${row.batchCode}`, code: row.batchCode })),
+    ...(locked.data ?? []).map((row): DisposalRow => ({ ...row, source: 'locked', key: `locked:${row.id}` })),
+  ];
+  const warehouses = new Map(rows.map(row => [row.warehouseCode, row.warehouseName]));
+  const warehouseOptions = [...warehouses].map(([code, name]) => ({ value: code, label: name ? `${code} · ${name}` : code }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'vi'));
+  const term = search.trim().toLowerCase();
+  const filtered = rows.filter(row => {
+    if ((source && row.source !== source) || (warehouse && row.warehouseCode !== warehouse)) return false;
+    if (source === 'expired' && row.source === 'expired' && overdue && row.daysOverdue <= Number(overdue)) return false;
+    if (source === 'locked' && row.source === 'locked' && kind && row.kind !== kind) return false;
+    const extra = row.source === 'expired' ? [row.sku, row.productName] : row.batchCodes;
+    return [row.code, row.warehouseCode, row.warehouseName, ...extra].some(value => value.toLowerCase().includes(term));
+  });
+
+  const selected = rows.filter(row => picked.includes(row.key));
+  const batchCodes = selected.flatMap(row => row.source === 'expired' ? [row.batchCode] : []);
+  const selectedLocks = selected.filter(row => row.source === 'locked');
+  const lockedBatchCodes = new Set(selectedLocks.flatMap(row => row.batchCodes));
+  const overlapsSelection = (row: DisposalRow) => row.source === 'expired'
+    ? lockedBatchCodes.has(row.batchCode)
+    : row.batchCodes.some(code => batchCodes.includes(code));
+  const selectionChanged = selected.length !== picked.length;
+  const selectionOverlaps = batchCodes.some(code => lockedBatchCodes.has(code));
+  const total = selected.reduce((sum, row) => sum + row.qty, 0);
+  const visibleExpired = filtered.filter(row => row.source === 'expired' && !overlapsSelection(row));
+  const allVisibleExpiredSelected = visibleExpired.every(row => picked.includes(row.key));
+  const unselectedVisible = visibleExpired.filter(row => !picked.includes(row.key));
+  const busy = create.isPending || confirming;
+  const invalidSelection = !selected.length || selectionChanged || selectionOverlaps;
+  const reason = reasonChoice === 'other' ? otherReason.trim() : reasonChoice;
+
+  const updateSelection = (keys: string[]) => {
+    setPicked(keys);
     setOperationId(crypto.randomUUID());
   };
 
   return (
     <>
-      <PageHeader back="/disposal" title="Lập phiếu hủy hàng hết hạn" subtitle="Chọn lô hàng quá HSD còn tồn, không còn giữ chỗ hoặc đang soạn. Mỗi kho tạo một phiếu." />
-      <QueryState query={query}>
-        {(rows) => {
-          const warehouseOptions = Array.from(
-            new Map(rows.filter((r) => r.warehouseCode || r.warehouseName).map((r) => [r.warehouseCode || r.warehouseName, r.warehouseName || r.warehouseCode])).entries(),
-          ).map(([code, name]) => ({ value: code, label: `${code} · ${name}` }));
-
-          const q = search.trim().toLowerCase();
-          const filtered = rows.filter((c) => {
-            if (warehouseFilter && c.warehouseCode !== warehouseFilter && c.warehouseName !== warehouseFilter) {
-              return false;
-            }
-            if (overdueFilter) {
-              const minDays = Number(overdueFilter);
-              if (Number.isFinite(minDays) && (c.daysOverdue ?? 0) < minDays) return false;
-            }
-            if (!q) return true;
-            return (
-              (c.batchCode ?? '').toLowerCase().includes(q) ||
-              (c.productName ?? '').toLowerCase().includes(q) ||
-              (c.sku ?? '').toLowerCase().includes(q) ||
-              (c.warehouseName ?? '').toLowerCase().includes(q) ||
-              (c.warehouseCode ?? '').toLowerCase().includes(q)
-            );
-          });
-
-          const allFilteredSelected = filtered.length > 0 && filtered.every((c) => picked.includes(c.batchCode));
-          const toggleAll = (on: boolean) => {
-            if (create.isPending) return;
-            const filteredCodes = filtered.map((c) => c.batchCode);
-            if (on) {
-              setPicked((p) => Array.from(new Set([...p, ...filteredCodes])));
-            } else {
-              setPicked((p) => p.filter((code) => !filteredCodes.includes(code)));
-            }
-            setOperationId(crypto.randomUUID());
-          };
-
-          return (
-            <>
-              {rows.length === 0 && <Callout>Không có lô hàng đủ điều kiện xử lý. Lô hàng còn giữ chỗ, đang soạn hoặc có khóa cần giải quyết sẽ chưa được đưa vào danh sách.</Callout>}
-              <Card>
-                <div className="form-grid cols-2">
-                  <FormField label="Hình thức xử lý">
-                    <Select
-                      value={method}
-                      onChange={(e) => {
-                        if (create.isPending) return;
-                        setMethod(e.target.value as Disposal['method']);
-                        setOperationId(crypto.randomUUID());
-                      }}
-                      options={['Tiêu hủy tại kho', 'Trả nhà cung cấp']}
-                    />
-                  </FormField>
-                </div>
-              </Card>
-
-              <Card title="Chọn lô hàng cần hủy">
-                <div className="row-wrap" style={{ gap: 12, marginBottom: 16 }}>
-                  <label className="lbl" style={{ flex: '1 1 240px' }}>
-                    Tìm kiếm lô hàng
-                    <input
-                      className="inp"
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Mã lô, tên sản phẩm, SKU..."
-                    />
-                  </label>
-                  <label className="lbl" style={{ minWidth: 200 }}>
-                    Lọc theo kho
-                    <select
-                      className="inp"
-                      value={warehouseFilter}
-                      onChange={(e) => setWarehouseFilter(e.target.value)}
-                    >
-                      <option value="">Tất cả kho</option>
-                      {warehouseOptions.map((w) => (
-                        <option key={w.value} value={w.value}>{w.label}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="lbl" style={{ minWidth: 180 }}>
-                    Thời gian quá hạn
-                    <select
-                      className="inp"
-                      value={overdueFilter}
-                      onChange={(e) => setOverdueFilter(e.target.value)}
-                    >
-                      <option value="">Tất cả</option>
-                      <option value="30">Quá hạn &gt; 30 ngày</option>
-                      <option value="60">Quá hạn &gt; 60 ngày</option>
-                      <option value="90">Quá hạn &gt; 90 ngày</option>
-                    </select>
-                  </label>
-                </div>
-
-                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                  <span className="muted">
-                    Tìm thấy <b>{filtered.length}</b> / {rows.length} lô hàng đủ điều kiện · Đã chọn <b>{picked.length}</b> lô hàng
-                  </span>
-                  {filtered.length > 0 && (
-                    <Button
-                      size="sm"
-                      onClick={() => toggleAll(!allFilteredSelected)}
-                    >
-                      {allFilteredSelected ? 'Bỏ chọn tất cả hiển thị' : 'Chọn tất cả hiển thị'}
-                    </Button>
-                  )}
-                </div>
-
-                <SimpleTable<DisposalCandidate>
-                  rows={filtered}
-                  paginate
-                  columns={[
-                    {
-                      header: 'Chọn',
-                      width: '60px',
-                      cell: (c) => (
-                        <Checkbox
-                          label=""
-                          checked={picked.includes(c.batchCode)}
-                          onChange={(v) => toggle(c.batchCode, v)}
-                        />
-                      ),
-                    },
-                    { header: 'Lô hàng', cell: (c) => <b>{c.batchCode}</b> },
-                    { header: 'Kho', cell: (c) => `${c.warehouseCode || '—'} · ${c.warehouseName || '—'}` },
-                    { header: 'Sản phẩm', cell: (c) => <>{c.sku} · {c.productName}</> },
-                    { header: 'HSD', cell: (c) => formatDate(c.expiry) },
-                    { header: 'Quá hạn', align: 'right', cell: (c) => `${c.daysOverdue ?? 0} ngày` },
-                    { header: 'Số lượng', align: 'right', cell: (c) => formatCases(c.qty ?? 0) },
-                    { header: 'Giá trị', align: 'right', cell: (c) => (c.value != null ? formatMoney(c.value) : '—') },
-                  ]}
-                  empty="Không tìm thấy lô hàng nào phù hợp với bộ lọc."
-                />
-              </Card>
-
-              <div className="row" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
-                <Button onClick={() => navigate('/disposal')}>Hủy</Button>
-                <Button
-                  variant="primary"
-                  disabled={picked.length === 0}
-                  loading={create.isPending}
-                  onClick={async () => {
-                    const r = await create.mutateAsync({ batchCodes: picked, method, operationId });
-                    if (r.items[0]) navigate(`/disposal/${r.items[0].code}`);
-                  }}
-                >
-                  Lập phiếu hủy ({picked.length} lô hàng)
-                </Button>
+      {reviewing ? (
+        <PageHeader title="Kiểm tra phiếu hủy" actions={<Button disabled={busy} onClick={() => setReviewing(false)}>Quay lại chọn hàng</Button>} />
+      ) : (
+        <PageHeader back="/disposal" title="Lập phiếu hủy hàng hết hạn" subtitle="Có thể chọn nhiều loại hàng. Mỗi kho lập một phiếu hủy." />
+      )}
+      <QueryState query={{ isLoading: expired.isLoading || locked.isLoading, error: expired.error ?? locked.error, data: rows }}>
+        {() => (
+          <Card title={reviewing ? 'Danh sách hàng đã chọn' : 'Chọn hàng cần hủy'}>
+            {selectionChanged && <Callout tone="warn">
+              Một số mục đã thay đổi.
+              <Button size="sm" disabled={busy} onClick={() => updateSelection(selected.map(row => row.key))}>Cập nhật lựa chọn</Button>
+            </Callout>}
+            {selectionOverlaps && <Callout tone="warn">Bỏ chọn phần hàng đang khóa đã nằm trong lô hết hạn được chọn.</Callout>}
+            {reviewing ? (
+              <div className="form-grid cols-2" style={{ marginBottom: 16 }}>
+                <FormField label="Lý do hủy" required>
+                  <Select value={reasonChoice} disabled={busy}
+                    options={[{ value: '', label: 'Chọn lý do hủy' }, ...disposalReasons, { value: 'other', label: 'Khác' }]}
+                    onChange={event => {
+                      if (busy) return;
+                      setReasonChoice(event.target.value);
+                      setOperationId(crypto.randomUUID());
+                    }} />
+                </FormField>
+                {reasonChoice === 'other' && <FormField label="Nhập lý do hủy" required>
+                  <TextArea rows={2} maxLength={500} value={otherReason} disabled={busy}
+                    onChange={event => {
+                      if (busy) return;
+                      setOtherReason(event.target.value);
+                      setOperationId(crypto.randomUUID());
+                    }} />
+                </FormField>}
+                <FormField label="Hình thức xử lý"><span>{method}</span></FormField>
               </div>
-            </>
-          );
-        }}
+            ) : <div className="row-wrap" style={{ gap: 12, marginBottom: 16 }}>
+              <FormField label="Tìm kiếm">
+                <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Mã lô, pallet, thùng, SKU hoặc kho" />
+              </FormField>
+              <FormField label="Tình trạng">
+                <Select value={source} onChange={event => setSource(event.target.value)}
+                  options={[{ value: '', label: 'Tất cả' }, { value: 'expired', label: 'Hết hạn' }, { value: 'locked', label: 'Đang khóa' }]} />
+              </FormField>
+              {source === 'expired' && <FormField label="Thời gian quá hạn">
+                <Select value={overdue} onChange={event => setOverdue(event.target.value)}
+                  options={[{ value: '', label: 'Tất cả' }, ...[30, 60, 90].map(days => ({ value: String(days), label: `Trên ${days} ngày` }))]} />
+              </FormField>}
+              {source === 'locked' && <FormField label="Đối tượng">
+                <Select value={kind} onChange={event => setKind(event.target.value)}
+                  options={[{ value: '', label: 'Tất cả' }, ...Object.entries(disposalTargetNames).map(([value, label]) => ({ value, label }))]} />
+              </FormField>}
+              <FormField label="Kho">
+                <Select value={warehouse} onChange={event => setWarehouse(event.target.value)}
+                  options={[{ value: '', label: 'Tất cả kho' }, ...warehouseOptions]} />
+              </FormField>
+              <FormField label="Hình thức xử lý">
+                <Select value={method} disabled={busy} options={['Tiêu hủy tại kho', 'Trả nhà cung cấp']}
+                  onChange={event => {
+                    if (busy) return;
+                    setMethod(event.target.value as Disposal['method']);
+                    setOperationId(crypto.randomUUID());
+                  }} />
+              </FormField>
+            </div>}
+
+            {!reviewing && source === 'expired' && visibleExpired.length > 0 && <div className="row-wrap" style={{ marginBottom: 12 }}>
+              <Button size="sm" disabled={busy || picked.length + unselectedVisible.length > maxSelection}
+                onClick={() => updateSelection(allVisibleExpiredSelected
+                  ? picked.filter(key => !visibleExpired.some(row => row.key === key))
+                  : [...picked, ...unselectedVisible.map(row => row.key)])}>
+                {allVisibleExpiredSelected ? 'Bỏ chọn các lô đang hiển thị' : 'Chọn các lô đang hiển thị'}
+              </Button>
+            </div>}
+
+            <SimpleTable<DisposalRow> paginate resetPageKey={reviewing ? 'review' : JSON.stringify([source, warehouse, source === 'locked' ? kind : overdue, term])}
+              rows={reviewing ? selected : filtered}
+              empty="Không tìm thấy hàng đủ điều kiện hủy theo bộ lọc."
+              columns={[
+                ...(reviewing ? [] : [{ header: 'Chọn', width: '65px', cell: (row: DisposalRow) => {
+                  const checked = picked.includes(row.key);
+                  const overlaps = overlapsSelection(row);
+                  const reason = !checked && overlaps ? 'Đã chọn lô hoặc hàng đang khóa có phần tồn trùng nhau.' : undefined;
+                  return <span title={reason}>
+                    <Checkbox ariaLabel={`Chọn ${row.code}`} checked={checked}
+                      disabled={busy || (!checked && (picked.length >= maxSelection || overlaps))}
+                      onChange={on => {
+                        if (busy || (on && (checked || overlaps || picked.length >= maxSelection))) return;
+                        updateSelection(on ? [...picked, row.key] : picked.filter(key => key !== row.key));
+                      }} />
+                  </span>;
+                } }]),
+                { header: 'Đối tượng', cell: row => {
+                  const description = row.source === 'expired'
+                    ? [row.sku, row.productName].join(' · ')
+                    : [disposalTargetNames[row.kind], ...row.batchCodes.filter(code => code !== row.code)].join(' · ');
+                  return <>
+                    <strong style={rowLineStyle} title={row.code}>{row.code}</strong>
+                    <span className="muted small" style={rowLineStyle} title={description}>{description}</span>
+                  </>;
+                } },
+                { header: 'Tình trạng', width: '140px', cell: row => row.source === 'expired' ? <>
+                  <span>Quá hạn {row.daysOverdue} ngày</span>
+                  <span className="muted small" style={rowLineStyle}>HSD {formatDate(row.expiry)}</span>
+                </> : 'Đang khóa' },
+                { header: 'Kho', cell: row => <span style={rowLineStyle} title={`${row.warehouseCode} · ${row.warehouseName}`}>{row.warehouseName}</span> },
+                { header: 'Số lượng', width: '110px', align: 'right', cell: row => <>
+                  <span style={{ whiteSpace: 'nowrap' }}>{formatCases(row.qty)}</span>
+                  {row.source === 'expired' && row.value != null && <span className="muted small" style={rowLineStyle}>{formatMoney(row.value)}</span>}
+                </> },
+              ]} />
+
+            <div className="row-wrap" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
+              <span>Đã chọn {selected.length}/{maxSelection} đối tượng · {formatCases(total)}</span>
+              {reviewing ? (
+                <Button variant="danger" disabled={invalidSelection || !reason || busy} onClick={() => setConfirming(true)}>Tạo phiếu hủy</Button>
+              ) : (
+                <Button variant="primary" disabled={invalidSelection || busy} onClick={() => setReviewing(true)}>Tiếp tục</Button>
+              )}
+            </div>
+            <ConfirmDialog open={confirming} danger title="Xác nhận lập phiếu hủy" confirmLabel="Ghi sổ phiếu hủy"
+              message={<>
+                <p>{selected.length} đối tượng · {formatCases(total)}. Hệ thống sẽ ghi giảm tồn và lưu phiếu theo từng kho.</p>
+                <p><strong>Lý do hủy</strong> · {reason}</p>
+              </>}
+              onClose={() => { if (!create.isPending) setConfirming(false); }}
+              onConfirm={async () => {
+                if (!reviewing || !confirming || create.isPending || invalidSelection || !reason) return;
+                try {
+                  const result = await create.mutateAsync({ batchCodes, method, reason, operationId, lockedTargetIds: selectedLocks.map(row => row.id) });
+                  setConfirming(false);
+                  if (result.items.length === 1) navigate(`/disposal/${result.items[0].code}`);
+                  else if (result.items.length > 1) navigate('/disposal');
+                } catch (error) {
+                  setConfirming(false);
+                  if (error instanceof ApiError && error.status === 409) {
+                    void expired.refetch();
+                    void locked.refetch();
+                  }
+                }
+              }} />
+          </Card>
+        )}
       </QueryState>
     </>
   );

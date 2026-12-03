@@ -24,6 +24,7 @@ export interface ScopeLabel {
   id: string;
   code: string;
   name: string;
+  address?: string | null;
 }
 
 export interface IdentityScopeLabels {
@@ -219,7 +220,7 @@ export const authApi = {
 
   async me(): Promise<CurrentUser> {
     const user =
-      await graphql<{ viewer: BackendCurrentUser }>(`query Viewer { viewer { id email fullName role roleDefinitionId roleCode roleName permissions mustChangePassword scope { warehouseIds regionIds salesGroupIds retailerIds } scopeLabels { warehouses { id code name } regions { id code name } salesGroups { id code name } retailers { id code name } } } }`).then(data => data.viewer);
+      await graphql<{ viewer: BackendCurrentUser }>(`query Viewer { viewer { id email fullName role roleDefinitionId roleCode roleName permissions mustChangePassword scope { warehouseIds regionIds salesGroupIds retailerIds } scopeLabels { warehouses { id code name address } regions { id code name } salesGroups { id code name } retailers { id code name } } } }`).then(data => data.viewer);
 
     return mapCurrentUser(user);
   },

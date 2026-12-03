@@ -105,7 +105,7 @@ export const APP_ROUTES: AppRoute[] = [
   { key: 'batches', label: 'Quản lý lô hàng', roles: [A, WK, OP], list: page(batches, 'BatchesPage'), sub: [{ path: ':code', element: page(batches, 'BatchDetailPage') }] },
   { key: 'batchpromo', label: 'Giảm giá theo HSD', roles: [A], list: page(batchpromo, 'BatchPromoPage'), sub: [{ path: 'scan', element: page(batchpromo, 'BatchPromoScanPage') }] },
   {
-    key: 'disposal', label: 'Hủy hàng hết hạn', roles: [A, WK], badge: 'disposal', list: page(disposal, 'DisposalPage'),
+    key: 'disposal', label: 'Hủy hàng', roles: [A, WK], badge: 'disposal', list: page(disposal, 'DisposalPage'),
     sub: [{ path: 'new', element: page(disposal, 'DisposalFormPage') }, { path: ':code', element: page(disposal, 'DisposalDetailPage') }],
   },
   {

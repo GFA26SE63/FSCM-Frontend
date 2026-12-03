@@ -51,6 +51,8 @@ export interface InventoryLockItem {
   productId: string;
   sku: string;
   lockedQuantity: number;
+  targetCode?: string | null;
+  palletId?: string | null;
   status: 'Active' | 'Released' | string;
   reason: string;
   requiresResolution: boolean;
@@ -68,7 +70,10 @@ export interface InventoryLockItem {
  */
 export interface CreateInventoryLockInput {
   batchId: string;
-  quantity: number;
+  quantity?: number;
+  wholeBatch?: boolean;
+  cartonCode?: string;
+  palletCode?: string;
   reason: string;
   note?: string;
 }
