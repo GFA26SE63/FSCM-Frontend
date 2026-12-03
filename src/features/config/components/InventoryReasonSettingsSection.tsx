@@ -1,30 +1,40 @@
 import { useState } from 'react';
-import { Button, Callout, Card, Checkbox, FormField, Input, QueryState, Tabs, TextArea } from '@/shared/ui';
+import { Button, Callout, Card, FormField, QueryState, Tabs, TextArea } from '@/shared/ui';
 import { formatLockReason } from '@/shared/lib/status';
 import { useDisposalReasonOptions, useInventoryLockReasonOptions, type StockLockReasonOption } from '@/shared/hooks/useInventoryReasonOptions';
 import { useSaveConfigurationEntries } from '../hooks';
 
 function LockReasonsForm({ initial }: { initial: StockLockReasonOption[] }) {
-  const [reasons, setReasons] = useState(initial);
+  const [text, setText] = useState(() => initial.map(reason => reason.enabled ? reason.label : '').join('\n'));
   const save = useSaveConfigurationEntries();
-  const update = (code: StockLockReasonOption['code'], patch: Partial<Pick<StockLockReasonOption, 'label' | 'enabled'>>) => {
-    setReasons(current => current.map(reason => reason.code === code ? { ...reason, ...patch } : reason));
-  };
+  const lines = text.split(/\r?\n/).map(line => line.trim());
+  const lineOrder = initial.map((reason, index) => `${index + 1}. ${formatLockReason(reason.code)}`).join(' · ');
+  const error = lines.length !== initial.length
+    ? `Cần giữ đúng ${initial.length} dòng theo thứ tự bên dưới.`
+    : lines.every(line => !line)
+      ? 'Nhập ít nhất một lý do khóa hàng.'
+      : lines.some(line => line.length > 100)
+        ? 'Mỗi lý do được nhập tối đa 100 ký tự.'
+        : undefined;
   return <Card title="Lý do khóa hàng">
     <div className="config-section-body">
-      {reasons.map(reason => <div className="config-fields config-fields--two" key={reason.code}>
-        <FormField label={formatLockReason(reason.code)} required>
-          <Input value={reason.label} maxLength={100} readOnly={save.isPending}
-            onChange={event => update(reason.code, { label: event.target.value })} />
-        </FormField>
-        <Checkbox label="Cho phép chọn khi khóa hàng" checked={reason.enabled} disabled={save.isPending}
-          onChange={enabled => update(reason.code, { enabled })} />
-      </div>)}
+      <FormField label="Danh sách lý do" hint={<>
+        Nhập tên hiển thị theo thứ tự dưới đây. Để trống nội dung của dòng muốn tắt và giữ nguyên vị trí dòng.
+        <br />{lineOrder}
+      </>}>
+        <TextArea rows={8} wrap="off" value={text} readOnly={save.isPending} invalid={Boolean(error)}
+          aria-invalid={Boolean(error)} onChange={event => setText(event.target.value)} />
+      </FormField>
+      {error && <Callout tone="danger">{error}</Callout>}
       {save.error && <Callout tone="danger">{save.error.message}</Callout>}
       <div className="config-actions">
-        <Button variant="primary" loading={save.isPending}
-          disabled={!reasons.some(reason => reason.enabled) || reasons.some(reason => !reason.label.trim())}
-          onClick={() => save.mutate([{ key: 'inventory.lock_reasons', value: reasons.map(reason => ({ ...reason, label: reason.label.trim() })) }])}>
+        <Button variant="primary" loading={save.isPending} disabled={Boolean(error)}
+          onClick={() => save.mutate([{
+            key: 'inventory.lock_reasons',
+            value: initial.map((reason, index) => ({
+              code: reason.code, label: lines[index] || reason.label, enabled: Boolean(lines[index]),
+            })),
+          }])}>
           Lưu lý do khóa hàng
         </Button>
       </div>
