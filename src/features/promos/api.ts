@@ -85,7 +85,7 @@ export const promoApi = {
     `, { includeInactive: true });
     return data.entities.promotionReads;
   },
-  get: (id: string) => graphql<{ promotionRead: PromoDetail }>(`query PromotionRead($id: UUID!) { promotionRead(id: $id) { id code name promotionType minimumQuantity discountPercent startAt endAt isActive createdByUserId createdAt updatedAt productIds categoryIds retailerIds } }`, { id }).then(data => data.promotionRead),
+  get: (id: string) => graphql<{ promotionRead: PromoDetail }>(`query PromotionRead($id: UUID!) { promotionRead(id: $id) { id code name promotionType minimumQuantity discountPercent startAt endAt isActive createdByUserId createdAt updatedAt productIds categoryIds retailerIds campaignMode productRules { productId minimumQuantity discountPercent } } }`, { id }).then(data => data.promotionRead),
   create: async (input: PromoInput): Promise<PromoDetail> => {
     const saved = await post<PromoDetail[]>('/promotions/campaigns', input);
     if (saved.length === 0) throw new Error('Máy chủ chưa xác nhận chương trình khuyến mãi.');
