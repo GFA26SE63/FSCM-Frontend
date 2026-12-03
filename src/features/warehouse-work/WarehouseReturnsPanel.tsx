@@ -155,7 +155,24 @@ function ReturnInspection({ receipt, mayInspect, mayPost, mayDispose }: { receip
   return <div className="stack">
     <p>Thực nhận {counted} / {receipt.expectedQuantity} thùng</p>
     {receipt.collectionRetryAt && <p>Hẹn thu hồi lại {new Date(receipt.collectionRetryAt).toLocaleString('vi-VN')}</p>}
-    <ul>{receipt.cartons.map(row => <li key={row.labelId}>{row.qrCode} · {row.quantity} thùng · {row.disposition === 'Disposed' ? 'Đã tiêu hủy' : row.disposition === 'Released' ? 'Kiểm lại đạt, đã nhập tồn' : dispositions.find(option => option.value === row.disposition)?.label ?? 'Chưa kiểm'}{row.sourceQrCode && !row.posted ? ' · Tem phần còn tại retailer' : ''}{row.location ? ` · ${row.location}` : ''}</li>)}</ul>
+    <SimpleTable rows={receipt.cartons} empty="Phiếu chưa có tem thùng." columns={[
+      { header: 'Mã thùng / QR', cell: row => <b className="warehouse-document-code">{row.qrCode}</b> },
+      { header: 'Số thùng theo tem', align: 'right', cell: row => row.quantity },
+      { header: 'Thùng thực nhận', align: 'right', cell: row => {
+        if (!row.disposition) return '—';
+        return row.disposition === 'Missing' ? 0 : (row.inspectedQuantity ?? row.quantity);
+      } },
+      { header: 'Kết quả', cell: row => {
+        if (row.disposition === 'Disposed') return 'Đã tiêu hủy';
+        if (row.disposition === 'Released') return 'Kiểm lại đạt, đã nhập tồn';
+        return dispositions.find(option => option.value === row.disposition)?.label ?? 'Chưa kiểm';
+      } },
+      { header: 'Vị trí cách ly', cell: row => row.location || '—' },
+      { header: 'Ghi chú', cell: row => [
+        row.note,
+        row.sourceQrCode && !row.posted ? 'Tem phần còn tại nhà bán lẻ' : '',
+      ].filter(Boolean).join(' · ') || '—' },
+    ]} />
     {receipt.status !== 'Posted' && mayInspect && <form className="row-wrap" onSubmit={event => {
       event.preventDefault();
       inspect.mutate({ receipt, qrCode, disposition, note, location,
