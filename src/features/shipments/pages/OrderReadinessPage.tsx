@@ -38,6 +38,7 @@ export function OrderReadinessPage() {
     {tab === 'requests' && transport === 'delivery' && hasOperation(user, 'api:WarehouseDocuments.ListPickingShortages') &&
       <PickingShortageQueue canAcknowledge={hasOperation(user, 'api:WarehouseDocuments.AcknowledgePickingShortage')}
         canProposeLot={hasOperation(user, 'api:WarehouseDocuments.ProposePickingLot')}
+        canApproveCompanyDifference={user?.role === 'Admin'}
         canSplit={hasOperation(user, 'api:WarehouseDocuments.SplitPickingBackorder')}
         canProposeStop={hasOperation(user, 'api:WarehouseDocuments.ProposeBackorderStop')} />}
     {keeper || transport === 'delivery' ? <DeliveryDispatchPanel tab={tab} /> : <TransferDispatchPanel key={tab} tab={tab} />}

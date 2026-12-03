@@ -9,6 +9,7 @@ export function summaryColumns(count: number, perRow = 6) {
 
 export const REPORT_TITLES: Record<ReportKind, string> = {
   financial: 'Báo cáo tài chính & dòng tiền',
+  'picking-lot-differences': 'Chênh lệch giá khi đổi lô',
   receivables: 'Báo cáo công nợ & tuổi nợ',
   promotions: 'Báo cáo khuyến mãi & giảm HSD',
   loyalty: 'Báo cáo Loyalty & đổi quà',
@@ -19,6 +20,7 @@ export const REPORT_TITLES: Record<ReportKind, string> = {
 
 const REPORT_OPERATIONS: Record<ReportKind, string> = {
   financial: 'api:BusinessReports.Financial',
+  'picking-lot-differences': 'api:BusinessReports.PickingLotDifferences',
   receivables: 'api:BusinessReports.Receivables',
   promotions: 'api:BusinessReports.Promotions',
   loyalty: 'api:BusinessReports.Loyalty',
@@ -29,6 +31,7 @@ const REPORT_OPERATIONS: Record<ReportKind, string> = {
 
 const ALIAS_MAP: Record<string, { kind: ReportKind; initialTab?: string }> = {
   financial: { kind: 'financial' },
+  'picking-lot-differences': { kind: 'picking-lot-differences' },
   receivables: { kind: 'receivables' },
   promotions: { kind: 'promotions' },
   loyalty: { kind: 'loyalty' },

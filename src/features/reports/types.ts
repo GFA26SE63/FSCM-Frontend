@@ -1,5 +1,6 @@
 export type ReportKind =
   | 'financial'
+  | 'picking-lot-differences'
   | 'receivables'
   | 'promotions'
   | 'loyalty'
