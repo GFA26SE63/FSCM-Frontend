@@ -1,6 +1,4 @@
 import { useId, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { fetchInventoryBalances, type BatchBalance } from '@/features/batches/batchesGraphql';
 import { Button, Callout, Modal, SimpleTable, Tabs, type SimpleColumn } from '@/shared/ui';
 import { formatDateTime, formatHours, formatMoney, formatNumber, formatPercent } from '@/shared/lib';
 import type { OrderDetail, OrderLineMlor, TraceCandidate } from '../types';
@@ -50,35 +48,20 @@ export function AllocationTraceDialog({ order, open, onClose }: {
   const rejected = filters.length - eligible;
   const filterByBatch = new Map(filters.map(item => [item.batchId, item]));
   const scores = audit?.scores ?? [];
-  const missingBatchIds = [...new Set([...filters, ...scores]
-    .map(item => item.batchId)
-    .filter(id => filterByBatch.get(id)?.availableQuantity == null))].sort();
-  const { data: liveBalances, isFetching } = useQuery({
-    queryKey: ['order-allocation', 'current-lot-stock', missingBatchIds],
-    enabled: open && missingBatchIds.length > 0,
-    queryFn: async () => {
-      const balances = new Map<string, BatchBalance>();
-      for (let start = 0; start < missingBatchIds.length; start += 100) {
-        const page = await fetchInventoryBalances(missingBatchIds.slice(start, start + 100));
-        page.forEach((balance, batchId) => balances.set(batchId, balance));
-      }
-      return balances;
-    },
-    staleTime: 15_000,
-  });
+  const chosenByBatch = new Map(scores.filter(item => item.selected).map(item => [item.batchId, item]));
+  const hasMissingSnapshot = [...filters, ...scores]
+    .some(item => filterByBatch.get(item.batchId)?.availableQuantity == null);
   const quantityColumn: SimpleColumn<{ batchId: string }> = {
-    header: 'Tồn theo lô (thùng)',
+    header: 'Khả dụng lúc phân bổ (thùng)',
     align: 'right',
     cell: item => {
       const snapshot = filterByBatch.get(item.batchId)?.availableQuantity;
-      const onHand = liveBalances?.get(item.batchId)?.onHandQuantity;
-      const quantity = snapshot ?? onHand;
-      return quantity == null
-        ? <span className="muted">{isFetching ? 'Đang tải…' : 'Không có số liệu'}</span>
-        : <div className="allocation-score">
-          <strong>{formatNumber(quantity, 3)}</strong>
-          <small>{snapshot == null ? 'Hiện có trong kho' : 'Khả dụng lúc phân bổ'}</small>
-        </div>;
+      if (snapshot != null) return <strong>{formatNumber(snapshot, 3)}</strong>;
+      const chosen = chosenByBatch.get(item.batchId);
+      if (!chosen) return <span className="muted">Chưa lưu</span>;
+      // The engine takes min(batch availability, remaining demand) in each selected round.
+      const quantity = formatNumber(chosen.selectedQuantity, 3);
+      return <strong>{chosen.selectedQuantity < chosen.remainingDemand ? quantity : `≥ ${quantity}`}</strong>;
     },
   };
   const fragmentByBatch = new Map(fragments.map(item => [item.batchId, item]));
@@ -163,8 +146,8 @@ export function AllocationTraceDialog({ order, open, onClose }: {
               </summary>
               <div className="allocation-disclosure-body">
                 <p className="muted small">Các lô còn tồn ở kho giao được cho nhà bán lẻ được kiểm tra hạn giao và HSD khi nhận.</p>
-                {missingBatchIds.length > 0 && <p className="muted small">
-                  Lô thiếu số tồn lúc phân bổ hiển thị số thùng hiện có trong kho.
+                {hasMissingSnapshot && <p className="muted small">
+                  Một số lô chưa lưu tồn lúc phân bổ. Dấu ≥ là mức tối thiểu xác nhận được từ số đã chọn trong lượt.
                 </p>}
                 <SimpleTable compact rows={filters} paginate={filters.length > 10} empty="Không có ứng viên." columns={[
                   { header: 'Kho / lô hàng', cell: item => <BatchIdentity batchCode={item.batchCode} warehouseCode={item.warehouseCode} /> },
