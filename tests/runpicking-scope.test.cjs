@@ -311,7 +311,7 @@ describe('warehouse dropdown — WarehouseKeeper UX', () => {
 
   test('Dropdown uses visibleWarehouses not warehouses.data', () => {
     assert.ok(
-      runPickingPage.includes('visibleWarehouses.map'),
+      runPickingPage.includes('warehouses={visibleWarehouses}'),
       'Dropdown options must use visibleWarehouses (not warehouses.data directly)',
     );
     assert.ok(

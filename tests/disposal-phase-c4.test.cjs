@@ -19,8 +19,8 @@ test('sort keys equal DataTable column keys and map to WriteOff scalars', () => 
   for (const k of ['code', 'at']) assert.ok(page.includes(`key: '${k}'`), k);
 });
 test('search ORs writeOffCode with resolved warehouse ids; warehouse filter uses eq', () => {
-  assert.ok(gql.includes('{ writeOffCode: { contains: $search } }'));
-  assert.ok(gql.includes('{ warehouseId: { in: $searchWarehouseIds } }'));
+  assert.ok(gql.includes('search: $search, searchWarehouseIds: $searchWarehouseIds'));
+  assert.ok(gql.includes('variables.searchWarehouseIds = q.searchWarehouseIds ?? [];'));
   assert.ok(gql.includes('{ warehouseId: { eq: $warehouseId } }'));
 });
 test('item totals are one batched, cursor-looped query', () => {
@@ -35,7 +35,7 @@ test('method parsing mirrors Backend ReadMetadata', () => {
 });
 test('page is cursor-based; detail and candidates use GraphQL; create stays REST; no status/approval invented', () => {
   assert.ok(!page.includes('useDisposals()'));
-  assert.ok(page.includes('cursor={pagingProps}') && page.includes('serverSort='));
+  assert.ok(page.includes('cursor={pagingProps}') && page.includes('sortSlot=') && !page.includes('serverSort='));
   assert.ok(api.includes("query DisposalCandidates") && api.includes("post<{ items: Disposal[] }>('/disposals'") && api.includes("disposalRead(code: $code)"));
   assert.ok(page.includes('value="Disposed"'));
 });

@@ -1,3 +1,5 @@
+import { getWarehouseIdsInRegion, WarehouseRegionFilters } from '@/features/warehouses/components/WarehouseRegionFilters';
+import { useWarehouseFilterOptions } from '@/features/warehouses/hooks';
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@/shared/router/compat';
@@ -49,6 +51,7 @@ export function ReceiptsPage() {
     'status', RECEIPT_STATUSES, '', { resets: PAGE_RESETS },
   );
   const [warehouseId, setWarehouseId] = useStringParam('wh', { resets: PAGE_RESETS });
+  const [regionId, setRegionId] = useStringParam('region', { resets: PAGE_RESETS });
 
   const rawSort = decodeSort(params.get(PAGINATION_PARAM_NAMES.SORT));
   const activeSort = rawSort?.field && RECEIPTS_SORT_MAP[rawSort.field as ReceiptSortField]
@@ -57,6 +60,13 @@ export function ReceiptsPage() {
 
   // Warehouse names/codes stay on REST (GoodsReceipt has no navigation to Warehouse).
   const { data: warehouses = [] } = useWarehouses();
+  const { data: warehouseDirectory = [] } = useWarehouseFilterOptions();
+  const filterWarehouses = useMemo(() => {
+    const regionNameByWarehouse = new Map(warehouseDirectory.map(w => [w.id, w.regionName]));
+    return warehouses.flatMap(({ id, code, name, regionId, regionName }) => id
+      ? [{ id, code, name, regionId, regionName: regionNameByWarehouse.get(id) ?? regionName }]
+      : []);
+  }, [warehouses, warehouseDirectory]);
   const warehouseById = useMemo(() => new Map(warehouses.map((w) => [w.id, w])), [warehouses]);
   const searchWarehouseIds = useMemo(() => {
     if (!search) return [];
@@ -73,6 +83,7 @@ export function ReceiptsPage() {
     before,
     status: statusFilter || undefined,
     warehouseId: warehouseId || undefined,
+    regionWarehouseIds: getWarehouseIdsInRegion(filterWarehouses, regionId),
     search,
     searchWarehouseIds: search ? searchWarehouseIds : undefined,
     sort: activeSort,
@@ -222,16 +233,8 @@ export function ReceiptsPage() {
             ]}
           />
         </label>
-        <label className="lbl">Kho nhận
-          <Select
-            value={warehouseId}
-            onChange={e => setWarehouseId(e.target.value)}
-            options={[
-              { value: '', label: 'Tất cả kho' },
-              ...warehouses.filter(w => w.id).map(w => ({ value: w.id as string, label: w.name })),
-            ]}
-          />
-        </label>
+        <WarehouseRegionFilters warehouses={filterWarehouses} warehouseLabel="Kho nhận"
+            warehouseId={warehouseId} regionId={regionId} onWarehouseChange={setWarehouseId} onRegionChange={setRegionId} />
         <label className="lbl">Thời gian tạo<Select value={activeSort?.field === 'createdAt' ? activeSort.direction : 'desc'} onChange={e => sortProps.onChange('createdAt', e.target.value as 'desc' | 'asc')} options={[{ value: 'desc', label: 'Mới nhất' }, { value: 'asc', label: 'Cũ nhất' }]} /></label>
       </div>
 

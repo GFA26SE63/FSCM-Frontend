@@ -7,6 +7,7 @@ import { useAuth } from '@/shared/auth/AuthContext';
 import { hasOperation } from '@/shared/auth/permissions';
 import { useApiMutation } from '@/shared/hooks/useApiMutation';
 import { Button, Callout, Input, Modal, Select, TextArea } from '@/shared/ui';
+import { PalletCamera } from './PalletCamera';
 
 interface Report {
   palletCode: string;
@@ -35,6 +36,7 @@ const outstandingCodes = (row: Report) => row.outstandingReplacementCartonCodes 
 const hasReplacement = (row: Report) => row.replacementCartonCodes
   ? row.replacementCartonCodes.length > 0
   : !!row.cartons?.some(carton => carton.disposition === 'Missing');
+const cartonCodesOf = (value: string) => value.trim().split(/[\s,;]+/).filter(Boolean);
 
 export function FactorySupplementAction({ id, version }: { id: string; version: number }) {
   const { user } = useAuth();
@@ -57,6 +59,7 @@ export function FactorySupplementAction({ id, version }: { id: string; version: 
   const [cartons, setCartons] = useState('');
   const [reason, setReason] = useState('');
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const [scanError, setScanError] = useState('');
   const receive = useApiMutation((data: { palletCode: string; cartonCodes: string[] }) => post(`${url}/receive-pallet`, {
     palletCode: data.palletCode, expectedVersion: version, cartons: [],
     supplement: { requestId, originalPalletCode: original, cartonCodes: data.cartonCodes, reason },
@@ -64,6 +67,36 @@ export function FactorySupplementAction({ id, version }: { id: string; version: 
   const pending = query.data?.filter(row => outstandingCodes(row).length) ?? [];
   const selected = pending.find(row => row.palletCode === original);
   const history = query.data?.flatMap(row => row.supplements ?? []) ?? [];
+
+  function choosePallet(originalCode: string, receivedCode: string) {
+    setOriginal(originalCode);
+    setPallet(receivedCode);
+    setCartons('');
+    setScanError('');
+  }
+
+  async function scanCode(value: string) {
+    if (!selected || receive.isPending) return;
+    const code = value.trim();
+    if (/^PID-[^\s,;]+$/i.test(code)) {
+      if (pallet.trim() !== code) setCartons('');
+      setPallet(code);
+      setScanError('');
+      return;
+    }
+    if (!/^CID-[^\s,;]+$/i.test(code)) {
+      setScanError('Mã vừa quét không phải tem QR pallet (PID) hoặc thùng (CID) của nhà máy.');
+      return;
+    }
+    if (!pallet.trim()) {
+      setScanError('Quét hoặc nhập mã pallet thực nhận trước khi quét thùng.');
+      return;
+    }
+    setScanError('');
+    setCartons(current => cartonCodesOf(current).some(existing => existing.toUpperCase() === code.toUpperCase())
+      ? current : [current.trim(), code].filter(Boolean).join('\n'));
+  }
+
   if (!open && !query.isError && !pending.length && !history.length) return null;
   return <>
     <Button aria-haspopup="dialog" onClick={() => setOpen(true)}>Nhận bổ sung theo phiếu thiếu</Button>
@@ -84,7 +117,7 @@ export function FactorySupplementAction({ id, version }: { id: string; version: 
               {note.palletCodes.map(code => {
                 const canReceive = allowed && outstandingCodes(row).length > 0;
                 return canReceive ? <button type="button" className="btn btn-sm" key={code}
-                  onClick={() => { setOriginal(row.palletCode); setPallet(code); setCartons(''); }}>
+                  onClick={() => choosePallet(row.palletCode, code)}>
                   Nhận pallet {code}
                 </button> : <div key={code}>{code}</div>;
               })}
@@ -99,23 +132,25 @@ export function FactorySupplementAction({ id, version }: { id: string; version: 
         </div>)}
         {allowed && pending.length > 0 && <form className="stack" onSubmit={event => {
           event.preventDefault();
-          const cartonCodes = cartons.trim().split(/[\s,;]+/).filter(Boolean);
+          const cartonCodes = cartonCodesOf(cartons);
           if (!selected || !cartonCodes.length) return;
           receive.mutate({ palletCode: pallet.trim(), cartonCodes }, { onSuccess: () => {
-            setRequestId(crypto.randomUUID()); setOriginal(''); setPallet(''); setCartons(''); setReason('');
+            setRequestId(crypto.randomUUID()); choosePallet('', ''); setReason('');
           } });
         }}>
           <label>Pallet gốc <Select value={original} placeholder="Chọn pallet cần bù"
             options={pending.map(row => ({ value: row.palletCode, label: `${row.palletCode} · cần bù ${outstandingCodes(row).length} thùng` }))}
             onChange={event => {
               const code = event.target.value;
-              setOriginal(code);
-              setPallet(pending.find(row => row.palletCode === code)?.missingCartonCodes?.length ? code : '');
-              setCartons('');
+              choosePallet(code, pending.find(row => row.palletCode === code)?.missingCartonCodes?.length ? code : '');
             }} /></label>
           {selected && <>
             <label>Mã pallet thực nhận <Input value={pallet} onChange={event => setPallet(event.target.value)} required /></label>
             <label>Tem thùng thực nhận đạt <TextArea rows={3} value={cartons} onChange={event => setCartons(event.target.value)} required /></label>
+            <PalletCamera key={`${original}:${pallet.trim()}`} target="pallet hoặc thùng"
+              onScan={scanCode} disabled={receive.isPending}
+              description={pallet.trim() ? 'Quét từng tem CID của thùng đạt để thêm vào danh sách.' : 'Quét tem PID của pallet thực nhận trước, rồi quét tem CID của từng thùng đạt.'} />
+            {scanError && <Callout tone="warn">{scanError}</Callout>}
             <label>Lý do nhận bổ sung <Input value={reason} maxLength={300} onChange={event => setReason(event.target.value)} required /></label>
             {pallet === original && <details><summary>Tem còn thiếu trên pallet gốc</summary><ul>{selected.missingCartonCodes?.map(code => <li key={code}>{code}</li>)}</ul></details>}
             <Button type="submit" variant="primary" loading={receive.isPending}>Ghi sổ phiếu nhập bổ sung</Button>

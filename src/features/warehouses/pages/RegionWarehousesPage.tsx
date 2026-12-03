@@ -15,6 +15,7 @@ import {
   Modal,
   PageHeader,
   Select,
+  SearchSelect,
   StatusChip,
   useToast,
   type ActionDropdownItem,
@@ -435,9 +436,9 @@ export function RegionWarehousesPage() {
               <label style={{ fontSize: 13, fontWeight: 600, color: '#1E293B', whiteSpace: 'nowrap' }}>
                 Kho:
               </label>
-              <Select
+              <SearchSelect retainSelection
                 value={mapWarehouseFilter}
-                onChange={(e) => setMapWarehouseFilter(e.target.value)}
+                onChange={(value) => setMapWarehouseFilter(value)}
                 options={[
                   { value: 'all', label: `Tất cả kho trong vùng (${regionWarehouses.length})` },
                   ...regionWarehouses.map((w) => ({
@@ -445,7 +446,7 @@ export function RegionWarehousesPage() {
                     label: `${w.code} · ${w.name}`,
                   })),
                 ]}
-                style={{ minWidth: 260 }}
+
               />
             </div>
           </div>

@@ -127,9 +127,9 @@ describe('Orders sort', () => {
 // ─── Products ─────────────────────────────────────────────────────────────────
 
 describe('Products sort', () => {
-  test('default sort: createdAt DESC, id DESC', () => {
+  test('default sort: SKU ASC, id ASC', () => {
     const q = productOf({ size: 20 });
-    assert.ok(q.includes('order: [{ createdAt: DESC }, { id: DESC }]'), `Got: ${q}`);
+    assert.ok(q.includes('order: [{ sku: ASC }, { id: ASC }]'), `Got: ${q}`);
   });
 
   test('name ASC sort', () => {
@@ -155,19 +155,17 @@ describe('Products sort', () => {
   test('createdAt sort field falls back to default (no column, so not user-selectable)', () => {
     // If somehow called with createdAt, it must fall back to default (not inject it twice).
     const q = productOf({ size: 20, sort: { field: 'createdAt', direction: 'asc' } });
-    assert.ok(q.includes('order: [{ createdAt: DESC }, { id: DESC }]'),
+    assert.ok(q.includes('order: [{ sku: ASC }, { id: ASC }]'),
       `createdAt sort field must use default. Got: ${q}`);
   });
 
-  test('price column sort field rejected (not in map)', () => {
-    const q = productOf({ size: 20, sort: { field: 'price', direction: 'asc' } });
-    assert.ok(q.includes('order: [{ createdAt: DESC }, { id: DESC }]'),
-      `price field must fall back to default. Got: ${q}`);
-  });
-
-  test('PRODUCTS_SORT_MAP contains only name and sku', () => {
-    const keys = Object.keys(products.PRODUCTS_SORT_MAP);
-    assert.deepEqual(keys.sort(), ['name', 'sku'].sort());
+  test('price sort is delegated to GraphQL before paging in either direction', () => {
+    for (const direction of ['asc', 'desc']) {
+      const q = productOf({ size: 20, sort: { field: 'price', direction } });
+      assert.match(q, new RegExp('priceDirection: "' + direction + '"'));
+      assert.doesNotMatch(q, /order:.*price/);
+    }
+    assert.deepEqual(Object.keys(products.PRODUCTS_SORT_MAP).sort(), ['name', 'price', 'sku']);
   });
 
   test('id: DESC tiebreaker always present', () => {

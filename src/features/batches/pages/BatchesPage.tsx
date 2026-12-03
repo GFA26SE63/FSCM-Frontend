@@ -1,3 +1,5 @@
+import { getWarehouseIdsInRegion, WarehouseRegionFilters } from '@/features/warehouses/components/WarehouseRegionFilters';
+import { useWarehouseFilterOptions } from '@/features/warehouses/hooks';
 import { useMemo, useState } from 'react';
 import { Lock, Printer } from 'lucide-react';
 import { useNavigate } from '@/shared/router/compat';
@@ -62,6 +64,7 @@ export function BatchesPage() {
   const pageSize = parsePageSize(params.get('size'), BATCHES_PAGE_SIZES, 20) as BatchesPageSize;
 
   const [warehouseId, setWarehouseId] = useStringParam('wh', { resets: PAGE_RESETS });
+  const [regionId, setRegionId] = useStringParam('region', { resets: PAGE_RESETS });
   const [productId, setProductId] = useStringParam('sku', { resets: PAGE_RESETS });
   const [statusFilter, setStatusFilter] = useEnumParam<BatchStatusFilter>(
     'status', BATCH_STATUS_OPTIONS, '', { resets: PAGE_RESETS },
@@ -76,13 +79,20 @@ export function BatchesPage() {
   const activeSearch = params.get('q') ?? '';
 
   const clearFilters = () => {
-    setParams({ status: null, wh: null, sku: null, [PAGINATION_PARAM_NAMES.SORT]: null, after: null, before: null, page: null });
+    setParams({ status: null, wh: null, region: null, sku: null, [PAGINATION_PARAM_NAMES.SORT]: null, after: null, before: null, page: null });
   };
 
   // Reference data — unchanged from before migration: warehouses stays REST
   // (Warehouses module is out of this phase's scope); active locks stays REST
   // (InventoryLock has no entities.* resolver — confirmed Backend-only).
   const { data: warehouses = [] } = useWarehouses();
+  const { data: warehouseDirectory = [] } = useWarehouseFilterOptions();
+  const filterWarehouses = useMemo(() => {
+    const regionNameByWarehouse = new Map(warehouseDirectory.map(w => [w.id, w.regionName]));
+    return warehouses.flatMap(({ id, code, name, regionId, regionName }) => id
+      ? [{ id, code, name, regionId, regionName: regionNameByWarehouse.get(id) ?? regionName }]
+      : []);
+  }, [warehouses, warehouseDirectory]);
   const { data: allActiveLocks = [], isSuccess: hasLockData } = useBatchLocks({ status: 'Active' });
   const qrQuery = useAllQrLabels();
   const productCatalogQuery = useProductCatalogForBatches();
@@ -107,6 +117,7 @@ export function BatchesPage() {
     after,
     before,
     warehouseId: warehouseId || undefined,
+    regionWarehouseIds: getWarehouseIdsInRegion(filterWarehouses, regionId),
     productId: productId || undefined,
     search: activeSearch || undefined,
     searchProductIds: activeSearch ? searchProductIds : undefined,
@@ -212,10 +223,6 @@ export function BatchesPage() {
   const [printTarget, setPrintTarget] = useState<PrintTarget | null>(null);
   const [wholeBatchTarget, setWholeBatchTarget] = useState<BatchInventoryItem | null>(null);
 
-  const warehouseOptions = useMemo(
-    () => warehouses.filter((w) => w.id).map((w) => ({ value: w.id as string, label: w.name })),
-    [warehouses],
-  );
   const productOptions = useMemo(
     () =>
       productCatalog
@@ -410,8 +417,7 @@ export function BatchesPage() {
         filterExtra={
           <>
         <label className="lbl">Trạng thái
-          <SearchSelect
-            placeholder="Gõ để tìm…"
+          <SearchSelect searchable={false} ariaLabel="Trạng thái lô hàng"
             value={statusFilter}
             onChange={v => setStatusFilter(v as BatchStatusFilter)}
             options={[
@@ -424,17 +430,8 @@ export function BatchesPage() {
             ]}
           />
         </label>
-        <label className="lbl">Kho
-          <SearchSelect
-            placeholder="Gõ để tìm kho…"
-            value={warehouseId}
-            onChange={v => setWarehouseId(v)}
-            options={[
-              { value: '', label: 'Tất cả kho' },
-              ...warehouseOptions,
-            ]}
-          />
-        </label>
+        <WarehouseRegionFilters warehouses={filterWarehouses}
+            warehouseId={warehouseId} regionId={regionId} onWarehouseChange={setWarehouseId} onRegionChange={setRegionId} />
         <label className="lbl">Sản phẩm (SKU)
           <SearchSelect
             value={productId}
@@ -447,11 +444,9 @@ export function BatchesPage() {
         onClear={clearFilters}
         sortSlot={
           <label className="lbl">Sắp xếp
-            <SearchSelect
-              placeholder="Gõ để tìm…"
+            <SearchSelect searchable={false} ariaLabel="Sắp xếp hạn sử dụng"
               value={activeSort?.direction === 'asc' ? 'asc' : 'desc'}
-              // Typing clears the value to ''; keep the current order until one is picked.
-              onChange={(v) => { if (v) sortProps.onChange('expiry', v as 'asc' | 'desc'); }}
+              onChange={value => sortProps.onChange('expiry', value as 'asc' | 'desc')}
               options={[
                 { value: 'asc', label: 'HSD tăng dần' },
                 { value: 'desc', label: 'HSD giảm dần' },

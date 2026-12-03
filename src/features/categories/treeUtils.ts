@@ -137,14 +137,18 @@ export function buildFlatTree(
   categories: Category[],
   openState: Record<string, boolean>,
   searchQuery = '',
+  statusFilter: '' | 'Active' | 'Inactive' = '',
 ): FlatTreeRow[] {
   const q = searchQuery.trim().toLowerCase();
   const rows: FlatTreeRow[] = [];
 
   // Match helper: node matches if its name/code matches or any descendant matches
   const doesNodeOrDescendantMatch = (c: Category): boolean => {
-    if (!q) return true;
-    if (c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)) return true;
+    if (!q && !statusFilter) return true;
+    const active = c.isActive !== false && c.status !== 'Inactive';
+    const matchesStatus = !statusFilter || (statusFilter === 'Active') === active;
+    const matchesSearch = !q || c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q);
+    if (matchesStatus && matchesSearch) return true;
     const kids = getCategoryChildren(categories, c);
     return kids.some(doesNodeOrDescendantMatch);
   };
@@ -168,7 +172,7 @@ export function buildFlatTree(
       const hasKids = kids.length > 0;
       const key = (cat.id || cat.code).toLowerCase();
       // If searching, auto-expand if any descendant matches
-      const isOpen = q ? true : (openState[key] ?? false);
+      const isOpen = q || statusFilter ? true : (openState[key] ?? false);
       const matches = doesNodeOrDescendantMatch(cat);
 
       if (visible && matches) {

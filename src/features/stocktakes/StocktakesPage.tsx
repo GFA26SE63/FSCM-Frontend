@@ -1,8 +1,9 @@
+import { WarehouseRegionFilters } from '@/features/warehouses/components/WarehouseRegionFilters';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { errorMessage } from '@/shared/api/errors';
-import { Button, DataTable, FormField, PageHeader, SearchSelect, type Column } from '@/shared/ui';
+import { Button, DataTable, FormField, Input, PageHeader, SearchSelect, type Column } from '@/shared/ui';
 import { stocktakeAccess } from './access';
 import { stocktakesApi } from './api';
 import { CreateStocktake } from './CreateStocktake';
@@ -16,6 +17,8 @@ export function StocktakesPage() {
   const access = stocktakeAccess(user);
   const client = useQueryClient();
   const [warehouseId, setWarehouseId] = useState('');
+  const [regionId, setRegionId] = useState('');
+  const [search, setSearch] = useState('');
   const [status, setStatus] = useState<StocktakeStatus | ''>('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -23,8 +26,8 @@ export function StocktakesPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const warehouses = useQuery({ queryKey: ['stocktakes', 'warehouses'], queryFn: stocktakesApi.warehouses,
     enabled: access.warehouses, retry: false });
-  const documents = useQuery({ queryKey: ['stocktakes', 'list', warehouseId, status, page, pageSize],
-    queryFn: () => stocktakesApi.list({ warehouseId: warehouseId || undefined, status: status || undefined, page, pageSize }),
+  const documents = useQuery({ queryKey: ['stocktakes', 'list', warehouseId, regionId, search.trim(), status, page, pageSize],
+    queryFn: () => stocktakesApi.list({ warehouseId: warehouseId || undefined, regionId: regionId || undefined, search: search.trim() || undefined, status: status || undefined, page, pageSize }),
     enabled: access.list, retry: false });
   const changed = () => { void client.invalidateQueries({ queryKey: ['stocktakes', 'list'] }); };
   const columns: Column<Stocktake>[] = [
@@ -45,9 +48,12 @@ export function StocktakesPage() {
     {access.warehouses && warehouses.data?.length === 0 && <p>Chưa có kho được phân công để kiểm kê.</p>}
     {!access.list ? <p role="alert">Bạn chưa được cấp quyền xem danh sách kiểm kê.</p> : <>
       <div className="stocktake-filters">
-        {access.warehouses && <FormField label="Kho"><SearchSelect ariaLabel="Lọc theo kho" placeholder="Gõ để tìm kho…" value={warehouseId}
-          options={[{ value: '', label: 'Tất cả kho được phân công' }, ...(warehouses.data ?? []).map(item => ({ value: item.id, label: `${item.code} · ${item.name}` }))]}
-          onChange={value => { setWarehouseId(value); setPage(1); }} /></FormField>}
+        <FormField label="Tìm kiếm"><Input placeholder="Mã phiếu, tên hoặc mã kho" value={search}
+          onChange={event => { setSearch(event.target.value); setPage(1); }} /></FormField>
+        {access.warehouses && <WarehouseRegionFilters warehouses={warehouses.data ?? []}
+          warehouseId={warehouseId} regionId={regionId}
+          onWarehouseChange={id => { setWarehouseId(id); setPage(1); }}
+          onRegionChange={id => { setRegionId(id); setPage(1); }} />}
         <FormField label="Trạng thái"><SearchSelect ariaLabel="Lọc theo trạng thái" placeholder="Gõ để tìm trạng thái…" value={status}
           options={[{ value: '', label: 'Tất cả trạng thái' }, ...Object.entries(stocktakeStatusLabels).map(([value, label]) => ({ value, label }))]}
           onChange={value => { setStatus(value as StocktakeStatus | ''); setPage(1); }} /></FormField>

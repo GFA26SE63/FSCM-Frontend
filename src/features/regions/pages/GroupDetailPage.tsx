@@ -1,6 +1,7 @@
+import type { GroupMember } from '../types';
 import { useState } from 'react';
 import { useNavigate, useParams } from '@/shared/router/compat';
-import { useReturnToList } from '@/shared/router/listState';
+import { useEnumParam, useReturnToList } from '@/shared/router/listState';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can, hasOperation } from '@/shared/auth/permissions';
 import {
@@ -11,11 +12,12 @@ import {
   Modal,
   PageHeader,
   QueryState,
-  SimpleTable,
+  DataTable,
+  SearchSelect,
   StatusChip,
   useToast,
 } from '@/shared/ui';
-import { formatMoney } from '@/shared/lib';
+import { formatMoney, statusLabel } from '@/shared/lib';
 import {
   useAreas,
   useDeleteGroup,
@@ -27,6 +29,8 @@ import { GroupDialog, TransferStaffDialog } from '../components/RegionDialogs';
 
 export function GroupDetailPage() {
   const { code = '' } = useParams();
+  const [memberSort, setMemberSort] = useEnumParam('group-members.sort', ['nameAsc', 'nameDesc', 'revenueDesc', 'revenueAsc'] as const, 'nameAsc', { resets: ['group-members.page'] });
+  const [retailerSort, setRetailerSort] = useEnumParam('group-retailers.sort', ['codeAsc', 'codeDesc', 'nameAsc', 'nameDesc'] as const, 'codeAsc', { resets: ['group-retailers.page'] });
   const navigate = useNavigate();
   const returnToList = useReturnToList();
   const toast = useToast();
@@ -131,8 +135,20 @@ export function GroupDetailPage() {
 
   return (
     <QueryState query={query}>
-      {(g) => (
-        <>
+      {(g) => {
+        const members: GroupMember[] = g.memberRows?.length ? g.memberRows : g.members.map(name => ({ name, groupCode: g.code }));
+        const memberKey = (member: GroupMember) => member.userId ?? member.name;
+        const memberRows = [...members].sort((a, b) => {
+          if (memberSort === 'revenueAsc') return (a.revenueAfterPromo ?? 0) - (b.revenueAfterPromo ?? 0);
+          if (memberSort === 'revenueDesc') return (b.revenueAfterPromo ?? 0) - (a.revenueAfterPromo ?? 0);
+          return (memberSort === 'nameDesc' ? -1 : 1) * a.name.localeCompare(b.name, 'vi');
+        });
+        const retailerRows = [...(retailersQuery.data ?? [])].sort((a, b) => {
+          const field = retailerSort.startsWith('name') ? 'name' : 'code';
+          return (retailerSort.endsWith('Desc') ? -1 : 1) * a[field].localeCompare(b[field], 'vi', { numeric: true });
+        });
+        return <>
+
           <PageHeader
             back="/regions"
             title={`Nhóm ${g.code}`}
@@ -202,99 +218,51 @@ export function GroupDetailPage() {
             />
           </Card>
 
-          <Card title={`Thành viên & Doanh số tháng (${g.memberRows?.length ?? g.members.length} nhân viên)`} flush>
-            <SimpleTable
-              rows={
-                g.memberRows?.length
-                  ? g.memberRows
-                  : g.members.map((m) => ({
-                    name: m,
-                    groupCode: g.code,
-                    revenueAfterPromo: 0,
-                    revenueBeforePromo: 0,
-                  }))
-              }
-              empty="Chưa có nhân viên nào trong nhóm này."
-              columns={[
-                {
-                  header: 'Nhân viên',
-                  cell: (m) => <span style={{ fontWeight: 600 }}>{m.name}</span>,
-                },
-                {
-                  header: 'Nhóm phụ trách',
-                  cell: () => <span>{g.code}</span>,
-                },
-                {
-                  header: 'Doanh thu sau KM',
-                  align: 'right',
-                  cell: (m) => formatMoney(m.revenueAfterPromo),
-                },
-                {
-                  header: 'Doanh thu trước KM',
-                  align: 'right',
-                  cell: (m) => formatMoney(m.revenueBeforePromo),
-                },
-                {
-                  header: 'Thao tác',
-                  align: 'center',
-                  cell: (m) =>
-                    assignTerritory ? (
-                      <Button
-                        size="sm"
-                        onClick={() => setTransferTarget(m.name)}
-                      >
-                        Chuyển nhóm
-                      </Button>
-                    ) : null,
-                },
-              ]}
-            />
-          </Card>
+          <DataTable stateKey="group-members" excelFileName={null} title={'Thành viên & Doanh số tháng (' + members.length + ' nhân viên)'}
+            rows={memberRows} rowKey={memberKey} searchPlaceholder="Tên hoặc email thành viên…"
+            filters={[{ label: 'Thành viên', searchable: true, value: memberKey,
+              options: memberRows.map(member => ({ value: memberKey(member), label: member.name })) }]}
+            sortSlot={<label className="lbl">Sắp xếp
+              <SearchSelect searchable={false} value={memberSort} onChange={value => setMemberSort(value as typeof memberSort)}
+                options={[{ value: 'nameAsc', label: 'Tên A–Z' }, { value: 'nameDesc', label: 'Tên Z–A' },
+                  { value: 'revenueDesc', label: 'Doanh thu cao nhất' }, { value: 'revenueAsc', label: 'Doanh thu thấp nhất' }]} />
+            </label>}
+            onClear={() => setMemberSort('nameAsc')}
+            emptyText="Chưa có nhân viên phù hợp."
+            columns={[
+              { key: 'name', header: 'Nhân viên', text: member => [member.name, member.email].filter(Boolean).join(' '),
+                render: member => <strong>{member.name}</strong> },
+              { key: 'group', header: 'Nhóm phụ trách', text: () => g.code },
+              { key: 'net', header: 'Doanh thu sau KM', align: 'right', text: member => formatMoney(member.revenueAfterPromo ?? 0) },
+              { key: 'gross', header: 'Doanh thu trước KM', align: 'right', text: member => formatMoney(member.revenueBeforePromo ?? 0) },
+            ]}
+            rowActions={assignTerritory ? member => <Button size="sm" onClick={() => setTransferTarget(member.name)}>Chuyển nhóm</Button> : undefined}
+          />
 
-          <Card
-            title={`Danh sách nhà bán lẻ do nhóm ${g.code} phụ trách (${retailersQuery.data?.length ?? g.retailerCount} nhà bán lẻ)`}
-            flush
-          >
-            <SimpleTable
-              rows={retailersQuery.data ?? []}
-              onRowClick={mayOpenRetailers ? (r) => navigate(`/retailers/${r.code}`) : undefined}
-              empty="Chưa có nhà bán lẻ nào được phân công cho nhóm này."
-              columns={[
-                {
-                  header: 'Mã nhà bán lẻ',
-                  cell: (r) => mayOpenRetailers ? (
-                    <a
-                      href={`/retailers/${r.code}`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigate(`/retailers/${r.code}`);
-                      }}
-                      style={{ fontWeight: 600 }}
-                    >
-                      {r.code}
-                    </a>
-                  ) : <span style={{ fontWeight: 600 }}>{r.code}</span>,
-                },
-                {
-                  header: 'Tên nhà bán lẻ',
-                  cell: (r) => r.name,
-                },
-                {
-                  header: 'Địa chỉ',
-                  cell: (r) => r.address,
-                },
-                {
-                  header: 'Liên hệ',
-                  cell: (r) => `${r.contact} (${r.phone})`,
-                },
-                {
-                  header: 'Trạng thái',
-                  align: 'center',
-                  cell: (r) => <StatusChip domain="active" value={r.status} />,
-                },
-              ]}
-            />
-          </Card>
+          <DataTable stateKey="group-retailers" excelFileName={null} title={'Danh sách nhà bán lẻ do nhóm ' + g.code + ' phụ trách (' + (retailersQuery.data?.length ?? g.retailerCount) + ' nhà bán lẻ)'}
+            rows={retailerRows} rowKey={retailer => retailer.id ?? retailer.code}
+            loading={retailersQuery.isLoading} error={retailersQuery.error}
+            searchPlaceholder="Mã, tên, địa chỉ hoặc liên hệ…"
+            onRowClick={mayOpenRetailers ? retailer => navigate('/retailers/' + retailer.code) : undefined}
+            filters={[{ label: 'Trạng thái', value: retailer => retailer.status,
+              options: [...new Set(retailerRows.map(retailer => retailer.status))].map(value => ({ value, label: statusLabel('retailer', value) })) }]}
+            sortSlot={<label className="lbl">Sắp xếp
+              <SearchSelect searchable={false} value={retailerSort} onChange={value => setRetailerSort(value as typeof retailerSort)}
+                options={[{ value: 'codeAsc', label: 'Mã tăng dần' }, { value: 'codeDesc', label: 'Mã giảm dần' },
+                  { value: 'nameAsc', label: 'Tên A–Z' }, { value: 'nameDesc', label: 'Tên Z–A' }]} />
+            </label>}
+            onClear={() => setRetailerSort('codeAsc')}
+            emptyText="Chưa có nhà bán lẻ phù hợp."
+            columns={[
+              { key: 'code', header: 'Mã nhà bán lẻ', text: retailer => retailer.code, render: retailer => mayOpenRetailers
+                ? <a href={'/retailers/' + retailer.code} onClick={event => { event.preventDefault(); event.stopPropagation(); navigate('/retailers/' + retailer.code); }}>{retailer.code}</a>
+                : <strong>{retailer.code}</strong> },
+              { key: 'name', header: 'Tên nhà bán lẻ', text: retailer => retailer.name },
+              { key: 'address', header: 'Địa chỉ', text: retailer => retailer.address },
+              { key: 'contact', header: 'Liên hệ', text: retailer => [retailer.contact, retailer.phone].filter(Boolean).join(' · ') },
+              { key: 'status', header: 'Trạng thái', align: 'center', render: retailer => <StatusChip domain="retailer" value={retailer.status} /> },
+            ]}
+          />
 
           {manageGroups && (
             <GroupDialog open={edit} group={g} onClose={() => setEdit(false)} />
@@ -359,7 +327,7 @@ export function GroupDetailPage() {
             onConfirm={handleConfirmDelete}
           />
         </>
-      )}
+      }}
     </QueryState>
   );
 }

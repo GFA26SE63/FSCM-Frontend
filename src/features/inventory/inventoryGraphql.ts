@@ -13,6 +13,7 @@ interface QrPage { items: QrStock[]; totalCount: number; page: number; pageSize:
 
 export async function loadQrInventory(filters: {
   warehouseId?: string;
+  regionId?: string;
   status?: string;
   syncStatus?: string;
   search?: string;
@@ -20,8 +21,8 @@ export async function loadQrInventory(filters: {
   pageSize: number;
 }): Promise<QrPage> {
   const data = await graphql<{ factoryQrInventory: QrPage }>(`
-    query FactoryQrInventory($warehouseId: UUID, $status: String, $syncStatus: String, $search: String, $page: Int!, $pageSize: Int!) {
-      factoryQrInventory(warehouseId: $warehouseId, status: $status, syncStatus: $syncStatus, search: $search, page: $page, pageSize: $pageSize) {
+    query FactoryQrInventory($warehouseId: UUID, $regionId: UUID, $status: String, $syncStatus: String, $search: String, $page: Int!, $pageSize: Int!) {
+      factoryQrInventory(warehouseId: $warehouseId, regionId: $regionId, status: $status, syncStatus: $syncStatus, search: $search, page: $page, pageSize: $pageSize) {
         page pageSize totalCount
         items {
           cartonCode palletCode productionBatchCode stockBatchId stockBatchCode warehouseId warehouseCode warehouseName
@@ -30,7 +31,7 @@ export async function loadQrInventory(filters: {
         }
       }
     }
-  `, { ...filters, warehouseId: filters.warehouseId || undefined });
+  `, { ...filters, warehouseId: filters.warehouseId || undefined, regionId: filters.regionId || undefined });
   return data.factoryQrInventory;
 }
 

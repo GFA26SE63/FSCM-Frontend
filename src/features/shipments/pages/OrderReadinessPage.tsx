@@ -1,13 +1,14 @@
+import { getRegionOptions, WarehouseRegionFilters } from '@/features/warehouses/components/WarehouseRegionFilters';
 import { hasOperation } from '@/shared/auth/permissions';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Callout, Card, Chip, ConfirmDialog, DataTable, DateInput, Input, Modal, PageHeader, QueryState, Select, SimpleTable, Stat, Tabs } from '@/shared/ui';
+import { Button, Callout, Card, Chip, ConfirmDialog, DataTable, Input, Modal, PageHeader, QueryState, SearchSelect, SimpleTable, Stat, Tabs } from '@/shared/ui';
 import { Pagination } from '@/shared/pagination';
 import { graphql } from '@/shared/api/graphql';
 import { errorMessage } from '@/shared/api/errors';
-import { formatInstantDateTime, vietnamDate } from '@/shared/lib/dates';
-import { useEnumParam } from '@/shared/router/listState';
-import { useRegions, useWarehouses } from '@/features/warehouses/hooks';
+import { formatInstantDateTime } from '@/shared/lib/dates';
+import { paramName, useEnumParam } from '@/shared/router/listState';
+import { useWarehouseFilterOptions } from '@/features/warehouses/hooks';
 import { shipmentsApi } from '../api';
 import { useOrdersReadiness } from '../hooks';
 import { ExportOrderDetailModal, PART_STATUS } from '../components/ExportOrderCard';
@@ -75,28 +76,21 @@ function DeliveryDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
 }
 
 function ExportOrders({ orders, pickingCount, pickingReads, tab }: { orders: ExportOrder[]; pickingCount: number; pickingReads: DispatchPickingRead[]; tab: 'requests' | 'history' }) {
-  const { user } = useAuth();
   const [sort, setSort] = useState<ExportOrderSort>('newest');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'held' | 'ready' | 'left'>('all');
   const [warehouseFilter, setWarehouseFilter] = useState('');
   const [regionFilter, setRegionFilter] = useState('');
-  const { data: warehouseList = [] } = useWarehouses();
-  const { data: regionList = [] } = useRegions(true, hasOperation(user, 'api:Regions.List'));
-  // Region names come from the Regions API; the ID is only the filter value.
-  const regionNameById = new Map(regionList.map(r => [r.id, r.name]));
+  const { data: warehouseList = [] } = useWarehouseFilterOptions();
   const [selectedShipmentId, setSelectedShipmentId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const sorted = useMemo(() => sortExportOrders(orders, sort), [orders, sort]);
   const readiness = useOrdersReadiness(orders.map(order => order.id));
   const byId = new Map(readiness.data.map(item => [item.salesOrderId, item]));
-  // Region of a part = region of its supplying warehouse (from the warehouse list; no order-level region exists).
-  const regionOfCode = new Map(warehouseList.map(w => [w.code, { id: w.regionId ?? '', name: w.regionName ?? '' }]));
-  const usedCodes = [...new Set(readiness.data.flatMap(item => item.parts.map(part => part.warehouseCode)))];
-  const regions = [...new Map(usedCodes.flatMap(code => { const r = regionOfCode.get(code); return r?.id ? [[r.id, regionNameById.get(r.id) || r.name || 'Khu vực (chưa rõ tên)'] as const] : []; })).entries()]
-    .sort((a, b) => a[1].localeCompare(b[1], 'vi'));
-  const warehouses = usedCodes.filter(code => !regionFilter || regionOfCode.get(code)?.id === regionFilter).sort((a, b) => a.localeCompare(b, 'vi'));
+  const warehouseById = new Map(warehouseList.map(w => [w.id, w]));
+  const usedWarehouseIds = new Set(readiness.data.flatMap(item => item.parts.map(part => part.warehouseId)));
+  const warehouses = warehouseList.filter(warehouse => usedWarehouseIds.has(warehouse.id));
   const hasFilters = !!(sort !== 'newest' || search || warehouseFilter || regionFilter || statusFilter !== 'all');
   const term = search.trim().toLocaleLowerCase('vi');
   const rows = sorted.flatMap(order => {
@@ -105,7 +99,7 @@ function ExportOrders({ orders, pickingCount, pickingReads, tab }: { orders: Exp
     return (current?.parts ?? []).flatMap(part => part.shipmentId ? [{ order, part }] : []);
   });
   const warehouseName = (part: ShipmentReadinessPart) =>
-    warehouseList.find(warehouse => warehouse.id === part.warehouseId)?.name || part.warehouseCode;
+    warehouseById.get(part.warehouseId)?.name || part.warehouseCode;
   const filtered = rows.filter(({ order, part }) => {
     const values = [order.orderCode, part.shipmentCode ?? '', part.warehouseCode, warehouseName(part)];
     const orderReady = byId.get(order.id)?.isReady === true;
@@ -114,8 +108,8 @@ function ExportOrders({ orders, pickingCount, pickingReads, tab }: { orders: Exp
       || (statusFilter === 'ready' && part.status === 'Ready' && orderReady)
       || (statusFilter === 'left' && ['Issued', 'Delivering', 'Received'].includes(part.status));
     return (!term || values.join(' ').toLocaleLowerCase('vi').includes(term))
-      && (!warehouseFilter || part.warehouseCode === warehouseFilter)
-      && (!regionFilter || regionOfCode.get(part.warehouseCode)?.id === regionFilter)
+      && (!warehouseFilter || part.warehouseId === warehouseFilter)
+      && (!regionFilter || warehouseById.get(part.warehouseId)?.regionId === regionFilter)
       && matchesStatus;
   });
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -141,23 +135,16 @@ function ExportOrders({ orders, pickingCount, pickingReads, tab }: { orders: Exp
           <Input value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} placeholder="Mã đơn, kho hoặc phiếu giao hàng" />
         </label>
         <label className="lbl">Trạng thái điều phối
-          <Select value={statusFilter} onChange={event => { setStatusFilter(event.target.value as typeof statusFilter); setPage(1); }} options={[
+          <SearchSelect searchable={false} ariaLabel="Trạng thái điều phối" value={statusFilter} onChange={value => { setStatusFilter(value as typeof statusFilter); setPage(1); }} options={[
             { value: 'all', label: 'Tất cả trạng thái' }, { value: 'held', label: 'Cần xử lý' },
             { value: 'ready', label: 'Sẵn sàng xuất' }, { value: 'left', label: 'Vận tải / đã giao' },
           ]} />
         </label>
-        <label className="lbl">Khu vực
-          <Select value={regionFilter} onChange={event => { setRegionFilter(event.target.value); setWarehouseFilter(''); setPage(1); }} options={[
-            { value: '', label: 'Tất cả khu vực' }, ...regions.map(([id, name]) => ({ value: id, label: name })),
-          ]} />
-        </label>
-        <label className="lbl">Kho
-          <Select value={warehouseFilter} onChange={event => { setWarehouseFilter(event.target.value); setPage(1); }} options={[
-            { value: '', label: 'Tất cả kho' }, ...warehouses.map(warehouse => ({ value: warehouse, label: warehouse })),
-          ]} />
-        </label>
+        <WarehouseRegionFilters warehouses={warehouses} warehouseId={warehouseFilter} regionId={regionFilter}
+          onWarehouseChange={id => { setWarehouseFilter(id); setPage(1); }}
+          onRegionChange={id => { setRegionFilter(id); setPage(1); }} />
         <label className="lbl">Sắp xếp
-          <Select value={sort} onChange={event => { setSort(event.target.value as ExportOrderSort); setPage(1); }}
+          <SearchSelect searchable={false} ariaLabel="Sắp xếp giao hàng" value={sort} onChange={value => { setSort(value as ExportOrderSort); setPage(1); }}
           options={[{ value: 'newest', label: 'Mới nhất' }, { value: 'oldest', label: 'Cũ nhất' }]} />
         </label>
         <div className="delivery-filter-action">{hasFilters && <Button onClick={() => { setSearch(''); setStatusFilter('all'); setRegionFilter(''); setWarehouseFilter(''); setSort('newest'); setPage(1); }}>Xóa lọc</Button>}<Button loading={readiness.loading} onClick={() => { void readiness.refetch(); }}>Tải lại trạng thái</Button></div>
@@ -241,8 +228,24 @@ async function loadTransferDispatches(): Promise<TransferDispatchRow[]> {
   }
 }
 
-function transferStatusLabel(status: string) {
-  return ({ Requested: 'Chờ duyệt', Approved: 'Chờ điều phối', InTransit: 'Đang luân chuyển', Received: 'Đã nhận', Rejected: 'Từ chối' } as Record<string, string>)[status] ?? status;
+const transferStatusLabels: Record<string, string> = {
+  Requested: 'Chờ duyệt',
+  Approved: 'Chờ điều phối',
+  Assigned: 'Đã phân công',
+  InTransit: 'Đang luân chuyển',
+  Received: 'Đã nhận',
+  Rejected: 'Từ chối',
+};
+const transferRequestStatusOptions = ['Requested', 'Approved', 'Assigned', 'InTransit']
+  .map(value => ({ value, label: transferStatusLabels[value] }));
+
+function transferDispatchStatus(row: TransferDispatchRow) {
+  return row.status === 'Approved' && row.assignedAt ? 'Assigned' : row.status;
+}
+
+function transferStatusLabel(row: TransferDispatchRow) {
+  const status = transferDispatchStatus(row);
+  return transferStatusLabels[status] ?? status;
 }
 
 function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
@@ -259,10 +262,14 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
     input: Parameters<typeof shipmentsApi.assignTransfer>[0];
     transferCode: string; driverName: string; plateNumber: string;
   } | null>(null);
-  const { data: warehouses = [] } = useWarehouses();
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
-  const warehouseOptions = warehouses.flatMap(warehouse => warehouse.id ? [{ value: warehouse.id, label: `${warehouse.code} · ${warehouse.name}` }] : []);
+  const { data: warehouses = [] } = useWarehouseFilterOptions();
+  const tableKey = 'transfer-dispatch-' + tab;
+  const [sort, setSort] = useEnumParam(paramName(tableKey, 'sort'), ['newest', 'oldest'] as const, 'newest', {
+    resets: [paramName(tableKey, 'page')],
+  });
+  const warehouseById = new Map(warehouses.map(warehouse => [warehouse.id, warehouse]));
+  const warehouseOptions = warehouses.map(warehouse => ({ value: warehouse.id, label: warehouse.name }));
+  const regionOptions = getRegionOptions(warehouses);
   const assign = useMutation({ mutationFn: shipmentsApi.assignTransfer, onSuccess: async () => {
     await client.invalidateQueries({ queryKey: ['transport-dispatch'] });
     await client.invalidateQueries({ queryKey: ['warehouse-documents'] });
@@ -271,13 +278,13 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
   } });
   return <QueryState query={transfers}>{rows => {
     const visible = rows.filter(row => {
-      if (tab === 'history' ? !['Received', 'Rejected'].includes(row.status) : ['Received', 'Rejected'].includes(row.status)) return false;
-      // Status / warehouse filters live in the DataTable; only the date range is page-owned.
-      const requestedOn = vietnamDate(row.requestedAt);
-      return (!fromDate || requestedOn >= fromDate) && (!toDate || requestedOn <= toDate);
-    });
+      const closed = row.status === 'Received' || row.status === 'Rejected';
+      return tab === 'history' ? closed : !closed;
+    }).sort((a, b) => sort === 'oldest'
+      ? Date.parse(a.requestedAt) - Date.parse(b.requestedAt)
+      : Date.parse(b.requestedAt) - Date.parse(a.requestedAt));
     const selected = rows.find(row => row.id === selectedId);
-    const warehouseName = (id: string) => warehouses.find(warehouse => warehouse.id === id)?.name ?? 'Chưa rõ kho';
+    const warehouseName = (id: string) => warehouseById.get(id)?.name ?? 'Chưa rõ kho';
     const close = () => { if (!assign.isPending) setSelectedId(null); };
     return <>
       <div className="stats-grid delivery-summary-grid" style={{ marginBottom: 16 }}>
@@ -290,17 +297,21 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
         <Stat label="Từ chối" value={String(rows.filter(row => row.status === 'Rejected').length)} />
       </div>
       <DataTable title={tab === 'history' ? 'Lịch sử điều phối luân chuyển' : 'Yêu cầu điều phối luân chuyển'}
-        rows={visible} rowKey={row => row.id} stateKey={`transfer-dispatch-${tab}`}
+        rows={visible} rowKey={row => row.id} stateKey={tableKey}
         searchPlaceholder="Tìm mã điều phối, kho hoặc tài xế"
         filters={[
+          ...(tab === 'requests' ? [{ label: 'Trạng thái', param: 'status', value: transferDispatchStatus, options: transferRequestStatusOptions }] : []),
+          { label: 'Vùng gửi', param: 'sourceRegion', searchable: true, value: row => warehouseById.get(row.sourceWarehouseId)?.regionId ?? '', options: regionOptions },
+          { label: 'Vùng nhận', param: 'destinationRegion', searchable: true, value: row => warehouseById.get(row.destinationWarehouseId)?.regionId ?? '', options: regionOptions },
           { label: 'Kho gửi', param: 'sourceWh', searchable: true, value: row => row.sourceWarehouseId, options: warehouseOptions },
           { label: 'Kho nhận', param: 'destinationWh', searchable: true, value: row => row.destinationWarehouseId, options: warehouseOptions },
         ]}
-        filterExtra={<>
-          <label className="lbl">Yêu cầu từ ngày<DateInput value={fromDate} max={toDate || undefined} onChange={setFromDate} /></label>
-          <label className="lbl">Yêu cầu đến ngày<DateInput value={toDate} min={fromDate || undefined} onChange={setToDate} /></label>
-        </>}
-        onClear={() => { setFromDate(''); setToDate(''); }}
+        sortSlot={<label className="lbl">Sắp xếp
+          <SearchSelect searchable={false} ariaLabel="Sắp xếp điều phối luân chuyển" value={sort}
+            onChange={value => setSort(value === 'oldest' ? 'oldest' : 'newest')}
+            options={[{ value: 'newest', label: 'Mới nhất' }, { value: 'oldest', label: 'Cũ nhất' }]} />
+        </label>}
+        onClear={() => setSort('newest')}
         onRowClick={row => { setSelectedId(row.id); setDriverId(''); setVehicleId(''); assign.reset(); }}
         emptyText={tab === 'history' ? 'Chưa có điều phối luân chuyển trong lịch sử.' : 'Không có yêu cầu điều phối luân chuyển.'}
         columns={[
@@ -308,7 +319,7 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
           { key: 'route', header: 'Kho gửi → kho nhận', text: row => `${warehouseName(row.sourceWarehouseId)} → ${warehouseName(row.destinationWarehouseId)}` },
           { key: 'requested', header: 'Thời điểm yêu cầu', text: row => formatInstantDateTime(row.requestedAt) },
           { key: 'assignment', header: 'Tài xế / phương tiện', text: row => [row.driverNameSnapshot, row.plateNumberSnapshot].filter(Boolean).join(' · ') || 'Chưa phân công' },
-          { key: 'status', header: 'Trạng thái điều phối', text: row => transferStatusLabel(row.status), render: row => <Chip tone={row.status === 'Rejected' ? 'danger' : row.status === 'Received' ? 'success' : row.status === 'InTransit' ? 'info' : 'warn'}>{transferStatusLabel(row.status)}</Chip> },
+          { key: 'status', header: 'Trạng thái điều phối', text: transferStatusLabel, render: row => <Chip tone={row.status === 'Rejected' ? 'danger' : row.status === 'Received' ? 'success' : row.status === 'InTransit' ? 'info' : 'warn'}>{transferStatusLabel(row)}</Chip> },
           { key: 'time', header: tab === 'history' ? 'Hoàn tất lúc' : 'Điều phối lúc', text: row => formatInstantDateTime(tab === 'history' ? row.receivedAt : row.assignedAt) },
         ]} />
       {selected && <Modal open width={1100} title="Chi tiết điều phối luân chuyển" subtitle={selected.transferCode} onClose={close}
@@ -320,14 +331,24 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
         })}>Gán xe và tài xế</Button>}</>}>
         <div className="stack">
           <p><b>Tuyến:</b> {warehouseName(selected.sourceWarehouseId)} → {warehouseName(selected.destinationWarehouseId)}</p>
-          <p><b>Trạng thái:</b> {transferStatusLabel(selected.status)}</p>
+          <p><b>Trạng thái:</b> {transferStatusLabel(selected)}</p>
           <p><b>Thời điểm yêu cầu:</b> {formatInstantDateTime(selected.requestedAt)}</p>
-          <TransferDispatchGoods key={selected.id} issueDocumentId={selected.sourceIssueDocumentId} />
+          <TransferDispatchGoods key={selected.id} transferId={selected.id} issueDocumentId={selected.sourceIssueDocumentId} />
           {selected.status === 'Approved' && mayAssign ? <>
             {(drivers.isError || vehicles.isError) && <Callout tone="danger">Không tải được danh sách xe hoặc tài xế. Vui lòng thử lại.</Callout>}
             {assign.isError && <Callout tone="danger">{errorMessage(assign.error)}</Callout>}
-            <label className="lbl">Tài xế<Select value={driverId} onChange={event => setDriverId(event.target.value)} options={[{ value: '', label: drivers.isLoading ? 'Đang tải tài xế...' : 'Chọn tài xế' }, ...(drivers.data ?? []).filter(item => item.warehouseId === selected.sourceWarehouseId).map(item => ({ value: item.id, label: `${item.code} · ${item.fullName}` }))]} /></label>
-            <label className="lbl">Xe<Select value={vehicleId} onChange={event => setVehicleId(event.target.value)} options={[{ value: '', label: vehicles.isLoading ? 'Đang tải xe...' : 'Chọn xe' }, ...(vehicles.data ?? []).filter(item => item.warehouseId === selected.sourceWarehouseId).map(item => ({ value: item.id, label: `${item.plateNumber} · ${item.vehicleType}` }))]} /></label>
+            <label className="lbl">Tài xế
+              <SearchSelect ariaLabel="Tài xế" retainSelection placeholder={drivers.isLoading ? 'Đang tải tài xế…' : 'Tìm tên hoặc mã tài xế…'}
+                value={driverId} onChange={setDriverId} disabled={drivers.isLoading || assign.isPending}
+                options={[{ value: '', label: 'Chọn tài xế' }, ...(drivers.data ?? []).filter(item => item.warehouseId === selected.sourceWarehouseId)
+                  .map(item => ({ value: item.id, label: item.fullName + ' · ' + item.code }))]} />
+            </label>
+            <label className="lbl">Xe
+              <SearchSelect ariaLabel="Xe" retainSelection placeholder={vehicles.isLoading ? 'Đang tải xe…' : 'Tìm biển số hoặc loại xe…'}
+                value={vehicleId} onChange={setVehicleId} disabled={vehicles.isLoading || assign.isPending}
+                options={[{ value: '', label: 'Chọn xe' }, ...(vehicles.data ?? []).filter(item => item.warehouseId === selected.sourceWarehouseId)
+                  .map(item => ({ value: item.id, label: item.plateNumber + ' · ' + item.vehicleType }))]} />
+            </label>
           </> : <p><b>Tài xế / xe:</b> {[selected.driverNameSnapshot, selected.plateNumberSnapshot].filter(Boolean).join(' · ') || 'Chưa phân công'}</p>}
         </div>
       </Modal>}
