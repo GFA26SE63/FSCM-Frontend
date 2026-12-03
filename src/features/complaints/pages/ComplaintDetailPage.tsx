@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from '@/shared/router/compat';
-import { Button, Callout, Card, Fields, Input, PageHeader, QueryState, StatusChip, TextArea } from '@/shared/ui';
+import { Button, Callout, Card, Fields, Input, PageHeader, QueryState, StatusChip } from '@/shared/ui';
 import { formatDateTime } from '@/shared/lib';
 import { useAuth } from '@/shared/auth/AuthContext';
-import { can, hasOperation } from '@/shared/auth/permissions';
+import { can, hasOperation, hasScreen } from '@/shared/auth/permissions';
 import { useApiMutation } from '@/shared/hooks/useApiMutation';
 import { warehouseReturnsApi } from '@/features/warehouse-work/returns';
-import { ShipmentOperations } from '@/features/shipments/components/ShipmentOperations';
 import { useComplaint, useComplaintEvidence } from '../hooks';
 import { ResolveDialog } from '../components/ResolveDialog';
 import { CompleteHandlingDialog } from '../components/CompleteHandlingDialog';
+import { PickupPhoto } from '../components/PickupPhoto';
 import { complaintRefundStatus, requestTypeLabel, settlementLabel } from '../types';
 
 export function ComplaintDetailPage() {
@@ -18,8 +18,6 @@ export function ComplaintDetailPage() {
   const query = useComplaint(code);
   const [resolving, setResolving] = useState(false);
   const [handling, setHandling] = useState(false);
-  const [pickupEvidence, setPickupEvidence] = useState('');
-  const [replacementCodes, setReplacementCodes] = useState('');
   const [zeroDecision, setZeroDecision] = useState<'Retry' | 'Close' | 'Waive'>('Retry');
   const [zeroReason, setZeroReason] = useState('');
   const [zeroEvidence, setZeroEvidence] = useState('');
@@ -28,8 +26,6 @@ export function ComplaintDetailPage() {
   const mayRefund = can(user, 'refunds.manage');
   const openReturn = useApiMutation((id: string) => warehouseReturnsApi.open('Claim', id),
     { success: row => `Phiếu hàng về ${row.code} đã có trong Nhập kho.` });
-  const collectReturn = useApiMutation(warehouseReturnsApi.collect, { success: 'Đã xác nhận lấy hàng.' });
-  const issueReplacement = useApiMutation(warehouseReturnsApi.issueReplacement, { success: 'Đã xuất hàng thay thế và tạo phiếu giao.' });
   const resolveZero = useApiMutation(warehouseReturnsApi.resolveZeroCollection, { success: 'Đã lưu phương án xử lý thu hồi 0 thùng.' });
   const evidence = useComplaintEvidence(query.data?.id);
   return (
@@ -70,13 +66,11 @@ export function ComplaintDetailPage() {
           {c.status === 'Approved' && !c.physicalHandlingCompleted && <Callout tone="warn">Đã duyệt phương án, đang chờ xử lý hàng thực tế. Chưa điều chỉnh công nợ hoặc tạo phiếu hoàn tiền.</Callout>}
           {c.status === 'Approved' && c.resolutionType !== 'Replacement' && c.physicalHandlingCompleted && !c.financialAdjustmentApplied && <Callout tone="warn">Đã xác nhận xử lý hàng. Hệ thống sẽ đối soát khi đơn đủ điều kiện. Quản trị viên có thể chạy lại bằng nút Chốt tài chính.</Callout>}
           {c.resolutionType === 'Replacement' && <Card title="Giao bù hoặc đổi hàng">
-            <p>{c.replacementStatus === 'Cancelled' ? 'Đã đóng hồ sơ, dừng đổi hàng' : c.replacementStatus === 'Received' ? 'Đã nhận hàng thay thế' : c.replacementStatus === 'Shipped' ? 'Đang giao hàng thay thế' : c.replacementStatus === 'Preparing' ? 'Đã xuất kho, chờ điều phối' : 'Chờ xuất hàng thay thế'}</p>
-            {c.replacementStatus === 'Approved' && c.physicalHandlingCompleted && ((c.handledQuantity ?? 0) > 0 || c.zeroCollectionWaived) && c.version != null && hasOperation(user, 'api:WarehouseDocuments.IssueReplacement') &&
-              <div className="stack"><label>Tem thùng thay thế <TextArea rows={3} value={replacementCodes} onChange={e => setReplacementCodes(e.target.value)} /></label>
-                <Button variant="primary" disabled={!replacementCodes.trim()} loading={issueReplacement.isPending} onClick={() =>
-                  issueReplacement.mutate({ claimId: c.id, version: c.version!, qrCodes: replacementCodes.trim().split(/[\s,;]+/) }, { onSuccess: () => setReplacementCodes('') })
-                }>Xác nhận xuất kho và tạo phiếu giao</Button></div>}
-            {c.replacementShipmentId && <ShipmentOperations orderId={c.salesOrderId} shipmentId={c.replacementShipmentId} sort="desc" />}
+            <p>{c.replacementStatus === 'Cancelled' ? 'Đã đóng hồ sơ, dừng đổi hàng' : c.replacementStatus === 'Received' ? 'Đã nhận hàng thay thế' : c.replacementStatus === 'Shipped' ? 'Đang giao hàng thay thế' : c.replacementStatus === 'Preparing' ? 'Đã soạn hàng, chờ điều phối' : !c.physicalHandlingCompleted ? 'Chờ kho xử lý hàng trả' : 'Chờ kho soạn hàng thay thế'}</p>
+            {c.replacementShipmentId && hasScreen(user, 'readiness') &&
+              <Button onClick={() => navigate(`/readiness?replacementShipment=${encodeURIComponent(c.replacementShipmentId!)}`)}>
+                Xem phiếu giao hàng thay thế
+              </Button>}
           </Card>}
           {c.warehouseReturnId && <Card title="Phiếu kho nhận hàng về">
             <p>{c.warehouseReturnCode} · {c.warehouseReturnStatus === 'Posted' ? 'Kho đã ghi sổ' : c.warehouseReturnStatus === 'Collected' ? 'Đã lấy hàng, chờ kho nhận' : 'Chờ lấy hàng hoặc giao tại kho'}</p>
@@ -105,11 +99,10 @@ export function ComplaintDetailPage() {
                   }, { onSuccess: () => { setZeroReason(''); setZeroEvidence(''); setCollectionDate(''); } })}
                 >Xác nhận phương án</Button>
               </div>}
-            {c.warehouseReturnStatus === 'Open'  && c.warehouseReturnVersion != null && hasOperation(user, 'api:WarehouseDocuments.CollectReturn') &&
-              <div className="row-wrap"><label>Bằng chứng đã lấy hàng <Input value={pickupEvidence} maxLength={500} onChange={event => setPickupEvidence(event.target.value)} /></label>
-                <Button disabled={!pickupEvidence.trim()} loading={collectReturn.isPending} onClick={() =>
-                  collectReturn.mutate({ id: c.warehouseReturnId!, version: c.warehouseReturnVersion!, evidence: pickupEvidence })
-                }>Xác nhận đã lấy hàng</Button></div>}
+            <PickupPhoto key={c.warehouseReturnId} receiptId={c.warehouseReturnId}
+              canRead={hasOperation(user, 'api:WarehouseDocuments.CollectionPhoto')}
+              version={c.warehouseReturnStatus === 'Open' && hasOperation(user, 'api:WarehouseDocuments.CollectReturn')
+                ? c.warehouseReturnVersion ?? undefined : undefined} />
           </Card>}
           {c.documents && c.documents.length > 0 && <Card title="Phiếu trả hàng / thu hồi">
             {c.documents.map(d => <div key={d.id} style={{padding:'10px 0',borderBottom:'1px solid var(--border)'}}>
