@@ -223,7 +223,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
   const isInbound = workflow === 'inbound' || workflow === 'receipts';
   const showInboundTabs = isInbound && !factoryRequests && !selected && !creating;
   const canListReturns = hasOperation(user, 'api:WarehouseDocuments.ListReturns');
-  const showReturns = showInboundTabs && canListReturns && operationSource === 'Return';
+  const showReturns = isInbound && !factoryRequests && !creating && operationSource === 'Return' && (canListReturns || !!selected);
   const isOutbound = workflow === 'outbound' || workflow === 'issues';
   const isHistoryWorkflow = workflow === 'receipts' || workflow === 'issues';
   const activeTab = factoryRequests ? 'factory' : (isInbound && tab === 'factory' ? 'todo' : tab ? tab : (isHistoryWorkflow ? 'history' : 'todo'));
@@ -235,7 +235,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
   const scanInput = useRef<HTMLInputElement>(null);
   const operation = useRef<{ fingerprint: string; key: string } | null>(null);
   const inFlight = useRef(false);
-  const docs = useQuery({ queryKey: ['warehouse-documents'], queryFn: () => graphql<{ warehouseWorkReads: Work[] }>(`query WarehouseWorkReads { warehouseWorkReads { document { id code kind reason warehouseId destinationWarehouseId sourceDocumentId status version note createdAt } lines { id pickingListId sku productName batchCode sourceLotCode orderCode quantity expirationDate } cartons { id cartonId lineId scannedAt receiptDisposition receiptReason quarantineLocation } pallets { palletCode cartonCode unitsPerCarton } transportStatus demoCartonIds pickingShortages { id lineId missingQuantity reason reportedAt acknowledgedAt recoveryNote recoveryDecision isRecovered movedToBackorder } } }`).then(data => data.warehouseWorkReads) });
+  const docs = useQuery({ queryKey: ['warehouse-documents'], enabled: !showReturns, queryFn: () => graphql<{ warehouseWorkReads: Work[] }>(`query WarehouseWorkReads { warehouseWorkReads { document { id code kind reason warehouseId destinationWarehouseId sourceDocumentId status version note createdAt } lines { id pickingListId sku productName batchCode sourceLotCode orderCode quantity expirationDate } cartons { id cartonId lineId scannedAt receiptDisposition receiptReason quarantineLocation } pallets { palletCode cartonCode unitsPerCarton } transportStatus demoCartonIds pickingShortages { id lineId missingQuantity reason reportedAt acknowledgedAt recoveryNote recoveryDecision isRecovered movedToBackorder } } }`).then(data => data.warehouseWorkReads) });
   const transportDetails = useQuery({
     queryKey: ['warehouse-work', 'transfer-transport'],
     enabled: isInbound && operationReason === 'Transfer' && activeTab === 'todo',
@@ -299,16 +299,16 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     onReasonChange={next => { setOperationSource(next === 'Factory' ? '' : next); setStatusFilter(''); }}
     onTabChange={next => { setTab(next); setStatusFilter(''); }}
   />;
+  const whName = (id: string | null) => warehouses.data?.find(w => w.id === id)?.name ?? id ?? '—';
   if (showReturns) return <>
-    <PageHeader title={screen.title} subtitle={screen.description} />
+    {!selected && <PageHeader title={screen.title} />}
     {inboundTabs}
-    <WarehouseReturnsPanel />
+    <WarehouseReturnsPanel basePath={screen.path} receiptId={selected} warehouseName={whName} />
   </>;
 
   const active = docs.data?.find(x => (x.document.id === selected || x.document.code === selected) && belongsToWorkflow(x.document, workflow));
   const executionWarehouses = warehouses.data?.filter(w => w.isActive &&
     (admin || user?.scope?.warehouseIds?.includes(w.id) || !user?.scope?.warehouseIds?.length));
-  const whName = (id: string | null) => warehouses.data?.find(w => w.id === id)?.name ?? id ?? '—';
   const setSelected = (id: string) => {
     const work = docs.data?.find(w => w.document.id === id);
     if (work) {
