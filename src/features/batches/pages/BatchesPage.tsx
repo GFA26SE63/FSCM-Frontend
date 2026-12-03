@@ -178,12 +178,12 @@ export function BatchesPage() {
     return map;
   }, [qrQuery.data]);
 
-  // Map of batchId / batchCode -> active lock (unchanged — REST, loaded once)
   const activeLockByBatch = useMemo(() => {
-    const map = new Map<string, InventoryLockItem>();
+    const map = new Map<string, InventoryLockItem[]>();
     allActiveLocks.forEach((lock) => {
-      if (lock.batchId) map.set(lock.batchId, lock);
-      if (lock.batchCode) map.set(lock.batchCode, lock);
+      const locks = map.get(lock.batchId);
+      if (locks) locks.push(lock);
+      else map.set(lock.batchId, [lock]);
     });
     return map;
   }, [allActiveLocks]);
@@ -201,10 +201,10 @@ export function BatchesPage() {
       const product = productById.get(b.productId);
       const warehouse = warehouseById.get(b.warehouseId);
       const balance = balances?.get(b.id);
-      const lock = activeLockByBatch.get(b.id) || activeLockByBatch.get(b.batchCode);
+      const locks = activeLockByBatch.get(b.id) ?? [];
       const onHandQuantity = balance?.onHandQuantity ?? 0;
       const reservedQuantity = balance?.reservedQuantity ?? 0;
-      const lockedQuantity = lock?.lockedQuantity ?? 0;
+      const lockedQuantity = locks.reduce((total, lock) => total + lock.lockedQuantity, 0);
       // Live-computed expiry status (see batchesGraphql.ts header) when the product's
       // near-date threshold is known; falls back to the GraphQL-persisted value otherwise.
       const expiryStatus = product
@@ -231,7 +231,7 @@ export function BatchesPage() {
         reservedQuantity,
         lockedQuantity,
         availableQuantity,
-        hasLockRequiringResolution: lock?.requiresResolution ?? false,
+        hasLockRequiringResolution: locks.some(lock => lock.requiresResolution),
         version: b.version,
         updatedAt: b.updatedAt,
         code: b.batchCode,
@@ -350,11 +350,11 @@ export function BatchesPage() {
       width: '90px',
       align: 'right',
       render: (b) => {
-        const lock = activeLockByBatch.get(b.batchId) || activeLockByBatch.get(b.batchCode);
+        const locks = activeLockByBatch.get(b.batchId) ?? [];
         return b.lockedQuantity > 0 ? (
           <span
             style={{ color: '#B42318', fontWeight: 600 }}
-            title={lock?.reason ? `Lý do: ${formatLockReason(lock.reason)}` : undefined}
+            title={locks.map(lock => [lock.targetCode, formatLockReason(lock.reason)].filter(Boolean).join(' · ')).join('\n') || undefined}
           >
             {b.lockedQuantity.toLocaleString('vi-VN')}
           </span>
@@ -526,8 +526,7 @@ export function BatchesPage() {
         rowActionsWidth="135px"
         rowActionHeader="Thao tác"
         rowActions={(b) => {
-          const activeLock =
-            activeLockByBatch.get(b.batchId) || activeLockByBatch.get(b.batchCode);
+          const activeLocks = activeLockByBatch.get(b.batchId) ?? [];
           const canLockThis = canLock;
 
           // Build dropdown items
@@ -548,19 +547,19 @@ export function BatchesPage() {
           }
 
           // 3. Mở khóa (Green, admin only)
-          if (canUnlock && b.lockedQuantity > 0 && activeLock) {
+          for (const lock of canUnlock ? activeLocks.filter(item => item.reason !== 'PickingQuarantine') : []) {
             dropdownItems.push({
-              key: 'unlock',
-              label: 'Mở khóa',
+              key: `unlock-${lock.id}`,
+              label: `Mở khóa ${lock.targetCode ?? `${lock.lockedQuantity} thùng`}`,
               icon: <Unlock size={14} style={{ color: '#15803D' }} />,
               color: '#15803D',
-              onClick: () => setReleaseTarget(activeLock),
+              onClick: () => setReleaseTarget(lock),
               title: 'Mở khóa số lượng bị khóa',
             });
           }
 
           // 2. Khóa hàng (Orange / warning)
-          if (canLockThis && b.availableQuantity > 0 && b.lockedQuantity === 0) {
+          if (canLockThis && b.onHandQuantity > b.lockedQuantity) {
             dropdownItems.push({
               key: 'lock',
               label: 'Khóa hàng',

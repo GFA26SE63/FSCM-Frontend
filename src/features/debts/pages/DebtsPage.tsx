@@ -49,6 +49,7 @@ export function DebtsPage() {
   const query = useReceivables({ page, pageSize, status: statusFilter, search, oldestFirst: dateSort === 'oldest' });
   const collect = useCollectReceivable();
   const [target, setTarget] = useState<Receivable | null>(null);
+  const expectedAmount = target?.status === 'Paid' ? target.confirmedAmount : target?.outstandingAmount ?? 0;
 
   const pageRows = query.data?.items ?? [];
   const totals = query.data?.totals;
@@ -97,9 +98,10 @@ export function DebtsPage() {
         server={pagingProps}
         onRowClick={(r) => navigate(`/orders/${r.orderId}`)}
         rowActionsWidth="150px"
-        rowActions={(r) => mayCollect && (r.status === 'Unpaid' || r.status === 'Overdue') ? (
+        rowActions={(r) => mayCollect && r.orderPaymentMethod === 'Credit' && r.orderStatus === 'Delivered' &&
+          r.deliveredDate && r.status !== 'Cancelled' && (r.outstandingAmount > 0 || r.confirmedAmount > 0) ? (
           <Button size="sm" variant="primary" onClick={() => setTarget(r)}>
-            Ghi nhận đã thu
+            {r.status === 'Paid' ? 'Kiểm tra hoàn tất' : 'Ghi nhận đã thu'}
           </Button>
         ) : null}
       />
@@ -110,18 +112,24 @@ export function DebtsPage() {
         columns={1}
         title={`Ghi nhận thu tiền · ${target?.orderCode ?? ''}`}
         submitLabel="Xác nhận đã thu đủ"
-        initial={{ method: 'BankTransfer' }}
+        initial={{ reference: '', receivedAmount: '' }}
         fields={[
-          { key: 'info', type: 'info', label: 'Nhà bán lẻ / số tiền', info: () => `${target?.retailerName} · ${formatMoney(target?.outstandingAmount)}` },
+          { key: 'info', type: 'info', label: 'Nhà bán lẻ / số tiền cần đối soát', info: () => `${target?.retailerName} · ${formatMoney(expectedAmount)}` },
           { key: 'method', type: 'info', label: 'Hình thức thu', info: () => 'Chuyển khoản đã đối soát' },
+          { key: 'reference', label: 'Mã giao dịch ngân hàng', required: true,
+            validate: value => String(value ?? '').trim().length > 100 ? 'Mã giao dịch tối đa 100 ký tự.' : undefined },
+          { key: 'receivedAmount', type: 'number', label: 'Số tiền trên giao dịch', required: true,
+            validate: value => Number(value) !== expectedAmount ? 'Số tiền phải khớp khoản cần đối soát.' : undefined },
         ]}
-        note="Thu đủ khoản được phép thu của đơn. Điểm tích lũy chỉ được xét khi đơn hoàn tất đủ điều kiện nhận hàng, đối soát tiền và xử lý khiếu nại."
+        note="Chỉ xác nhận sau khi đã đối chiếu mã và số tiền giao dịch với sao kê ngân hàng."
         onClose={() => setTarget(null)}
         onSubmit={async (values) => {
           if (!mayCollect || !target) return;
           await collect.mutateAsync({
             orderId: target.orderId,
-            collectionMethod: values.method,
+            collectionMethod: 'BankTransfer',
+            reference: String(values.reference).trim(),
+            receivedAmount: Number(values.receivedAmount),
             expectedVersion: target.version,
             operationKey: crypto.randomUUID(),
           });

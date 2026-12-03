@@ -221,6 +221,8 @@
   bottom: calc(100% + 12px);
   left: 0;
   width: 210px;
+  max-height: min(65vh, 420px);
+  overflow-y: auto;
   display: grid;
   gap: 6px;
   padding: 14px;

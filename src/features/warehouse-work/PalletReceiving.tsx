@@ -9,7 +9,7 @@ import { formatInstantDateTime } from '@/shared/lib/dates';
 
 type Disposition = 'Accepted' | 'Damaged' | 'Missing';
 interface Inspection { cartonCode: string; disposition: Disposition | ''; reason: string; quarantineLocation: string }
-interface Report { palletCode: string; cartons: Inspection[] }
+interface Report { palletCode: string; batchCode?: string | null; cartons: Inspection[] }
 interface Manifest { pallet: { code: string }; sku: string; cartons: { code: string }[] }
 interface Scan { id: string; palletCode: string; scannedByUserId: string; scannedByName: string; scannedAt: string; source: string; documentVersion: number; manifest: Manifest; productionRecallHeld?: boolean }
 const labels = { Accepted: 'Đạt', Damaged: 'Hỏng · cách ly', Missing: 'Thiếu', '': 'Chưa kiểm' };
@@ -37,7 +37,7 @@ export function PalletReceiving({ documentId, version, editable, receivedCount =
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const path = `/warehouse-documents/${documentId}`;
-  const reports = useQuery({ queryKey: ['receipt-inspection', documentId], queryFn: () => graphql<{ warehouseReceiptReports: Report[] }>(`query WarehouseReceiptReports($id: UUID!) { warehouseReceiptReports(id: $id) { palletCode cartons { cartonCode disposition reason quarantineLocation } } }`, { id: documentId }).then(data => data.warehouseReceiptReports) });
+  const reports = useQuery({ queryKey: ['receipt-inspection', documentId], queryFn: () => graphql<{ warehouseReceiptReports: Report[] }>(`query WarehouseReceiptReports($id: UUID!) { warehouseReceiptReports(id: $id) { palletCode batchCode cartons { cartonCode disposition reason quarantineLocation } } }`, { id: documentId }).then(data => data.warehouseReceiptReports) });
   const scans = useQuery({ queryKey: ['receipt-scans', documentId], queryFn: () => graphql<{ warehousePalletScans: Scan[] }>(`query WarehousePalletScans($id: UUID!) { warehousePalletScans(id: $id) { id palletCode scannedByUserId scannedByName scannedAt source documentVersion manifest { pallet { code } sku cartons { code } } } }`, { id: documentId }).then(data => data.warehousePalletScans) });
   // Dispatch-note PNK: the pallets to receive (204 / empty for receipts opened from a single pallet).
   const expected = useQuery({ queryKey: ['receipt-expected', documentId], queryFn: () => graphql<{ warehouseExpectedPallets: Expectation | null }>(`query WarehouseExpectedPallets($id: UUID!) { warehouseExpectedPallets(id: $id) { dispatchNoteId dispatchCode vehicleNumber driverName pallets { palletId palletCode batchCode sku productName cartonCount expirationDate received receivedAt missing } } }`, { id: documentId }).then(data => data.warehouseExpectedPallets) });
@@ -85,6 +85,13 @@ export function PalletReceiving({ documentId, version, editable, receivedCount =
   const [missingReasonState, setMissingReason] = useState('');
   const missingReason = missingReasonState ?? '';
   const missingCount = expectation?.pallets.filter(p => p.missing).length ?? 0;
+  const receivedByBatch = new Map<string, Report[]>();
+  for (const report of reports.data ?? []) {
+    const batch = report.batchCode ?? 'Chưa xác định lô';
+    const entries = receivedByBatch.get(batch);
+    if (entries) entries.push(report);
+    else receivedByBatch.set(batch, [report]);
+  }
   async function markMissing() {
     if (running.current || !missingTarget) return;
     const reason = missingReason.trim();
@@ -162,12 +169,24 @@ export function PalletReceiving({ documentId, version, editable, receivedCount =
       { header: 'Người quét', cell: s => s.scannedByName || s.scannedByUserId },
       { header: 'Thiết bị', cell: () => 'Camera' },
     ]} empty="Phiếu chưa có lần quét pallet hợp lệ." />
-    <SimpleTable rows={(reports.data ?? []).flatMap(p => p.cartons.map(c => ({ ...c, palletCode: p.palletCode })))} columns={[
-      { header: 'Pallet / CID', cell: r => `${r.palletCode} / ${r.cartonCode}` },
-      { header: 'Kết quả nhận', cell: r => labels[r.disposition] },
-      { header: 'Lý do', cell: r => r.reason || '—' },
-      { header: 'Vị trí cách ly', cell: r => r.quarantineLocation || '—' },
-    ]} empty="Chưa xác nhận kiểm đếm pallet." />
+    <h3 className="pallet-receiving-history">Hàng đã kiểm đếm theo lô</h3>
+    {receivedByBatch.size === 0 && <p>Chưa xác nhận kiểm đếm pallet.</p>}
+    {Array.from(receivedByBatch, ([batch, pallets]) => (
+      <details key={batch}>
+        <summary>Lô {batch} · {pallets.length} pallet</summary>
+        {pallets.map(pallet => (
+          <details key={pallet.palletCode} style={{ margin: '8px 0 8px 16px' }}>
+            <summary>{pallet.palletCode} · {pallet.cartons.length} thùng</summary>
+            <SimpleTable paginate rows={pallet.cartons} columns={[
+              { header: 'Mã thùng', cell: r => r.cartonCode },
+              { header: 'Kết quả nhận', cell: r => labels[r.disposition] },
+              { header: 'Lý do', cell: r => r.reason || '—' },
+              { header: 'Vị trí cách ly', cell: r => r.quarantineLocation || '—' },
+            ]} />
+          </details>
+        ))}
+      </details>
+    ))}
     <ConfirmDialog
       open={!!missingTarget}
       title="Đánh dấu thiếu cả pallet"

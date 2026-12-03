@@ -9,7 +9,7 @@ import { PalletPicking } from './PalletPicking';
 import { WarehousePalletManager } from './WarehousePalletManager';
 import { FactoryPending, type FactoryInboundDispatch } from './FactoryPending';
 import { FactoryReceiptHistory } from './FactoryReceiptHistory';
-import { FactorySupplementPanel } from './FactorySupplementPanel';
+import { FactorySupplementAction } from './FactorySupplementPanel';
 import { DocumentQuarantinePanel } from './DocumentQuarantinePanel';
 import { groupHistoryRows, type FactoryReceiptGroup } from './receiptHistoryModel';
 import './warehouse-work.css';
@@ -407,6 +407,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     } catch (e) { win.close(); setError(errorMessage(e)); }
   }
   const d = active?.document;
+  const factoryReceipt = d?.reason === 'Factory' && d.kind === 'Receipt';
   const transferReceipt = d?.reason === 'Transfer' && d.kind === 'Receipt';
   const canCancelTransfer = user?.role === 'Admin' && d?.reason === 'Transfer' && d.status === 'Open'
     && (d.kind === 'Request' || (d.kind === 'Issue' && !!d.sourceDocumentId));
@@ -657,7 +658,10 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
             <span className="badge" style={{ background: '#0284c7', color: '#fff', padding: '2px 8px', borderRadius: 4, fontSize: 12 }}>Phiếu Nhập Kho (PNK)</span>
             <h2 style={{ margin: '6px 0 0 0' }}>{d.code}</h2>
           </div>
-          <button className="btn btn-primary" onClick={() => void printLabels(false, true)}>In / Xuất PDF phiếu nhập kho</button>
+          <div className="row-wrap" style={{ gap: 8, justifyContent: 'flex-end' }}>
+            {factoryReceipt && <FactorySupplementAction key={d.id} id={d.id} version={d.version} />}
+            <button className="btn btn-primary" onClick={() => void printLabels(false, true)}>In / Xuất PDF phiếu nhập kho</button>
+          </div>
         </div>
         <div className="pnk-meta-grid">
           <div className="pnk-meta-item">
@@ -735,7 +739,6 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
         <strong>Đã hoàn tất nhập kho luân chuyển:</strong>
         <p style={{ margin: '4px 0 0 0' }}>Chỉ thùng đạt được cộng vào tồn kho <b>{whName(d.warehouseId)}</b>.</p>
       </div>}
-      {d.reason === 'Factory' && d.kind === 'Receipt' && <FactorySupplementPanel id={d.id} version={d.version} />}
       {d.kind !== 'Request' && hasOperation(user, 'api:WarehouseDocuments.ListDocumentQuarantine') &&
         <DocumentQuarantinePanel key={d.id} id={d.id} version={d.version} busy={busy}
           canResolve={user?.role === 'Admin' && hasOperation(user, 'api:WarehouseDocuments.ResolveDocumentQuarantine')}
@@ -762,7 +765,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           await act(`${base}/${transferToCancel.id}/cancel`, { expectedVersion: transferToCancel.version });
         }}
       />}
-      {active.lines.length > 0 && !(d.kind === 'Receipt' && d.reason === 'Transfer') && <SimpleTable paginate rows={active.lines} columns={[
+      {active.lines.length > 0 && !(d.kind === 'Receipt' && ['Transfer', 'Factory'].includes(d.reason)) && <SimpleTable paginate rows={active.lines} columns={[
         // Receipts are not tied to sales orders: the "Đơn hàng" column only applies to issue documents.
         ...(d.kind === 'Receipt' ? [] : [{ header: 'Đơn hàng', cell: (l: typeof active.lines[number]) => l.orderCode ?? '—' }]),
         { header: 'SKU / sản phẩm', cell: l => `${l.sku} · ${l.productName}` },
@@ -821,7 +824,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           <button className="btn" disabled={busy}>Xác nhận sửa thùng</button>
           <button className="btn" type="button" disabled={busy} onClick={() => setCartonEdit(null)}>Hủy sửa thùng</button>
         </form>}
-        {!transferReceipt && (d.reason !== 'Factory' || active.cartons.length > 0) && <><h3 className={d.kind === 'Receipt' ? 'pallet-receiving-history' : undefined} style={{ marginBottom: 10 }}>{d.kind === 'Receipt' ? 'Lịch sử quét thùng trên phiếu' : 'Danh sách thùng'}</h3><SimpleTable paginate rows={d.kind === 'Receipt' ? active.cartons.filter(c => c.scannedAt) : active.cartons} columns={[
+        {!transferReceipt && d.reason !== 'Factory' && <><h3 className={d.kind === 'Receipt' ? 'pallet-receiving-history' : undefined} style={{ marginBottom: 10 }}>{d.kind === 'Receipt' ? 'Lịch sử quét thùng trên phiếu' : 'Danh sách thùng'}</h3><SimpleTable paginate rows={d.kind === 'Receipt' ? active.cartons.filter(c => c.scannedAt) : active.cartons} columns={[
           { header: 'Mã thùng / QR', cell: c => c.cartonId },
           ...(d.kind === 'Receipt' ? [] : [{
             header: 'Sửa khi đang soạn', cell: (c: Carton) => (d.kind === 'Picking' || d.kind === 'Issue') && ['Open', 'Prepared'].includes(d.status) ? <div className="row-wrap">

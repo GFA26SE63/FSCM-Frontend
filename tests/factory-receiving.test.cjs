@@ -38,7 +38,7 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
     './FactoryPending': { FactoryPending: 'pending' },
     './FactoryReceiptHistory': { FactoryReceiptHistory: 'receipt-history' },
     './receiptHistoryModel': historyModel,
-    './FactorySupplementPanel': { FactorySupplementPanel: 'factory-supplement' },
+    './FactorySupplementPanel': { FactorySupplementAction: 'factory-supplement' },
     './DocumentQuarantinePanel': { DocumentQuarantinePanel: 'document-quarantine' },
     './workflow': workflowModule.exports,
     './warehouse-work.css': {},
@@ -86,6 +86,62 @@ test('Admin can resolve quarantine from the original warehouse document', async 
   const decision = { expectedVersion: 5, cartonId: 'carton', releaseToStock: false, reason: 'Đã tiêu hủy' };
   await panel.props.resolve(decision);
   assert.deepEqual(writes, [['/warehouse-documents/shortage/quarantine/resolve', decision]]);
+});
+
+test('factory receipt places the supplement action next to printing in the document header', () => {
+  const document = { id: 'receipt', code: 'PNK-1', kind: 'Receipt', reason: 'Factory', status: 'Posted', warehouseId: 'warehouse', version: 5 };
+  const tree = page(states(), [{ document, lines: [], cartons: [] }], undefined, { search: '?document=receipt' });
+  const [header] = all(tree, node => node.props.className === 'pnk-title-row');
+  assert.equal(all(header, node => node.type === 'factory-supplement').length, 1);
+  assert.equal(all(header, node => node.type === 'button' && node.props.children === 'In / Xuất PDF phiếu nhập kho').length, 1);
+});
+
+test('the supplement form opens in a dialog and loads replacement dispatches on demand', async () => {
+  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/features/warehouse-work/FactorySupplementPanel.tsx'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  const state = [];
+  const reports = [{ palletCode: 'PID-1', missingCartonCodes: ['CID-1'], cartons: [{ disposition: 'Missing' }] }];
+  const reads = [];
+  let index = 0;
+  let queries;
+  const mocks = {
+    react: { useState: initial => {
+      const i = index++;
+      if (!(i in state)) state[i] = typeof initial === 'function' ? initial() : initial;
+      return [state[i], value => { state[i] = value; }];
+    } },
+    '@tanstack/react-query': { useQuery: query => { queries.push(query); return { data: reports }; } },
+    '@/shared/api/graphql': { graphql: async (query, variables) => { reads.push([query, variables]); return { warehouseReceiptReports: reports }; } },
+    '@/shared/api/http': { post: () => {} },
+    '@/shared/api/errors': { errorMessage: error => error.message },
+    '@/shared/auth/AuthContext': { useAuth: () => ({ user: {} }) },
+    '@/shared/auth/permissions': { hasOperation: () => true },
+    '@/shared/hooks/useApiMutation': { useApiMutation: () => ({ isPending: false }) },
+    '@/shared/ui': { Button: 'button', Modal: 'modal', Callout: 'callout', Input: 'input', Select: 'select', TextArea: 'textarea' },
+  };
+  const mod = { exports: {} };
+  new Function('require', 'exports', 'module', code)(name => Object.hasOwn(mocks, name) ? mocks[name] : require(name), mod.exports, mod);
+  function render() {
+    index = 0;
+    queries = [];
+    return mod.exports.FactorySupplementAction({ id: 'receipt', version: 5 });
+  }
+
+  const initial = render();
+  assert.equal(all(initial, node => node.type === 'modal')[0].props.open, false);
+  assert.equal(all(initial, node => node.type === 'form').length, 0);
+  assert.equal(queries[1].enabled, false);
+  all(initial, node => node.type === 'button' && node.props['aria-haspopup'] === 'dialog')[0].props.onClick();
+
+  const [dialog] = all(render(), node => node.type === 'modal');
+  assert.equal(dialog.props.open, true);
+  assert.equal(all(dialog, node => node.type === 'select')[0].props.options[0].label, 'PID-1 · thiếu 1 thùng');
+  assert.equal(queries[1].enabled, true);
+  await queries[1].queryFn();
+  assert.deepEqual(reads[0][1], { id: 'receipt', includeReplacementDispatches: true });
+  dialog.props.onClose();
+  assert.equal(all(render(), node => node.type === 'modal')[0].props.open, false);
 });
 
 test('Admin confirms cancellation of open transfer documents using the selected version', async () => {
@@ -294,6 +350,20 @@ test('receipt shows expected pallet and camera instead of a prefilled confirmati
   assert.equal(all(tree, n => n.type === 'camera').length, 1);
   assert.equal(all(tree, n => n.type === 'input').length, 0);
   assert.equal(all(tree, n => n.type === 'form').length, 0);
+});
+
+test('receipt groups cartons under their pallet and production lot', () => {
+  const tree = inspection([undefined, undefined, [], '', false], {
+    reports: [
+      { batchCode: 'LOT-1', palletCode: 'PID-1', cartons: [{ cartonCode: 'CID-1', disposition: 'Accepted' }] },
+      { batchCode: 'LOT-1', palletCode: 'PID-2', cartons: [{ cartonCode: 'CID-2', disposition: 'Damaged' }] },
+    ],
+  });
+  const lot = all(tree, node => node.type === 'details')[0];
+  const summaries = all(lot, node => node.type === 'summary');
+  assert.deepEqual(summaries[0].props.children, ['Lô ', 'LOT-1', ' · ', 2, ' pallet']);
+  const tables = all(lot, node => node.type === 'table');
+  assert.deepEqual(tables.map(table => table.props.rows.map(row => row.cartonCode)), [['CID-1'], ['CID-2']]);
 });
 
 test('camera decoding records one server scan without confirming receipt or increasing stock', async () => {

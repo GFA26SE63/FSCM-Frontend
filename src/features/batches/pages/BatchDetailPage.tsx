@@ -31,8 +31,7 @@ import type { BatchCarton, InventoryHistoryItem, InventoryLockItem } from '../ty
  * - Explicit Carton / Pallet references:
  *   If referenceCode directly matches a cartonCode or palletCode in the batch's carton inventory.
  * - Other transactions (Lock, Release, OrderReserve, TransferReserve, Disposal, Adjustment):
- *   In FSCM, allocation, locking, adjustment, and disposal operate at the batch level, not the pallet level.
- *   The Backend does not record pallet IDs for these transactions.
+ *   Some stock transactions carry only the batch ID and no pallet or carton reference.
  *   Per specification: "Do not assign the same pallet to every transaction merely because the transactions
  *   belong to the same Batch. If no pallet is assigned or associated, display 'Chưa gán pallet'."
  */
@@ -115,7 +114,7 @@ export function BatchDetailPage() {
     batchId: batch?.batchId,
   });
 
-  const activeLock = locks.find((l) => l.status === 'Active');
+  const activeLocks = locks.filter(lock => lock.status === 'Active');
   const cartons = useBatchCartons(batch?.batchId, batch?.batchCode);
   const users = useReceiptUserNames((batch?.history ?? []).map((h) => h.createdByUserId));
 
@@ -132,7 +131,7 @@ export function BatchDetailPage() {
             (b.warehouseId && assignedWhIds.includes(b.warehouseId)) ||
             (b.warehouseCode && b.warehouseCode === assignedWhCode));
 
-        const isLocked = b.lockedQuantity > 0 || !!activeLock;
+        const isLocked = b.lockedQuantity > 0 || activeLocks.length > 0;
         const isExpired = b.expiryStatus === 'Expired';
         const isNear = b.expiryStatus === 'NearExpiry' || b.expiryStatus === 'Near-date';
 
@@ -188,17 +187,7 @@ export function BatchDetailPage() {
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
 
-                {isLocked ? (
-                  <>
-                    {canUnlock && activeLock && (
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={() => setReleaseTarget(activeLock)}
-                      >
-                        Mở khóa
-                      </button>
-                    )}
+                {isLocked && (
                     <button
                       type="button"
                       className="btn btn-danger-solid"
@@ -206,17 +195,15 @@ export function BatchDetailPage() {
                     >
                       Lập phiếu hủy
                     </button>
-                  </>
-                ) : (
-                  canLockThisBatch && (
+                )}
+                {canLockThisBatch && b.onHandQuantity > b.lockedQuantity && (
                     <button
                       type="button"
                       className="btn btn-danger-solid"
                       onClick={() => setLockOpen(true)}
                     >
-                      Khóa hàng hỏng / hết hạn
+                      Khóa thùng / pallet
                     </button>
-                  )
                 )}
               </div>
             </div>
@@ -262,7 +249,7 @@ export function BatchDetailPage() {
                   <span className="fl">Bị khóa</span>
                   <span className="fval">
                     {isLocked
-                      ? `${b.lockedQuantity.toLocaleString('vi-VN')} thùng · ${formatLockReason(activeLock?.reason)}`
+                      ? `${b.lockedQuantity.toLocaleString('vi-VN')} thùng`
                       : '0'}
                   </span>
                 </div>
@@ -295,14 +282,23 @@ export function BatchDetailPage() {
                 }}
               >
                 <h2 className="sec" style={{ color: '#8A3B09' }}>
-                  Hàng bị khóa: {formatLockReason(activeLock?.reason)}
+                  Hàng bị khóa
                 </h2>
                 <span style={{ fontSize: 13.5, lineHeight: 1.55 }}>
-                  {activeLock?.note ? `${activeLock.note}. ` : ''}Số lượng bị khóa sẽ không được cấp phát cho đơn hàng mới.
+                  Số lượng bị khóa sẽ không được cấp phát cho đơn hàng mới.
                   {b.hasLockRequiringResolution && (
                     <> Lượng khóa ảnh hưởng đến số lượng đã giữ cho đơn hàng. Vui lòng kiểm tra và xử lý các đơn hàng liên quan trước khi xuất hủy.</>
                   )}
                 </span>
+                {activeLocks.length > 0 && <SimpleTable paginate rows={activeLocks} columns={[
+                  { header: 'Đối tượng', cell: lock => lock.targetCode
+                    ? `${lock.palletId ? 'Pallet' : 'Thùng'} ${lock.targetCode}` : 'Theo số lượng' },
+                  { header: 'Số thùng', cell: lock => lock.lockedQuantity },
+                  { header: 'Lý do', cell: lock => formatLockReason(lock.reason) },
+                  { header: 'Ghi chú', cell: lock => lock.note || '—' },
+                  { header: 'Thao tác', cell: lock => canUnlock && lock.reason !== 'PickingQuarantine' &&
+                    <button type="button" className="btn btn-sm" onClick={() => setReleaseTarget(lock)}>Mở khóa</button> },
+                ]} />}
               </section>
             )}
 
