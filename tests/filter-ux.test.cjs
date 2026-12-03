@@ -54,7 +54,8 @@ test('transfer requests filter by dispatch status including assignments still ma
       '@/features/warehouses/components/WarehouseRegionFilters': { getRegionOptions: () => [] },
       '@/shared/pagination': {}, '@/shared/api/graphql': {}, '@/shared/api/errors': {}, '@/shared/lib/dates': {},
       '../api': { shipmentsApi: {} }, '../hooks': {}, '../components/ExportOrderCard': {},
-      '../components/TransferDispatchGoods': {}, '../components/PickingShortageQueue': {}, '../exportList': {},
+      '../components/TransferDispatchGoods': {}, '../components/PickingShortageQueue': {},
+      '../components/ReplacementDispatchQueue': {}, '../exportList': {},
     });
     const panel = OrderReadinessPage().props.children.find(node => node?.props?.tab === tab);
     return panel.type(panel.props).props.children(rows).props.children.find(node => node?.type === 'table').props;

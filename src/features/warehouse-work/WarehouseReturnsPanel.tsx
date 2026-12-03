@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Link, useHistory } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { hasOperation } from '@/shared/auth/permissions';
 import { useApiMutation } from '@/shared/hooks/useApiMutation';
-import { Button, Callout, Card, Input, PageHeader, QueryState, Select, SimpleTable, TextArea } from '@/shared/ui';
+import { Button, Callout, Card, ConfirmDialog, Input, PageHeader, QueryState, Select, SimpleTable, TextArea } from '@/shared/ui';
 import { errorMessage } from '@/shared/api/errors';
-import { warehouseReturnsApi, type WarehouseReturn } from './returns';
+import { warehouseReturnsApi, type ReplacementIssue, type WarehouseReturn } from './returns';
 
 const dispositions = [
   { value: 'Accepted', label: 'Đạt, nhập tồn' },
@@ -17,28 +17,87 @@ const dispositions = [
 export function ReplacementIssuesPanel() {
   const { user } = useAuth();
   const mayList = hasOperation(user, 'api:WarehouseDocuments.ListReplacementIssues');
+  const maySave = hasOperation(user, 'api:WarehouseDocuments.SaveReplacementPicking');
   const mayIssue = hasOperation(user, 'api:WarehouseDocuments.IssueReplacement');
   const query = useQuery({ queryKey: ['replacement-issues'], queryFn: warehouseReturnsApi.replacementIssues, enabled: mayList });
   const [selected, setSelected] = useState('');
-  const [codes, setCodes] = useState('');
-  const issue = useApiMutation(warehouseReturnsApi.issueReplacement, { success: result => `Đã tạo phiếu giao ${result.shipmentCode}.` });
   if (!mayList) return null;
   const candidate = query.data?.find(row => row.claimId === selected);
-  return <Card title="Hàng thay thế chờ xuất">
+  return <Card title="Hàng thay thế chờ soạn">
     {query.isError && <Callout tone="danger">{errorMessage(query.error)}</Callout>}
     {query.isPending && <p>Đang tải danh sách…</p>}
-    {query.data?.length === 0 && <p>Chưa có yêu cầu giao bù hoặc đổi hàng chờ xuất.</p>}
+    {query.data?.length === 0 && <p>Chưa có yêu cầu giao bù hoặc đổi hàng chờ soạn.</p>}
     {!!query.data?.length && <div className="stack">
       <label>Yêu cầu <Select value={selected} placeholder="Chọn yêu cầu"
         options={query.data.map(row => ({ value: row.claimId, label: `${row.orderCode} · ${row.sku} · ${row.outstandingQuantity} thùng` }))}
-        onChange={event => { setSelected(event.target.value); setCodes(''); }} /></label>
-      {candidate && mayIssue && <><label>Tem thùng thay thế <Input value={codes} onChange={event => setCodes(event.target.value)} /></label>
-        <p>Có thể xuất từng phần, tối đa {candidate.outstandingQuantity} thùng trong lần này.</p>
-        <Button loading={issue.isPending} disabled={!codes.trim()} onClick={() => issue.mutate({
-          claimId: candidate.claimId, version: candidate.version, qrCodes: codes.trim().split(/[\s,;]+/),
-        }, { onSuccess: () => { setSelected(''); setCodes(''); } })}>Xác nhận xuất hàng thay thế</Button></>}
+        onChange={event => setSelected(event.target.value)} /></label>
+      {candidate && <ReplacementPickingForm key={candidate.claimId} candidate={candidate}
+        maySave={maySave} mayIssue={mayIssue} onComplete={() => setSelected('')} />}
     </div>}
   </Card>;
+}
+
+function ReplacementPickingForm({ candidate, maySave, mayIssue, onComplete }: {
+  candidate: ReplacementIssue; maySave: boolean; mayIssue: boolean; onComplete: () => void;
+}) {
+  const client = useQueryClient();
+  const [draft, setDraft] = useState<{ codes: string; version: number }>();
+  const [confirmation, setConfirmation] = useState<{ codes: string[]; quantity: number; outstanding: number; version: number }>();
+  const save = useApiMutation(warehouseReturnsApi.saveReplacementPicking, {
+    success: 'Đã lưu hàng soạn.',
+    onSuccess: saved => {
+      client.setQueryData<ReplacementIssue[]>(['replacement-issues'], rows => rows?.map(row =>
+        row.claimId === candidate.claimId && row.pickingVersion <= saved.pickingVersion ? { ...row, ...saved } : row));
+      setDraft(undefined);
+    },
+  });
+  const issue = useApiMutation(warehouseReturnsApi.issueReplacement, { success: result => `Đã tạo phiếu giao ${result.shipmentCode} chờ điều phối.` });
+  const picked = candidate.pickedCartons;
+  const quantity = picked.reduce((sum, item) => sum + item.quantity, 0);
+  const savedCodes = picked.map(item => item.qrCode).join('\n');
+  const codes = draft?.codes ?? savedCodes;
+  const busy = save.isPending || issue.isPending;
+  return <>
+    <p>Đã lưu {quantity} / {candidate.outstandingQuantity} thùng cần soạn.</p>
+    <SimpleTable rows={picked} empty="Chưa lưu tem thùng nào." columns={[
+      { header: 'Tem thùng đã soạn', cell: item => item.qrCode },
+      { header: 'Số thùng', cell: item => item.quantity },
+    ]} />
+    {maySave && <form className="stack" onSubmit={event => {
+      event.preventDefault();
+      if (draft) save.mutate({
+        claimId: candidate.claimId, version: draft.version, qrCodes: draft.codes.trim().split(/[\s,;]+/).filter(Boolean),
+      });
+    }}>
+      <label className="lbl">Danh sách mã QR thùng thay thế
+        <TextArea rows={3} value={codes} disabled={busy} placeholder="Quét hoặc nhập mỗi mã trên một dòng"
+          onChange={event => {
+            const value = event.target.value;
+            setDraft(value === savedCodes ? undefined : { codes: value, version: draft?.version ?? candidate.pickingVersion });
+          }} /></label>
+      <div className="row-wrap">
+        <Button type="submit" disabled={!draft || busy} loading={save.isPending}>Lưu hàng soạn</Button>
+        {draft && <Button type="button" disabled={busy} onClick={() => {
+          setDraft(undefined);
+          void client.invalidateQueries({ queryKey: ['replacement-issues'] });
+        }}>Bỏ thay đổi</Button>}
+      </div>
+    </form>}
+    {mayIssue && <div><Button variant="primary" disabled={!!draft || !quantity || busy}
+      onClick={() => setConfirmation({ codes: picked.map(item => item.qrCode), quantity, outstanding: candidate.outstandingQuantity, version: candidate.version })}>
+      Xác nhận soạn xong
+    </Button></div>}
+    {confirmation && <ConfirmDialog open title="Xác nhận soạn xong hàng thay thế" confirmLabel="Tạo phiếu giao"
+      onClose={() => { if (!issue.isPending) setConfirmation(undefined); }}
+      message={`Tạo phiếu giao cho ${confirmation.quantity} thùng đã soạn. ${confirmation.quantity < confirmation.outstanding
+        ? `Còn ${confirmation.outstanding - confirmation.quantity} thùng cần soạn cho lượt sau.` : 'Điều phối sẽ gán xe và tài xế.'}`}
+      onConfirm={async () => {
+        try {
+          await issue.mutateAsync({ claimId: candidate.claimId, version: confirmation.version, qrCodes: confirmation.codes });
+          onComplete();
+        } catch { /* The mutation shows the server error. */ }
+      }} />}
+  </>;
 }
 
 export function RedeliveryIssuesPanel() {

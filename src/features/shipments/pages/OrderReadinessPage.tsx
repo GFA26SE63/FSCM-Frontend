@@ -14,6 +14,7 @@ import { useOrdersReadiness } from '../hooks';
 import { ExportOrderDetailModal, PART_STATUS } from '../components/ExportOrderCard';
 import { TransferDispatchGoods } from '../components/TransferDispatchGoods';
 import { PickingShortageQueue } from '../components/PickingShortageQueue';
+import { ReplacementDispatchQueue } from '../components/ReplacementDispatchQueue';
 import { exportStatus, isDispatchInTab, sortExportOrders, type ExportOrderSort } from '../exportList';
 import { type ExportOrder, type ShipmentReadinessPart } from '../types';
 import { useAuth } from '@/shared/auth/AuthContext';
@@ -42,7 +43,10 @@ export function OrderReadinessPage() {
         canApproveCompanyDifference={user?.role === 'Admin'}
         canSplit={hasOperation(user, 'api:WarehouseDocuments.SplitPickingBackorder')}
         canProposeStop={hasOperation(user, 'api:WarehouseDocuments.ProposeBackorderStop')} />}
-    {keeper || transport === 'delivery' ? <DeliveryDispatchPanel tab={tab} /> : <TransferDispatchPanel key={tab} tab={tab} />}
+    {keeper || transport === 'delivery' ? <>
+      <ReplacementDispatchQueue tab={tab} />
+      <DeliveryDispatchPanel tab={tab} />
+    </> : <TransferDispatchPanel key={tab} tab={tab} />}
   </>;
 }
 
