@@ -82,7 +82,6 @@ export function PromoDetailPage() {
   ];
   const customerFilters = [
     optionsFor('Nhóm bán hàng', retailers.data, row => row.salesGroupCode || '—'),
-    optionsFor('Hạn công nợ', retailers.data, row => String(row.creditTermDays ?? '—'), creditTerm),
     optionsFor('Trạng thái', retailers.data, row => row.status, row => statusLabel('retailer', row.status)),
   ];
 
@@ -171,7 +170,6 @@ export function PromoDetailPage() {
             </Card>}
             <Card title="Khách hàng được hưởng ưu đãi"
               actions={<Button size="sm" loading={retailers.isFetching} onClick={() => void retailers.refetch()}>Tải lại khách hàng</Button>}>
-              {!p.retailerIds.length && <Callout tone="info">Áp dụng cho tất cả cửa hàng đủ điều kiện. Bảng hiển thị các cửa hàng đang hoạt động hiện tại.</Callout>}
               <DataTable key={p.id} stateKey="promoCustomers"
                 showSortDropdown hideDefaultSortOption
                 serverSort={{ ...customerPaging.sortProps, sortableFields: Object.keys(retailerSort) }}

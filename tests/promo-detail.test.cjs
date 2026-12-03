@@ -119,7 +119,7 @@ test('detail presents separate searchable product/customer tables with full cust
   assert.ok(tables[0].matchesSearch(products[0], 'SUA TUOI'));
   assert.ok(tables[1].matchesSearch(customers[0], 'NGUYEN AN'));
   assert.deepEqual(tables[0].filters.map(filter => filter.label), ['Danh mục', 'Trạng thái']);
-  assert.deepEqual(tables[1].filters.map(filter => filter.label), ['Nhóm bán hàng', 'Hạn công nợ', 'Trạng thái']);
+  assert.deepEqual(tables[1].filters.map(filter => filter.label), ['Nhóm bán hàng', 'Trạng thái']);
   for (const value of ['SKU001', 'SKU002', 'Sữa tươi', 'Sữa chua', 'Thùng', 'Inactive', '10004127', 'Nguyễn An',
     '0901000006', 'shop@example.test', 'Địa chỉ cửa hàng', 'HCM-A', '14 ngày']) assert.ok(html.includes(value), value);
   assert.ok(!html.includes('SKU001 · Sữa tươi, SKU002'));
@@ -145,9 +145,9 @@ test('single-SKU legacy response displays its saved threshold and discount witho
   assert.ok(!html.includes('Tổng số lượng tối thiểu của nhóm'));
 });
 
-test('all-customer scope stays explicit, while failed detail lookups hide stale rows and can be retried', () => {
+test('all-customer scope displays rows, while failed detail lookups hide stale rows and can be retried', () => {
   const all = renderDetail({ ...promotion, retailerIds: [] });
-  assert.ok(all.html.includes('tất cả cửa hàng đủ điều kiện'));
+  assert.ok(!all.html.includes('tất cả cửa hàng đủ điều kiện'));
   assert.equal(all.tables[1].rows.length, 1);
   let retries = 0;
   const error = new Error('offline');
