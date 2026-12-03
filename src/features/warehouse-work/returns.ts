@@ -1,4 +1,4 @@
-import { http, post } from '@/shared/api/http';
+import { http, post, put } from '@/shared/api/http';
 import type { Shipment } from '@/features/shipments/types';
 
 export interface WarehouseReturn {
@@ -16,12 +16,36 @@ export interface WarehouseReturn {
     posted?: boolean; sourceQrCode?: string | null }[];
 }
 
+interface ReplacementPicking {
+  pickingVersion: number;
+  pickedCartons: { qrCode: string; quantity: number }[];
+}
+
+export interface ReplacementIssue extends ReplacementPicking {
+  claimId: string;
+  orderCode: string;
+  sku: string;
+  warehouseId: string;
+  outstandingQuantity: number;
+  version: number;
+}
+
 const base = '/warehouse-documents/returns';
+const replacementBase = '/warehouse-documents/replacement-issues';
 export const warehouseReturnsApi = {
   list: () => http.get<WarehouseReturn[]>(base).then(response => response.data),
   open: (sourceKind: 'Delivery' | 'Claim', sourceId: string) => post<WarehouseReturn>(base, { sourceKind, sourceId }),
-  collect: ({ id, version, evidence }: { id: string; version: number; evidence: string }) =>
-    post<WarehouseReturn>(`${base}/${id}/collect`, { expectedVersion: version, evidence }),
+  collect: ({ id, version, file }: { id: string; version: number; file: File }) => {
+    const form = new FormData();
+    form.append('expectedVersion', String(version));
+    form.append('file', file);
+    return http.post<WarehouseReturn>(`${base}/${id}/collect`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60_000,
+    }).then(response => response.data);
+  },
+  collectionPhoto: (id: string) =>
+    http.get<{ url: string | null }>(`${base}/${id}/collection-photo`).then(response => response.data.url),
   inspect: ({ receipt, ...body }: {
     receipt: WarehouseReturn; qrCode: string; disposition: string; note: string; location: string;
     quantity?: number; quarantineQuantity?: number;
@@ -44,6 +68,8 @@ export const warehouseReturnsApi = {
   dispose: ({ receipt, qrCode, reason, releaseToStock }: { receipt: WarehouseReturn; qrCode: string; reason: string; releaseToStock: boolean }) =>
     post<WarehouseReturn>(`${base}/${receipt.id}/dispose`, { expectedVersion: receipt.version, qrCode, reason, releaseToStock }),
   issueReplacement: ({ claimId, version, qrCodes }: { claimId: string; version: number; qrCodes: string[] }) =>
-    post<Shipment>(`/warehouse-documents/replacement-issues/${claimId}`, { expectedVersion: version, qrCodes }),
-  replacementIssues: () => http.get<{ claimId: string; orderCode: string; sku: string; outstandingQuantity: number; version: number }[]>('/warehouse-documents/replacement-issues').then(response => response.data),
+    post<Shipment>(`${replacementBase}/${claimId}`, { expectedVersion: version, qrCodes }),
+  saveReplacementPicking: ({ claimId, version, qrCodes }: { claimId: string; version: number; qrCodes: string[] }) =>
+    put<ReplacementPicking>(`${replacementBase}/${claimId}/picking`, { expectedVersion: version, qrCodes }),
+  replacementIssues: () => http.get<ReplacementIssue[]>(replacementBase).then(response => response.data),
 };

@@ -8,8 +8,8 @@ export function imageFileError(file: Pick<File, 'size' | 'type'>): string | unde
   if (file.size > 10 * 1024 * 1024) return 'Ảnh vượt quá 10 MB.';
 }
 
-export function ImageFilePicker({ file, onFile, disabled }: {
-  file: File | null; onFile: (file: File | null) => void; disabled?: boolean;
+export function ImageFilePicker({ file, onFile, disabled, label = 'Chọn ảnh sản phẩm' }: {
+  file: File | null; onFile: (file: File | null) => void; disabled?: boolean; label?: string;
 }) {
   const id = useId();
   const [error, setError] = useState('');
@@ -22,7 +22,7 @@ export function ImageFilePicker({ file, onFile, disabled }: {
   }, [file]);
   return <div>
     {file && <ImagePreview src={preview} alt="Ảnh đã chọn xem trước" />}
-    <label htmlFor={id}>Chọn ảnh sản phẩm</label>{' '}
+    <label htmlFor={id}>{label}</label>{' '}
     <input id={id} type="file" disabled={disabled} accept="image/jpeg,image/jpg,image/png,image/webp"
       onChange={event => {
         const selected = event.target.files?.[0]; event.target.value = '';
