@@ -79,6 +79,7 @@ export function PromosPage() {
         searchPlaceholder="Mã, tên chương trình…"
         cursor={pagingProps}
         serverSort={{ ...sortProps, ...activeSort, sortableFields: PROMOS_SORTABLE_FIELDS }}
+        hideDefaultSortOption
         filterExtra={
           <label className="lbl">
             Trạng thái

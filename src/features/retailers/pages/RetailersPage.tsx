@@ -145,6 +145,7 @@ export function RetailersPage() {
         searchPlaceholder="Mã, tên điểm bán, địa chỉ, số điện thoại..."
         cursor={pagingProps}
         serverSort={{ ...sortProps, ...activeSort, sortableFields: RETAILERS_SORTABLE_FIELDS }}
+        hideDefaultSortOption
         filterExtra={
           <>
             <label className="lbl">

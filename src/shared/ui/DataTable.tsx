@@ -50,6 +50,8 @@ interface DataTableProps<T> {
   titleAboveFilters?: boolean;
   /** Custom sort control placed inside the filter card; replaces the standalone "Sắp xếp danh sách" selector. */
   sortSlot?: ReactNode;
+  /** Omit the default choice when the page already supplies a concrete sort. */
+  hideDefaultSortOption?: boolean;
   /** Extra reset for feature-owned filter state (called by "Xóa lọc"). */
   onClear?: () => void;
   columns: Column<T>[];
@@ -231,6 +233,7 @@ export function DataTable<T>({
   subtitle,
   titleAboveFilters = false,
   sortSlot,
+  hideDefaultSortOption = false,
   onClear,
   columns,
   summaryColumns,
@@ -412,7 +415,7 @@ export function DataTable<T>({
               <label className="lbl">Sắp xếp danh sách
                 <Select value={serverSort.field && serverSort.direction ? `${serverSort.field}:${serverSort.direction}` : ''}
                   onChange={e => { const [field, direction] = e.target.value.split(':'); serverSort.onChange(field || serverSort.field || columns[0].key, direction as SortDirection | undefined); }}
-                  options={[{ value: '', label: 'Mặc định' }, ...columns.filter(c => c.sortable || serverSort.sortableFields?.includes(c.key)).flatMap(c => [
+                  options={[...(hideDefaultSortOption ? [] : [{ value: '', label: 'Mặc định' }]), ...columns.filter(c => c.sortable || serverSort.sortableFields?.includes(c.key)).flatMap(c => [
                     { value: `${c.key}:asc`, label: `${c.header} · tăng dần` }, { value: `${c.key}:desc`, label: `${c.header} · giảm dần` },
                   ])]} />
               </label>
