@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { PasswordResetPolicyForm } from './PasswordResetPolicyForm';
 import { Callout, QueryState, Tabs } from '@/shared/ui';
 import { useEmailTemplates, useSaveConfigurationEntries } from '../hooks';
 import { EmailTemplateEditor } from './EmailTemplateEditor';
 
 export function EmailSettingsSection() {
-  const [tab, setTab] = useState<'account-created' | 'otp-email' | 'reset-policy' | 'password-reset' | 'failed-password' | 'account-locked'>('account-created');
+  const [tab, setTab] = useState<'account-created' | 'otp-email' | 'password-reset' | 'failed-password' | 'account-locked'>('account-created');
   const query = useEmailTemplates();
   const save = useSaveConfigurationEntries();
   return <QueryState query={query}>{templates => <div>
@@ -13,7 +12,6 @@ export function EmailSettingsSection() {
       <Tabs variant="pills" items={[
         { key: 'account-created', label: 'Email tạo tài khoản' },
         { key: 'otp-email', label: 'Email OTP' },
-        { key: 'reset-policy', label: 'Quy tắc đặt lại mật khẩu' },
         { key: 'password-reset', label: 'Email đặt lại mật khẩu' },
         { key: 'failed-password', label: 'Cảnh báo nhập sai mật khẩu' },
         { key: 'account-locked', label: 'Thông báo khóa tài khoản' },
@@ -58,11 +56,6 @@ export function EmailSettingsSection() {
         key={JSON.stringify(templates.otp)} pending={save.isPending} requiredVariable="{{otp}}"
         variables={{ otpLifetimeMinutes: String(templates.policy.lifetimeMinutes), otpCodeLength: String(templates.policy.codeLength), otpMaxFailedAttempts: String(templates.policy.maxFailedAttempts), otpResendCooldownSeconds: String(templates.policy.resendCooldownSeconds), recipientName: 'Nguyễn Văn An', otp: '123456' }}
         onSave={value => save.mutate([{ key: 'email.retailer_activation_otp', value }])} />
-      </div>
-    </div>
-    <div role="tabpanel" aria-label="Quy tắc đặt lại mật khẩu" hidden={tab !== 'reset-policy'} className="config-subpanel">
-      <div className="config-sections">
-        <PasswordResetPolicyForm initial={templates.passwordResetPolicy} key={JSON.stringify(templates.passwordResetPolicy)} />
       </div>
     </div>
     <div role="tabpanel" aria-label="Email đặt lại mật khẩu" hidden={tab !== 'password-reset'} className="config-subpanel">
