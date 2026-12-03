@@ -1,7 +1,7 @@
 import { useRestPagination } from '@/shared/pagination';
 import { paramName, useStringParam } from '@/shared/router/listState';
 import { useNavigate, useParams } from '@/shared/router/compat';
-import { Button, Callout, Card, DataTable, Fields, PageHeader, QueryState, Select, Stat, StatusChip, type Column, type FilterDef } from '@/shared/ui';
+import { Button, Callout, Card, DataTable, Fields, PageHeader, QueryState, SearchSelect, Stat, StatusChip, type Column, type FilterDef } from '@/shared/ui';
 import { formatInstantDate, formatInstantDateTime, formatNumber, formatPercent, statusLabel, statusLabels } from '@/shared/lib';
 import { useActivatePromo, usePausePromo, usePromo, usePromoTargets, usePromoUsage } from '../hooks';
 import { promoStatus } from '../status';
@@ -215,7 +215,8 @@ export function PromoDetailPage() {
                   : 'Chưa có đơn hàng nào áp dụng chương trình khuyến mãi này.'}
                 filterExtra={
                   <label className="lbl">Trạng thái đơn hàng
-                    <Select value={itemOrderStatus} options={orderStatusOptions} onChange={event => setOrderStatus(event.target.value)} />
+                    <SearchSelect searchable={false} ariaLabel="Trạng thái đơn hàng" value={itemOrderStatus}
+                      options={orderStatusOptions} onChange={setOrderStatus} />
                   </label>
                 }
                 onClear={() => {

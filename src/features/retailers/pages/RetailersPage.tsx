@@ -10,7 +10,7 @@ import {
   Button,
   DataTable,
   PageHeader,
-  Select,
+  SearchSelect,
   StatusChip,
   type Column,
 } from '@/shared/ui';
@@ -146,19 +146,20 @@ export function RetailersPage() {
         cursor={pagingProps}
         serverSort={{ ...sortProps, ...activeSort, sortableFields: RETAILERS_SORTABLE_FIELDS }}
         hideDefaultSortOption
+        onClear={() => { setStatusFilter(''); setModelFilter(''); }}
         filterExtra={
           <>
             <label className="lbl">
               Trạng thái
-              <Select
+              <SearchSelect searchable={false} ariaLabel="Trạng thái"
                 value={statusFilter}
                 options={STATUS_FILTER_OPTIONS}
-                onChange={(e) => setStatusFilter(e.target.value as StatusValue)}
+                onChange={value => setStatusFilter(value as StatusValue)}
               />
             </label>
             <label className="lbl">
               Loại mô hình
-              <Select value={modelFilter} options={modelOptions} onChange={e => setModelFilter(e.target.value)} />
+              <SearchSelect searchable={false} ariaLabel="Loại mô hình" value={modelFilter} options={modelOptions} onChange={setModelFilter} />
               {models.error && <span className="field-hint">Không tải được danh sách loại mô hình.</span>}
             </label>
           </>

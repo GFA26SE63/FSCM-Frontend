@@ -98,7 +98,7 @@ function renderDetail(p = promotion, overrides = {}) {
       Callout: ({ children }) => React.createElement('p', null, children), StatusChip: () => null,
       Fields: ({ items }) => React.createElement('dl', null, items.map(item => React.createElement('div', { key: item.label }, item.label, ': ', item.value))),
       Button: props => { actions.push(props); return React.createElement('button', null, props.children); },
-      Stat: () => null, Select: () => null,
+      Stat: () => null, SearchSelect: () => null,
       DataTable: props => {
         tables.push(props);
         return React.createElement('table', null,

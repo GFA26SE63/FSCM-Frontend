@@ -4,7 +4,7 @@ import { useNavigate } from '@/shared/router/compat';
 import { useEnumParam, useQueryParams } from '@/shared/router/listState';
 import { useCursorPagination } from '@/shared/pagination';
 import { decodeSort, PAGINATION_PARAM_NAMES, PAGINATION_RESETS, parsePageSize } from '@/shared/pagination/urlSync';
-import { ActionDropdown, Button, DataTable, PageHeader, Select, StatusChip, type Column } from '@/shared/ui';
+import { ActionDropdown, Button, DataTable, PageHeader, SearchSelect, StatusChip, type Column } from '@/shared/ui';
 import { formatInstantDate, formatPercent, statusLabels } from '@/shared/lib';
 import { useActivatePromo, usePausePromo, usePromosPage } from '../hooks';
 import { promoStatus } from '../status';
@@ -80,12 +80,13 @@ export function PromosPage() {
         cursor={pagingProps}
         serverSort={{ ...sortProps, ...activeSort, sortableFields: PROMOS_SORTABLE_FIELDS }}
         hideDefaultSortOption
+        onClear={() => setStatusFilter('')}
         filterExtra={
           <label className="lbl">
             Trạng thái
-            <Select
+            <SearchSelect searchable={false} ariaLabel="Trạng thái"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as PromoStatusValue)}
+              onChange={value => setStatusFilter(value as PromoStatusValue)}
               options={[
                 { value: '', label: 'Tất cả' },
                 ...PROMO_STATUSES.filter(Boolean).map((s) => ({ value: s, label: statusLabels.promotion[s as Exclude<PromoStatusValue, ''>] })),
