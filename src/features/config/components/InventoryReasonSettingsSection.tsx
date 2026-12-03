@@ -4,6 +4,8 @@ import { formatLockReason } from '@/shared/lib/status';
 import { useDisposalReasonOptions, useInventoryLockReasonOptions, type StockLockReasonOption } from '@/shared/hooks/useInventoryReasonOptions';
 import { useSaveConfigurationEntries } from '../hooks';
 
+const reasonListHint = 'Nhập mỗi lý do trên một dòng theo thứ tự muốn hiển thị. Xóa dòng để bỏ lý do. Mục Khác đã có sẵn.';
+
 function LockReasonsForm({ initial }: { initial: StockLockReasonOption[] }) {
   const editable = initial.filter(reason => reason.code !== 'Other');
   const [text, setText] = useState(() => editable.filter(reason => reason.enabled).map(reason => reason.label).join('\n'));
@@ -26,7 +28,7 @@ function LockReasonsForm({ initial }: { initial: StockLockReasonOption[] }) {
   const canSave = !error && assigned.length === labels.length && new Set(assigned).size === assigned.length;
   return <Card title="Lý do khóa hàng">
     <div className="config-section-body">
-      <FormField label="Danh sách lý do" hint="Nhập mỗi lý do trên một dòng theo thứ tự muốn hiển thị. Xóa dòng để tắt lý do. Mục Khác đã có sẵn.">
+      <FormField label="Danh sách lý do" hint={reasonListHint}>
         <TextArea rows={8} value={text} readOnly={save.isPending} invalid={Boolean(error)}
           aria-invalid={Boolean(error)} onChange={event => setText(event.target.value)} />
       </FormField>
@@ -66,19 +68,29 @@ function DisposalReasonsForm({ initial }: { initial: string[] }) {
   const [text, setText] = useState(() => initial.join('\n'));
   const save = useSaveConfigurationEntries();
   const reasons = text.split(/\r?\n/).map(reason => reason.trim()).filter(Boolean);
+  const names = new Set(reasons.map(reason => reason.toLowerCase()));
+  const error = reasons.length > 50 ? 'Nhập tối đa 50 lý do hủy hàng.'
+    : reasons.some(reason => reason.length > 100 || /\p{Cc}/u.test(reason))
+      ? 'Mỗi lý do hủy được nhập tối đa 100 ký tự và chỉ dùng ký tự hiển thị.'
+      : names.size !== reasons.length || names.has('khác') || names.has('other')
+        ? 'Tên lý do phải khác nhau. Mục Khác đã có sẵn.'
+        : undefined;
   return <Card title="Lý do hủy hàng">
     <div className="config-section-body">
       <FormField label="Danh sách lý do" hint={<>
-        Nhập mỗi lý do trên một dòng theo thứ tự muốn hiển thị. Để trống hoặc xóa dòng muốn bỏ.
-        {initial.length > 0 && <><br />{initial.map((reason, index) => `${index + 1}. ${reason}`).join(' · ')}</>}
-        <br />Mục Khác đã có sẵn để nhập nội dung riêng.
+        {reasonListHint}
+        {!error && reasons.length > 0 && <><br />{reasons.map((reason, index) => `${index + 1}. ${reason}`).join(' · ')}</>}
       </>}>
-        <TextArea rows={8} value={text} maxLength={5050} readOnly={save.isPending} onChange={event => setText(event.target.value)} />
+        <TextArea rows={8} value={text} readOnly={save.isPending} invalid={Boolean(error)}
+          aria-invalid={Boolean(error)} onChange={event => setText(event.target.value)} />
       </FormField>
+      {error && <Callout tone="danger">{error}</Callout>}
       {save.error && <Callout tone="danger">{save.error.message}</Callout>}
       <div className="config-actions">
-        <Button variant="primary" loading={save.isPending}
-          onClick={() => save.mutate([{ key: 'inventory.disposal_reasons', value: reasons }])}>
+        <Button variant="primary" loading={save.isPending} disabled={Boolean(error)}
+          onClick={() => {
+            if (!error) save.mutate([{ key: 'inventory.disposal_reasons', value: reasons }]);
+          }}>
           Lưu lý do hủy hàng
         </Button>
       </div>
