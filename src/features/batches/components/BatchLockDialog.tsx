@@ -7,6 +7,7 @@ import {
   Input,
   Modal,
   Select,
+  TextArea,
   useToast,
 } from '@/shared/ui';
 import { formatLockReason } from '@/shared/lib/status';
@@ -67,6 +68,7 @@ export function LockBatchDialog({
       setReasonError('Vui lòng chọn lý do khóa hàng hợp lệ.');
       return;
     }
+    if (reason === 'Other' && !customReason.trim()) return;
 
     const fullNote = [
       reason === 'Other' && customReason.trim() ? customReason.trim() : null,
@@ -141,9 +143,11 @@ export function LockBatchDialog({
         </FormField>
 
         {reason === 'Other' && (
-          <FormField label="Mô tả lý do cụ thể">
-            <Input
-              placeholder="Nhập mô tả chi tiết lý do khác…"
+          <FormField label="Nhập lý do khóa hàng" required>
+            <TextArea
+              rows={2}
+              maxLength={500}
+              disabled={createLock.isPending}
               value={customReason}
               onChange={(e) => setCustomReason(e.target.value)}
             />
@@ -166,6 +170,7 @@ export function LockBatchDialog({
             type="submit"
             className="btn-danger-solid"
             disabled={createLock.isPending || Boolean(reasonOptions.error) || !activeReasons.some(option => option.code === reason)
+              || (reason === 'Other' && !customReason.trim())
               || (target.kind === 'batch' ? remaining === 0 : batch.onHandQuantity <= 0)}
           >
             {createLock.isPending ? 'Đang khóa…' : 'Khóa hàng'}
