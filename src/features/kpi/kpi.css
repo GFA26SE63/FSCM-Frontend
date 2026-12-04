@@ -4,6 +4,43 @@
 .kpi-table .tbl {
   min-width: 740px;
 }
+.monthly-kpi-header {
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.monthly-kpi-header h2,
+.monthly-kpi-dialog h2 {
+  margin: 0;
+}
+.monthly-kpi-header h2 {
+  font-size: 17px;
+}
+.monthly-kpi-month {
+  width: 168px;
+  max-width: 100%;
+}
+.monthly-kpi .tbl {
+  min-width: 790px;
+}
+.monthly-kpi-progress {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.monthly-kpi-dialog {
+  width: min(480px, calc(100% - 32px));
+  margin: auto;
+  padding: 0;
+  border: 0;
+  color: var(--c-text);
+}
+.monthly-kpi-dialog:not([open]) {
+  display: none;
+}
+.monthly-kpi-dialog::backdrop {
+  background: rgba(20, 24, 22, .45);
+}
 .kpi-metrics {
   display: grid;
   gap: 4px;
