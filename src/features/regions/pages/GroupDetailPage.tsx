@@ -18,6 +18,7 @@ import {
   useToast,
 } from '@/shared/ui';
 import { formatMoney, statusLabel } from '@/shared/lib';
+import { RetailerSalesHandover } from '@/features/retailers/components/RetailerSalesHandover';
 import {
   useAreas,
   useDeleteGroup,
@@ -45,6 +46,7 @@ export function GroupDetailPage() {
 
   const [edit, setEdit] = useState(false);
   const [transferTarget, setTransferTarget] = useState<string | null>(null);
+  const [handover, setHandover] = useState<{ id: string; name: string } | null>(null);
 
   // Dialog states
   const [deactivateConfirm, setDeactivateConfirm] = useState(false);
@@ -59,6 +61,7 @@ export function GroupDetailPage() {
   const manageGroups = can(user, 'salesGroups.manage');
   const assignTerritory = can(user, 'territory.assign');
   const mayOpenRetailers = hasOperation(user, 'api:Retailers.List');
+  const mayAssignRetailerSales = hasOperation(user, 'api:TerritoryAssignments.GetRetailerSalesOwner');
 
   const handleOpenReactivate = () => {
     const g = query.data;
@@ -262,7 +265,23 @@ export function GroupDetailPage() {
               { key: 'contact', header: 'Liên hệ', text: retailer => [retailer.contact, retailer.phone].filter(Boolean).join(' · ') },
               { key: 'status', header: 'Trạng thái', align: 'center', render: retailer => <StatusChip domain="retailer" value={retailer.status} /> },
             ]}
+            rowActions={mayAssignRetailerSales ? retailer => {
+              const id = retailer.id;
+              if (!id) return null;
+              return (
+                <Button size="sm" onClick={event => {
+                  event.stopPropagation();
+                  setHandover({ id, name: retailer.name });
+                }}>Phân công Sales</Button>
+              );
+            } : undefined}
           />
+
+          {handover && (
+            <Modal open title={handover.name} width={500} onClose={() => setHandover(null)}>
+              <RetailerSalesHandover key={handover.id} retailerId={handover.id} />
+            </Modal>
+          )}
 
           {manageGroups && (
             <GroupDialog open={edit} group={g} onClose={() => setEdit(false)} />

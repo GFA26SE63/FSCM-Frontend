@@ -25,6 +25,7 @@ import { SalesRankingTable } from '../components/SalesRankingTable';
 import { ProductRankingTable } from '../components/ProductRankingTable';
 import { KpiOrderBreakdownDialog } from '../components/KpiOrderBreakdownDialog';
 import { KpiConfigDialog } from '../components/KpiConfigDialog';
+import { MonthlySalesKpi } from '../components/MonthlySalesKpi';
 import { kpiPercent, reportSearch } from '../filters';
 import type { SalesKpiEntry } from '../types';
 import '../kpi.css';
@@ -213,6 +214,7 @@ function RankingPageContent() {
         onChange={updateFilters}
       />
 
+      {tab === 'kpi' && <MonthlySalesKpi />}
       <Tabs
         value={tab}
         onChange={setTab}
