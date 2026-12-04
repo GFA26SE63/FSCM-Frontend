@@ -117,6 +117,8 @@ export const shipmentsApi = {
     post<void>(`/transport-dispatches/transfers/${input.transferId}/assignment`, {
       driverId: input.driverId, vehicleId: input.vehicleId, expectedVersion: input.expectedVersion,
     }),
+  failTransfer: ({ transferId, expectedVersion, reason }: { transferId: string; expectedVersion: number; reason: string }) =>
+    post<void>(`/transport-dispatches/transfers/${transferId}/failure`, { expectedVersion, reason }),
   busyAssignments: async () => {
     const data = await graphql<{ entities: { busyTransportRead: { driverIds: string[]; vehicleIds: string[] } } }>(`
       query BusyTransport { entities { busyTransportRead { driverIds vehicleIds } } }

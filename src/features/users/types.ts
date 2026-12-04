@@ -65,6 +65,7 @@ export interface UserFilters {
 export interface UserAuditEntry {
   id: string;
   userAccountId: string | null;
+  actorName?: string | null;
   action: string;
   reason: string | null;
   createdAt: string;
