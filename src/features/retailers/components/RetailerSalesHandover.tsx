@@ -7,7 +7,26 @@ import { hasOperation } from '@/shared/auth/permissions';
 
 interface Assignment {
   salesUserId: string | null;
+  salesName: string | null;
   candidates: { id: string; name: string }[];
+}
+
+function useSalesOwner(retailerId: string) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['retailer-sales-owner', user?.id, retailerId],
+    enabled: hasOperation(user, 'api:TerritoryAssignments.GetRetailerSalesOwner'),
+    queryFn: () => http.get<Assignment>('/territory-assignments/retailers/' + retailerId + '/sales-owner').then(result => result.data),
+  });
+}
+
+export function RetailerSalesOwnerName({ retailerId }: { retailerId: string }) {
+  const { user } = useAuth();
+  const query = useSalesOwner(retailerId);
+  if (!hasOperation(user, 'api:TerritoryAssignments.GetRetailerSalesOwner')) return <span>Không có quyền xem</span>;
+  if (query.isLoading) return <span>Đang tải…</span>;
+  if (query.isError || !query.data) return <span>Không thể tải</span>;
+  return <span>{query.data.salesName ?? query.data.candidates.find(candidate => candidate.id === query.data.salesUserId)?.name ?? (query.data.salesUserId ? 'Không tìm thấy Sales' : 'Chưa phân công')}</span>;
 }
 
 export function RetailerSalesHandover({ retailerId }: { retailerId: string }) {
@@ -18,11 +37,7 @@ export function RetailerSalesHandover({ retailerId }: { retailerId: string }) {
   const queryKey = ['retailer-sales-owner', user?.id, retailerId];
   const canRead = hasOperation(user, 'api:TerritoryAssignments.GetRetailerSalesOwner');
   const canSave = hasOperation(user, 'api:TerritoryAssignments.SetRetailerSalesOwner');
-  const query = useQuery({
-    queryKey,
-    enabled: canRead,
-    queryFn: () => http.get<Assignment>(url).then(result => result.data),
-  });
+  const query = useSalesOwner(retailerId);
   const mutation = useMutation({
     mutationFn: (expectedSalesUserId: string | null) => put(url, {
       salesUserId: selected, expectedSalesUserId,
@@ -44,7 +59,7 @@ export function RetailerSalesHandover({ retailerId }: { retailerId: string }) {
       {query.isError && <p role="alert">{query.error.message}</p>}
       {assignment && (
         <>
-          <p>{current?.name ?? (assignment.salesUserId ? 'Sales đã rời nhóm hoặc ngừng hoạt động' : 'Chưa phân công')}</p>
+          <p>{assignment.salesName ?? current?.name ?? (assignment.salesUserId ? 'Sales đã rời nhóm hoặc ngừng hoạt động' : 'Chưa phân công')}</p>
           {canSave && (
             <form onSubmit={event => { event.preventDefault(); mutation.mutate(assignment.salesUserId); }}>
               <label>Sales tiếp nhận{' '}
