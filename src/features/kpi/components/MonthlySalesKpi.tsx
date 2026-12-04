@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http, put } from '@/shared/api/http';
 import { hasOperation } from '@/shared/auth/permissions';
 import { useAuth } from '@/shared/auth/AuthContext';
+import { downloadExcel } from '@/shared/lib/excel';
+import { errorMessage } from '@/shared/api/errors';
 import { Button, Callout, Chip, DataTable, FormField, Input, type Column } from '@/shared/ui';
 
 interface Row {
@@ -83,6 +85,8 @@ export function MonthlySalesKpi() {
   const { user } = useAuth();
   const [month, setMonth] = useState(currentMonth);
   const [editing, setEditing] = useState<Row | null>(null);
+  const [exportError, setExportError] = useState('');
+  const [exporting, setExporting] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const queryClient = useQueryClient();
   const period = month + '-01';
@@ -119,12 +123,33 @@ export function MonthlySalesKpi() {
     <section className="monthly-kpi kpi-table stack-sm" aria-labelledby="monthly-sales-kpi">
       <header className="monthly-kpi-header row-wrap">
         <h2 id="monthly-sales-kpi">Chỉ tiêu tháng của Sales</h2>
+        <div className="row-wrap">
+          <Button disabled={!query.data || query.isFetching} loading={exporting} onClick={() => {
+            setExporting(true);
+            setExportError('');
+            void downloadExcel(`kpi-sales-${month}.xlsx`, [{
+              name: 'KPI tháng', title: 'Chỉ tiêu tháng của Sales', info: [`Tháng: ${month}`],
+              blocks: [{ columns: [
+                { header: 'Nhân viên', width: 24 }, { header: 'Nhóm', width: 24 },
+                { header: 'Doanh số thực tế (đ)', numeric: true }, { header: 'Doanh số mục tiêu (đ)', numeric: true },
+                { header: 'Hoàn thành doanh số (%)', numeric: true },
+                { header: 'Điểm bán gửi duyệt', numeric: true }, { header: 'Điểm bán được duyệt', numeric: true },
+                { header: 'Mục tiêu điểm bán', numeric: true }, { header: 'Hoàn thành điểm bán (%)', numeric: true },
+              ], rows: (query.data ?? []).map(row => [row.salesName, row.groupName, row.revenue,
+                row.revenueTarget, row.revenueAttainment == null ? null : row.revenueAttainment * 100,
+                row.submittedRetailers, row.approvedRetailers, row.approvedRetailerTarget,
+                row.referralAttainment == null ? null : row.referralAttainment * 100]) }],
+            }]).catch(error => setExportError(errorMessage(error))).finally(() => setExporting(false));
+          }}>Xuất Excel</Button>
+          <Button disabled={query.isFetching || !month} onClick={() => void query.refetch()}>Tải lại</Button>
         <div className="monthly-kpi-month">
           <FormField label="Tháng KPI">
             <Input type="month" value={month} onChange={event => setMonth(event.target.value)} />
           </FormField>
         </div>
+        </div>
       </header>
+      {exportError && <Callout tone="danger">{exportError}</Callout>}
       <DataTable
         key={month}
         columns={columns}
