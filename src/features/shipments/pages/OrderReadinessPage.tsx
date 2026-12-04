@@ -2,7 +2,7 @@ import { getRegionOptions } from '@/features/warehouses/components/WarehouseRegi
 import { hasOperation } from '@/shared/auth/permissions';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Callout, Chip, ConfirmDialog, DataTable, Modal, PageHeader, SearchSelect, Tabs } from '@/shared/ui';
+import { Button, Callout, Chip, ConfirmDialog, DataTable, Modal, PageHeader, SearchSelect, SimpleTable, Tabs, TextArea } from '@/shared/ui';
 import { useRestPagination } from '@/shared/pagination';
 import { graphql } from '@/shared/api/graphql';
 import { errorMessage } from '@/shared/api/errors';
@@ -21,19 +21,26 @@ import { useAuth } from '@/shared/auth/AuthContext';
 export function OrderReadinessPage() {
   const { user } = useAuth();
   const keeper = user?.role === 'WarehouseKeeper' || !hasOperation(user, 'api:InternalTransfers.List');
-  const [transport, setTransport] = useEnumParam('transport', ['delivery', 'transfer'] as const, 'delivery', { resets: ['transportTab'] });
+  const { params } = useQueryParams();
+  const [requestedTransport, setTransport] = useEnumParam('transport', ['delivery', 'transfer', 'replacement'] as const,
+    'delivery', { resets: ['transportTab', 'replacementShipment'] });
+  const transport = !params.has('transport') && params.has('replacementShipment') ? 'replacement'
+    : keeper && requestedTransport === 'transfer' ? 'delivery' : requestedTransport;
   const [tab, setTab] = useEnumParam('transportTab', ['requests', 'history'] as const, 'requests');
-  const operation = keeper || transport === 'delivery' ? 'giao hàng' : 'luân chuyển';
+  const operation = transport === 'replacement' ? 'giao bù hoặc đổi hàng' : transport === 'delivery' ? 'giao hàng' : 'luân chuyển';
+  const transportTabs: { key: typeof transport; label: string }[] = [
+    { key: 'delivery', label: 'Điều phối giao hàng' },
+    ...(!keeper ? [{ key: 'transfer' as const, label: 'Điều phối luân chuyển' }] : []),
+    { key: 'replacement', label: 'Điều phối giao bù hoặc đổi hàng' },
+  ];
   return <>
     <PageHeader title="Điều phối vận tải"
       subtitle={keeper ? 'Bắt đầu giao các chuyến đã được gán xe và tài xế tại kho được phân công.' : 'Điều phối xe và tài xế cho đơn giao hàng và các lệnh luân chuyển giữa kho.'} />
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 16 }}>
-      {!keeper && <Tabs items={[{ key: 'delivery', label: 'Điều phối giao hàng' }, { key: 'transfer', label: 'Điều phối luân chuyển' }]}
-        value={transport} onChange={setTransport} />
-      }
+      <Tabs items={transportTabs} value={transport} onChange={setTransport} />
       <Tabs variant="pills" items={[
-        { key: 'requests', label: `Yêu cầu Điều phối ${operation}` },
-        { key: 'history', label: `Lịch sử Điều phối ${operation}` },
+        { key: 'requests', label: `Yêu cầu điều phối ${operation}` },
+        { key: 'history', label: `Lịch sử điều phối ${operation}` },
       ]} value={tab} onChange={setTab} />
     </div>
     {tab === 'requests' && transport === 'delivery' && hasOperation(user, 'api:WarehouseDocuments.ListPickingShortages') &&
@@ -42,10 +49,9 @@ export function OrderReadinessPage() {
         canApproveCompanyDifference={user?.role === 'Admin'}
         canSplit={hasOperation(user, 'api:WarehouseDocuments.SplitPickingBackorder')}
         canProposeStop={hasOperation(user, 'api:WarehouseDocuments.ProposeBackorderStop')} />}
-    {keeper || transport === 'delivery' ? <>
-      <ReplacementDispatchQueue key={tab} tab={tab} />
-      <DeliveryDispatchPanel key={tab} tab={tab} />
-    </> : <TransferDispatchPanel key={tab} tab={tab} />}
+    {transport === 'delivery' && <DeliveryDispatchPanel key={tab} tab={tab} />}
+    {transport === 'transfer' && <TransferDispatchPanel key={tab} tab={tab} />}
+    {transport === 'replacement' && <ReplacementDispatchQueue key={tab} tab={tab} />}
   </>;
 }
 
@@ -91,9 +97,13 @@ function DeliveryDispatchDetail({ row, onClose }: { row: DeliveryDispatchRow; on
 }
 
 const deliveryStatusOptions = [
-  { value: 'HELD', label: 'Cần xử lý' },
   { value: 'READY', label: 'Sẵn sàng xuất' },
-  { value: 'LEFT', label: 'Vận tải / đã giao' },
+  { value: 'DELIVERING', label: 'Đang giao hàng' },
+];
+const deliveryHistoryStatusOptions = [
+  { value: 'RECEIVED', label: 'Đã nhận' },
+  { value: 'EXCEPTION', label: 'Ngoại lệ' },
+  { value: 'CLOSED_UNDELIVERED', label: 'Đã chốt ngừng giao' },
 ];
 
 function useDispatchTable(tableKey: string) {
@@ -121,10 +131,11 @@ function DeliveryDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
   const warehouseOptions = warehouses.map(warehouse => ({ value: warehouse.id, label: warehouse.name }));
   const regionOptions = getRegionOptions(warehouses);
   const [selected, setSelected] = useState<DeliveryDispatchRow | null>(null);
+  const statusOptions = tab === 'history' ? deliveryHistoryStatusOptions : deliveryStatusOptions;
   const input = {
     history: tab === 'history', page: pagination.page, size: pagination.pageSize, oldest,
     search: pagination.search.trim().slice(0, 200) || undefined,
-    status: filter('status', deliveryStatusOptions.map(option => option.value)),
+    status: filter('status', statusOptions.map(option => option.value)),
     warehouseId: filter('wh', warehouseOptions.map(option => option.value)),
     regionId: filter('region', regionOptions.map(option => option.value)),
   };
@@ -150,7 +161,7 @@ function DeliveryDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
       filterExtra={<Button loading={dispatch.isFetching} onClick={() => { void dispatch.refetch(); }}>Tải lại trạng thái</Button>}
       onRowClick={setSelected}
       filters={[
-        { label: 'Trạng thái điều phối', param: 'status', value: () => '', options: deliveryStatusOptions },
+        { label: 'Trạng thái điều phối', param: 'status', value: () => '', options: statusOptions },
         { label: 'Vùng', param: 'region', searchable: true, value: () => '', options: regionOptions },
         { label: 'Kho', param: 'wh', searchable: true, value: () => '', options: warehouseOptions },
       ]}
@@ -186,13 +197,17 @@ const transferStatusLabels: Record<string, string> = {
   Approved: 'Chờ điều phối',
   Assigned: 'Đã phân công',
   InTransit: 'Đang luân chuyển',
+  DeliveryFailed: 'Giao thất bại',
   Received: 'Đã nhận',
   Rejected: 'Từ chối',
 };
-const transferRequestStatusOptions = ['Requested', 'Approved', 'Assigned', 'InTransit']
+const transferRequestStatusOptions = ['Requested', 'Approved', 'Assigned', 'InTransit', 'DeliveryFailed']
+  .map(value => ({ value, label: transferStatusLabels[value] }));
+const transferHistoryStatusOptions = ['Received', 'Rejected']
   .map(value => ({ value, label: transferStatusLabels[value] }));
 const transferFilters: Record<string, string> = {
-  Requested: 'REQUESTED', Approved: 'APPROVED', Assigned: 'ASSIGNED', InTransit: 'IN_TRANSIT',
+  Requested: 'REQUESTED', Approved: 'APPROVED', Assigned: 'ASSIGNED', InTransit: 'IN_TRANSIT', DeliveryFailed: 'DELIVERY_FAILED',
+  Received: 'RECEIVED', Rejected: 'REJECTED',
 };
 
 function transferDispatchStatus(row: TransferDispatchRow) {
@@ -204,13 +219,46 @@ function transferStatusLabel(row: TransferDispatchRow) {
   return transferStatusLabels[status] ?? status;
 }
 
+interface TransferEvent {
+  action: 'Assigned' | 'Reassigned' | 'DeliveryFailed';
+  note: string | null;
+  occurredAt: string;
+}
+
+async function readTransferAttempts(transferId: string) {
+  const events: TransferEvent[] = [];
+  let after: string | null = null;
+  do {
+    const result: { entities: { warehouseTransferEvents: {
+      nodes: TransferEvent[]; pageInfo: { hasNextPage: boolean; endCursor: string | null };
+    } } } = await graphql(`
+      query TransferAttempts($transferId: UUID!, $after: String) {
+        entities {
+          warehouseTransferEvents(first: 50, after: $after,
+            where: { warehouseTransferId: { eq: $transferId }, action: { in: ["Assigned", "Reassigned", "DeliveryFailed"] } },
+            order: [{ occurredAt: DESC }, { id: DESC }]) {
+            nodes { action note occurredAt }
+            pageInfo { hasNextPage endCursor }
+          }
+        }
+      }`, { transferId, after });
+    const page = result.entities.warehouseTransferEvents;
+    events.push(...page.nodes);
+    after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+  } while (after);
+  return events;
+}
+
 function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
   const { user } = useAuth();
   const mayAssign = hasOperation(user, 'api:TransportDispatches.AssignTransfer');
+  const mayFail = hasOperation(user, 'api:TransportDispatches.FailTransfer');
   const client = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [driverId, setDriverId] = useState('');
   const [vehicleId, setVehicleId] = useState('');
+  const [failureOpen, setFailureOpen] = useState(false);
+  const [failureReason, setFailureReason] = useState('');
   const [pendingAssignment, setPendingAssignment] = useState<{
     input: Parameters<typeof shipmentsApi.assignTransfer>[0];
     transferCode: string; driverName: string; plateNumber: string;
@@ -227,12 +275,18 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
     setSelectedId(null);
     setPendingAssignment(null);
   } });
+  const fail = useMutation({ mutationFn: shipmentsApi.failTransfer, onSuccess: async () => {
+    setFailureOpen(false);
+    await client.invalidateQueries({ queryKey: ['transport-dispatch'] });
+    await client.invalidateQueries({ queryKey: ['warehouse-documents'] });
+  } });
   const warehouseIds = warehouseOptions.map(option => option.value);
   const regionIds = regionOptions.map(option => option.value);
+  const statusOptions = tab === 'history' ? transferHistoryStatusOptions : transferRequestStatusOptions;
   const input = {
     history: tab === 'history', page: pagination.page, size: pagination.pageSize, oldest,
     search: pagination.search.trim().slice(0, 200) || undefined,
-    status: tab === 'requests' ? transferFilters[filter('status', Object.keys(transferFilters)) ?? ''] : undefined,
+    status: transferFilters[filter('status', statusOptions.map(option => option.value)) ?? ''],
     sourceWarehouseId: filter('sourceWh', warehouseIds), destinationWarehouseId: filter('destinationWh', warehouseIds),
     sourceRegionId: filter('sourceRegion', regionIds), destinationRegionId: filter('destinationRegion', regionIds),
   };
@@ -262,7 +316,14 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
     return rows;
   };
   const selected = transfers.data?.rows.find(row => row.id === selectedId);
-  const loadTransport = mayAssign && selected?.status === 'Approved';
+  const retrying = selected?.status === 'DeliveryFailed';
+  const loadTransport = mayAssign && (selected?.status === 'Approved' || retrying);
+  const canRecordFailure = mayFail && selected?.status === 'InTransit' && !!selected.sourceIssueDocumentId;
+  const attempts = useQuery({
+    queryKey: ['transport-dispatch', 'attempts', selected?.id],
+    queryFn: () => readTransferAttempts(selected!.id),
+    enabled: !!selected?.sourceIssueDocumentId,
+  });
   const drivers = useQuery({ queryKey: ['transport-dispatch', 'drivers'], queryFn: shipmentsApi.drivers, enabled: loadTransport, staleTime: 60000 });
   const vehicles = useQuery({ queryKey: ['transport-dispatch', 'vehicles'], queryFn: shipmentsApi.vehicles, enabled: loadTransport, staleTime: 60000 });
   const warehouseName = (id: string) => warehouseById.get(id)?.name ?? 'Chưa rõ kho';
@@ -274,7 +335,7 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
       server={{ ...pagination.pagingProps, total: transfers.data?.totalCount ?? 0, page: transfers.data?.page ?? pagination.page }}
       searchPlaceholder="Tìm mã điều phối, kho hoặc tài xế"
       filters={[
-        ...(tab === 'requests' ? [{ label: 'Trạng thái', param: 'status', value: transferDispatchStatus, options: transferRequestStatusOptions }] : []),
+        { label: 'Trạng thái', param: 'status', value: transferDispatchStatus, options: statusOptions },
         { label: 'Vùng gửi', param: 'sourceRegion', searchable: true, value: row => warehouseById.get(row.sourceWarehouseId)?.regionId ?? '', options: regionOptions },
         { label: 'Vùng nhận', param: 'destinationRegion', searchable: true, value: row => warehouseById.get(row.destinationWarehouseId)?.regionId ?? '', options: regionOptions },
         { label: 'Kho gửi', param: 'sourceWh', searchable: true, value: row => row.sourceWarehouseId, options: warehouseOptions },
@@ -288,40 +349,65 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
         { key: 'route', header: 'Kho gửi → kho nhận', text: row => `${warehouseName(row.sourceWarehouseId)} → ${warehouseName(row.destinationWarehouseId)}` },
         { key: 'requested', header: 'Thời điểm yêu cầu', text: row => formatInstantDateTime(row.requestedAt) },
         { key: 'assignment', header: 'Tài xế / phương tiện', text: row => [row.driverNameSnapshot, row.plateNumberSnapshot].filter(Boolean).join(' · ') || 'Chưa phân công' },
-        { key: 'status', header: 'Trạng thái điều phối', text: transferStatusLabel, render: row => <Chip tone={row.status === 'Rejected' ? 'danger' : row.status === 'Received' ? 'success' : row.status === 'InTransit' ? 'info' : 'warn'}>{transferStatusLabel(row)}</Chip> },
+        { key: 'status', header: 'Trạng thái điều phối', text: transferStatusLabel, render: row => <Chip tone={row.status === 'Rejected' || row.status === 'DeliveryFailed' ? 'danger' : row.status === 'Received' ? 'success' : row.status === 'InTransit' ? 'info' : 'warn'}>{transferStatusLabel(row)}</Chip> },
         { key: 'time', header: tab === 'history' ? 'Hoàn tất lúc' : 'Điều phối lúc', text: row => formatInstantDateTime(tab === 'history' ? row.receivedAt : row.assignedAt) },
       ]} />
     {selected && <Modal open width={1100} title="Chi tiết điều phối luân chuyển" subtitle={selected.transferCode} onClose={close}
-      footer={<><Button onClick={close} disabled={assign.isPending}>Đóng</Button>{selected.status === 'Approved' && mayAssign && <Button variant="primary" loading={assign.isPending} disabled={!driverId || !vehicleId || drivers.isLoading || vehicles.isLoading || drivers.isError || vehicles.isError} onClick={() => setPendingAssignment({
+      footer={<><Button onClick={close} disabled={assign.isPending}>Đóng</Button>
+      {canRecordFailure && <Button variant="danger" onClick={() => { fail.reset(); setFailureReason(''); setFailureOpen(true); }}>Ghi nhận giao thất bại</Button>}
+      {loadTransport && <Button variant="primary" loading={assign.isPending} disabled={!driverId || !vehicleId || drivers.isLoading || vehicles.isLoading || drivers.isError || vehicles.isError} onClick={() => setPendingAssignment({
         input: { transferId: selected.id, expectedVersion: selected.version, driverId, vehicleId },
         transferCode: selected.transferCode,
         driverName: drivers.data?.find(driver => driver.id === driverId)?.fullName ?? '',
         plateNumber: vehicles.data?.find(vehicle => vehicle.id === vehicleId)?.plateNumber ?? '',
-      })}>Gán xe và tài xế</Button>}</>}>
+      })}>{retrying ? 'Gán xe và tài xế để giao lại' : 'Gán xe và tài xế'}</Button>}</>}>
       <div className="stack">
         <p><b>Tuyến:</b> {warehouseName(selected.sourceWarehouseId)} → {warehouseName(selected.destinationWarehouseId)}</p>
         <p><b>Trạng thái:</b> {transferStatusLabel(selected)}</p>
         <p><b>Thời điểm yêu cầu:</b> {formatInstantDateTime(selected.requestedAt)}</p>
         <TransferDispatchGoods key={selected.id} transferId={selected.id} issueDocumentId={selected.sourceIssueDocumentId} />
-        {selected.status === 'Approved' && mayAssign ? <>
+        {loadTransport ? <>
           {(drivers.isError || vehicles.isError) && <Callout tone="danger">Không tải được danh sách xe hoặc tài xế. Vui lòng thử lại.</Callout>}
           {assign.isError && <Callout tone="danger">{errorMessage(assign.error)}</Callout>}
           <label className="lbl">Tài xế
             <SearchSelect ariaLabel="Tài xế" retainSelection placeholder={drivers.isLoading ? 'Đang tải tài xế…' : 'Tìm tên hoặc mã tài xế…'}
               value={driverId} onChange={setDriverId} disabled={drivers.isLoading || assign.isPending}
-              options={[{ value: '', label: 'Chọn tài xế' }, ...(drivers.data ?? []).filter(item => item.warehouseId === selected.sourceWarehouseId)
+              options={[{ value: '', label: 'Chọn tài xế' }, ...(drivers.data ?? []).filter(item => item.isActive && item.warehouseId === selected.sourceWarehouseId)
                 .map(item => ({ value: item.id, label: item.fullName + ' · ' + item.code }))]} />
           </label>
           <label className="lbl">Xe
             <SearchSelect ariaLabel="Xe" retainSelection placeholder={vehicles.isLoading ? 'Đang tải xe…' : 'Tìm biển số hoặc loại xe…'}
               value={vehicleId} onChange={setVehicleId} disabled={vehicles.isLoading || assign.isPending}
-              options={[{ value: '', label: 'Chọn xe' }, ...(vehicles.data ?? []).filter(item => item.warehouseId === selected.sourceWarehouseId)
+              options={[{ value: '', label: 'Chọn xe' }, ...(vehicles.data ?? []).filter(item => item.isActive && item.warehouseId === selected.sourceWarehouseId)
                 .map(item => ({ value: item.id, label: item.plateNumber + ' · ' + item.vehicleType }))]} />
           </label>
         </> : <p><b>Tài xế / xe:</b> {[selected.driverNameSnapshot, selected.plateNumberSnapshot].filter(Boolean).join(' · ') || 'Chưa phân công'}</p>}
+        {selected.sourceIssueDocumentId && <section>
+          <h3>Lịch sử giao hàng</h3>
+          {attempts.isPending ? <p role="status">Đang tải lịch sử…</p> : attempts.isError ?
+            <Callout tone="danger">{errorMessage(attempts.error)}</Callout> :
+            <SimpleTable rows={attempts.data ?? []} empty="Chưa có lượt giao." compact columns={[
+              { header: 'Thời điểm', cell: event => formatInstantDateTime(event.occurredAt) },
+              { header: 'Thao tác', cell: event => ({ Assigned: 'Bắt đầu luân chuyển', Reassigned: 'Giao lại', DeliveryFailed: 'Giao thất bại' })[event.action] ?? event.action },
+              { header: 'Chi tiết', cell: event => event.note || '—' },
+            ]} />}
+        </section>}
       </div>
     </Modal>}
-    {pendingAssignment && <ConfirmDialog open title="Xác nhận gán xe và tài xế" confirmLabel="Xác nhận gán"
+    {failureOpen && selected && <Modal open width={480} title="Ghi nhận giao thất bại" subtitle={selected.transferCode}
+      onClose={() => { if (!fail.isPending) setFailureOpen(false); }}
+      footer={<>
+        <Button disabled={fail.isPending} onClick={() => setFailureOpen(false)}>Hủy</Button>
+        <Button variant="danger" disabled={!failureReason.trim()} loading={fail.isPending} onClick={() => fail.mutate({
+          transferId: selected.id, expectedVersion: selected.version, reason: failureReason.trim(),
+        })}>Xác nhận giao thất bại</Button>
+      </>}>
+      <label className="lbl">Lý do giao thất bại
+        <TextArea value={failureReason} onChange={event => setFailureReason(event.target.value)} maxLength={250} rows={3} />
+      </label>
+      {fail.isError && <Callout tone="danger">{errorMessage(fail.error)}</Callout>}
+    </Modal>}
+    {pendingAssignment && <ConfirmDialog open title={retrying ? 'Xác nhận giao lại' : 'Xác nhận gán xe và tài xế'} confirmLabel="Xác nhận gán"
       onClose={() => { if (!assign.isPending) setPendingAssignment(null); }}
       onConfirm={async () => { try { await assign.mutateAsync(pendingAssignment.input); } catch { /* Displayed in the confirmation dialog. */ } }}
       message={<div className="stack">

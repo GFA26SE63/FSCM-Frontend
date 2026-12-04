@@ -40,6 +40,7 @@ test('transfer requests filter by dispatch status including assignments still ma
     { id: 'pending', status: 'Approved', assignedAt: null },
     { id: 'assigned', status: 'Approved', assignedAt: '2026-12-03T10:00:00Z' },
     { id: 'shipped', status: 'InTransit' },
+    { id: 'failed', status: 'DeliveryFailed' },
   ].map(row => ({ ...row, requestedAt: '2026-12-03T09:00:00Z' }));
   const render = tab => {
     const page = { rows: tab === 'requests' ? rows : [], totalCount: tab === 'requests' ? rows.length : 0, page: 1 };
@@ -63,10 +64,80 @@ test('transfer requests filter by dispatch status including assignments still ma
   };
   const requests = render('requests');
   const filter = requests.filters.find(item => item.param === 'status');
-  assert.deepEqual(filter.options.map(item => item.value), ['Requested', 'Approved', 'Assigned', 'InTransit']);
-  assert.deepEqual(requests.rows.map(filter.value), ['Approved', 'Assigned', 'InTransit']);
+  assert.deepEqual(filter.options.map(item => item.value), ['Requested', 'Approved', 'Assigned', 'InTransit', 'DeliveryFailed']);
+  assert.deepEqual(requests.rows.map(filter.value), ['Approved', 'Assigned', 'InTransit', 'DeliveryFailed']);
   assert.equal(requests.columns.find(column => column.key === 'status').text(rows[1]), 'Đã phân công');
-  assert.ok(!render('history').filters.some(item => item.param === 'status'));
+  assert.equal(requests.columns.find(column => column.key === 'status').text(rows[3]), 'Giao thất bại');
+  assert.deepEqual(render('history').filters.find(item => item.param === 'status').options.map(item => item.value), ['Received', 'Rejected']);
+});
+
+test('warehouse filter changes reset cursors and combine warehouse and region', () => {
+  const writes = [];
+  const { useWarehouseListFilters } = load('features/warehouses/components/WarehouseListFilters.tsx', {
+    '@/shared/ui': {}, '@/shared/lib/dateSort': {}, './WarehouseRegionFilters': {},
+    '@/shared/pagination': { PAGINATION_RESETS: ['page', 'before', 'after'] },
+    '@/shared/router/listState': {
+      paramName: (scope, key) => scope + '.' + key,
+      useQueryParams: () => ({
+        params: new URLSearchParams('returns.region=region-1&returns.warehouse=warehouse-2&returns.date=oldest&returns.status=Posted'),
+        setParams: update => writes.push(update),
+      }),
+    },
+  });
+  const filters = useWarehouseListFilters('returns', [
+    { id: 'warehouse-1', name: 'Kho 1', regionId: 'region-1' },
+    { id: 'warehouse-2', name: 'Kho 2', regionId: 'region-1' },
+    { id: 'warehouse-3', name: 'Kho 3', regionId: 'region-2' },
+  ], [{ value: 'Posted', label: 'Đã ghi sổ' }]);
+  assert.equal(filters.matchesWarehouse('warehouse-1'), false);
+  assert.equal(filters.matchesWarehouse('warehouse-2'), true);
+  assert.equal(filters.matchesWarehouse('warehouse-3'), false);
+  assert.equal(filters.date, 'oldest');
+  assert.equal(useWarehouseListFilters('returns', []).status, '');
+  filters.update('status', 'Posted');
+  assert.deepEqual(writes[0], { 'returns.page': null, 'returns.before': null, 'returns.after': null, 'returns.status': 'Posted' });
+  filters.clear();
+  assert.equal(writes[1]['returns.region'], null);
+  assert.equal(writes[1]['returns.date'], null);
+});
+
+test('replacement dispatch filters and ascending order go to GraphQL before cursor paging', async () => {
+  const requests = [];
+  const queries = [];
+  const { ReplacementDispatchQueue } = load('features/shipments/components/ReplacementDispatchQueue.tsx', {
+    '@tanstack/react-query': { useQuery: options => { queries.push(options); return {}; } },
+    '@/features/warehouses/hooks': { useWarehouseFilterOptions: () => ({ data: [] }) },
+    '@/features/warehouses/components/WarehouseListFilters': {
+      useWarehouseListFilters: () => ({ warehouse: 'warehouse', region: 'region', search: '  Xe A  ', status: 'Received', date: 'oldest' }),
+      WarehouseListFilters: 'filters',
+    },
+    '@/shared/api/graphql': { graphql: async (query, variables) => {
+      requests.push({ query, variables });
+      return { entities: { rows: { nodes: [], pageInfo: {}, totalCount: 0 } } };
+    } },
+    '@/shared/pagination': { parsePageSize: () => 20, useCursorPagination: () => ({}) },
+    '@/shared/router/listState': {
+      paramName: (scope, key) => scope + '.' + key, useStringParam: () => ['', () => {}],
+      useQueryParams: () => ({ params: new URLSearchParams('replacement-dispatch-history.after=cursor') }),
+    },
+    '@/shared/ui': {}, '@/shared/lib/dates': {}, './ShipmentOperations': {},
+    './ExportOrderCard': { PART_STATUS: {
+      Received: { label: 'Đã nhận' }, ClosedUndelivered: { label: 'Đã chốt ngừng giao' },
+      Issued: { label: 'Chờ điều phối' }, Delivering: { label: 'Đang giao hàng' }, Exception: { label: 'Ngoại lệ' },
+    } },
+  });
+  ReplacementDispatchQueue({ tab: 'history' });
+  await queries[0].queryFn();
+  assert.match(requests[0].query, /replacementDispatches\(first: 20, after: \$cursor/);
+  assert.match(requests[0].query, /order: \[\{ createdAt: ASC \}, \{ id: ASC \}\]/);
+  assert.deepEqual(requests[0].variables, { cursor: 'cursor', history: true, issuedOnly: false, warehouseId: 'warehouse', regionId: 'region', search: 'Xe A', status: 'Received' });
+
+  const issuedHistory = ReplacementDispatchQueue({ tab: 'history', issueHistory: true });
+  assert.equal(issuedHistory.props.children[0].props.searchPlaceholder, 'Mã phiếu hoặc mã đơn');
+  assert.ok(issuedHistory.props.children[0].props.statusOptions.some(option => option.value === 'Issued'));
+  await queries[2].queryFn();
+  assert.match(requests[1].query, /order: \[\{ issuedAt: ASC \}, \{ id: ASC \}\]/);
+  assert.deepEqual(requests[1].variables, { cursor: null, history: true, issuedOnly: true, warehouseId: 'warehouse', regionId: 'region', search: 'Xe A', status: 'Received' });
 });
 
 test('batches page: single advanced filter card, exactly two HSD sorts, title as page title', () => {

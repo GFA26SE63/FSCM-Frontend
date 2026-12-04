@@ -54,6 +54,30 @@ test('history authorization failures remain errors rather than empty successful 
   await assert.rejects(api.audit('target-user', null), (error) => error === denied);
 });
 
+test('account history resolves distinct actor names in one lookup for the current page', async () => {
+  const requests = [];
+  const page = {
+    totalCount: 4,
+    nodes: [
+      { id: '1', userAccountId: 'actor-1' },
+      { id: '2', userAccountId: 'actor-2' },
+      { id: '3', userAccountId: 'actor-1' },
+      { id: '4', userAccountId: null },
+    ],
+    pageInfo: { endCursor: null, hasNextPage: false },
+  };
+  const api = apiWith(async (query, variables) => {
+    requests.push({ query, variables });
+    return query.includes('UserAuditActors')
+      ? { entities: { userAccounts: { nodes: [{ id: 'actor-1', fullName: 'Nguyễn Văn An' }] } } }
+      : { entities: { auditLogs: page } };
+  });
+  const history = await api.audit('target', null);
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[1].variables, { ids: ['actor-1', 'actor-2'] });
+  assert.deepEqual(history.nodes.map(entry => entry.actorName), ['Nguyễn Văn An', null, 'Nguyễn Văn An', null]);
+});
+
 test('account history page size is sent to GraphQL and total count stays server-provided', async () => {
   const requests = [];
   const api = apiWith(async (query, variables) => {
@@ -101,7 +125,7 @@ test('history is Admin-only and renders backend audit metadata without inventing
       requests.push(args);
       return { data: {
         totalCount: 1,
-        nodes: [{ id: 'audit1', action: 'Deactivated', userAccountId: 'actor-id', createdAt: '2026-11-10', reason: null }],
+        nodes: [{ id: 'audit1', action: 'Deactivated', userAccountId: 'actor-id', actorName: 'Nguyễn Văn An', createdAt: '2026-11-10', reason: null }],
         pageInfo: { hasNextPage: false, endCursor: null },
       } };
     } },
@@ -109,7 +133,8 @@ test('history is Admin-only and renders backend audit metadata without inventing
   const render = () => renderToStaticMarkup(React.createElement(UserAuditPanel, { userId: 'target-user' }));
   const html = render();
   assert.match(html, /Vô hiệu hóa tài khoản/);
-  assert.match(html, /actor-id/);
+  assert.match(html, /Nguyễn Văn An/);
+  assert.doesNotMatch(html, /actor-id/);
   assert.match(html, /Không được ghi nhận/);
   assert.deepEqual(requests.at(-1), ['target-user', null, true, 20]);
   role = 'Operator';

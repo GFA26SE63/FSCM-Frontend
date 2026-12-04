@@ -1,11 +1,15 @@
 import { useState } from 'react';
-import { Link, useHistory } from 'react-router-dom';
+import { Link, useHistory, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { hasOperation } from '@/shared/auth/permissions';
 import { useApiMutation } from '@/shared/hooks/useApiMutation';
 import { Button, Callout, Card, ConfirmDialog, Input, PageHeader, QueryState, Select, SimpleTable, TextArea } from '@/shared/ui';
 import { errorMessage } from '@/shared/api/errors';
+import { formatInstantDateTime } from '@/shared/lib/dates';
+import { sortByDate } from '@/shared/lib/dateSort';
+import { useWarehouseFilterOptions } from '@/features/warehouses/hooks';
+import { useWarehouseListFilters, WarehouseListFilters } from '@/features/warehouses/components/WarehouseListFilters';
 import { warehouseReturnsApi, type ReplacementIssue, type WarehouseReturn } from './returns';
 
 const dispositions = [
@@ -108,25 +112,42 @@ export function RedeliveryIssuesPanel() {
   const [selected, setSelected] = useState('');
   const [codes, setCodes] = useState('');
   const issue = useApiMutation(warehouseReturnsApi.issueRedelivery, { success: result => `Đã tạo phiếu giao lại ${result.shipmentCode}.` });
+  const { data: warehouses = [] } = useWarehouseFilterOptions();
+  const statusOptions = [
+    { value: 'failed', label: 'Giao thất bại' },
+    { value: 'partial', label: 'Giao thiếu' },
+  ];
+  const filters = useWarehouseListFilters('redelivery-issues', warehouses, statusOptions);
   if (!mayList) return null;
-  const candidate = query.data?.find(row => row.shipmentId === selected);
-  return <Card title="Hàng chờ xuất giao lại">
-    {query.isError && <Callout tone="danger">{errorMessage(query.error)}</Callout>}
-    {query.isPending && <p>Đang tải danh sách…</p>}
-    {query.data?.length === 0 && <p>Chưa có đơn chờ xuất giao lại.</p>}
-    {!!query.data?.length && <div className="stack">
-      <label>Phần giao gốc <Select value={selected} placeholder="Chọn phần giao"
-        options={query.data.map(row => ({ value: row.shipmentId,
-          label: `${row.orderCode} · ${row.warehouseCode} · ${row.shipmentCode} · còn ${row.outstandingQuantity} thùng` }))}
-        onChange={event => { setSelected(event.target.value); setCodes(''); }} /></label>
-      {candidate && mayIssue && <>
-        <label>Tem thùng xuất giao lại <TextArea rows={3} value={codes} onChange={event => setCodes(event.target.value)} /></label>
-        <Button loading={issue.isPending} disabled={!codes.trim()} onClick={() => issue.mutate({
-          id: candidate.shipmentId, version: candidate.version, qrCodes: codes.trim().split(/[\s,;]+/),
-        }, { onSuccess: () => { setSelected(''); setCodes(''); } })}>Xác nhận xuất giao lại</Button>
-      </>}
-    </div>}
-  </Card>;
+  const term = filters.search.trim().toLocaleLowerCase('vi');
+  const rows = sortByDate((query.data ?? []).filter(row =>
+    (!filters.status || (row.partiallyDelivered ? 'partial' : 'failed') === filters.status) &&
+    filters.matchesWarehouse(row.warehouseId) &&
+    [row.orderCode, row.shipmentCode].some(code => code.toLocaleLowerCase('vi').includes(term))),
+  row => row.createdAt, filters.date);
+  const candidate = rows.find(row => row.shipmentId === selected);
+  return <>
+    <WarehouseListFilters filters={filters} warehouses={warehouses} statusOptions={statusOptions}
+      searchPlaceholder="Mã đơn hoặc phiếu giao gốc" warehouseLabel="Kho xuất" />
+    <Card title="Hàng chờ xuất giao lại">
+      {query.isError && <Callout tone="danger">{errorMessage(query.error)}</Callout>}
+      {query.isPending && <p>Đang tải danh sách…</p>}
+      {query.data?.length === 0 && <p>Chưa có đơn chờ xuất giao lại.</p>}
+      {!!query.data?.length && !rows.length && <p>Không có đơn chờ xuất giao lại phù hợp với bộ lọc.</p>}
+      {!!rows.length && <div className="stack">
+        <label>Phần giao gốc <Select value={candidate?.shipmentId ?? ''} placeholder="Chọn phần giao"
+          options={rows.map(row => ({ value: row.shipmentId,
+            label: `${row.orderCode} · ${filters.warehousesById.get(row.warehouseId)?.name ?? row.warehouseCode} · ${row.shipmentCode} · còn ${row.outstandingQuantity} thùng` }))}
+          onChange={event => { setSelected(event.target.value); setCodes(''); }} /></label>
+        {candidate && mayIssue && <>
+          <label>Tem thùng xuất giao lại <TextArea rows={3} value={codes} onChange={event => setCodes(event.target.value)} /></label>
+          <Button loading={issue.isPending} disabled={!codes.trim()} onClick={() => issue.mutate({
+            id: candidate.shipmentId, version: candidate.version, qrCodes: codes.trim().split(/[\s,;]+/),
+          }, { onSuccess: () => { setSelected(''); setCodes(''); } })}>Xác nhận xuất giao lại</Button>
+        </>}
+      </div>}
+    </Card>
+  </>;
 }
 
 function receivedCount(receipt: WarehouseReturn) {
@@ -145,25 +166,34 @@ function returnStatus(receipt: WarehouseReturn) {
   return <span className={posted ? 'chip chip-ok' : 'chip chip-warn'}>{posted ? 'Đã ghi sổ' : 'Chờ kiểm đếm'}</span>;
 }
 
-export function WarehouseReturnsPanel({ basePath, receiptId, warehouseName }: {
+export function WarehouseReturnsPanel({ basePath, receiptId, warehouseName, showHistory }: {
   basePath: string;
   receiptId: string;
   warehouseName: (id: string) => string;
+  showHistory: boolean;
 }) {
   const { user } = useAuth();
   const history = useHistory();
+  const { search } = useLocation();
   const canList = hasOperation(user, 'api:WarehouseDocuments.ListReturns');
   const mayInspect = hasOperation(user, 'api:WarehouseDocuments.InspectReturn');
   const mayPost = hasOperation(user, 'api:WarehouseDocuments.PostReturn');
   const mayDispose = hasOperation(user, 'api:WarehouseDocuments.DisposeReturn');
   const query = useQuery({ queryKey: ['warehouse-returns'], queryFn: warehouseReturnsApi.list, enabled: canList });
-  const returnQuery = '?source=Return';
-  const detailPath = (receipt: WarehouseReturn) => `${basePath}/${encodeURIComponent(receipt.id)}${returnQuery}`;
+  const { data: warehouses = [] } = useWarehouseFilterOptions();
+  const filters = useWarehouseListFilters(showHistory ? 'return-history' : 'return-requests', warehouses);
+  const returnQuery = (posted: boolean) => {
+    const params = new URLSearchParams(search);
+    params.set('source', 'Return');
+    params.set('tab', posted ? 'history' : 'todo');
+    return '?' + params.toString();
+  };
+  const detailPath = (receipt: WarehouseReturn) => `${basePath}/${encodeURIComponent(receipt.id)}${returnQuery(receipt.status === 'Posted')}`;
   if (receiptId) {
     const receipt = canList ? query.data?.find(row => row.id === receiptId) : undefined;
     return <>
       <PageHeader title={receipt ? `Chi tiết phiếu nhập trả · ${receipt.code}` : 'Chi tiết phiếu nhập trả'}
-        back={canList ? basePath + returnQuery : basePath} chips={receipt && returnStatus(receipt)}
+        back={canList ? basePath + returnQuery(receipt ? receipt.status === 'Posted' : showHistory) : basePath} chips={receipt && returnStatus(receipt)}
         subtitle={receipt && `${warehouseName(receipt.warehouseId)} · ${returnSourceLabel(receipt)}`} />
       {!canList ? <Callout tone="warn">Bạn không có quyền xem phiếu nhập trả.</Callout>
         : <QueryState query={query}>{() => receipt
@@ -175,21 +205,33 @@ export function WarehouseReturnsPanel({ basePath, receiptId, warehouseName }: {
     </>;
   }
 
-  return <Card title="Danh sách phiếu nhập trả (PNK)">
-    <QueryState query={query}>{receipts => <SimpleTable
-      rows={receipts} empty="Chưa có phiếu nhập trả." onRowClick={receipt => history.push(detailPath(receipt))}
-      columns={[
-        { header: 'Mã phiếu', cell: receipt => <b className="warehouse-document-code">{receipt.code}</b> },
-        { header: 'Kho nhận', cell: receipt => warehouseName(receipt.warehouseId) },
-        { header: 'Nguồn hàng về', cell: returnSourceLabel },
-        { header: 'Thùng dự kiến', align: 'right', cell: receipt => receipt.expectedQuantity },
-        { header: 'Thùng thực nhận', align: 'right', cell: receivedCount },
-        { header: 'Trạng thái', cell: returnStatus },
-        { header: 'Thao tác', cell: receipt => <Link className="btn btn-sm" to={detailPath(receipt)}
-          onClick={event => event.stopPropagation()}>Xem chi tiết</Link> },
-      ]}
-    />}</QueryState>
-  </Card>;
+  const term = filters.search.trim().toLocaleLowerCase('vi');
+  const visibleReceipts = (receipts: WarehouseReturn[]) => sortByDate(receipts.filter(receipt =>
+    (receipt.status === 'Posted') === showHistory &&
+    filters.matchesWarehouse(receipt.warehouseId) && receipt.code.toLocaleLowerCase('vi').includes(term)),
+  receipt => showHistory ? receipt.postedAt ?? receipt.createdAt : receipt.createdAt, filters.date);
+  return <>
+    <WarehouseListFilters filters={filters} warehouses={warehouses}
+      searchPlaceholder="Mã phiếu nhập trả" warehouseLabel="Kho nhận" />
+    <Card title={showHistory ? 'Lịch sử nhập trả' : 'Yêu cầu nhập trả'}>
+      <QueryState query={query}>{receipts => <SimpleTable
+        rows={visibleReceipts(receipts)} resetPageKey={filters.resetPageKey}
+        empty={showHistory ? 'Chưa có phiếu nhập trả đã ghi sổ.' : 'Chưa có yêu cầu nhập trả.'}
+        onRowClick={receipt => history.push(detailPath(receipt))}
+        columns={[
+          { header: 'Mã phiếu', cell: receipt => <b className="warehouse-document-code">{receipt.code}</b> },
+          { header: 'Kho nhận', cell: receipt => warehouseName(receipt.warehouseId) },
+          { header: 'Nguồn hàng về', cell: returnSourceLabel },
+          { header: 'Thùng dự kiến', align: 'right', cell: receipt => receipt.expectedQuantity },
+          { header: 'Thùng thực nhận', align: 'right', cell: receivedCount },
+          { header: 'Trạng thái', cell: returnStatus },
+          ...(showHistory ? [{ header: 'Thời điểm ghi sổ', cell: (receipt: WarehouseReturn) => formatInstantDateTime(receipt.postedAt) }] : []),
+          { header: 'Thao tác', cell: receipt => <Link className="btn btn-sm" to={detailPath(receipt)}
+            onClick={event => event.stopPropagation()}>Xem chi tiết</Link> },
+        ]}
+      />}</QueryState>
+    </Card>
+  </>;
 }
 
 function ReturnInspection({ receipt, mayInspect, mayPost, mayDispose }: { receipt: WarehouseReturn; mayInspect: boolean; mayPost: boolean; mayDispose: boolean }) {

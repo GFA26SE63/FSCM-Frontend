@@ -381,9 +381,9 @@ describe('payment actions preserved', () => {
     assert.ok(pageCode.includes('collect.mutateAsync'), 'collect mutation must be wired');
   });
 
-  test('refund creation, evidence and verification remain on the Refunds screens', () => {
+  test('refund evidence and verification remain on the Refunds screens without manual creation in lists', () => {
     assert.doesNotMatch(pageCode, /useCreateRefund|useSubmitRefundEvidence|useVerifyRefund/);
-    assert.match(refundsPage, /create\.mutateAsync/);
+    assert.doesNotMatch(refundsPage, /useCreateRefund|create\.mutateAsync/);
     assert.match(refundDetailPage, /submit\.mutateAsync/);
     assert.match(refundDetailPage, /verify\.mutateAsync/);
   });

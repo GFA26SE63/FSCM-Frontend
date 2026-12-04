@@ -66,6 +66,7 @@ function statusPanel({ labels, status = 'all', role = 'WarehouseKeeper', query: 
     }, useQrLabelDetails: (_owner, codes) => codes.map(() => ({ data: undefined })) },
     './LabelPrintDialog': { LabelPrintDialog: () => null },
     '@/shared/ui': {
+      Chip: ({ children }) => React.createElement('span', null, children),
       Modal: () => null,
       Tabs: props => { state.tabs = props; return React.createElement(Tabs, props); },
       SimpleTable: props => {
@@ -74,7 +75,8 @@ function statusPanel({ labels, status = 'all', role = 'WarehouseKeeper', query: 
         if (props.columns[0].header === 'Mã pallet') {
           state.openPallet = props.onRowClick;
           return React.createElement('ul', null, props.rows.map(row =>
-            React.createElement('li', { key: row.key }, row.code)));
+            React.createElement('li', { key: row.key }, row.code,
+              props.columns.find(column => column.header === 'Trạng thái thùng').cell(row))));
         }
         return React.createElement('table', null, React.createElement('tbody', null,
           props.rows.map(({ label, printable }) => React.createElement('tr', { key: label.id },
@@ -93,6 +95,17 @@ function statusPanel({ labels, status = 'all', role = 'WarehouseKeeper', query: 
 
 const statusLabel = (status, i) => ({ id: `label-${i}`, qrCode: `CID-F01-20261124-A-0001-${String(i).padStart(4, '0')}`,
   qrPayload: `original-payload-${i}`, status, invalidatedAt: status === 'Invalidated' ? '2026-11-24' : null });
+
+test('pallet rows show their own QR counts, including zero scannable cartons', () => {
+  const panel = statusPanel({ labels: [
+    { ...statusLabel('Available', 1), currentPalletCode: 'PID-1' },
+    { ...statusLabel('Picked', 2), currentPalletCode: 'PID-1' },
+    { ...statusLabel('Picked', 3), currentPalletCode: 'PID-2' },
+  ] });
+  const html = panel.render();
+  assert.match(html, /PID-1[^]*?Sẵn sàng 1[^]*?Đã soạn 1<\/span><\/div><\/li>/);
+  assert.match(html, /PID-2[^]*?Sẵn sàng 0[^]*?Đã soạn 1<\/span><\/div><\/li>/);
+});
 
 test('a full Date Tracker hold shows formerly available cartons as locked inside their pallet', () => {
   const labels = [1, 2].map(i => ({ ...statusLabel('Available', i), currentPalletCode: 'PID-1' }));

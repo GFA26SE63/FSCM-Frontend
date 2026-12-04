@@ -40,6 +40,7 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
     './WarehouseOutboundTabs': { WarehouseOutboundTabs: 'outbound-tabs' },
     './WarehouseInboundTabs': { WarehouseInboundTabs: 'inbound-tabs' },
     './WarehouseReturnsPanel': { WarehouseReturnsPanel: 'warehouse-returns', ReplacementIssuesPanel: 'replacement-issues', RedeliveryIssuesPanel: 'redelivery-issues' },
+    '@/features/shipments/components/ReplacementDispatchQueue': { ReplacementDispatchQueue: 'replacement-dispatch' },
     '@/shared/api/graphql': { graphql: readGraphql },
     './FactoryPending': { FactoryPending: 'pending' },
     './FactoryReceiptHistory': { FactoryReceiptHistory: 'receipt-history' },
@@ -83,6 +84,21 @@ function all(node, predicate) {
   return [...(predicate(node) ? [node] : []), ...[node.props?.children].flat(Infinity).flatMap(child => all(child, predicate))];
 }
 function states(scan = '', tab = '') { return ['warehouse', '', [], [], 'delivery note', scan, false, '', '', false, '', '', '', '', tab, null, undefined, null, '', null, { wh: 'warehouse', size: 10, cursors: [null] }]; }
+
+test('warehouse tabs mount only the work queue or the history for the selected operation', () => {
+  const render = (workflow, search) => page(states(), [], undefined, { workflow, search, role: 'Admin' });
+  const has = (tree, name) => all(tree, node => node.type === name).length > 0;
+  const standard = render('outbound', '');
+  assert.equal(has(standard, 'redelivery-issues'), false);
+  assert.equal(has(standard, 'replacement-issues'), false);
+  assert.equal(has(render('outbound', '?tab=redelivery'), 'redelivery-issues'), true);
+  assert.equal(has(render('outbound', '?source=Replacement'), 'replacement-issues'), true);
+  const issued = render('outbound', '?source=Replacement&tab=history');
+  assert.equal(has(issued, 'replacement-issues'), false);
+  assert.equal(all(issued, node => node.type === 'replacement-dispatch')[0].props.issueHistory, true);
+  const inbound = render('inbound', '?source=Return&tab=history');
+  assert.equal(all(inbound, node => node.type === 'warehouse-returns')[0].props.showHistory, true);
+});
 
 test('factory GraphQL gateway failures retain their status and retry message', async () => {
   const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/shared/api/graphql.ts'), 'utf8'), {
@@ -276,6 +292,17 @@ test('transfer issue history only offers posted or cancelled states and ignores 
   assert.equal(status.props.value, '');
   const table = all(tree, node => node.type === 'query')[0].props.children();
   assert.deepEqual(table.props.rows.map(row => row.document.status), ['Posted', 'Cancelled']);
+});
+
+test('inbound history ignores an old status parameter and keeps its posted receipts', () => {
+  const docs = ['Open', 'Posted'].map(status => ({
+    document: { id: status, code: status, status, kind: 'Receipt', reason: 'Transfer', warehouseId: 'warehouse', createdAt: '2026-11-30' },
+    lines: [], cartons: [],
+  }));
+  const tree = page(states(), docs, undefined, { workflow: 'inbound', search: '?source=Transfer&tab=history&status=Open' });
+  assert.equal(all(tree, node => node.type === 'search-select' && node.props.ariaLabel === 'Trạng thái').length, 0);
+  const table = all(tree, node => node.type === 'query')[0].props.children();
+  assert.deepEqual(table.props.rows.map(row => row.document.status), ['Posted']);
 });
 
 test('transfer batch search matches SKU, lot and displayed expiry without losing other selected batches', () => {

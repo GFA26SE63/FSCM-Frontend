@@ -284,8 +284,6 @@ export function WarehousesPage() {
           onRowClick={(r) => navigate(`/whs/regions/${r.id}`)}
           searchPlaceholder="Mã, tên vùng, mô tả…"
           filters={[
-            { label: 'Vùng', param: 'region', searchable: true, value: r => r.id,
-              options: rawRegions.map(region => ({ value: region.id, label: region.code + ' · ' + region.name })) },
             { label: 'Trạng thái', param: 'status', value: r => r.isActive ? 'Active' : 'Inactive',
               options: [{ value: 'Active', label: 'Hoạt động' }, { value: 'Inactive', label: 'Ngừng hoạt động' }] },
           ]}

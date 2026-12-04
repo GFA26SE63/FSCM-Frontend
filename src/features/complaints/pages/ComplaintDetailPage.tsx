@@ -68,7 +68,7 @@ export function ComplaintDetailPage() {
           {c.resolutionType === 'Replacement' && <Card title="Giao bù hoặc đổi hàng">
             <p>{c.replacementStatus === 'Cancelled' ? 'Đã đóng hồ sơ, dừng đổi hàng' : c.replacementStatus === 'Received' ? 'Đã nhận hàng thay thế' : c.replacementStatus === 'Shipped' ? 'Đang giao hàng thay thế' : c.replacementStatus === 'Preparing' ? 'Đã soạn hàng, chờ điều phối' : !c.physicalHandlingCompleted ? 'Chờ kho xử lý hàng trả' : 'Chờ kho soạn hàng thay thế'}</p>
             {c.replacementShipmentId && hasScreen(user, 'readiness') &&
-              <Button onClick={() => navigate(`/readiness?replacementShipment=${encodeURIComponent(c.replacementShipmentId!)}`)}>
+              <Button onClick={() => navigate(`/readiness?transport=replacement&replacementShipment=${encodeURIComponent(c.replacementShipmentId!)}`)}>
                 Xem phiếu giao hàng thay thế
               </Button>}
           </Card>}

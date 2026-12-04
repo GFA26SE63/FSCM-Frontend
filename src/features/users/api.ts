@@ -132,7 +132,16 @@ export const userApi = {
         (page.pageInfo.hasNextPage && !page.pageInfo.endCursor)) {
       throw new ApiError(502, 'Phản hồi lịch sử tài khoản không hợp lệ.');
     }
-    return page;
+    const ids = [...new Set(page.nodes.flatMap(entry => entry.userAccountId ? [entry.userAccountId] : []))];
+    if (!ids.length) return page;
+    const actors = await graphql<{ entities: { userAccounts: { nodes: { id: string; fullName: string }[] } } }>(`
+      query UserAuditActors($ids: [UUID!]!) {
+        entities { userAccounts(first: ${pageSize}, where: { id: { in: $ids } }) { nodes { id fullName } } }
+      }`, { ids });
+    const names = new Map(actors.entities.userAccounts.nodes.map(actor => [actor.id, actor.fullName]));
+    return { ...page, nodes: page.nodes.map(entry => ({
+      ...entry, actorName: entry.userAccountId ? names.get(entry.userAccountId) ?? null : null,
+    })) };
   },
 
   async create(
