@@ -1,4 +1,5 @@
 import { http, post, put } from '@/shared/api/http';
+import { graphql } from '@/shared/api/graphql';
 import type { Shipment } from '@/features/shipments/types';
 
 export interface WarehouseReturn {
@@ -11,6 +12,8 @@ export interface WarehouseReturn {
   expectedQuantity: number;
   receivedQuantity: number;
   version: number;
+  postedAt?: string | null;
+  createdAt?: string | null;
   collectionRetryAt?: string | null;
   cartons: { labelId: string; qrCode: string; quantity: number; disposition?: string; note?: string; location?: string; inspectedQuantity?: number | null;
     posted?: boolean; sourceQrCode?: string | null }[];
@@ -33,7 +36,13 @@ export interface ReplacementIssue extends ReplacementPicking {
 const base = '/warehouse-documents/returns';
 const replacementBase = '/warehouse-documents/replacement-issues';
 export const warehouseReturnsApi = {
-  list: () => http.get<WarehouseReturn[]>(base).then(response => response.data),
+  list: () => graphql<{ warehouseReturnReads: WarehouseReturn[] }>(`
+    query WarehouseReturns {
+      warehouseReturnReads {
+        id code sourceKind sourceId warehouseId status expectedQuantity receivedQuantity version createdAt postedAt collectionRetryAt
+        cartons { labelId qrCode quantity disposition note location inspectedQuantity posted sourceQrCode }
+      }
+    }`).then(data => data.warehouseReturnReads),
   open: (sourceKind: 'Delivery' | 'Claim', sourceId: string) => post<WarehouseReturn>(base, { sourceKind, sourceId }),
   collect: ({ id, version, file }: { id: string; version: number; file: File }) => {
     const form = new FormData();
@@ -56,8 +65,14 @@ export const warehouseReturnsApi = {
     post<WarehouseReturn>(`/warehouse-documents/delivery-loss/${id}`, { expectedVersion: version, reason, evidence }),
   confirmDeliveryLoss: ({ id, version, vehicleEmpty }: { id: string; version: number; vehicleEmpty: boolean }) =>
     post<WarehouseReturn>(`/warehouse-documents/delivery-loss/${id}/confirm`, { expectedVersion: version, vehicleEmpty }),
-  redeliveryIssues: () => http.get<{ shipmentId: string; shipmentCode: string; orderCode: string; warehouseCode: string;
-    outstandingQuantity: number; version: number }[]>('/warehouse-documents/redelivery-issues').then(response => response.data),
+  redeliveryIssues: () => graphql<{ redeliveryIssueReads: {
+    shipmentId: string; shipmentCode: string; orderCode: string; warehouseCode: string; warehouseId: string;
+    outstandingQuantity: number; version: number; createdAt: string; partiallyDelivered: boolean;
+  }[] }>(`
+    query RedeliveryIssues {
+      redeliveryIssueReads { shipmentId shipmentCode orderCode warehouseCode warehouseId outstandingQuantity version createdAt partiallyDelivered }
+    }
+    `).then(data => data.redeliveryIssueReads),
   issueRedelivery: ({ id, version, qrCodes }: { id: string; version: number; qrCodes: string[] }) =>
     post<Shipment>(`/warehouse-documents/redelivery-issues/${id}`, { expectedVersion: version, qrCodes }),
   resolveZeroCollection: ({ id, version, ...body }: {
@@ -71,5 +86,8 @@ export const warehouseReturnsApi = {
     post<Shipment>(`${replacementBase}/${claimId}`, { expectedVersion: version, qrCodes }),
   saveReplacementPicking: ({ claimId, version, qrCodes }: { claimId: string; version: number; qrCodes: string[] }) =>
     put<ReplacementPicking>(`${replacementBase}/${claimId}/picking`, { expectedVersion: version, qrCodes }),
-  replacementIssues: () => http.get<ReplacementIssue[]>(replacementBase).then(response => response.data),
+  replacementIssues: () => graphql<{ replacementIssueReads: ReplacementIssue[] }>(`
+    query ReplacementIssues {
+      replacementIssueReads { claimId orderCode sku warehouseId outstandingQuantity version pickingVersion pickedCartons { qrCode quantity } }
+    }`).then(data => data.replacementIssueReads),
 };

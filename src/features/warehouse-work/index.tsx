@@ -36,6 +36,7 @@ import { TransferRequestBatches, TransferRequestRoute } from './TransferRequestF
 import { WarehouseInboundTabs } from './WarehouseInboundTabs';
 import { RedeliveryIssuesPanel, ReplacementIssuesPanel, WarehouseReturnsPanel } from './WarehouseReturnsPanel';
 import { PickingShortagesPanel, type PickingShortage } from './PickingShortagesPanel';
+import { ReplacementDispatchQueue } from '@/features/shipments/components/ReplacementDispatchQueue';
 
 interface Document { id: string; code: string; kind: 'Request' | 'Picking' | 'Issue' | 'Receipt'; reason: 'Transfer' | 'Order' | 'Factory'; warehouseId: string; destinationWarehouseId: string | null; sourceDocumentId: string | null; status: string; version: number; note: string | null; createdAt: string }
 interface Line { id: string; pickingListId?: string | null; sku: string; productName: string; batchCode: string | null; sourceLotCode: string | null; orderCode: string | null; quantity: number; expirationDate: string }
@@ -224,20 +225,28 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
   const canListReturns = hasOperation(user, 'api:WarehouseDocuments.ListReturns');
   const showReturns = isInbound && !factoryRequests && !creating && operationSource === 'Return' && (canListReturns || !!selected);
   const isOutbound = workflow === 'outbound' || workflow === 'issues';
+  const canListReplacement = hasOperation(user, 'api:WarehouseDocuments.ListReplacementIssues');
+  const canListRedelivery = hasOperation(user, 'api:WarehouseDocuments.ListRedeliveryIssues');
+  const outboundSource = operationSource === 'Replacement' && canListReplacement ? 'Replacement'
+    : operationSource === 'Transfer' ? 'Transfer' : 'Order';
+  const hasOutboundTabs = isOutbound && !selected && !creating;
+  const showReplacement = hasOutboundTabs && outboundSource === 'Replacement';
+  const showRedelivery = hasOutboundTabs && outboundSource === 'Order' && canListRedelivery && tab === 'redelivery';
   const isHistoryWorkflow = workflow === 'receipts' || workflow === 'issues';
-  const activeTab = factoryRequests ? 'factory' : (isInbound && tab === 'factory' ? 'todo' : tab ? tab : (isHistoryWorkflow ? 'history' : 'todo'));
+  const activeTab = factoryRequests ? 'factory' : showRedelivery ? 'redelivery'
+    : tab === 'history' || !tab && isHistoryWorkflow ? 'history' : 'todo';
   // Keep the source independent of the request/history tab so both sources have a complete workspace.
   const operationReason = factoryRequests ? 'Factory' : isInbound
     ? (operationSource === 'Transfer' ? 'Transfer' : 'Factory')
     : operationSource === 'Transfer' ? 'Transfer' : 'Order';
   const transferIssueHistory = isOutbound && operationReason === 'Transfer' && activeTab === 'history';
-  const statusFilter = (isInbound && rawStatusFilter === 'Cancelled')
+  const statusFilter = isInbound
     || (transferIssueHistory && !issueHistoryStatuses.includes(rawStatusFilter)) ? '' : rawStatusFilter;
   const [cartonEdit, setCartonEdit] = useState<{ documentId: string; cartonCode: string; replace: boolean; replacementCode: string; reason: string; quarantineLocation?: string } | null>(null);
   const scanInput = useRef<HTMLInputElement>(null);
   const operation = useRef<{ fingerprint: string; key: string } | null>(null);
   const inFlight = useRef(false);
-  const docs = useQuery({ queryKey: ['warehouse-documents'], enabled: !showReturns, queryFn: () => graphql<{ warehouseWorkReads: Work[] }>(`query WarehouseWorkReads { warehouseWorkReads { document { id code kind reason warehouseId destinationWarehouseId sourceDocumentId status version note createdAt } lines { id pickingListId sku productName batchCode sourceLotCode orderCode quantity expirationDate } cartons { id cartonId lineId scannedAt receiptDisposition receiptReason quarantineLocation } pallets { palletCode cartonCode unitsPerCarton } transportStatus demoCartonIds pickingShortages { id lineId missingQuantity reason reportedAt acknowledgedAt recoveryNote recoveryDecision isRecovered movedToBackorder } } }`).then(data => data.warehouseWorkReads) });
+  const docs = useQuery({ queryKey: ['warehouse-documents'], enabled: !showReturns && !showReplacement && !showRedelivery, queryFn: () => graphql<{ warehouseWorkReads: Work[] }>(`query WarehouseWorkReads { warehouseWorkReads { document { id code kind reason warehouseId destinationWarehouseId sourceDocumentId status version note createdAt } lines { id pickingListId sku productName batchCode sourceLotCode orderCode quantity expirationDate } cartons { id cartonId lineId scannedAt receiptDisposition receiptReason quarantineLocation } pallets { palletCode cartonCode unitsPerCarton } transportStatus demoCartonIds pickingShortages { id lineId missingQuantity reason reportedAt acknowledgedAt recoveryNote recoveryDecision isRecovered movedToBackorder } } }`).then(data => data.warehouseWorkReads) });
   const transportDetails = useQuery({
     queryKey: ['warehouse-work', 'transfer-transport'],
     enabled: isInbound && operationReason === 'Transfer' && activeTab === 'todo',
@@ -302,10 +311,29 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     onTabChange={next => { setTab(next); setStatusFilter(''); }}
   />;
   const whName = (id: string | null) => warehouses.data?.find(w => w.id === id)?.name ?? id ?? '—';
+  const outboundTabs = hasOutboundTabs && <WarehouseOutboundTabs
+    reason={outboundSource}
+    tab={activeTab}
+    canListRedelivery={canListRedelivery}
+    canListReplacement={canListReplacement}
+    onReasonChange={next => {
+      setOperationSource(next === 'Order' ? '' : next);
+      if (tab === 'redelivery') setTab('todo');
+      setStatusFilter('');
+    }}
+    onTabChange={next => { setTab(next); setStatusFilter(''); }}
+  />;
   if (showReturns) return <>
     {!selected && <PageHeader title={screen.title} />}
     {inboundTabs}
-    <WarehouseReturnsPanel basePath={screen.path} receiptId={selected} warehouseName={whName} />
+    <WarehouseReturnsPanel key={activeTab} basePath={screen.path} receiptId={selected} warehouseName={whName} showHistory={activeTab === 'history'} />
+  </>;
+  if (showReplacement || showRedelivery) return <>
+    <PageHeader title={screen.title} subtitle={screen.description} />
+    {outboundTabs}
+    {showRedelivery ? <RedeliveryIssuesPanel /> : activeTab === 'history'
+      ? <ReplacementDispatchQueue tab="history" issueHistory />
+      : <ReplacementIssuesPanel />}
   </>;
 
   const active = docs.data?.find(x => (x.document.id === selected || x.document.code === selected) && belongsToWorkflow(x.document, workflow));
@@ -456,6 +484,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
   const d = active?.document;
   const factoryReceipt = d?.reason === 'Factory' && d.kind === 'Receipt';
   const transferReceipt = d?.reason === 'Transfer' && d.kind === 'Receipt';
+  const transferFailed = active?.transportStatus === 'DeliveryFailed';
   const canCancelTransfer = user?.role === 'Admin' && d?.reason === 'Transfer' && d.status === 'Open'
     && (d.kind === 'Request' || (d.kind === 'Issue' && !!d.sourceDocumentId));
   const canCreateChild = d && ((d.kind === 'Request' && d.status === 'Open') || (d.kind === 'Issue' && d.reason === 'Transfer' && d.status === 'Posted')) && !docs.data?.some(x => x.document.sourceDocumentId === d.id);
@@ -478,14 +507,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
       ) : undefined : !selected && !creating ? <div className="row-wrap" style={{ gap: 8 }}><Button loading={exporting} disabled={docs.isLoading || (isOutbound && activeTab === 'todo' ? pendingOutboundRows.length === 0 : visibleRows.length === 0)} onClick={() => void exportDocuments()}>Xuất Excel</Button>{canCreate && <Link className="btn btn-primary" to={`${screen.path}/new`}>{screen.create}</Link>}</div> : undefined} />
     {inboundTabs}
 
-    {!selected && !creating && isOutbound && <RedeliveryIssuesPanel />}
-    {!selected && !creating && isOutbound && <ReplacementIssuesPanel />}
-    {!selected && !creating && isOutbound && <WarehouseOutboundTabs
-      reason={operationReason === 'Transfer' ? 'Transfer' : 'Order'}
-      tab={activeTab}
-      onReasonChange={next => { setOperationSource(next === 'Transfer' ? 'Transfer' : ''); setStatusFilter(''); }}
-      onTabChange={next => { setTab(next); setStatusFilter(''); }}
-    />}
+    {outboundTabs}
     {workflow === 'trace' && <>
       {hasOperation(user, 'api:ProductionRecalls.List') && <ProductionRecallsPanel />}
       <WarehouseTraceCenter warehouses={warehouses.data ?? []} />
@@ -493,8 +515,6 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     {error && <p role="alert" className="danger">{error}</p>}{notice && <p role="status">{notice}</p>}
     {!selected && !creating && isInbound && !factoryRequests && <AdvancedFilterCard>
         <label className="lbl">Tìm kiếm<input className="inp" value={search} onChange={e => setSearch(e.target.value)} placeholder="Mã phiếu, SKU, lô hàng hoặc đơn hàng" /></label>
-        <label className="lbl">Trạng thái<SearchSelect searchable={false} ariaLabel="Trạng thái" value={statusFilter} onChange={setStatusFilter}
-          options={[{ value: '', label: 'Tất cả trạng thái' }, ...Object.entries(filterStatuses).filter(([value]) => value !== 'Cancelled').map(([value, label]) => ({ value, label }))]} /></label>
         {warehouseFilters}
         <label className="lbl">Sắp xếp<SearchSelect searchable={false} ariaLabel="Sắp xếp" value={documentSort === 'oldest' ? 'oldest' : ''} onChange={setDocumentSort}
           options={[{ value: '', label: 'Mới nhất' }, { value: 'oldest', label: 'Cũ nhất' }]} /></label>
@@ -552,7 +572,6 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           const term = search.trim().toLocaleLowerCase('vi');
           const info = transportDetails.data?.find(t => t.sourceIssueDocumentId === issue.document.id);
           return matchesWarehouse(receipt?.document.warehouseId ?? issue.document.destinationWarehouseId, warehouseFilter, regionFilter)
-            && (!statusFilter || (receipt?.document.status ?? 'Open') === statusFilter)
             && [issue.document.code, receipt?.document.code, info?.driverNameSnapshot, info?.plateNumberSnapshot, ...issue.lines.flatMap(line => [line.sku, line.batchCode, line.productName])].join(' ').toLocaleLowerCase('vi').includes(term);
         }).sort((a, b) => compareCreated(a.receipt?.document.createdAt ?? a.issue.document.createdAt, b.receipt?.document.createdAt ?? b.issue.document.createdAt))}
           onRowClick={row => { if (row.receipt) setSelected(row.receipt.document.id); else if (!admin) void act(`${base}/${row.issue.document.id}/create-document`, undefined, true); }} columns={[
@@ -767,6 +786,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
         <p style={{ margin: '4px 0 0 0', fontSize: 13, color: '#166534' }}>Thủ kho quét kiểm đếm từng thùng từ Pallet. Khi hoàn tất phiếu nhập, các thùng Đạt tự động được ghi tăng tồn khả dụng và gửi xác nhận (ACK) về hệ thống Traceability nhà máy.</p>
       </div>}
       {d.reason === 'Transfer' && d.status === 'Cancelled' && <p role="status">Phiếu đã hủy và được lưu để tra cứu.</p>}
+      {transferFailed && <p role="status" className="notice-banner">Giao luân chuyển thất bại. Chờ điều phối giao lại trước khi kiểm đếm.</p>}
       {d.reason === 'Transfer' && d.kind === 'Request' && d.status === 'Open' && <div className="notice-banner" style={{ background: '#fff7ed', border: '1px solid #fed7aa', padding: '12px 16px', borderRadius: 8, marginBottom: 16 }}>
         <strong>Lệnh điều chuyển kho do Quản trị viên lập:</strong>
         <p style={{ margin: '4px 0 0 0' }}>Kho gửi <b>{whName(d.warehouseId)}</b> chịu trách nhiệm xuất hàng đến kho nhận <b>{whName(d.destinationWarehouseId)}</b>. Thủ kho gửi bấm "Bắt đầu xuất luân chuyển & quét" để tạo phiếu xuất và quét từng thùng.</p>
@@ -839,9 +859,9 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
         {(d.kind === 'Picking' || d.kind === 'Issue') && d.status === 'Open' && active.lines.some(l => !l.sourceLotCode?.startsWith('BID-')) && <div className="row-wrap" style={{ gap: 12 }}><button className="btn" disabled={busy} onClick={() => void act(`${base}/${d.id}/prepare-cartons`)}>Chuẩn bị nhãn một thùng cho hàng tồn</button><button className="btn" onClick={() => void printLabels(true)}>Mở nhãn hàng tồn để in</button><span className="muted">Dán nhãn mới lên từng thùng; nhãn gộp cũ sau khi tách sẽ hết hiệu lực.</span></div>}{active.cartons.length > 0 && d.reason !== 'Factory' && d.kind !== 'Receipt' && <button className="btn" style={{ marginBottom: 12 }} onClick={() => void printLabels()}>In nhãn QR thùng</button>}
         {transferReceipt && <TransferReceipt key={d.id} cartons={active.cartons} posted={d.status === 'Posted'} busy={busy}
           supplements={active.transferSupplements ?? undefined}
-          editable={d.status === 'Open' && hasOperation(user, 'api:WarehouseDocuments.Post')
+          editable={!transferFailed && d.status === 'Open' && hasOperation(user, 'api:WarehouseDocuments.Post')
             && (user?.role === 'Admin' || !!user?.scope?.warehouseIds.includes(d.warehouseId))}
-          canSupplement={(d.status === 'Open' || d.status === 'Posted') && hasOperation(user, 'api:WarehouseDocuments.Post')
+          canSupplement={!transferFailed && (d.status === 'Open' || d.status === 'Posted') && hasOperation(user, 'api:WarehouseDocuments.Post')
             && (user?.role === 'Admin' || !!user?.scope?.warehouseIds.includes(d.warehouseId))}
           sku={carton => active.lines.find(line => line.id === carton.lineId)?.sku}
           scan={code => act(`${base}/${d.id}/scans`, { cartonId: code.trim(), expectedVersion: d.version })}

@@ -11,7 +11,7 @@ interface WarehouseInboundTabsProps {
 }
 
 export function WarehouseInboundTabs({ reason, canListReturns, tab, onReasonChange, onTabChange }: WarehouseInboundTabsProps) {
-  const operation = reason === 'Transfer' ? 'nhập luân chuyển' : 'nhập kho';
+  const operation = reason === 'Return' ? 'nhập trả' : reason === 'Transfer' ? 'nhập luân chuyển' : 'nhập kho';
   const sources: { key: InboundSource; label: string }[] = [
     { key: 'Factory', label: 'Nhập kho' },
     { key: 'Transfer', label: 'Nhập luân chuyển' },
@@ -24,7 +24,7 @@ export function WarehouseInboundTabs({ reason, canListReturns, tab, onReasonChan
       value={reason}
       onChange={onReasonChange}
     />
-    {reason !== 'Return' && <Tabs
+    <Tabs
       variant="pills"
       items={[
         { key: 'todo', label: `Yêu cầu ${operation}` },
@@ -32,6 +32,6 @@ export function WarehouseInboundTabs({ reason, canListReturns, tab, onReasonChan
       ]}
       value={tab === 'history' ? 'history' : 'todo'}
       onChange={onTabChange}
-    />}
+    />
   </div>;
 }

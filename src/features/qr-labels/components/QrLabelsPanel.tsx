@@ -1,4 +1,4 @@
-import { Modal, SimpleTable, Tabs } from '@/shared/ui';
+import { Chip, Modal, SimpleTable, Tabs } from '@/shared/ui';
 import { useState } from 'react';
 
 import { errorMessage } from '@/shared/api/errors';
@@ -89,7 +89,9 @@ function AuthorizedQrLabelsPanel({
     if (selectedPallet === null) setLegacyStatus(next);
     else setPalletStatuses(current => ({ ...current, [selectedPallet]: next }));
   };
-  const palletGroups = new Map<string, { key: string; code: string; type: string; current: boolean; count: number; available: number }>();
+  const palletGroups = new Map<string, {
+    key: string; code: string; type: string; current: boolean; count: number; available: number; statuses: Map<string, number>;
+  }>();
   for (const label of labels) {
     const key = palletGroupKey(label);
     const group = palletGroups.get(key);
@@ -98,6 +100,7 @@ function AuthorizedQrLabelsPanel({
     if (group) {
       group.count++;
       group.available += available;
+      group.statuses.set(labelStatus, (group.statuses.get(labelStatus) ?? 0) + 1);
     }
     else palletGroups.set(key, {
       key,
@@ -106,6 +109,7 @@ function AuthorizedQrLabelsPanel({
       current: Boolean(label.currentPalletCode),
       count: 1,
       available,
+      statuses: new Map([[labelStatus, 1]]),
     });
   }
   const activeGroup = selectedPallet === null ? undefined : palletGroups.get(selectedPallet);
@@ -262,32 +266,47 @@ function AuthorizedQrLabelsPanel({
             </div>
           ))}
         </dl>
-        <SimpleTable paginate resetPageKey={status} rows={[...palletGroups.values()]}
+        <div className="qr-carton-list">
+        <SimpleTable compact paginate resetPageKey={status} rows={[...palletGroups.values()]}
           onRowClick={group => setSelectedPallet(group.key)}
           empty="Không có pallet hoặc thùng ở trạng thái đã chọn."
           columns={[
             { header: 'Mã pallet', cell: group => (
-              <button type="button" className="btn btn-sm" onClick={event => {
-                event.stopPropagation();
-                setSelectedPallet(group.key);
-              }}>{group.code}</button>
+              <div className="qr-carton-actions">
+                <button type="button" className="btn btn-sm" onClick={event => {
+                  event.stopPropagation();
+                  setSelectedPallet(group.key);
+                }}>{group.code}</button>
+                <small className="muted">{group.type} · {group.count} tem</small>
+              </div>
             ) },
-            { header: 'Phân loại', cell: group => group.type },
-            { header: 'Số tem QR', align: 'right', cell: group => group.count },
+            { header: 'Trạng thái thùng', cell: group => (
+              <div className="qr-carton-actions">
+                <Chip tone={(group.statuses.get('Available') ?? 0) > 0 ? 'success' : 'neutral'}>
+                  Sẵn sàng {group.statuses.get('Available') ?? 0}
+                </Chip>
+                {[...group.statuses].filter(([value]) => value !== 'Available').map(([value, count]) => (
+                  <Chip key={value} tone={value === 'Locked' || value === 'Quarantined' ? 'warn' : 'neutral'}>
+                    {labelStatusText(value)} {count}
+                  </Chip>
+                ))}
+              </div>
+            ) },
             { header: 'Khóa hàng', cell: group => {
               if (!group.current) return '—';
               const hold = palletLock(group.code);
               if (hold) return onUnlock
-                ? <button type="button" className="btn btn-sm" onClick={event => {
+                ? <div className="qr-carton-actions"><button type="button" className="btn btn-sm" onClick={event => {
                   event.stopPropagation(); onUnlock(hold);
-                }}>Mở khóa pallet</button>
+                }}>Mở khóa pallet</button></div>
                 : 'Đã khóa';
               if (wholeBatchLocked) return 'Khóa theo lô';
-              return onLock && group.available === group.count && <button type="button" className="btn btn-sm" onClick={event => {
+              return onLock && group.available === group.count && <div className="qr-carton-actions"><button type="button" className="btn btn-sm" onClick={event => {
                 event.stopPropagation(); onLock({ kind: 'pallet', code: group.code });
-              }}>Khóa pallet</button>;
+              }}>Khóa pallet</button></div>;
             } },
           ]} />
+        </div>
       </> : (
         <div className="qr-carton-list">
           {selectedPallet !== null && <div className="row-wrap" style={{ gap: 8, marginBottom: 12 }}>
