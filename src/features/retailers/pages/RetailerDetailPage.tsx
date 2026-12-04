@@ -32,6 +32,7 @@ import { RetailerFormDialog } from '../components/RetailerFormDialog';
 import { RetailerReviewDialog } from '../components/RetailerReviewDialog';
 import { CreditTermsCard } from '../components/CreditTermsCard';
 import { RetailerMlorTab } from '../components/RetailerMlorTab';
+import { RetailerSalesHandover } from '../components/RetailerSalesHandover';
 import { RetailerAuditTimeline } from '../components/RetailerAuditTimeline';
 import type { Retailer } from '../types';
 
@@ -330,6 +331,7 @@ function RetailerView({ r }: { r: Retailer }) {
         <RetailerMlorTab retailer={r} />
       )}
 
+      {tab === 'info' && r.id && <RetailerSalesHandover key={r.id} retailerId={r.id} />}
       {tab === 'debt' && <DebtTab retailer={r} />}
 
       {tab === 'hist' && <RetailerAuditTimeline retailer={r} />}
