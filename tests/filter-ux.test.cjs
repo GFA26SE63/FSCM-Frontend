@@ -29,9 +29,10 @@ test('dispatch page: two order-sort options, no shipment sort, searchable wareho
   assert.match(s, /label: 'Mới nhất'[\s\S]*label: 'Cũ nhất'/);
   assert.ok(!/codeAsc|codeDesc/.test(s));
   assert.match(s, /useWarehouseFilterOptions\(\)/);
-  assert.match(s, /<WarehouseRegionFilters warehouses=\{warehouses\}/);
-  assert.match(s, /warehouseById\.get\(part\.warehouseId\)\?\.regionId === regionFilter/);
-  assert.match(s, /warehouseById\.get\(part\.warehouseId\)\?\.name/);
+  assert.match(s, /regionId: filter\('region', regionOptions/);
+  assert.match(s, /warehouseId: filter\('wh', warehouseOptions/);
+  assert.match(s, /label: 'Vùng'.*searchable: true/);
+  assert.match(s, /label: 'Kho'.*searchable: true/);
 });
 
 test('transfer requests filter by dispatch status including assignments still marked approved', () => {
@@ -39,26 +40,26 @@ test('transfer requests filter by dispatch status including assignments still ma
     { id: 'pending', status: 'Approved', assignedAt: null },
     { id: 'assigned', status: 'Approved', assignedAt: '2026-12-03T10:00:00Z' },
     { id: 'shipped', status: 'InTransit' },
-    { id: 'received', status: 'Received' },
   ].map(row => ({ ...row, requestedAt: '2026-12-03T09:00:00Z' }));
   const render = tab => {
+    const page = { rows: tab === 'requests' ? rows : [], totalCount: tab === 'requests' ? rows.length : 0, page: 1 };
     const { OrderReadinessPage } = load('features/shipments/pages/OrderReadinessPage.tsx', {
       react: { useState: initial => [initial, () => {}] },
-      '@tanstack/react-query': { useQuery: () => ({ data: rows }), useQueryClient: () => ({}), useMutation: () => ({}) },
+      '@tanstack/react-query': { useQuery: () => ({ data: page }), useQueryClient: () => ({}), useMutation: () => ({}) },
       '@/shared/ui': { PageHeader: 'header', Tabs: 'tabs', Stat: 'stat', DataTable: 'table', QueryState: 'query' },
       '@/shared/auth/AuthContext': { useAuth: () => ({ user: { role: 'Operator' } }) },
       '@/shared/auth/permissions': { hasOperation: () => true },
       '@/shared/router/listState': { paramName: (scope, key) => scope + '.' + key,
-        useEnumParam: (key, _options, fallback) => [key === 'transport' ? 'transfer' : key === 'transportTab' ? tab : fallback, () => {}] },
+        useQueryParams: () => ({ params: new URLSearchParams() }), useEnumParam: (key, _options, fallback) => [key === 'transport' ? 'transfer' : key === 'transportTab' ? tab : fallback, () => {}] },
       '@/features/warehouses/hooks': { useWarehouseFilterOptions: () => ({ data: [] }) },
       '@/features/warehouses/components/WarehouseRegionFilters': { getRegionOptions: () => [] },
-      '@/shared/pagination': {}, '@/shared/api/graphql': {}, '@/shared/api/errors': {}, '@/shared/lib/dates': {},
+      '@/shared/pagination': { useRestPagination: () => ({ page: 1, pageSize: 10, search: '', pagingProps: {} }) }, '@/shared/api/graphql': {}, '@/shared/api/errors': {}, '@/shared/lib/dates': {},
       '../api': { shipmentsApi: {} }, '../hooks': {}, '../components/ExportOrderCard': {},
       '../components/TransferDispatchGoods': {}, '../components/PickingShortageQueue': {},
       '../components/ReplacementDispatchQueue': {}, '../exportList': {},
     });
     const panel = OrderReadinessPage().props.children.find(node => node?.props?.tab === tab);
-    return panel.type(panel.props).props.children(rows).props.children.find(node => node?.type === 'table').props;
+    return panel.type(panel.props).props.children.find(node => node?.type === 'table').props;
   };
   const requests = render('requests');
   const filter = requests.filters.find(item => item.param === 'status');

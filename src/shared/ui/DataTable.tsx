@@ -86,6 +86,8 @@ interface DataTableProps<T> {
   pageSizeOptions?: readonly number[];
   /** When set, paging/search are delegated to REST server (?page=&size=&search=). Filters still apply client-side. */
   server?: ServerPaging | RestServerPaging;
+  /** Rows already reflect the filter values sent to the server. */
+  serverFilters?: boolean;
   /** When set, paging/search are delegated to GraphQL Relay cursor pagination. */
   cursor?: CursorServerPaging;
   /** When set, table headers become sortable triggers integrated with server-side sorting. */
@@ -101,6 +103,8 @@ interface DataTableProps<T> {
   /** Enables a consistent Excel export of the currently filtered table rows. */
   /** Pass null to hide the "Xuất Excel" button (e.g. when only the current page could be exported). */
   excelFileName?: string | null;
+  /** Fetch all filtered rows only when the user chooses to export a server-paged list. */
+  loadExportRows?: () => Promise<T[]>;
 }
 
 const ALL = 'Tất cả';
@@ -260,6 +264,7 @@ export function DataTable<T>({
   pageSize = 10,
   pageSizeOptions = DEFAULT_PAGE_SIZES,
   server,
+  serverFilters = false,
   cursor,
   serverSort,
   emptyText = 'Không có bản ghi phù hợp bộ lọc.',
@@ -267,6 +272,7 @@ export function DataTable<T>({
   urlState = true,
   nowrap = false,
   excelFileName,
+  loadExportRows,
 }: DataTableProps<T>) {
   const inUrlScope = useContext(UrlStateScope);
   const effectiveExcelFileName = excelFileName === null ? undefined : excelFileName ?? (typeof title === 'string' ? title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') : 'danh-sach');
@@ -288,12 +294,12 @@ export function DataTable<T>({
   const q = (mode === 'client' ? search : '').trim().toLowerCase();
   const filtered = useMemo(() => {
     const all = rows ?? [];
-    if (mode === 'cursor') return all; // Cursor mode data is already sliced and filtered by GraphQL
+    if (mode === 'cursor' || serverFilters) return all; // Cursor mode data is already sliced and filtered by GraphQL
     return all.filter((r) => {
       if (q && !(matchesSearch?.(r, q) ?? columns.some((c) => cellText(c, r).toLowerCase().includes(q)))) return false;
       return filters.every((f) => !fv[f.label] || fv[f.label] === ALL || f.value(r) === fv[f.label]);
     });
-  }, [rows, q, fv, filters, columns, mode, matchesSearch]);
+  }, [rows, q, fv, filters, columns, mode, matchesSearch, serverFilters]);
 
   // Derived totals and page sizes
   const total = cursor
@@ -306,12 +312,15 @@ export function DataTable<T>({
   const pageCount = Math.max(1, Math.ceil(total / (size || 1)));
   const ready = !loading && rows !== undefined;
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<unknown>(null);
   const exportExcel = async () => {
     if (!effectiveExcelFileName) return;
     setExporting(true);
+    setExportError(null);
     try {
-      await downloadExcel(`${effectiveExcelFileName}.xlsx`, [{ name: 'Dữ liệu', title: typeof title === 'string' ? title : 'Danh sách dữ liệu', blocks: [{ columns: columns.map(c => ({ header: c.header })), rows: filtered.map(row => columns.map(c => cellText(c, row))) }] }]);
-    } finally { setExporting(false); }
+      const exportRows = loadExportRows ? await loadExportRows() : filtered;
+      await downloadExcel(`${effectiveExcelFileName}.xlsx`, [{ name: 'Dữ liệu', title: typeof title === 'string' ? title : 'Danh sách dữ liệu', blocks: [{ columns: columns.map(c => ({ header: c.header })), rows: exportRows.map(row => columns.map(c => cellText(c, row))) }] }]);
+    } catch (error) { setExportError(error); } finally { setExporting(false); }
   };
 
   // Ensure current page is within valid range for REST mode
@@ -430,6 +439,7 @@ export function DataTable<T>({
       )}
 
       {!titleAboveFilters && titleRow}
+      {!!exportError && <p role="alert">{errorMessage(exportError)}</p>}
 
       {beforeTable}
       <section className={`card tbl-wrap table-fit${nowrap ? ' table-fit-requested-nowrap' : ''}`} style={{ minHeight: 120 }}>

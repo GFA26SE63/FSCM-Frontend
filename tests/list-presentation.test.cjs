@@ -111,7 +111,7 @@ test('an already-paged list renders exactly one pager with the full total and 10
 
 test('server/cursor/parent-paged feature tables opt out of a second local pager', () => {
   const cases = [
-    ['shipments/pages/OrderReadinessPage.tsx', 'visible'],
+    ['shipments/components/ReplacementDispatchQueue.tsx', 'page.nodes'],
     ['reports/FinancialReportView.tsx', 'data.orders.items'],
     ['reports/ReceivablesReportView.tsx', 'data.invoices.items'],
     ['reports/PromotionsReportView.tsx', 'data.items.items'],
