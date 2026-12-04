@@ -65,6 +65,8 @@ export interface RetailerListRow {
   createdAt: string;
   updatedAt: string;
   phone: string | null;
+  declaredByName: string | null;
+  responsibleSalesName: string | null;
 }
 
 interface RawRetailerNode {
@@ -108,6 +110,8 @@ function mapNode(n: RawRetailerNode): RetailerListRow {
     createdAt: n.createdAt,
     updatedAt: n.updatedAt,
     phone: null,
+    declaredByName: null,
+    responsibleSalesName: null,
   };
 }
 
@@ -234,11 +238,11 @@ export async function fetchRetailersPage(q: RetailersPageQuery): Promise<Retaile
     const rows = page.nodes.map(mapNode);
     if (rows.length > 0) {
       const profiles = await graphql<{ entities: { retailerProfiles: {
-        items: { id: string; userAccountId: string | null; phone: string | null }[];
+        items: { id: string; userAccountId: string | null; phone: string | null; declaredByName: string | null; responsibleSalesName: string | null }[];
       } } }>(`query RetailerPhonesForPage($ids: [UUID!]) {
         entities {
           retailerProfiles(ids: $ids, page: 1, pageSize: 50) {
-            items { id userAccountId phone }
+            items { id userAccountId phone declaredByName responsibleSalesName }
           }
         }
       }`, { ids: rows.map(row => row.id) });
@@ -248,6 +252,11 @@ export async function fetchRetailersPage(q: RetailersPageQuery): Promise<Retaile
       }
       const phoneByRetailer = new Map(profileRows.map(profile => [profile.id, profile.userAccountId ? profile.phone : null]));
       for (const row of rows) row.phone = phoneByRetailer.get(row.id) ?? null;
+      const profilesById = new Map(profileRows.map(profile => [profile.id, profile]));
+      for (const row of rows) {
+        row.declaredByName = profilesById.get(row.id)?.declaredByName ?? null;
+        row.responsibleSalesName = profilesById.get(row.id)?.responsibleSalesName ?? null;
+      }
     }
     return {
       rows,
