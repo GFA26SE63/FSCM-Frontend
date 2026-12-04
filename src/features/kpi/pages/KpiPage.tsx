@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '@/shared/auth/AuthContext';
-import { useNavigate } from '@/shared/router/compat';
 import { downloadExcel } from '@/shared/lib/excel';
-import { formatDate } from '@/shared/lib';
 import { errorMessage } from '@/shared/api/errors';
 import {
   Button,
@@ -12,22 +10,16 @@ import {
   Tabs,
 } from '@/shared/ui';
 
-import { canManageKpi, canReadRankings } from '../api';
+import { canReadRankings } from '../api';
 import {
   useProductRanking,
   useRankingFilters,
-  useSalesKpi,
   useSalesRanking,
 } from '../hooks';
 import { RankingFilters } from '../components/RankingFilters';
-import { SalesKpiTable } from '../components/SalesKpiTable';
 import { SalesRankingTable } from '../components/SalesRankingTable';
 import { ProductRankingTable } from '../components/ProductRankingTable';
-import { KpiOrderBreakdownDialog } from '../components/KpiOrderBreakdownDialog';
-import { KpiConfigDialog } from '../components/KpiConfigDialog';
 import { MonthlySalesKpi } from '../components/MonthlySalesKpi';
-import { kpiPercent, reportSearch } from '../filters';
-import type { SalesKpiEntry } from '../types';
 import '../kpi.css';
 
 export function KpiPage() {
@@ -52,8 +44,6 @@ export function KpiPage() {
 }
 
 function RankingPageContent() {
-  const { user } = useAuth();
-  const navigate = useNavigate();
   const {
     filters,
     tab,
@@ -62,72 +52,16 @@ function RankingPageContent() {
     validationError,
   } = useRankingFilters();
 
-  const [selectedEntry, setSelectedEntry] = useState<SalesKpiEntry | null>(null);
-  const [configOpen, setConfigOpen] = useState<boolean>(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
 
-  const kpi = useSalesKpi(filters, tab === 'kpi');
   const sales = useSalesRanking(filters, tab === 'sales');
   const products = useProductRanking(filters, tab === 'products');
 
-  const activeQuery = tab === 'kpi' ? kpi : tab === 'sales' ? sales : products;
-  const canConfig = canManageKpi(user);
+  const activeQuery = tab === 'sales' ? sales : products;
 
   async function handleExportExcel() {
-    if (tab === 'kpi' && kpi.data) {
-      const report = kpi.data;
-      const info = [
-        `Kỳ ${filters.fromDate} – ${filters.toDate}`,
-        `Phạm vi ${report.scope}`,
-        `Cấu hình KPI v${report.configurationVersion} · Hiệu lực ${formatDate(report.configurationEffectiveFrom)}`,
-      ];
-      await downloadExcel(`bao-cao-kpi-${filters.fromDate}-${filters.toDate}.xlsx`, [{
-        name: 'KPI Bán hàng',
-        title: 'Báo cáo chỉ tiêu KPI bán hàng',
-        info,
-        blocks: [{
-          columns: [
-            { header: 'Nhân viên', width: 24 },
-            { header: 'Mã nhóm', width: 14 },
-            { header: 'Nhóm bán hàng', width: 24 },
-            { header: 'Số đơn', numeric: true },
-            { header: 'Doanh thu ghi nhận (đ)', numeric: true, width: 20 },
-            { header: 'Hoàn thành KPI (%)', numeric: true, width: 16 },
-            { header: 'Kết quả', width: 14 },
-          ],
-          rows: report.entries.map((e) => [
-            e.salesUserName,
-            e.salesGroupCode,
-            e.salesGroupName,
-            e.orders?.length ?? 0,
-            e.recognizedRevenue,
-            kpiPercent(e.overallCompletionRate),
-            e.overallCompletionRate >= 1 ? 'Đạt' : 'Chưa đạt',
-          ]),
-        }],
-      }, {
-        name: 'Chỉ tiêu KPI',
-        title: 'Chi tiết chỉ tiêu và trọng số KPI',
-        info,
-        blocks: [{
-          columns: [
-            { header: 'Nhân viên', width: 24 }, { header: 'Mã nhóm', width: 14 },
-            { header: 'Chỉ tiêu', width: 32 }, { header: 'Đơn vị', width: 12 },
-            { header: 'Mục tiêu / Mức tối đa', numeric: true, width: 20 },
-            { header: 'Thực tế', numeric: true }, { header: 'Hoàn thành (%)', numeric: true },
-            { header: 'Trọng số (%)', numeric: true }, { header: 'Điểm đóng góp', numeric: true },
-          ],
-          rows: report.entries.flatMap(e => (e.metrics ?? []).map(m => [
-            e.salesUserName, e.salesGroupCode, m.name,
-            m.unit === 'ratio' ? '%' : m.unit === 'order' ? 'Đơn' : 'Điểm bán',
-            m.unit === 'ratio' ? kpiPercent(m.target) : m.target,
-            m.unit === 'ratio' ? kpiPercent(m.actual) : m.actual,
-            kpiPercent(m.completionRate), kpiPercent(m.weight), kpiPercent(m.weightedScore),
-          ])),
-        }],
-      }]);
-    } else if (tab === 'sales' && sales.data) {
+    if (tab === 'sales' && sales.data) {
       await downloadExcel(`xep-hang-sales-${filters.fromDate}-${filters.toDate}.xlsx`, [{
         name: 'Xếp hạng Sales',
         title: 'Xếp hạng nhân viên bán hàng',
@@ -174,7 +108,7 @@ function RankingPageContent() {
     <>
       <PageHeader
         title="Quản lý KPI & Xếp hạng kinh doanh"
-        actions={
+        actions={tab !== 'kpi' ? (
           <div className="row-wrap">
             <Button
               disabled={Boolean(validationError) || !activeQuery.data || activeQuery.isFetching}
@@ -188,13 +122,6 @@ function RankingPageContent() {
             >
               Xuất Excel
             </Button>
-            {canConfig && (
-              <Button
-                onClick={() => setConfigOpen(true)}
-              >
-                Cấu hình trọng số KPI
-              </Button>
-            )}
             <Button
               disabled={Boolean(validationError) || activeQuery.isFetching}
               onClick={() => void activeQuery.refetch()}
@@ -202,19 +129,11 @@ function RankingPageContent() {
               {activeQuery.isFetching ? 'Đang tải…' : 'Tải lại'}
             </Button>
           </div>
-        }
+        ) : undefined}
       />
 
       {exportError && <Callout tone="danger">{exportError}</Callout>}
 
-      <RankingFilters
-        value={filters}
-        productMode={tab === 'products'}
-        error={validationError}
-        onChange={updateFilters}
-      />
-
-      {tab === 'kpi' && <MonthlySalesKpi />}
       <Tabs
         value={tab}
         onChange={setTab}
@@ -225,67 +144,33 @@ function RankingPageContent() {
         ]}
       />
 
-      {!validationError && (
-        tab === 'kpi' ? (
-          <QueryState query={kpi}>
-            {(report) => (
-              <>
-                <p className="muted small">
-                  {report.scope} · Cấu hình KPI v{report.configurationVersion} · Hiệu lực {formatDate(report.configurationEffectiveFrom)}
-                </p>
-                <SalesKpiTable
-                  rows={report.entries}
-                  onOpenOrders={(entry) => setSelectedEntry(entry)}
-                  onOpenDetail={(entry) =>
-                    navigate(
-                      `/kpi/sales/${entry.salesUserId}/${entry.salesGroupId}${reportSearch(
-                        filters,
-                        'kpi',
-                      )}`,
-                    )
-                  }
-                />
-
-                <KpiOrderBreakdownDialog
-                  open={Boolean(selectedEntry)}
-                  entry={selectedEntry}
-                  fromDate={report.fromDate}
-                  toDate={report.toDate}
-                  onClose={() => setSelectedEntry(null)}
-                />
-              </>
-            )}
-          </QueryState>
-        ) : tab === 'sales' ? (
-          <QueryState query={sales}>
-            {(report) => (
-              <SalesRankingTable
-                rows={report.entries}
-                filters={filters}
-              />
-            )}
-          </QueryState>
-        ) : (
-          <QueryState query={products}>
-            {(report) => (
-              <ProductRankingTable
-                rows={report.entries}
-                quantityUnit={report.quantityUnit}
-              />
-            )}
-          </QueryState>
-        )
+      {tab === 'kpi' ? <MonthlySalesKpi /> : (
+        <>
+          <RankingFilters
+            value={filters}
+            productMode={tab === 'products'}
+            error={validationError}
+            onChange={updateFilters}
+          />
+          {!validationError && (
+            tab === 'sales' ? (
+              <QueryState query={sales}>
+                {(report) => (
+                  <>
+                    <p className="muted small">Xếp theo doanh thu ghi nhận từ cao xuống thấp trong kỳ đã chọn.</p>
+                    <SalesRankingTable rows={report.entries} filters={filters} />
+                  </>
+                )}
+              </QueryState>
+            ) : (
+              <QueryState query={products}>
+                {(report) => <ProductRankingTable rows={report.entries} quantityUnit={report.quantityUnit} />}
+              </QueryState>
+            )
+          )}
+        </>
       )}
 
-      {canConfig && (
-        <KpiConfigDialog
-          open={configOpen}
-          onClose={() => setConfigOpen(false)}
-          onSaved={() => {
-            void kpi.refetch();
-          }}
-        />
-      )}
     </>
   );
 }
