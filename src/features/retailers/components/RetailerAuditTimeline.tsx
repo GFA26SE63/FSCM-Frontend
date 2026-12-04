@@ -56,6 +56,8 @@ export function RetailerAuditTimeline({ retailer }: RetailerAuditTimelineProps) 
     });
   }
 
+  events.sort((a, b) => Date.parse(b.timestamp ?? '') - Date.parse(a.timestamp ?? ''));
+
   return (
     <div className="stack" style={{ gap: '20px' }}>
 
