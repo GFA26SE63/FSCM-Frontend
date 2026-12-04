@@ -2,7 +2,7 @@ import { getRegionOptions, WarehouseRegionFilters } from '@/features/warehouses/
 import { hasOperation } from '@/shared/auth/permissions';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Callout, Card, Chip, ConfirmDialog, DataTable, Input, Modal, PageHeader, QueryState, SearchSelect, SimpleTable, Stat, Tabs } from '@/shared/ui';
+import { Button, Callout, Card, Chip, ConfirmDialog, DataTable, Input, Modal, PageHeader, QueryState, SearchSelect, SimpleTable, Tabs } from '@/shared/ui';
 import { Pagination } from '@/shared/pagination';
 import { graphql } from '@/shared/api/graphql';
 import { errorMessage } from '@/shared/api/errors';
@@ -15,7 +15,7 @@ import { ExportOrderDetailModal, PART_STATUS } from '../components/ExportOrderCa
 import { TransferDispatchGoods } from '../components/TransferDispatchGoods';
 import { PickingShortageQueue } from '../components/PickingShortageQueue';
 import { ReplacementDispatchQueue } from '../components/ReplacementDispatchQueue';
-import { exportStatus, isDispatchInTab, sortExportOrders, type ExportOrderSort } from '../exportList';
+import { isDispatchInTab, sortExportOrders, type ExportOrderSort } from '../exportList';
 import { type ExportOrder, type ShipmentReadinessPart } from '../types';
 import { useAuth } from '@/shared/auth/AuthContext';
 
@@ -74,12 +74,12 @@ function DeliveryDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
   return <>
     <QueryState query={lists}>{data => data.length === 0
       ? <Callout tone="info">Chưa có đơn thực hiện nào phát hành phiếu soạn để kiểm tra xuất kho.</Callout>
-      : <QueryState query={orders}>{items => <ExportOrders orders={items} pickingCount={data.length} pickingReads={data} tab={tab} />}</QueryState>}
+      : <QueryState query={orders}>{items => <ExportOrders orders={items} pickingReads={data} tab={tab} />}</QueryState>}
     </QueryState>
   </>;
 }
 
-function ExportOrders({ orders, pickingCount, pickingReads, tab }: { orders: ExportOrder[]; pickingCount: number; pickingReads: DispatchPickingRead[]; tab: 'requests' | 'history' }) {
+function ExportOrders({ orders, pickingReads, tab }: { orders: ExportOrder[]; pickingReads: DispatchPickingRead[]; tab: 'requests' | 'history' }) {
   const [sort, setSort] = useState<ExportOrderSort>('newest');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'held' | 'ready' | 'left'>('all');
@@ -119,19 +119,9 @@ function ExportOrders({ orders, pickingCount, pickingReads, tab }: { orders: Exp
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const countsKnown = !readiness.loading && !readiness.error;
-  const count = (label: string) => readiness.data.filter(item => exportStatus(item).label === label).length;
   const selected = selectedShipmentId ? rows.find(row => row.part.shipmentId === selectedShipmentId) : undefined;
 
   return <div className="stack">
-    <div className="stats-grid delivery-summary-grid">
-      <Stat label="Tổng đơn điều phối" value={String(orders.length)} />
-      <Stat label="Phiếu soạn" value={String(pickingCount)} />
-      <Stat label="Cần xử lý" value={countsKnown ? String(count('Đang bị giữ') + count('Ngoại lệ')) : '—'} />
-      <Stat label="Sẵn sàng xuất" value={countsKnown ? String(count('Được xuất')) : '—'} />
-      <Stat label="Đang giao hàng" value={countsKnown ? String(count('Đang giao hàng')) : '—'} />
-      <Stat label="Đã giao" value={countsKnown ? String(count('Đã giao')) : '—'} />
-    </div>
     <section className="card filter-card delivery-filter-card" aria-label="Bộ lọc nâng cao điều phối giao hàng">
       <div className="row"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14655B" strokeWidth="2" aria-hidden><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg><h2 className="sec">Bộ lọc nâng cao</h2></div>
       <div className="filter-grid">
@@ -291,15 +281,6 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
     const warehouseName = (id: string) => warehouseById.get(id)?.name ?? 'Chưa rõ kho';
     const close = () => { if (!assign.isPending) setSelectedId(null); };
     return <>
-      <div className="stats-grid delivery-summary-grid" style={{ marginBottom: 16 }}>
-        <Stat label="Tổng lệnh điều phối" value={String(rows.length)} />
-        <Stat label="Chờ duyệt" value={String(rows.filter(row => row.status === 'Requested').length)} />
-        <Stat label="Chờ điều phối" value={String(rows.filter(row => row.status === 'Approved' && !row.assignedAt).length)} />
-        <Stat label="Đã phân công" value={String(rows.filter(row => row.status === 'Approved' && !!row.assignedAt).length)} />
-        <Stat label="Đang luân chuyển" value={String(rows.filter(row => row.status === 'InTransit').length)} />
-        <Stat label="Đã nhận" value={String(rows.filter(row => row.status === 'Received').length)} />
-        <Stat label="Từ chối" value={String(rows.filter(row => row.status === 'Rejected').length)} />
-      </div>
       <DataTable title={tab === 'history' ? 'Lịch sử điều phối luân chuyển' : 'Yêu cầu điều phối luân chuyển'}
         rows={visible} rowKey={row => row.id} stateKey={tableKey}
         searchPlaceholder="Tìm mã điều phối, kho hoặc tài xế"

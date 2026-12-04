@@ -337,7 +337,6 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; table-lay
 .delivery-warehouse-code { font-weight: 700; color: var(--c-text); letter-spacing: .01em; }
 .delivery-shipment-code { font-weight: 600; color: var(--c-text); }
 .delivery-warehouse-status .chip { justify-self: start; width: max-content; min-height: 26px; height: 26px; padding: 0 10px; border-radius: 6px; white-space: nowrap; }
-.delivery-summary-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); overflow-x: auto; }
 .delivery-filter-card .filter-grid { grid-template-columns: minmax(250px, 2fr) repeat(4, minmax(170px, 1fr)) auto; }
 .delivery-filter-action { display: flex; align-items: flex-end; }
 @media (max-width: 1200px) { .delivery-filter-card .filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
