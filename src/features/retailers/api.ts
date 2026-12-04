@@ -69,7 +69,8 @@ export const retailerApi = {
         id code name contactName phone email address latitude longitude locationVersion status retailerType
         regionId salesGroupId salesGroupCode forecastRevenue storeSizeSquareMeters
         purchasingCapacity purchaseFrequencyPerMonth creditTermDays creditLimit requestedCreditTermDays
-        assessmentNote declaredByUserId userAccountId reviewedByUserId reviewedAt reviewReason
+        assessmentNote declaredByUserId declaredByName responsibleSalesName userAccountId reviewedByUserId reviewedAt reviewReason
+        salesHistory { salesUserId salesName isActive }
         createdAt updatedAt storefrontImageUrl canSubmitForReview
         mlorDeclarations { id retailerId scope productCategoryId categoryCode categoryName productId productSku productName minimumLifeRatio minimumLifeHours version updatedByUserId effectiveFrom effectiveTo isActive }
       } }
