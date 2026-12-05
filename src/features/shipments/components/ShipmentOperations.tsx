@@ -159,7 +159,7 @@ export function ShipmentActionRow({
       {(shipment.status === 'Ready' || shipment.status === 'Issued') && mayDispatch && (
         <div className="stack shipment-assignment-controls">
           <label className="lbl">Tài xế
-            <SearchSelect value={selectedDriver?.id ?? ''} retainSelection inlineOptions
+            <SearchSelect value={selectedDriver?.id ?? ''} retainSelection
               disabled={!assignmentLoaded || assign.isPending || dispatch.isPending}
               ariaLabel={`Tài xế cho ${shipment.shipmentCode}`}
               onChange={setDriverId}
@@ -169,7 +169,7 @@ export function ShipmentActionRow({
               }))]} />
           </label>
           <label className="lbl">Xe
-            <SearchSelect value={selectedVehicle?.id ?? ''} retainSelection inlineOptions
+            <SearchSelect value={selectedVehicle?.id ?? ''} retainSelection
               disabled={!assignmentLoaded || assign.isPending || dispatch.isPending}
               ariaLabel={`Xe cho ${shipment.shipmentCode}`}
               onChange={setVehicleId}
