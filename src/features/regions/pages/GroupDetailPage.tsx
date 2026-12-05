@@ -18,7 +18,7 @@ import {
   useToast,
 } from '@/shared/ui';
 import { formatMoney, statusLabel } from '@/shared/lib';
-import { RetailerSalesHandover } from '@/features/retailers/components/RetailerSalesHandover';
+import { RetailerSalesHandover, RetailerSalesOwnerName } from '@/features/retailers/components/RetailerSalesHandover';
 import {
   useAreas,
   useDeleteGroup,
@@ -263,6 +263,7 @@ export function GroupDetailPage() {
               { key: 'name', header: 'Tên nhà bán lẻ', text: retailer => retailer.name },
               { key: 'address', header: 'Địa chỉ', text: retailer => retailer.address },
               { key: 'contact', header: 'Liên hệ', text: retailer => [retailer.contact, retailer.phone].filter(Boolean).join(' · ') },
+              { key: 'salesOwner', header: 'Sales phụ trách', render: retailer => retailer.id ? <RetailerSalesOwnerName retailerId={retailer.id} /> : 'Không thể tải' },
               { key: 'status', header: 'Trạng thái', align: 'center', render: retailer => <StatusChip domain="retailer" value={retailer.status} /> },
             ]}
             rowActions={mayAssignRetailerSales ? retailer => {

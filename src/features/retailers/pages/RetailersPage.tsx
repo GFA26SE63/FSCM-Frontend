@@ -106,6 +106,8 @@ export function RetailersPage() {
     { key: 'phone', header: 'Số điện thoại', width: '140px', text: (row) => row.phone ?? '—' },
     { key: 'address', header: 'Địa chỉ', text: (row) => row.address ?? '—' },
     { key: 'type', header: 'Loại hình', text: (row) => modelLabels.get(row.retailerType) ?? row.retailerType },
+    { key: 'declaredBy', header: 'Người khai báo', text: (row) => row.declaredByName ?? 'Chưa có thông tin' },
+    { key: 'salesOwner', header: 'Sales quản lý', text: (row) => row.responsibleSalesName ?? 'Chưa phân công' },
     {
       key: 'credit',
       header: 'Công nợ',
@@ -140,7 +142,7 @@ export function RetailersPage() {
         error={query.isPlaceholderData ? undefined : query.error}
         rowKey={(row) => row.id}
         columns={columns}
-        summaryColumns={['code', 'name', 'phone', 'address', 'type', 'status']}
+        summaryColumns={['code', 'name', 'phone', 'address', 'type', 'declaredBy', 'salesOwner', 'status']}
         onRowClick={(row) => navigate(`/retailers/${row.id}`)}
         searchPlaceholder="Mã, tên điểm bán, địa chỉ, số điện thoại..."
         cursor={pagingProps}

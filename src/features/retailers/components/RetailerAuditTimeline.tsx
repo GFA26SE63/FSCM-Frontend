@@ -22,7 +22,7 @@ export function RetailerAuditTimeline({ retailer }: RetailerAuditTimelineProps) 
     events.push({
       title: 'Khai báo hồ sơ nhà bán lẻ',
       timestamp: retailer.createdAt,
-      actor: retailer.declaredByUserId ? 'Nhân viên bán hàng' : (retailer.source || 'Nhân viên bán hàng'),
+      actor: retailer.declaredByName || 'Chưa có thông tin',
       description: `Khởi tạo hồ sơ nhà bán lẻ ${retailer.name} (${retailer.code}) với loại hình ${retailer.retailerType || retailer.kind || 'Nhà bán lẻ'}.`,
       statusChip: 'Draft',
     });
@@ -55,6 +55,8 @@ export function RetailerAuditTimeline({ retailer }: RetailerAuditTimelineProps) 
         : 'Cập nhật thông tin chi tiết nhà bán lẻ.',
     });
   }
+
+  events.sort((a, b) => Date.parse(b.timestamp ?? '') - Date.parse(a.timestamp ?? ''));
 
   return (
     <div className="stack" style={{ gap: '20px' }}>

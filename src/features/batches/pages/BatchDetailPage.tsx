@@ -19,6 +19,7 @@ import {
   type InventoryLockTarget,
 } from '../components/BatchLockDialog';
 import type { BatchCarton, InventoryHistoryItem, InventoryLockItem } from '../types';
+import { AllocationRecoveryPanel } from '../components/AllocationRecoveryPanel';
 
 /**
  * Resolves the pallet IDs associated with a specific transaction in batch history.
@@ -317,6 +318,8 @@ export function BatchDetailPage() {
                   : `Đang có ${b.reservedQuantity.toLocaleString('vi-VN')} thùng được giữ cho các đơn hàng xuất kho.`}
               </p>
             </section>
+
+            <AllocationRecoveryPanel locks={locksQuery.data ?? []} />
 
             {/* Table 2: Lịch sử nhập – xuất – khóa */}
             <section
