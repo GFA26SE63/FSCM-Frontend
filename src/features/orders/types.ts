@@ -15,7 +15,8 @@ export type OrderStatus =
   | 'Issued'
   | 'Delivering'
   | 'Delivered'
-  | 'Completed';
+  | 'Completed'
+  | 'DeliveryRejected';
 export type PaymentMethod = 'Prepaid' | 'Credit';
 
 export interface OrderSummary {
@@ -162,6 +163,8 @@ export interface OrderDetail extends OrderSummary {
   reviewedByUserId: string | null;
   creditTermDays: number;
   payment?: OrderPaymentSummaryResult | null;
+  allocationRecoveryPriceReduction?: number;
+  cancelledByAllocationRecovery?: boolean;
   deliveryAddress: string;
   requestedDeliveryDate: string | null;
   note: string | null;

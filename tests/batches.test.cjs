@@ -39,6 +39,64 @@ const statusChip = source('shared/ui/StatusChip.tsx', {
 
 const user = (role) => ({ permissions: require('./authorization-fixtures.cjs').grantsFor(role, permissions), id: 'user-' + role, role, name: role, email: role + '@example.com' });
 
+const dates = source('shared/lib/dates.ts');
+function batchApiFor(raw) {
+  return source('features/batches/api.ts', {
+    '@/shared/api/graphql': { graphql: async () => ({ inventoryHistoryReads: [], inventoryLockReads: [] }) },
+    '@/features/inventory/inventoryGraphql': {
+      loadBatchInventory: async () => [raw],
+      loadBatchInventoryDetail: async () => raw,
+    },
+    '@/shared/api/http': {},
+    '@/shared/lib/dates': { ...dates, vietnamDate: () => '2026-12-05' },
+  }).batchApi;
+}
+
+test('batch list and detail use the SKU shelf life: 90 remaining days of 90 is 100%', async () => {
+  const api = batchApiFor({ batchId: '11111111-1111-4111-8111-111111111111', expirationDate: '2027-03-05', shelfLifeHours: 90 * 24 });
+  const [batch] = await api.list();
+  const detail = await api.get(batch.batchId);
+  for (const item of [batch, detail]) {
+    assert.equal(item.remainingDays, 90);
+    assert.equal(item.shelfLifeDays, 90);
+    assert.equal(item.remainingPct, 100);
+  }
+});
+
+test('batch percentage respects each SKU duration and stays between 0 and 100', async () => {
+  for (const [expirationDate, shelfLifeHours, expected] of [
+    ['2027-01-19', 90 * 24, 50],
+    ['2027-03-05', 180 * 24, 50],
+    ['2026-12-04', 90 * 24, 0],
+    ['2026-12-05', 90 * 24, 0],
+    ['2027-03-06', 90 * 24, 100],
+  ]) {
+    const [batch] = await batchApiFor({ expirationDate, shelfLifeHours }).list();
+    assert.equal(batch.remainingPct, expected);
+  }
+});
+
+test('missing or invalid SKU shelf life leaves the percentage unknown', async () => {
+  for (const shelfLifeHours of [undefined, 0, -24, 'invalid']) {
+    const [batch] = await batchApiFor({ expirationDate: '2027-03-05', shelfLifeHours }).list();
+    assert.equal(batch.remainingPct, undefined);
+  }
+});
+
+test('inventory queries request the SKU shelf life for both list and detail', async () => {
+  const queries = [];
+  const inventory = source('features/inventory/inventoryGraphql.ts', {
+    '@/shared/api/graphql': { graphql: async (query) => {
+      queries.push(query);
+      return { batchInventoryReads: [], batchInventoryRead: {} };
+    } },
+  });
+  await inventory.loadBatchInventory();
+  await inventory.loadBatchInventoryDetail('11111111-1111-4111-8111-111111111111');
+  assert.equal(queries.length, 2);
+  for (const query of queries) assert.match(query, /\bshelfLifeHours\b/);
+});
+
 test('only Administrator can unlock inventory; Keeper and Admin can lock', () => {
   assert.equal(permissions.can(user('Admin'), 'inventory.unlock'), true);
   assert.equal(permissions.can(user('WarehouseKeeper'), 'inventory.unlock'), false);

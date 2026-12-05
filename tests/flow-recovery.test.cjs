@@ -14,6 +14,66 @@ function load(file, mocks) {
   return mod.exports;
 }
 
+test('order details retry without optional recovery fields on the older API', async () => {
+  class ApiError extends Error {
+    constructor(status, detail) {
+      super(detail);
+      Object.assign(this, { status, originalDetail: detail });
+    }
+  }
+  const missingFields = ['allocationRecoveryPriceReduction', 'cancelledByAllocationRecovery'];
+  const schemaError = new ApiError(400, missingFields.map((field, index) =>
+    `${index + 1}. The field \`${field}\` does not exist on the type \`OrderDetailResult\`.`).join('\n'));
+  const order = { id: 'order-id' };
+  const makeApi = (graphql) => load('features/orders/api.ts', {
+    '@/shared/api/graphql': { graphql },
+    '@/shared/api/errors': { ApiError },
+    '@/shared/api/http': {},
+  }).orderApi;
+  const queries = [];
+  const olderApi = makeApi(async (query, variables) => {
+    queries.push(query);
+    assert.deepEqual(variables, { id: order.id });
+    if (queries.length === 1) throw schemaError;
+    return { entities: { orderRead: order } };
+  });
+  assert.equal(await olderApi.get(order.id), order);
+  assert.equal(queries.length, 2);
+  for (const field of missingFields) {
+    assert.ok(queries[0].includes(field));
+    assert.ok(!queries[1].includes(field));
+  }
+  const updated = { ...order, allocationRecoveryPriceReduction: 25000, cancelledByAllocationRecovery: false };
+  const newerApi = makeApi(async (query) => {
+    assert.ok(missingFields.every((field) => query.includes(field)));
+    return { entities: { orderRead: updated } };
+  });
+  assert.equal(await newerApi.get(order.id), updated);
+  let calls = 0;
+  const forbidden = new ApiError(403, schemaError.originalDetail);
+  const restrictedApi = makeApi(async () => {
+    calls++;
+    throw forbidden;
+  });
+  await assert.rejects(restrictedApi.get(order.id), (error) => error === forbidden);
+  assert.equal(calls, 1);
+});
+
+test('order lot totals reconcile only with the recorded lock recovery adjustment', () => {
+  const { hasReconciledOfficialTotal } = load('features/orders/priceBreakdown.ts', {});
+  const order = {
+    officialAmount: 100000,
+    allocationRecoveryPriceReduction: 20000,
+    lines: [{ allocationFragments: [{ netAmount: 40000 }, { netAmount: 40000 }] }],
+  };
+  assert.equal(hasReconciledOfficialTotal(order), true);
+  assert.equal(hasReconciledOfficialTotal({ ...order, allocationRecoveryPriceReduction: 0 }), false);
+  assert.equal(hasReconciledOfficialTotal({ ...order, cancelledByAllocationRecovery: true }), false);
+  const empty = { ...order, lines: [{ allocationFragments: [] }] };
+  assert.equal(hasReconciledOfficialTotal(empty), false);
+  assert.equal(hasReconciledOfficialTotal({ ...empty, cancelledByAllocationRecovery: true }), true);
+});
+
 test('configuration reads versioned keys and saves supported values in backend units', async () => {
   const calls = [];
   const { configApi } = load('features/config/api.ts', {

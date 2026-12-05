@@ -91,10 +91,9 @@ function PriceBreakdown({
               .length
           }
           {' '}phần lô hàng ·{' '}
-          {formatMoney(
-            line.officialNetAmount ??
-              line.indicativeNetAmount,
-          )}
+          {line.allocationFragments.length > 0
+            ? formatMoney(officialFragmentTotal(line))
+            : '—'}
         </span>
       </summary>
 
@@ -709,14 +708,9 @@ function OrderBody({
                       </span>
 
                       <span>
-                        {statusLabel(
-                          'order',
-                          event.toStatus,
-                        )}
-
-                        {event.reason
-                          ? ` · ${event.reason}`
-                          : ''}
+                        {['AllocationReplaced', 'AllocationCancelled', 'AllocationNeedsHandling'].includes(event.toStatus)
+                          ? event.reason
+                          : <>{statusLabel('order', event.toStatus)}{event.reason ? ` · ${event.reason}` : ''}</>}
                       </span>
                     </div>
                   ),

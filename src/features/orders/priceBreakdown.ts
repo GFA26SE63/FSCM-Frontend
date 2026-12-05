@@ -7,8 +7,10 @@ export const officialOrderTotal = (order: OrderDetail): number =>
   order.lines.reduce((sum, line) => sum + officialFragmentTotal(line), 0);
 
 export const hasReconciledOfficialTotal = (order: OrderDetail): boolean => {
+  if (order.cancelledByAllocationRecovery) return order.lines.every((line) => line.allocationFragments.length === 0);
   if (order.officialAmount == null) return order.lines.every((line) => line.allocationFragments.length === 0);
-  return Math.abs(officialOrderTotal(order) - order.officialAmount) < 0.01;
+  const expected = order.officialAmount - (order.allocationRecoveryPriceReduction ?? 0);
+  return Math.abs(officialOrderTotal(order) - expected) < 0.01;
 };
 
 export const discountRuleLabel = (line: OrderLine): string[] =>
