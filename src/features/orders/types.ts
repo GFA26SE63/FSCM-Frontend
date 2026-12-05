@@ -15,7 +15,8 @@ export type OrderStatus =
   | 'Issued'
   | 'Delivering'
   | 'Delivered'
-  | 'Completed';
+  | 'Completed'
+  | 'DeliveryRejected';
 export type PaymentMethod = 'Prepaid' | 'Credit';
 
 export interface OrderSummary {
