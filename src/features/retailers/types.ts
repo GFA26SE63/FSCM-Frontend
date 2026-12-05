@@ -38,7 +38,16 @@ export interface Retailer {
   declaredByUserId?: string;
   declaredByName?: string | null;
   responsibleSalesName?: string | null;
-  salesHistory?: { salesUserId: string; salesName: string | null; isActive: boolean }[] | null;
+  salesHistory?: {
+    salesUserId: string;
+    salesName: string | null;
+    isActive: boolean;
+    salesGroupCode?: string | null;
+    salesGroupName?: string | null;
+    salesManagerName?: string | null;
+    regionCode?: string | null;
+    regionName?: string | null;
+  }[] | null;
   reviewedByUserId?: string | null;
   reviewedAt?: string | null;
   reviewReason?: string | null;

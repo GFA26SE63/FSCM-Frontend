@@ -37,6 +37,7 @@ async function listRetailers({ page = 1, pageSize = 20, ...filters }: RetailerLi
         items {
           id code name contactName phone email address latitude longitude status retailerType regionId salesGroupId
           salesGroupCode creditTermDays creditLimit createdAt updatedAt
+          declaredByUserId declaredByName responsibleSalesName
         }
       } }
     }
@@ -70,7 +71,7 @@ export const retailerApi = {
         regionId salesGroupId salesGroupCode forecastRevenue storeSizeSquareMeters
         purchasingCapacity purchaseFrequencyPerMonth creditTermDays creditLimit requestedCreditTermDays
         assessmentNote declaredByUserId declaredByName responsibleSalesName userAccountId reviewedByUserId reviewedAt reviewReason
-        salesHistory { salesUserId salesName isActive }
+        salesHistory { salesUserId salesName isActive salesGroupCode salesGroupName salesManagerName regionCode regionName }
         createdAt updatedAt storefrontImageUrl canSubmitForReview
         mlorDeclarations { id retailerId scope productCategoryId categoryCode categoryName productId productSku productName minimumLifeRatio minimumLifeHours version updatedByUserId effectiveFrom effectiveTo isActive }
       } }
