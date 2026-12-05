@@ -319,6 +319,7 @@ export interface ProductCatalogEntry {
   id: string;
   sku: string;
   name: string;
+  shelfLifeHours: number;
   /** Hours before expiration a batch of this product is flagged near-date — used to
    *  compute a live expiry status client-side (see calculateLiveExpiryStatus below). */
   nearDateThresholdHours: number;
@@ -328,6 +329,7 @@ interface RawProductCatalogNode {
   id: string;
   sku: string;
   name: string;
+  shelfLifeHours: number;
   nearDateThresholdHours: number;
 }
 
@@ -336,7 +338,7 @@ export const PRODUCT_CATALOG_PAGE_SIZE = 100;
 export const PRODUCT_CATALOG_MAX_PAGES = 50;
 
 /**
- * Fetch the product catalog (id, sku, name, nearDateThresholdHours) by walking the
+ * Fetch the product catalog (id, sku, name, shelfLifeHours, nearDateThresholdHours) by walking the
  * cursor in pages of PRODUCT_CATALOG_PAGE_SIZE, bounded by PRODUCT_CATALOG_MAX_PAGES.
  * Errors never throw: pages already fetched are kept (a partial catalog is better than
  * none), and callers degrade to a blank sku/name and to the GraphQL-persisted
@@ -347,7 +349,7 @@ export async function fetchProductCatalog(): Promise<ProductCatalogEntry[]> {
   entities {
     products(first: ${PRODUCT_CATALOG_PAGE_SIZE}, after: $after, order: [{ id: ASC }]) {
       pageInfo { hasNextPage endCursor }
-      nodes { id sku name nearDateThresholdHours }
+      nodes { id sku name shelfLifeHours nearDateThresholdHours }
     }
   }
 }`;

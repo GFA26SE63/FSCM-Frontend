@@ -1,7 +1,7 @@
 import { graphql } from '@/shared/api/graphql';
 import { loadBatchInventory, loadBatchInventoryDetail, loadQrInventory } from '@/features/inventory/inventoryGraphql';
 import { post } from '@/shared/api/http';
-import { daysBetween } from '@/shared/lib/dates';
+import { daysBetween, vietnamDate } from '@/shared/lib/dates';
 import type {
   BatchDetail,
   BatchFilters,
@@ -17,10 +17,6 @@ import type {
 function isUuid(value?: string | null): boolean {
   if (!value) return false;
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-}
-
-function getTodayIso(): string {
-  return new Date().toISOString().slice(0, 10);
 }
 
 function normalizeBatch(raw: Record<string, unknown>): BatchInventoryItem {
@@ -41,9 +37,9 @@ function normalizeBatch(raw: Record<string, unknown>): BatchInventoryItem {
     raw.availableQuantity ?? raw.available ?? Math.max(0, onHand - reserved - locked),
   );
 
-  const remaining = daysBetween(getTodayIso(), expirationDate);
-  const shelfLifeDays = Number(raw.shelfLifeDays ?? 365);
-  const remainingPct = shelfLifeDays > 0 ? Math.round((remaining / shelfLifeDays) * 100) : 0;
+  const remaining = daysBetween(vietnamDate(), expirationDate);
+  const shelfLifeDays = Number(raw.shelfLifeHours ?? 0) / 24;
+  const remainingPct = shelfLifeDays > 0 ? Math.max(0, Math.min(100, Math.round((remaining / shelfLifeDays) * 100))) : undefined;
 
   // FR-03: Use persisted backend status, do not classify unknown status as Normal or create local transitions
   const rawStatus = raw.expiryStatus != null ? String(raw.expiryStatus).trim() : '';
