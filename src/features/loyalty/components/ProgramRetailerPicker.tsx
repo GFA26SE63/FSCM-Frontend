@@ -19,7 +19,7 @@ export function ProgramRetailerPicker({ value, onChange, options, loading, error
   const unknown = value.filter(id => options && !options.some(r => r.id === id));
   const columns: Column<ProgramRetailerOption>[] = [
     { key: 'select', header: 'Chọn', summaryWidth: '64px', render: row => <Checkbox
-        label={`Chọn ${row.code} · ${row.name}`} checked={selected.has(row.id)}
+        ariaLabel={`Chọn ${row.code} · ${row.name}`} checked={selected.has(row.id)}
         onChange={checked => onChange(checked
           ? [...new Set([...value, row.id])] : value.filter(id => id !== row.id))} /> },
     ...table.columns,
