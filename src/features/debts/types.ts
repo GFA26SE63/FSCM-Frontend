@@ -3,6 +3,8 @@ export interface Receivable {
   id: string;
   orderId: string;
   orderCode: string;
+  orderStatus: string;
+  orderPaymentMethod: string;
   retailerId: string;
   retailerCode: string;
   retailerName: string;

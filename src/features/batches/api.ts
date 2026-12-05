@@ -206,7 +206,7 @@ export const batchApi = {
     status?: string;
   }): Promise<InventoryLockItem[]> => {
     // 100% Real API call to Backend
-    const raw = await graphql<{ inventoryLockReads: InventoryLockItem[] }>(`query InventoryLockReads($batchId: UUID, $warehouseId: UUID, $status: String) { inventoryLockReads(batchId: $batchId, warehouseId: $warehouseId, status: $status) { id batchId batchCode warehouseId warehouseCode productId sku lockedQuantity status reason requiresResolution lockedByUserId releasedByUserId releasedAt note version createdAt updatedAt } }`, {
+    const raw = await graphql<{ inventoryLockReads: InventoryLockItem[] }>(`query InventoryLockReads($batchId: UUID, $warehouseId: UUID, $status: String) { inventoryLockReads(batchId: $batchId, warehouseId: $warehouseId, status: $status) { id batchId batchCode warehouseId warehouseCode productId sku lockedQuantity status reason requiresResolution lockedByUserId releasedByUserId releasedAt note version createdAt updatedAt targetCode palletId } }`, {
       batchId: isUuid(params?.batchId) ? params?.batchId : undefined,
       warehouseId: isUuid(params?.warehouseId) ? params?.warehouseId : undefined,
       status: params?.status || undefined,
@@ -233,10 +233,10 @@ export const batchApi = {
   },
 
   getLock: (lockId: string): Promise<InventoryLockItem> =>
-    graphql<{ inventoryLockRead: InventoryLockItem }>(`query InventoryLockRead($id: UUID!) { inventoryLockRead(id: $id) { id batchId batchCode warehouseId warehouseCode productId sku lockedQuantity status reason requiresResolution lockedByUserId releasedByUserId releasedAt note version createdAt updatedAt } }`, { id: lockId }).then(data => data.inventoryLockRead),
+    graphql<{ inventoryLockRead: InventoryLockItem }>(`query InventoryLockRead($id: UUID!) { inventoryLockRead(id: $id) { id batchId batchCode warehouseId warehouseCode productId sku lockedQuantity status reason requiresResolution lockedByUserId releasedByUserId releasedAt note version createdAt updatedAt targetCode palletId } }`, { id: lockId }).then(data => data.inventoryLockRead),
 
   createLock: (input: CreateInventoryLockInput): Promise<void> =>
-    post<void>('/inventory-locks', input),
+    post<void>('/inventory-locks', { quantity: 0, ...input }),
 
   releaseLock: (
     lockId: string,

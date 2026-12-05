@@ -29,8 +29,13 @@ export const PROMOS_SORT_MAP = {
 } as const;
 export type PromoSortField = keyof typeof PROMOS_SORT_MAP;
 export const PROMOS_SORTABLE_FIELDS = Object.keys(PROMOS_SORT_MAP) as readonly PromoSortField[];
+export const PROMOS_DEFAULT_SORT = { field: 'code', direction: 'desc' } as const;
 
-export type PromoStatusFilter = 'Running' | 'Scheduled' | 'Paused' | 'Ended';
+export function isPromoSortField(field: string): field is PromoSortField {
+  return Object.prototype.hasOwnProperty.call(PROMOS_SORT_MAP, field);
+}
+
+export type PromoStatusFilter = 'Draft' | 'Running' | 'Scheduled' | 'Paused' | 'Ended';
 
 export interface PromosPageQuery {
   size: PromosPageSize;
@@ -53,6 +58,7 @@ export interface PromoListRow {
   startAt: string;
   endAt: string;
   isActive: boolean;
+  isDraft?: boolean;
 }
 
 export interface PromosPage {
@@ -68,10 +74,12 @@ function statusCondition(status: PromoStatusFilter, nowIso: string): string {
   if (!ISO_INSTANT.test(nowIso)) throw new Error('invalid nowIso');
   const now = `"${nowIso}"`;
   switch (status) {
+    case 'Draft':
+      return '{ isDraft: { eq: true } }';
     case 'Ended':
-      return `{ endAt: { lt: ${now} } }`;
+      return `{ and: [{ isDraft: { eq: false } }, { endAt: { lt: ${now} } }] }`;
     case 'Paused':
-      return `{ and: [{ endAt: { gte: ${now} } }, { isActive: { eq: false } }] }`;
+      return `{ and: [{ endAt: { gte: ${now} } }, { isActive: { eq: false } }, { isDraft: { eq: false } }] }`;
     case 'Scheduled':
       return `{ and: [{ endAt: { gte: ${now} } }, { isActive: { eq: true } }, { startAt: { gt: ${now} } }] }`;
     case 'Running':
@@ -89,10 +97,10 @@ export function buildPromosPageQuery(q: PromosPageQuery): { query: string; varia
     if (!q.nowIso) throw new Error('nowIso is required with a status filter');
     conditions.push(statusCondition(q.status, q.nowIso));
   }
-  if (q.search) {
-    conditions.push('{ or: [{ code: { contains: $search } }, { name: { contains: $search } }] }');
+  const search = q.search?.trim();
+  if (search) {
     declarations.push('$search: String!');
-    variables.search = q.search;
+    variables.search = search;
   }
 
   const backward = !!q.before;
@@ -107,20 +115,19 @@ export function buildPromosPageQuery(q: PromosPageQuery): { query: string; varia
     variables.after = q.after;
   }
 
-  const field = q.sort && PROMOS_SORT_MAP[q.sort.field];
-  // Default mirrors the REST list order (newest start first); `id` makes it deterministic.
-  const order = field
-    ? `order: [{ ${field}: ${q.sort!.direction === 'asc' ? 'ASC' : 'DESC'} }, { id: DESC }]`
-    : 'order: [{ createdAt: DESC }, { id: DESC }]';
+  const sort = q.sort && isPromoSortField(q.sort.field) ? q.sort : PROMOS_DEFAULT_SORT;
+  const order = `order: [{ ${PROMOS_SORT_MAP[sort.field]}: ${sort.direction === 'asc' ? 'ASC' : 'DESC'} }, { id: DESC }]`;
   const where = `where: { and: [${conditions.join(', ')}] }`;
   const decl = declarations.length ? `(${declarations.join(', ')})` : '';
+  const args = [paging, where, order];
+  if (search) args.push('search: $search');
 
   const query = `query PromosPage${decl} {
   entities {
-    page: promotions(${[paging, where, order].join(', ')}) {
+    page: promotions(${args.join(', ')}) {
       totalCount
       pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
-      nodes { id code name promotionType minimumQuantity discountPercent startAt endAt isActive }
+      nodes { id code name promotionType minimumQuantity discountPercent startAt endAt isActive isDraft }
     }
   }
 }`;

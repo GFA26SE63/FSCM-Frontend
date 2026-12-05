@@ -1,7 +1,5 @@
-import { useState } from 'react';
-import { Button, Checkbox, Input } from '@/shared/ui';
-import { errorMessage } from '@/shared/api/errors';
-import { statusLabel } from '@/shared/lib/status';
+import { Button, Checkbox, DataTable, type Column } from '@/shared/ui';
+import { useAudienceTable } from './programTables';
 import type { ProgramRetailerOption } from '../types';
 
 interface Props {
@@ -15,31 +13,25 @@ interface Props {
 }
 
 export function ProgramRetailerPicker({ value, onChange, options, loading, error, onRetry, validationError }: Props) {
-  const [search, setSearch] = useState('');
   const selected = new Set(value);
   const inactiveSelected = (options ?? []).filter(r => r.status !== 'Active' && selected.has(r.id));
-  const filtered = (options ?? []).filter((r) => r.status === 'Active' &&
-    `${r.code} ${r.name}`.toLowerCase().includes(search.trim().toLowerCase()));
-  const unknown = value.filter((id) => options && !options.some((r) => r.id === id));
-
+  const table = useAudienceTable(options?.filter(r => r.status === 'Active'), false);
+  const unknown = value.filter(id => options && !options.some(r => r.id === id));
+  const columns: Column<ProgramRetailerOption>[] = [
+    { key: 'select', header: 'Chọn', summaryWidth: '64px', render: row => <Checkbox
+        label={`Chọn ${row.code} · ${row.name}`} checked={selected.has(row.id)}
+        onChange={checked => onChange(checked
+          ? [...new Set([...value, row.id])] : value.filter(id => id !== row.id))} /> },
+    ...table.columns,
+  ];
   return (
     <div>
       <p className="bold">Nhà bán lẻ áp dụng * · Đã chọn {value.length}</p>
-      <Input aria-label="Tìm nhà bán lẻ áp dụng" placeholder="Tìm mã hoặc tên nhà bán lẻ…"
-        value={search} onChange={(e) => setSearch(e.target.value)} />
-      {loading && <p>Đang tải danh sách nhà bán lẻ…</p>}
-      {error != null && <div className="callout callout-danger">
-        {errorMessage(error)} <Button size="sm" onClick={onRetry}>Tải lại nhà bán lẻ</Button>
-      </div>}
-      {!loading && !error && options && <div style={{ maxHeight: 240, overflowY: 'auto', marginTop: 8 }}>
-        {filtered.length === 0 && <p>Không có nhà bán lẻ phù hợp.</p>}
-        {filtered.map((r) => <div key={r.id} style={{ padding: '6px 0' }}>
-          <Checkbox label={`${r.code} · ${r.name} (${statusLabel('retailer', r.status)})`}
-            checked={selected.has(r.id)}
-            onChange={(checked) => onChange(checked
-              ? [...value, r.id] : value.filter((id) => id !== r.id))} />
-        </div>)}
-      </div>}
+      <DataTable {...table} urlState={false} columns={columns} rowKey={row => row.id}
+        loading={loading} error={error} excelFileName={null}
+        searchPlaceholder="Tìm mã hoặc tên nhà bán lẻ…"
+        actions={error != null && <Button size="sm" onClick={onRetry}>Tải lại nhà bán lẻ</Button>}
+        emptyText="Không có nhà bán lẻ phù hợp." />
       {inactiveSelected.length > 0 && <p className="muted small">
         {inactiveSelected.length} nhà bán lẻ đã chọn không còn hoạt động; liên kết hiện có được giữ nguyên khi lưu.
       </p>}

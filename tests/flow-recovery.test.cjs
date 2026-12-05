@@ -47,12 +47,14 @@ test('shipment exception resolution sends current version and a trimmed result',
   assert.deepEqual(calls, [{ url: '/shipments/part/exception/resolve', body: { reason: 'Settled shortage', expectedVersion: 7 } }]);
 });
 
-test('allocation explanation opens on the saved result and keeps filter and scoring records in closed details', () => {
+test('allocation explanation displays only stock known at allocation time', () => {
   const Container = ({ children }) => React.createElement('div', null, children);
   const { AllocationTraceDialog } = load('features/orders/components/AllocationTraceDialog.tsx', {
-    '@/shared/ui': { Modal: Container, Callout: Container, Chip: Container, Tabs: () => null,
-      SimpleTable: ({ rows, columns }) => React.createElement('div', null, rows.map((row, i) =>
-        React.createElement('div', { key: i }, columns.map((c, j) => React.createElement('span', { key: j }, c.cell(row)))))),
+    '@/shared/ui': { Button: Container, Modal: Container, Callout: Container, Tabs: () => null,
+      SimpleTable: ({ rows, columns }) => React.createElement('div', { 'data-table': true },
+        React.createElement('div', null, columns.map(c => React.createElement('span', { key: c.header }, c.header))),
+        rows.map((row, i) => React.createElement('div', { key: i },
+          columns.map((c, j) => React.createElement('span', { key: j }, c.cell(row)))))),
     }, '@/shared/lib': { formatDateTime: v => v ?? '—', formatHours: v => v == null ? '—' : `${v} giờ`, formatMoney: String, formatNumber: String, formatPercent: String },
     './AllocationTraceDialog.css': {},
   });
@@ -63,7 +65,10 @@ test('allocation explanation opens on the saved result and keeps filter and scor
         weightedScore: .6, baseUnitPrice: 221, shelfLifeDiscountPerUnit: 11, finalUnitPrice: 210 },
     ], mlor: { sourceScope: 'CategoryDefault', minimumLifeRatio: .25, minimumLifeHours: 42, sourceVersion: 1 } }],
     allocationAudit: { weights: { shelfLife: .7, distance: .2, coverage: .1, maximumDistanceMeters: 35000 }, lines: [
-      { lineId: 'line', filters: [
+      { lineId: 'line', totalShelfLifeHours: 72, filters: [
+        { batchId: 'selected', warehouseCode: 'WH-A', batchCode: 'SELECTED-BATCH', stage: 'Delivery', passed: true,
+          reason: 'Eligible', estimatedArrivalAt: 'SELECTED-ETA', remainingShelfLifeHours: 54,
+          requiredShelfLifeHours: 42, availableQuantity: 16, distanceMeters: 21000 },
         { batchId: 'stock', warehouseCode: 'WH-A', batchCode: 'NO-STOCK-BATCH', stage: 'Pool', passed: false, reason: 'NoRemainingQuantity' },
         { batchId: 'delivery', warehouseCode: 'WH-A', batchCode: 'REJECTED-BATCH', stage: 'Pool', passed: true, reason: 'Eligible' },
         { batchId: 'route', warehouseCode: 'WH-A', batchCode: 'NO-ROUTE-BATCH', stage: 'Pool', passed: true, reason: 'Eligible' },
@@ -71,12 +76,13 @@ test('allocation explanation opens on the saved result and keeps filter and scor
         { batchId: 'delivery', warehouseCode: 'WH-A', batchCode: 'REJECTED-BATCH', stage: 'Distance', passed: true, reason: 'Eligible' },
         { batchId: 'route', warehouseCode: 'WH-A', batchCode: 'NO-ROUTE-BATCH', stage: 'Distance', passed: false, reason: 'RouteUnavailable' },
       ],
-        scores: [{ iteration: 2, rank: 1, batchCode: 'SELECTED-BATCH', shelfLifeScore: .5, distanceScore: .4, coverageScore: 1, weightedScore: .53, selected: true, selectedQuantity: 4 }] },
+        scores: [{ iteration: 2, rank: 1, batchId: 'selected', batchCode: 'SELECTED-BATCH', remainingDemand: 4,
+          shelfLifeScore: .6, distanceScore: .4, coverageScore: 1, weightedScore: .6, selected: true, selectedQuantity: 4 }] },
     ] },
   };
   const render = order => renderToStaticMarkup(React.createElement(AllocationTraceDialog, { open: true, onClose() {}, order }));
   const html = render(order);
-  assert.equal([...html.matchAll(/<details\b[^>]*>/g)].length, 2);
+  assert.equal([...html.matchAll(/<details\b[^>]*class="allocation-disclosure"/g)].length, 2);
   assert.doesNotMatch(html, /<details\b[^>]*\bopen\b/);
   const result = html.slice(0, html.indexOf('<details'));
   assert.match(result, /Kết quả phân bổ/);
@@ -90,13 +96,35 @@ test('allocation explanation opens on the saved result and keeps filter and scor
   assert.match(html, /mặc định danh mục \(v1\)/);
   assert.match(html, /Chấm điểm theo lượt/);
   assert.equal([...html.matchAll(/REJECTED-BATCH/g)].length, 1);
-  assert.equal([...html.matchAll(/NO-ROUTE-BATCH/g)].length, 1);
-  assert.ok(html.indexOf('REJECTED-BATCH') < html.indexOf('NO-STOCK-BATCH'));
-  assert.match(html, /Giao hàng và HSD/);
+  assert.doesNotMatch(html, /NO-ROUTE-BATCH|NO-STOCK-BATCH/);
+  assert.match(html, /1 lô đủ điều kiện · 1 lô bị loại/);
+  assert.match(html, /Có thể cấp lúc phân bổ \(thùng\)/);
+  assert.match(html, /<strong>16<\/strong>/);
+  assert.match(html, /<span class="muted">Chưa lưu<\/span>/);
   assert.match(html, /ETA<\/span><span>0 \/ 42 giờ/);
   assert.match(html, /HSD dưới ngưỡng/);
-  assert.match(html, /Không có tuyến giao/);
-  assert.match(html, /Hết tồn khả dụng/);
+  assert.match(html, /Cách tính điểm<\/div><dialog class="allocation-formula-popup"/);
+  assert.match(html, /<dialog[^>]*>.*Nếu tổng HSD ≤ HSD yêu cầu thì điểm bằng 1.*<\/dialog><details/);
+  assert.match(html, /data-table=.*1 − \(54 − 42\) \/ \(72 − 42\) → 0.6/);
+  assert.match(html, /1 − 21000 m \/ 35000 m → 0.4/);
+  assert.match(html, /min\(16, 4\) \/ 4 → 1/);
+  const savedLine = order.allocationAudit.lines[0];
+  const oldAudit = render({ ...order, allocationAudit: { ...order.allocationAudit, lines: [{
+    ...savedLine, totalShelfLifeHours: undefined, filters: savedLine.filters.slice(1),
+  }] } });
+  assert.match(oldAudit, /Nhật ký phân bổ này thiếu một số đầu vào/);
+  assert.match(oldAudit, /Một số lô chưa có số Có thể cấp được lưu lúc phân bổ/);
+  assert.doesNotMatch(oldAudit, /<strong>≥ 4<\/strong>/);
+  assert.match(oldAudit, /1 − 10000 m \/ 35000 m/);
+  assert.match(oldAudit, /4 \/ 4 → 1/);
+
+  const oldPartial = render({ ...order, allocationAudit: { ...order.allocationAudit, lines: [{
+    ...savedLine, filters: savedLine.filters.slice(1),
+    scores: [{ ...savedLine.scores[0], remainingDemand: 5, selectedQuantity: 3, coverageScore: .6 }],
+  }] } });
+  assert.match(oldPartial, /<span class="muted">Chưa lưu<\/span>/);
+  assert.doesNotMatch(oldPartial, /<strong>3<\/strong>/);
+  assert.doesNotMatch(oldPartial, /<strong>≥ 3<\/strong>/);
   assert.match(html, /SELECTED-BATCH/);
   assert.match(html, /Chọn 4 thùng/);
   assert.match(html, /35 km/);

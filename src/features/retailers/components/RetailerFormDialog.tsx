@@ -1,4 +1,5 @@
 import { useCreditTermOptions } from '../useCreditTermOptions';
+import { useRetailerModelTypes } from '@/shared/hooks/useRetailerModelTypes';
 import { AddressLocationPicker, FormDialog, Modal, useToast, type FormFieldDef } from '@/shared/ui';
 import { IdFormat } from '@/shared/lib';
 import {
@@ -9,13 +10,6 @@ import {
 } from '../hooks';
 import type { Retailer, UpdateRetailerProfilePayload } from '../types';
 import { hasRetailerProfileChanges, retailerProfilePayload } from '../profileForm';
-
-const KINDS = [
-  { value: 'GroceryStore', label: 'Tạp hóa' },
-  { value: 'MiniSupermarket', label: 'Siêu thị mini' },
-  { value: 'ConvenienceStore', label: 'Cửa hàng tiện lợi' },
-  { value: 'MarketStall', label: 'Sạp chợ' },
-];
 
 /** Create (Admin) / edit retailer. Prepopulates and validates saved values. */
 export function RetailerFormDialog({
@@ -33,13 +27,15 @@ export function RetailerFormDialog({
   const updateCreditTerms = useUpdateCreditTerms();
   const toast = useToast();
   const terms = useCreditTermOptions();
+  const models = useRetailerModelTypes(open);
 
   if (!open) return null;
   if (terms.error) return <Modal open title="Không tải được kỳ hạn công nợ" onClose={onClose}><p>Không thể tải danh sách kỳ hạn. Vui lòng đóng và thử lại.</p></Modal>;
+  if (models.error) return <Modal open title="Không tải được loại mô hình" onClose={onClose}><p>Không thể tải danh sách loại mô hình. Vui lòng đóng và thử lại.</p></Modal>;
 
   const edit = Boolean(retailer);
 
-  if (areas.isLoading || groups.isLoading || terms.isLoading) {
+  if (areas.isLoading || groups.isLoading || terms.isLoading || models.isLoading) {
     return (
       <Modal
         open
@@ -56,6 +52,14 @@ export function RetailerFormDialog({
 
   const rawAreas = areas.data ?? [];
   const rawGroups = groups.data ?? [];
+  const modelTypes = models.data ?? [];
+  const savedModel = retailer?.retailerType ?? retailer?.kind;
+  const savedModelCode = modelTypes.find(model => model.code === savedModel || model.label === savedModel)?.code ?? savedModel;
+  const modelOptions = modelTypes.filter(model => model.enabled || model.code === savedModelCode)
+    .map(model => ({ value: model.code, label: model.label }));
+  if (savedModelCode && !modelOptions.some(model => model.value === savedModelCode)) {
+    modelOptions.push({ value: savedModelCode, label: savedModelCode });
+  }
 
   const areaOptions = rawAreas.map((a) => ({
     value: a.code,
@@ -135,7 +139,7 @@ export function RetailerFormDialog({
         />
       ),
     },
-    { key: 'retailerType', label: 'Loại hình nhà bán lẻ', type: 'select', options: KINDS },
+    { key: 'retailerType', label: 'Loại mô hình nhà bán lẻ', type: 'select', required: true, options: modelOptions },
     {
       key: 'areaCode',
       label: 'Khu vực / Vùng hoạt động',
@@ -215,8 +219,7 @@ export function RetailerFormDialog({
         phone: retailer.phone || '',
         email: retailer.email || '',
         address: retailer.address || '',
-        retailerType: KINDS.find(kind => kind.value === retailer.retailerType || kind.label === retailer.retailerType || kind.label === retailer.kind)?.value
-          ?? retailer.retailerType ?? KINDS[0].value,
+        retailerType: savedModelCode ?? modelOptions[0]?.value ?? '',
         areaCode: retailer.areaCode || first,
         groupCode:
           retailer.groupCode ||
@@ -250,7 +253,7 @@ export function RetailerFormDialog({
         phone: '',
         email: '',
         address: '',
-        retailerType: KINDS[0].value,
+        retailerType: modelOptions[0]?.value ?? '',
         areaCode: first,
         groupCode:
           rawGroups.find((g) => g.areaCode === first)?.code ??

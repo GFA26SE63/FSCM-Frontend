@@ -117,6 +117,7 @@ test('loyalty menus keep edit/status handlers and disabled expired activation; O
   let role = 'Admin'; let pending = false; const updates = [];
   const react = { useState: initial => [typeof initial === 'function' ? initial() : initial, value => updates.push(value)], useEffect() {} };
   const { LoyaltyProgramsPanel } = load('features/loyalty/components/LoyaltyProgramsPanel.tsx', {
+    './programTables': { useProgramTableSort: rows => ({ rows }) },
     react, '@/shared/ui': ui,
     '@/shared/auth/AuthContext': { useAuth: () => ({ user: { role } }) },
     '@/shared/auth/permissions': { can: user => user.role === 'Admin' },

@@ -772,6 +772,42 @@ test('useCursorPagination: goToPage uses registry cursor to navigate to previous
   assert.equal(currentParams.page, 3, 'goToPage must set page param to target page');
 });
 
+test('useCursorPagination: restored page 19 navigates backward without a populated registry', () => {
+  let currentParams = { after: 'cursor_for_page_19', page: '19' };
+  const { useCursorPagination } = source('shared/pagination/useCursorPagination.ts', {
+    react: {
+      useCallback: fn => fn,
+      useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}],
+      useMemo: fn => fn(),
+      useEffect: () => {},
+      useRef: initial => ({ current: initial }),
+    },
+    '../router/listState': {
+      paramName: (_, key) => key,
+      parsePage: raw => Number(raw || 1),
+      useQueryParams: () => ({
+        params: new Map(Object.entries(currentParams)),
+        setParams: updates => { currentParams = { ...currentParams, ...updates }; },
+        hasRouter: true,
+      }),
+    },
+    '../api/errors': { ApiError: class extends Error {} },
+    './types': source('shared/pagination/types.ts'),
+    './urlSync': urlSync,
+  });
+  const options = {
+    pageInfo: { hasNextPage: true, hasPreviousPage: true, startCursor: 'page_19_start', endCursor: 'page_19_end' },
+    totalCount: 440,
+    defaultPageSize: 20,
+  };
+  const restored = useCursorPagination(options);
+  assert.equal(restored.currentPage, 19);
+  restored.goToPage(18);
+  assert.deepEqual(currentParams, { after: null, before: 'page_19_start', page: 18 });
+  assert.equal(useCursorPagination({ ...options, pageInfo: undefined, loading: true }).currentPage, 18);
+  assert.equal(useCursorPagination(options).currentPage, 18);
+});
+
 test('useCursorPagination: registry resets on page size change', () => {
   let currentParams = {};
   let registryMap = new Map([[2, 'cursor_for_p2'], [3, 'cursor_for_p3']]);

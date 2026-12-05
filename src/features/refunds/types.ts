@@ -8,6 +8,8 @@
 export type RefundStatus = 'PendingRefund' | 'AwaitingVerification' | 'EvidenceRejected' | 'Refunded';
 
 export interface Refund {
+  code: string | null;
+  complaintCode: string | null;
   id: string;
   paymentId: string;
   salesOrderId: string;

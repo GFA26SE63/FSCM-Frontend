@@ -46,12 +46,12 @@ export async function listSalesMembershipReads<T>({ salesGroupId, userId, includ
   return result.salesMembershipReads;
 }
 
-export async function listRetailerAssignmentReads<T>({ salesGroupId, retailerId, includeInactive = false }: { salesGroupId?: string; retailerId?: string; includeInactive?: boolean } = {}): Promise<T[]> {
+export async function listRetailerAssignmentReads<T>({ salesGroupId, retailerId, includeInactive = false, includeRetailerStatus = false }: { salesGroupId?: string; retailerId?: string; includeInactive?: boolean; includeRetailerStatus?: boolean } = {}): Promise<T[]> {
   const result = await graphql<{ retailerAssignmentReads: T[] }>(`
     query RetailerAssignmentReads($salesGroupId: UUID, $retailerId: UUID, $includeInactive: Boolean!) {
       retailerAssignmentReads(salesGroupId: $salesGroupId, retailerId: $retailerId, includeInactive: $includeInactive) {
         id retailerId retailerCode retailerName address contactName phone retailerType storeSizeSquareMeters
-        salesGroupId salesGroupCode assignedAt unassignedAt isActive
+        salesGroupId salesGroupCode assignedAt unassignedAt isActive ${includeRetailerStatus ? 'retailerStatus' : ''}
       }
     }
   `, { salesGroupId, retailerId, includeInactive });
@@ -59,12 +59,40 @@ export async function listRetailerAssignmentReads<T>({ salesGroupId, retailerId,
 }
 
 export async function listWarehouseOptions<T>(includeInactive = false): Promise<T[]> {
-  const data = await graphql<{ entities: { warehouseProfiles: (T & { isActive: boolean })[] } }>(`
-    query WarehouseOptions($includeInactive: Boolean!) {
-      entities { warehouseProfiles(includeInactive: $includeInactive) { id code name regionId isActive keepers { userId fullName email } } }
+  type WarehouseProfile = T & { isActive: boolean; regionId?: string; regionName?: string | null };
+  const loadProfiles = async (withRegionName: boolean) => {
+    const data = await graphql<{ entities: { warehouseProfiles: WarehouseProfile[] } }>(`
+      query WarehouseOptions($includeInactive: Boolean!) {
+        entities { warehouseProfiles(includeInactive: $includeInactive) {
+          id code name regionId ${withRegionName ? 'regionName' : ''} isActive keepers { userId fullName email }
+        } }
+      }
+    `, { includeInactive });
+    return data.entities.warehouseProfiles;
+  };
+
+  let rows: WarehouseProfile[];
+  try {
+    rows = await loadProfiles(true);
+  } catch (error) {
+    if (!(error instanceof Error) ||
+      error.message !== 'The field `regionName` does not exist on the type `WarehouseResult`.') throw error;
+
+    rows = await loadProfiles(false);
+    const ids = [...new Set(rows.flatMap(row => row.regionId ? [row.regionId] : []))];
+    const names = new Map<string, string>();
+    for (let start = 0; start < ids.length; start += 50) {
+      const data = await graphql<{ entities: { regions: { nodes: { id: string; name: string }[] } } }>(`
+        query WarehouseOptionRegions($ids: [UUID!]!) {
+          entities { regions(first: 50, where: { id: { in: $ids } }) { nodes { id name } } }
+        }
+      `, { ids: ids.slice(start, start + 50) });
+      for (const region of data.entities.regions.nodes) names.set(region.id, region.name);
     }
-  `, { includeInactive });
-  return data.entities.warehouseProfiles.map((row) => ({ ...row, status: row.isActive ? 'Active' : 'Paused' }));
+    rows = rows.map(row => ({ ...row, regionName: row.regionId ? names.get(row.regionId) ?? null : null }));
+  }
+
+  return rows.map(row => ({ ...row, status: row.isActive ? 'Active' : 'Paused' }));
 }
 
 export async function listUserOptions<T>(role?: string): Promise<T[]> {

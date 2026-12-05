@@ -61,6 +61,7 @@ export interface ReceiptsPageQuery {
   before?: string;
   status?: string;
   warehouseId?: string;
+  regionWarehouseIds?: string[];
   search?: string;
   /** Warehouse IDs whose name/code match `search` — resolved client-side from the warehouse list. */
   searchWarehouseIds?: string[];
@@ -96,6 +97,11 @@ export function buildReceiptsPageQuery(q: ReceiptsPageQuery): { query: string; v
     conditions.push('{ status: { eq: $status } }');
     declarations.push('$status: String!');
     variables.status = q.status;
+  }
+  if (q.regionWarehouseIds) {
+    conditions.push('{ warehouseId: { in: $regionWarehouseIds } }');
+    declarations.push('$regionWarehouseIds: [UUID!]!');
+    variables.regionWarehouseIds = q.regionWarehouseIds;
   }
   if (q.warehouseId) {
     conditions.push('{ warehouseId: { eq: $warehouseId } }');

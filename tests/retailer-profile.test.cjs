@@ -278,7 +278,7 @@ test('Source Code Integrity: RetailerAuditTimeline complies with architectural r
 
   // Official lifecycle fields used without faking data
   assert.ok(auditCode.includes('retailer.createdAt'));
-  assert.ok(auditCode.includes('retailer.declaredByUserId'));
+  assert.ok(auditCode.includes('retailer.declaredByName'));
   assert.ok(auditCode.includes('retailer.reviewedAt'));
   assert.ok(auditCode.includes('retailer.reviewedByUserId'));
   assert.ok(auditCode.includes('retailer.reviewReason'));

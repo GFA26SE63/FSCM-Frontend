@@ -67,10 +67,10 @@ test('transport dispatch nests delivery and transfer request/history tabs', () =
   assert.ok(page.includes('title="Điều phối vận tải"'));
   assert.ok(page.includes("label: 'Điều phối giao hàng'"));
   assert.ok(page.includes("label: 'Điều phối luân chuyển'"));
-  assert.ok(page.includes('Yêu cầu Điều phối ${operation}'));
-  assert.ok(page.includes('Lịch sử Điều phối ${operation}'));
-  assert.ok(page.includes('warehouseTransfers(first: 100, after: $after'));
-  assert.ok(page.includes('pageInfo { hasNextPage endCursor }'));
+  assert.ok(page.includes('Yêu cầu điều phối ${operation}'));
+  assert.ok(page.includes('Lịch sử điều phối ${operation}'));
+  assert.ok(page.includes('transferDispatchPage(input: $input)'));
+  assert.ok(page.includes('totalCount page rows'));
 });
 
 test('transfer dispatch assignment sends driver, vehicle and optimistic version', () => {
@@ -81,7 +81,8 @@ test('transfer dispatch assignment sends driver, vehicle and optimistic version'
   assert.ok(api.includes('vehicleId: input.vehicleId'));
   assert.ok(api.includes('expectedVersion: input.expectedVersion'));
   assert.ok(page.includes('shipmentsApi.assignTransfer'));
-  assert.ok(page.includes("selected.status === 'Approved'"));
+  assert.ok(page.includes("selected?.status === 'Approved' || retrying"));
+  assert.ok(page.includes("selected?.status === 'DeliveryFailed'"));
   assert.ok(page.includes('item.warehouseId === selected.sourceWarehouseId'));
   assert.ok(page.includes('Gán xe và tài xế'));
 });

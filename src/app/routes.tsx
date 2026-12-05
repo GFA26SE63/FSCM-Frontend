@@ -82,6 +82,7 @@ export const APP_ROUTES: AppRoute[] = [
   {
     key: 'reports', label: 'Báo cáo nghiệp vụ & tài chính', roles: [A, OP, SM, WK], list: page(reports, 'OperationsReportsPage'), menuLinks: [
       { key: 'report-financial', label: 'Báo cáo tài chính & dòng tiền', to: '/reports?kind=financial', kind: 'financial' },
+      { key: 'report-picking-lot-differences', label: 'Chênh lệch giá khi đổi lô', to: '/reports?kind=picking-lot-differences', kind: 'picking-lot-differences' },
       { key: 'report-receivables', label: 'Báo cáo công nợ & tuổi nợ', to: '/reports?kind=receivables', kind: 'receivables' },
       { key: 'report-promotions', label: 'Báo cáo khuyến mãi & HSD', to: '/reports?kind=promotions', kind: 'promotions' },
       { key: 'report-loyalty', label: 'Báo cáo Loyalty & đổi quà', to: '/reports?kind=loyalty', kind: 'loyalty' },
@@ -104,12 +105,12 @@ export const APP_ROUTES: AppRoute[] = [
   { key: 'batches', label: 'Quản lý lô hàng', roles: [A, WK, OP], list: page(batches, 'BatchesPage'), sub: [{ path: ':code', element: page(batches, 'BatchDetailPage') }] },
   { key: 'batchpromo', label: 'Giảm giá theo HSD', roles: [A], list: page(batchpromo, 'BatchPromoPage'), sub: [{ path: 'scan', element: page(batchpromo, 'BatchPromoScanPage') }] },
   {
-    key: 'disposal', label: 'Hủy hàng hết hạn', roles: [A, WK], badge: 'disposal', list: page(disposal, 'DisposalPage'),
+    key: 'disposal', label: 'Hủy hàng', roles: [A, WK], badge: 'disposal', list: page(disposal, 'DisposalPage'),
     sub: [{ path: 'new', element: page(disposal, 'DisposalFormPage') }, { path: ':code', element: page(disposal, 'DisposalDetailPage') }],
   },
   {
     key: 'promos', label: 'Khuyến mãi', roles: [A], list: page(promos, 'PromosPage'),
-    sub: [{ path: 'new', element: page(promos, 'PromoFormPage') }, { path: ':id', element: page(promos, 'PromoDetailPage') }],
+    sub: [{ path: 'new', element: page(promos, 'PromoFormPage') }, { path: ':id/edit', element: page(promos, 'PromoDraftPage') }, { path: ':id', element: page(promos, 'PromoDetailPage') }],
   },
   { key: 'retailers', label: 'Nhà bán lẻ', roles: [A, OP], badge: 'retailers', list: page(retailers, 'RetailersPage'), sub: [{ path: ':id', element: page(retailers, 'RetailerDetailPage') }] },
   { key: 'loyalty', label: 'Khách hàng thân thiết', roles: [A, OP], list: page(loyalty, 'LoyaltyPage'), sub: [

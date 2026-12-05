@@ -4,7 +4,7 @@ import type { Refund, RefundEvidenceFile, RefundObligation } from './types';
 
 const withKey = (operationKey: string) => ({ headers: { 'Idempotency-Key': operationKey } });
 
-const refundFields = 'id paymentId salesOrderId orderCode amount recipient reason status transferredAt transactionReference evidenceReference createdByUserId submittedByUserId submittedAt verifiedByUserId verifiedAt verificationNote version finalApprovedAmount adjustedAmount confirmedAmount pendingRefundAmount refundedAmount refundDueAmount receiptDiscrepancyId createdAt updatedAt';
+const refundFields = 'id code paymentId salesOrderId orderCode amount recipient reason status transferredAt transactionReference evidenceReference createdByUserId submittedByUserId submittedAt verifiedByUserId verifiedAt verificationNote version finalApprovedAmount adjustedAmount confirmedAmount pendingRefundAmount refundedAmount refundDueAmount receiptDiscrepancyId complaintCode createdAt updatedAt';
 
 interface RefundPage {
   items: Refund[];

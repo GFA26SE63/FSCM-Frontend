@@ -57,6 +57,7 @@ export interface FleetPageQuery {
   before?: string;
   activity?: FleetActivity;
   warehouseId?: string;
+  regionWarehouseIds?: string[];
   search?: string;
   /** Warehouse IDs whose name/code match `search` — resolved client-side from the warehouse lookup. */
   searchWarehouseIds?: string[];
@@ -79,6 +80,11 @@ export function buildFleetPageQuery(q: FleetPageQuery): { query: string; variabl
 
   if (q.activity === 'active') conditions.push('{ isActive: { eq: true } }');
   if (q.activity === 'inactive') conditions.push('{ isActive: { eq: false } }');
+  if (q.regionWarehouseIds) {
+    conditions.push('{ warehouseId: { in: $regionWarehouseIds } }');
+    declarations.push('$regionWarehouseIds: [UUID!]!');
+    variables.regionWarehouseIds = q.regionWarehouseIds;
+  }
   if (q.warehouseId) {
     conditions.push('{ warehouseId: { eq: $warehouseId } }');
     declarations.push('$warehouseId: UUID!');

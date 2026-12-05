@@ -46,7 +46,8 @@ export function UserAuditPanel({ userId }: { userId: string }) {
           <SimpleTable paginate={false} rows={page.nodes} empty="Chưa có lịch sử tài khoản." columns={[
             { header: 'Thời gian', width: '160px', cell: (entry) => formatDateTime(entry.createdAt) },
             { header: 'Thao tác', cell: (entry) => actionLabels[entry.action] ?? entry.action },
-            { header: 'ID người thực hiện', cell: (entry) => entry.userAccountId ?? 'Hệ thống' },
+            { header: 'Người thực hiện', cell: (entry) => entry.userAccountId
+              ? entry.actorName?.trim() || 'Không xác định' : 'Hệ thống' },
             { header: 'Lý do', cell: (entry) => entry.reason?.trim() || 'Không được ghi nhận' },
           ]} />
           <Pagination currentPage={cursors.length} totalCount={page.totalCount} pageSize={pageSize} itemCount={page.nodes.length}

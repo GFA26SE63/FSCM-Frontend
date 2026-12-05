@@ -1,5 +1,6 @@
+import { WarehouseRegionFilters, type WarehouseFilterOption } from '@/features/warehouses/components/WarehouseRegionFilters';
 import { useState } from 'react';
-import { AdvancedFilterCard, Card, ConfirmDialog, QueryState, SimpleTable } from '@/shared/ui';
+import { AdvancedFilterCard, Card, ConfirmDialog, QueryState, SearchSelect, SimpleTable } from '@/shared/ui';
 import { formatDate, formatInstantDateTime } from '@/shared/lib/dates';
 import { useStringParam } from '@/shared/router/listState';
 
@@ -24,33 +25,36 @@ const cartons = (d: FactoryInboundDispatch) => d.pallets.reduce((sum, p) => sum 
 
 export function FactoryPending({ query, warehouses, admin, busy, onOpen, refresh }: {
   query: { data: FactoryInboundDispatch[] | undefined; isLoading: boolean; error: unknown };
-  warehouses: { id: string; name: string }[];
+  warehouses: WarehouseFilterOption[];
   admin: boolean; busy: boolean; onOpen: (dispatch: FactoryInboundDispatch) => void; refresh: () => void;
 }) {
   const [confirming, setConfirming] = useState<FactoryInboundDispatch | null>(null);
   const [warehouseFilter, setWarehouseFilter] = useStringParam('incomingWarehouse');
+  const [regionFilter, setRegionFilter] = useStringParam('incomingRegion');
   const [search, setSearch] = useStringParam('incomingQuery');
   const [sort, setSort] = useStringParam('incomingSort');
   const effectiveWarehouse = warehouses.length === 1 ? warehouses[0].id : warehouses.some(w => w.id === warehouseFilter) ? warehouseFilter : '';
   const term = search.trim().toLocaleLowerCase('vi');
-  const visible = (query.data ?? []).filter(d => warehouses.some(w => w.id === d.destinationWarehouseId)
+  const visible = (query.data ?? []).filter(d => !d.receiptDocumentId
+    && warehouses.some(w => w.id === d.destinationWarehouseId && (!regionFilter || w.regionId === regionFilter))
     && (!effectiveWarehouse || d.destinationWarehouseId === effectiveWarehouse)
     && [d.dispatchCode, d.vehicleNumber, d.driverName, ...d.pallets.flatMap(p => [p.palletCode, p.batchCode, p.sku, p.productName])]
       .join(' ').toLocaleLowerCase('vi').includes(term));
-  const sorted = [...visible].sort((a, b) => sort === 'codeAsc'
-    ? a.dispatchCode.localeCompare(b.dispatchCode) : (b.dispatchedAt ?? '').localeCompare(a.dispatchedAt ?? ''));
+  const dispatchedAt = (dispatch: FactoryInboundDispatch) => Date.parse(dispatch.dispatchedAt ?? '') || 0;
+  const sorted = visible.sort((a, b) => sort === 'oldest' ? dispatchedAt(a) - dispatchedAt(b) : dispatchedAt(b) - dispatchedAt(a));
   const warehouseName = (id: string) => warehouses.find(w => w.id === id)?.name ?? id;
   return <div className="stack">
-    <AdvancedFilterCard>
-      <label className="lbl">Tìm kiếm<input className="inp" value={search} onChange={e => setSearch(e.target.value)} placeholder="Mã phiếu xuất, pallet, lô hàng, SKU hoặc biển số xe" /></label>
-      {warehouses.length > 1 ? <label className="lbl">Kho nhận<select className="inp" value={effectiveWarehouse} onChange={e => setWarehouseFilter(e.target.value)}><option value="">Tất cả kho được phân công</option>{warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
-        : <p>Kho nhận: <b>{warehouses[0]?.name ?? 'Chưa được phân công kho'}</b></p>}
-      <label className="lbl">Sắp xếp<select className="inp" value={sort} onChange={e => setSort(e.target.value)}><option value="">Mới nhất</option><option value="codeAsc">Mã phiếu A–Z</option></select></label>
+    <AdvancedFilterCard className="factory-pending-filters">
+      <label className="lbl factory-pending-search">Tìm kiếm<input className="inp" value={search} onChange={e => setSearch(e.target.value)} placeholder="Mã phiếu xuất, pallet, lô hàng, SKU hoặc biển số xe" /></label>
+      <WarehouseRegionFilters warehouses={warehouses} warehouseLabel="Kho nhận" warehouseId={effectiveWarehouse}
+        regionId={regionFilter} onWarehouseChange={setWarehouseFilter} onRegionChange={setRegionFilter} />
+      <label className="lbl">Sắp xếp<SearchSelect searchable={false} ariaLabel="Sắp xếp" value={sort === 'oldest' ? 'oldest' : ''} onChange={setSort}
+        options={[{ value: '', label: 'Mới nhất' }, { value: 'oldest', label: 'Cũ nhất' }]} /></label>
       <div className="warehouse-filter-action"><button className="btn" type="button" disabled={busy || query.isLoading} onClick={refresh}>Làm mới hàng chờ nhận</button></div>
     </AdvancedFilterCard>
   <Card title="Hàng chờ nhận từ nhà máy">
-    <p>Mỗi dòng là một phiếu xuất xưởng của nhà máy (có thể gồm nhiều pallet). Mở phiếu để quét lần lượt từng pallet và kiểm đếm thùng; mở phiếu chưa cộng tồn kho.</p>
-    <QueryState query={query}>{() => <SimpleTable paginate rows={sorted} columns={[
+    <p>Mỗi dòng là một phiếu xuất xưởng của nhà máy, có thể gồm nhiều pallet. Sau khi mở phiếu, tiếp tục kiểm đếm trong Yêu cầu nhập kho.</p>
+    <QueryState query={query}>{() => <SimpleTable paginate resetPageKey={[search, warehouseFilter, regionFilter, sort].join('|')} rows={sorted} columns={[
       { header: 'Phiếu xuất / ngày xuất', width: '260px', cell: d => <><b className="warehouse-pallet-code">{d.dispatchCode}</b><div className="muted">{d.dispatchedAt ? formatInstantDateTime(d.dispatchedAt) : '—'}</div></> },
       { header: 'Xe / tài xế', width: '180px', cell: d => [d.vehicleNumber, d.driverName].filter(Boolean).join(' · ') || '—' },
       { header: 'Pallet cần nhận', width: '300px', cell: d => <>
@@ -58,12 +62,8 @@ export function FactoryPending({ query, warehouses, admin, busy, onOpen, refresh
         {d.pallets.map(p => <div key={p.palletId} className="muted"><span className="warehouse-pallet-code">{p.palletCode}</span> · {p.sku} · HSD {formatDate(p.expirationDate)}</div>)}
       </> },
       { header: 'Kho nhận cố định', width: '180px', cell: d => warehouseName(d.destinationWarehouseId) },
-      { header: 'Thao tác', width: '210px', cell: d => {
-        if (admin && !d.receiptDocumentId) return 'Chờ thủ kho kiểm đếm';
-        if (admin) return <button className="btn btn-sm" disabled={busy} onClick={() => onOpen(d)}>Xem tiến độ kiểm đếm</button>;
-        if (d.receiptDocumentId) return <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => onOpen(d)}>Tiếp tục kiểm đếm</button>;
-        return <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => setConfirming(d)}>Bắt đầu kiểm đếm</button>;
-      } },
+      { header: 'Thao tác', width: '210px', cell: d => admin ? 'Chờ thủ kho kiểm đếm'
+        : <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => setConfirming(d)}>Bắt đầu kiểm đếm</button> },
     ]} empty="Không có phiếu xuất nhà máy chờ nhận tại các kho được phân công." />}</QueryState>
     {confirming && <ConfirmDialog
       open={true}

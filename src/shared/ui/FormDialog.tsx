@@ -17,7 +17,9 @@ export interface FormFieldDef {
   hint?: ReactNode;
   span?: 1 | 2 | 3;
   options?: (string | SelectOption)[];
-  readOnly?: boolean;
+  readOnly?: boolean | ((values: FormValues) => boolean);
+  /** Update dependent fields together with this field. */
+  onValueChange?: (value: unknown) => FormValues;
   step?: number | 'any';
   /** Return a message to flag the value as invalid (only called when the field has a value). */
   validate?: (value: unknown, values: FormValues) => string | undefined | false;
@@ -81,7 +83,10 @@ export function FormDialog({ open, title, subtitle, fields, initial, submitLabel
   const errors = Object.fromEntries(visibleFields.map((f) => [f.key, errorOf(f)]));
   const errCount = Object.values(errors).filter(Boolean).length;
 
-  const set = (key: string, v: unknown) => setValues((s) => ({ ...s, [key]: v }));
+  const set = (key: string, value: unknown) => {
+    const dependentValues = fields.find(field => field.key === key)?.onValueChange?.(value);
+    setValues(current => ({ ...current, ...dependentValues, [key]: value }));
+  };
 
   const submit = async () => {
     setTried(true);
@@ -180,14 +185,15 @@ export function FormDialog({ open, title, subtitle, fields, initial, submitLabel
               </div>
             );
           }
+          const readOnly = typeof f.readOnly === 'function' ? f.readOnly(values) : f.readOnly;
           return (
             <FormField key={f.key} label={f.label} required={f.required} error={err} hint={f.hint} span={span}>
               {type === 'search' ? (
-                <SearchSelect value={values[f.key] ?? ''} options={f.options ?? []} invalid={!!err} disabled={f.readOnly} placeholder={f.placeholder} onChange={(v) => set(f.key, v)} />
+                <SearchSelect value={values[f.key] ?? ''} options={f.options ?? []} invalid={!!err} disabled={readOnly} placeholder={f.placeholder} onChange={(v) => set(f.key, v)} />
               ) : type === 'select' ? (
-                <Select value={values[f.key] ?? ''} options={f.options ?? []} invalid={!!err} disabled={f.readOnly} onChange={(e) => set(f.key, e.target.value)} />
+                <Select value={values[f.key] ?? ''} options={f.options ?? []} invalid={!!err} disabled={readOnly} onChange={(e) => set(f.key, e.target.value)} />
               ) : type === 'textarea' ? (
-                <TextArea value={values[f.key] ?? ''} placeholder={f.placeholder} invalid={!!err} readOnly={f.readOnly} onChange={(e) => set(f.key, e.target.value)} />
+                <TextArea value={values[f.key] ?? ''} placeholder={f.placeholder} invalid={!!err} readOnly={readOnly} onChange={(e) => set(f.key, e.target.value)} />
               ) : (
                 <Input
                   type={type === 'number' ? 'text' : type}
@@ -196,7 +202,7 @@ export function FormDialog({ open, title, subtitle, fields, initial, submitLabel
                   value={values[f.key] ?? ''}
                   placeholder={f.placeholder}
                   invalid={!!err}
-                  readOnly={f.readOnly}
+                  readOnly={readOnly}
                   onChange={(e) => set(f.key, e.target.value)}
                 />
               )}

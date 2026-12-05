@@ -1,3 +1,5 @@
+import { listWarehouseOptions } from '@/shared/api/directoryReads';
+import type { WarehouseFilterOption } from './components/WarehouseRegionFilters';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApiMutation } from '@/shared/hooks';
 import { listWarehouseKeeperNames, warehouseApi } from './api';
@@ -47,6 +49,9 @@ export function useUpdateRegionStatus() {
     },
   });
 }
+
+export const useWarehouseFilterOptions = () =>
+  useQuery({ queryKey: ['warehouses', 'filter-options'], queryFn: () => listWarehouseOptions<WarehouseFilterOption>(true) });
 
 export const useWarehouses = () =>
   useQuery({ queryKey: ['warehouses', 'list'], queryFn: () => warehouseApi.list() });

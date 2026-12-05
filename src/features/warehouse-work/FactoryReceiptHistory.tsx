@@ -7,17 +7,18 @@ import { combinedLines, dispatchLabel, rowCartons, rowStatus, type HistoryDoc, t
  * PNK history for factory receipts: one row per dispatch note. A note received on several older per-pallet PNKs
  * opens a popup with every pallet, carton result and stock batch of the note, and a link to each PNK.
  */
-export function FactoryReceiptHistory<T extends HistoryDoc>({ rows, whName, statusText, onOpen }: {
+export function FactoryReceiptHistory<T extends HistoryDoc>({ rows, whName, statusText, onOpen, resetPageKey }: {
   rows: HistoryRow<T>[];
   whName: (id: string) => string;
   statusText: (status: string) => string;
+  resetPageKey?: string;
   onOpen: (documentId: string) => void;
 }) {
   const [shown, setShown] = useState<HistoryRow<T> | null>(null);
   const open = (row: HistoryRow<T>) => (row.docs.length > 1 ? setShown(row) : onOpen(row.docs[0].document.id));
   const chip = (status: string) => <span className={`chip ${status === 'Posted' ? 'tone-success' : 'tone-warn'}`}>{statusText(status)}</span>;
   return <>
-    <SimpleTable paginate rows={rows} onRowClick={open} columns={[
+    <SimpleTable paginate resetPageKey={resetPageKey} rows={rows} onRowClick={open} columns={[
       { header: 'Phiếu nhập / ngày nhận', width: '300px', cell: r => <div>
         <b className="warehouse-pallet-code">{r.docs.length > 1 ? `${r.docs.length} PNK · ${r.docs[0].document.code}…` : r.docs[0].document.code}</b>
         <div className="muted">{formatInstantDateTime(r.docs[0].document.createdAt)}</div>

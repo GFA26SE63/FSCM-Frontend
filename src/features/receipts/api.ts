@@ -63,6 +63,8 @@ async function getReceipt(idOrCode: string): Promise<ReceiptDetail> {
 }
 
 interface RawWarehouseResult {
+  regionId?: string;
+  regionName?: string | null;
   id?: string;
   code?: string;
   name?: string;
@@ -74,6 +76,8 @@ interface RawWarehouseResult {
 export function normalizeWarehouseOption(raw: RawWarehouseResult): WarehouseOption {
   const active = raw.isActive ?? (raw.status !== 'Paused' && raw.status !== 'Inactive');
   return {
+    regionId: raw.regionId,
+    regionName: raw.regionName,
     id: String(raw.id || ''),
     code: String(raw.code || ''),
     name: String(raw.name || ''),
@@ -110,8 +114,8 @@ export const receiptApi = {
     return post<ReceiptDetail>(`/goods-receipts/${encodeURIComponent(receiptId)}/approve`);
   },
 
-  warehouses: async (): Promise<WarehouseOption[]> => {
-    const raw = await listWarehouseOptions<RawWarehouseResult>();
+  warehouses: async (includeInactive = false): Promise<WarehouseOption[]> => {
+    const raw = await listWarehouseOptions<RawWarehouseResult>(includeInactive);
     return raw.map(normalizeWarehouseOption);
   },
 

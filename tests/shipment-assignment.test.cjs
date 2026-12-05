@@ -6,11 +6,18 @@ const ts = require('typescript');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 
+const selectSource = fs.readFileSync(path.resolve(__dirname, '../src/shared/ui/SearchSelect.tsx'), 'utf8');
+const selectModule = { exports: {} };
+new Function('require', 'exports', ts.transpileModule(selectSource, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+}).outputText)(require, selectModule.exports);
+const { SearchSelect } = selectModule.exports;
+
 const mocks = {
   '@/shared/auth/permissions': { hasOperation: (user, key) => user?.permissions?.includes(key) === true },
   '@/shared/ui': {
     Button: ({ disabled, children }) => React.createElement('button', { disabled }, children),
-    Select: ({ options, value, onChange }) => React.createElement('select', { value, onChange }, options.map(item => React.createElement('option', { key: item.value, value: item.value }, item.label))),
+    SearchSelect,
     Chip: ({ children }) => React.createElement('span', null, children),
     Input: props => React.createElement('input', props),
     Callout: ({ children }) => React.createElement('p', null, children),
@@ -53,19 +60,26 @@ test('assignment waits for confirmation, cancellation sends nothing, and confirm
     '../api': { shipmentsApi: { assign: async input => { calls.push(input); return input.shipment; } } },
   };
   new Function('require', 'exports', 'module', code)(name => Object.hasOwn(overrides, name) ? overrides[name] : require(name), local.exports, local);
-  const tree = () => { cursor = 0; return local.exports.ShipmentActionRow({ shipment, mayDispatch: true, mayStartDelivery: false, drivers: [driver], vehicles: [vehicle] }); };
+  const alternateDriver = { ...driver, id: 'alternate-driver', code: 'D2', fullName: 'Selected driver' };
+  const alternateVehicle = { ...vehicle, id: 'alternate-vehicle', plateNumber: 'SELECTED' };
+  const tree = () => { cursor = 0; return local.exports.ShipmentActionRow({ shipment, mayDispatch: true, mayStartDelivery: false, drivers: [driver, alternateDriver], vehicles: [vehicle, alternateVehicle] }); };
   function find(node, predicate) {
     if (!React.isValidElement(node)) return null;
     if (predicate(node)) return node;
     return React.Children.toArray(node.props.children).map(child => find(child, predicate)).find(Boolean);
   }
   const assignButton = () => find(tree(), node => node.props.children === 'Gán xe & tài xế');
+  const picker = label => find(tree(), node => node.type === SearchSelect && node.props.ariaLabel.startsWith(label));
+  assert.equal(picker('Tài xế').props.retainSelection, true);
+  assert.equal(picker('Xe').props.retainSelection, true);
+  picker('Tài xế').props.onChange(alternateDriver.id);
+  picker('Xe').props.onChange(alternateVehicle.id);
   assignButton().props.onClick();
   assert.equal(calls.length, 0);
   let dialog = find(tree(), node => node.type === ConfirmDialog);
   const message = renderToStaticMarkup(dialog.props.message);
-  assert.match(message, /Correct driver/);
-  assert.match(message, /ENOUGH/);
+  assert.match(message, /Selected driver/);
+  assert.match(message, /SELECTED/);
   dialog.props.onClose();
   assert.equal(calls.length, 0);
   assert.equal(find(tree(), node => node.type === ConfirmDialog), undefined);
@@ -73,8 +87,8 @@ test('assignment waits for confirmation, cancellation sends nothing, and confirm
   dialog = find(tree(), node => node.type === ConfirmDialog);
   await dialog.props.onConfirm();
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].driverId, driver.id);
-  assert.equal(calls[0].vehicleId, vehicle.id);
+  assert.equal(calls[0].driverId, alternateDriver.id);
+  assert.equal(calls[0].vehicleId, alternateVehicle.id);
   assert.equal(find(tree(), node => node.type === ConfirmDialog), undefined);
 });
 

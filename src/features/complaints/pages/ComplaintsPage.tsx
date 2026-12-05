@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from '@/shared/router/compat';
-import { Button, DataTable, PageHeader, Select, StatusChip, type Column } from '@/shared/ui';
+import { Button, DataTable, PageHeader, SearchSelect, StatusChip, type Column } from '@/shared/ui';
 import { DATE_SORT_OPTIONS, formatDateTime, sortByDate, statusLabel, statusLabels, type DateSortOrder } from '@/shared/lib';
 import { useComplaints } from '../hooks';
 import { ResolveDialog } from '../components/ResolveDialog';
@@ -34,8 +34,8 @@ export function ComplaintsPage() {
         columns={columns}
         summaryColumns={['code', 'type', 'retailer', 'at', 'status', 'handling']}
         searchPlaceholder="Mã, đơn hàng, nhà bán lẻ, nội dung…"
-        filterExtra={<label className="lbl">Thời gian<Select value={dateSort} options={DATE_SORT_OPTIONS} onChange={e => setDateSort(e.target.value as DateSortOrder)} /></label>}
-        filters={[{ label: 'Trạng thái', options: [...new Set(Object.values(statusLabels.complaint))], value: (c) => statusLabel('complaint', c.status) },
+        filterExtra={<label className="lbl">Thời gian<SearchSelect searchable={false} value={dateSort} options={DATE_SORT_OPTIONS} onChange={value => setDateSort(value as DateSortOrder)} /></label>}
+        filters={[{ label: 'Trạng thái', options: [...new Set(Object.values(statusLabels.complaint))], value: (c) => statusLabel('complaint', c.reviewStatus === 'UnderReview' ? 'UnderReview' : c.status) },
           {label:'Loại yêu cầu',options:['Khiếu nại đơn hàng','Trả hàng','Thu hồi hàng hỏng'],value:c=>requestTypeLabel(c.requestType)}]}
         onRowClick={(c) => navigate(`/complaints/${c.code}`)}
         rowActionsWidth="110px"

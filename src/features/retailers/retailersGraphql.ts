@@ -33,14 +33,20 @@ export const RETAILERS_SORT_MAP = {
 } as const;
 export type RetailerSortField = keyof typeof RETAILERS_SORT_MAP;
 export const RETAILERS_SORTABLE_FIELDS = Object.keys(RETAILERS_SORT_MAP) as readonly RetailerSortField[];
+export const RETAILERS_DEFAULT_SORT = { field: 'code', direction: 'desc' } as const;
+
+export function isRetailerSortField(field: string): field is RetailerSortField {
+  return Object.prototype.hasOwnProperty.call(RETAILERS_SORT_MAP, field);
+}
 
 export interface RetailersPageQuery {
   size: RetailersPageSize;
   after?: string;
   before?: string;
   status?: string;
+  retailerType?: string;
   search?: string;
-  /** User-selected sort. Default when absent: createdAt DESC, id DESC. */
+  /** User-selected sort. Default when absent: code DESC, id DESC. */
   sort?: { field: RetailerSortField; direction: 'asc' | 'desc' };
 }
 
@@ -59,6 +65,8 @@ export interface RetailerListRow {
   createdAt: string;
   updatedAt: string;
   phone: string | null;
+  declaredByName: string | null;
+  responsibleSalesName: string | null;
 }
 
 interface RawRetailerNode {
@@ -102,16 +110,15 @@ function mapNode(n: RawRetailerNode): RetailerListRow {
     createdAt: n.createdAt,
     updatedAt: n.updatedAt,
     phone: null,
+    declaredByName: null,
+    responsibleSalesName: null,
   };
 }
 
 function buildOrderClause(sort?: RetailersPageQuery['sort']): string {
-  if (sort && RETAILERS_SORT_MAP[sort.field]) {
-    const gqlField = RETAILERS_SORT_MAP[sort.field];
-    const dir = sort.direction === 'asc' ? 'ASC' : 'DESC';
-    return `order: [{ ${gqlField}: ${dir} }, { id: DESC }]`;
-  }
-  return 'order: [{ createdAt: DESC }, { id: DESC }]';
+  const active = sort && isRetailerSortField(sort.field) ? sort : RETAILERS_DEFAULT_SORT;
+  const direction = active.direction === 'asc' ? 'ASC' : 'DESC';
+  return `order: [{ ${RETAILERS_SORT_MAP[active.field]}: ${direction} }, { id: DESC }]`;
 }
 
 function buildFilter(q: RetailersPageQuery): {
@@ -127,6 +134,12 @@ function buildFilter(q: RetailersPageQuery): {
     conditions.push('{ status: { eq: $status } }');
     declarations.push('$status: String!');
     variables.status = q.status;
+  }
+
+  if (q.retailerType) {
+    conditions.push('{ retailerType: { eq: $retailerType } }');
+    declarations.push('$retailerType: String!');
+    variables.retailerType = q.retailerType;
   }
 
   if (q.search) {
@@ -225,11 +238,11 @@ export async function fetchRetailersPage(q: RetailersPageQuery): Promise<Retaile
     const rows = page.nodes.map(mapNode);
     if (rows.length > 0) {
       const profiles = await graphql<{ entities: { retailerProfiles: {
-        items: { id: string; userAccountId: string | null; phone: string | null }[];
+        items: { id: string; userAccountId: string | null; phone: string | null; declaredByName: string | null; responsibleSalesName: string | null }[];
       } } }>(`query RetailerPhonesForPage($ids: [UUID!]) {
         entities {
           retailerProfiles(ids: $ids, page: 1, pageSize: 50) {
-            items { id userAccountId phone }
+            items { id userAccountId phone declaredByName responsibleSalesName }
           }
         }
       }`, { ids: rows.map(row => row.id) });
@@ -239,6 +252,11 @@ export async function fetchRetailersPage(q: RetailersPageQuery): Promise<Retaile
       }
       const phoneByRetailer = new Map(profileRows.map(profile => [profile.id, profile.userAccountId ? profile.phone : null]));
       for (const row of rows) row.phone = phoneByRetailer.get(row.id) ?? null;
+      const profilesById = new Map(profileRows.map(profile => [profile.id, profile]));
+      for (const row of rows) {
+        row.declaredByName = profilesById.get(row.id)?.declaredByName ?? null;
+        row.responsibleSalesName = profilesById.get(row.id)?.responsibleSalesName ?? null;
+      }
     }
     return {
       rows,

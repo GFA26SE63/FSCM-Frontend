@@ -196,7 +196,9 @@ export function useCursorPagination({
     currentPage = cursorStack.length;
   } else {
     const requestedPage = parsePage(params.get(p(PAGINATION_PARAM_NAMES.PAGE)));
-    if (!pageInfo.hasPreviousPage) {
+    if (loading && (after || before)) {
+      currentPage = requestedPage;
+    } else if (!pageInfo.hasPreviousPage) {
       currentPage = 1;
     } else if (totalPages !== undefined && !pageInfo.hasNextPage) {
       currentPage = totalPages;
@@ -218,6 +220,7 @@ export function useCursorPagination({
   // The consistency guard (hasPreviousPage vs currentPage > 1) prevents registering stale
   // pageInfo from a previous page while the new page's query is still in-flight.
   useEffect(() => {
+    if (loading) return;
     if (!shouldPersist || !pageInfo.endCursor || !pageInfo.hasNextPage) {
       // Dead end: cancel any in-progress sequential resolution.
       if (pendingTargetRef.current !== null) setPendingTarget(null);
@@ -247,7 +250,7 @@ export function useCursorPagination({
       // Reached (or passed) target — resolution complete.
       setPendingTarget(null);
     }
-  }, [pageInfo.endCursor, pageInfo.hasNextPage, pageInfo.hasPreviousPage, currentPage, shouldPersist, setParams, p, setPendingTarget]);
+  }, [pageInfo.endCursor, pageInfo.hasNextPage, pageInfo.hasPreviousPage, currentPage, loading, shouldPersist, setParams, p, setPendingTarget]);
 
   // Forward Navigation
   const goNext = useCallback(() => {
@@ -414,6 +417,12 @@ export function useCursorPagination({
           return;
         }
 
+        if (targetPage === currentPage - 1 && pageInfo.hasPreviousPage && pageInfo.startCursor) {
+          setPendingTarget(null);
+          goPrev();
+          return;
+        }
+
         // Sequential resolution: target is unvisited. Find the highest registered page below
         // the target as the best jump-off point, then let the registry useEffect chain forward.
         let bestStartPage = 0;
@@ -434,12 +443,20 @@ export function useCursorPagination({
             [p(PAGINATION_PARAM_NAMES.BEFORE)]: null,
             [p(PAGINATION_PARAM_NAMES.PAGE)]: bestStartPage,
           });
-        } else if (pageInfo.hasNextPage && pageInfo.endCursor) {
+        } else if (currentPage < targetPage && pageInfo.hasNextPage && pageInfo.endCursor) {
           // No useful registry entry yet. Use the current page's endCursor to advance one step.
           setParams({
             [p(PAGINATION_PARAM_NAMES.AFTER)]: pageInfo.endCursor,
             [p(PAGINATION_PARAM_NAMES.BEFORE)]: null,
             [p(PAGINATION_PARAM_NAMES.PAGE)]: currentPage + 1,
+          });
+        } else if (currentPage > targetPage) {
+          // The registry is empty after returning from a detail page. Restart from page 1
+          // when the target cannot be reached with the current page's backward cursor.
+          setParams({
+            [p(PAGINATION_PARAM_NAMES.AFTER)]: null,
+            [p(PAGINATION_PARAM_NAMES.BEFORE)]: null,
+            [p(PAGINATION_PARAM_NAMES.PAGE)]: null,
           });
         } else {
           // Cannot navigate forward — cancel.
@@ -453,7 +470,7 @@ export function useCursorPagination({
         }
       }
     },
-    [currentPage, totalPages, pageInfo.hasNextPage, pageInfo.endCursor, firstPage, goNext, shouldPersist, cursorRegistry, setParams, p, cursorStack.length, setPendingTarget],
+    [currentPage, totalPages, pageInfo.hasNextPage, pageInfo.hasPreviousPage, pageInfo.startCursor, pageInfo.endCursor, firstPage, goNext, goPrev, shouldPersist, cursorRegistry, setParams, p, cursorStack.length, setPendingTarget],
   );
 
   const pagingProps: CursorServerPaging = {

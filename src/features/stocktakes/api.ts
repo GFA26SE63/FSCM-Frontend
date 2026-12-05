@@ -8,10 +8,10 @@ const stocktakeFields = `
 `;
 
 export const stocktakesApi = {
-  list: async (params: { warehouseId?: string; status?: StocktakeStatus; page: number; pageSize: number }) => {
+  list: async (params: { warehouseId?: string; regionId?: string; search?: string; status?: StocktakeStatus; page: number; pageSize: number }) => {
     const data = await graphql<{ stocktakes: StocktakePage }>(`
-      query Stocktakes($warehouseId: UUID, $status: String, $page: Int!, $pageSize: Int!) {
-        stocktakes(warehouseId: $warehouseId, status: $status, page: $page, pageSize: $pageSize) {
+      query Stocktakes($warehouseId: UUID, $regionId: UUID, $search: String, $status: String, $page: Int!, $pageSize: Int!) {
+        stocktakes(warehouseId: $warehouseId, regionId: $regionId, search: $search, status: $status, page: $page, pageSize: $pageSize) {
           page pageSize totalCount
           items { ${stocktakeFields} }
         }
@@ -21,7 +21,7 @@ export const stocktakesApi = {
   },
 
   warehouses: async () => (await graphql<{ stocktakeWarehouses: StocktakeWarehouse[] }>(
-    'query StocktakeWarehouses { stocktakeWarehouses { id code name } }',
+    'query StocktakeWarehouses { stocktakeWarehouses { id code name regionId regionName } }',
   )).stocktakeWarehouses,
 
   candidates: async (warehouseId: string) => (await graphql<{ stocktakeCandidates: StocktakeCandidate[] }>(`

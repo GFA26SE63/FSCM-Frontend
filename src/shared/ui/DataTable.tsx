@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from
 import { paramName, parsePage, useQueryParams, type ParamUpdates } from '../router/listState';
 import { UrlStateScope } from './urlStateScope';
 import { Button } from './Button';
-import { Input, Select } from './FormField';
+import { Input } from './FormField';
 import { EmptyState } from './EmptyState';
 import { errorMessage } from '../api/errors';
 import { SearchSelect } from './SearchSelect';
@@ -50,6 +50,9 @@ interface DataTableProps<T> {
   titleAboveFilters?: boolean;
   /** Custom sort control placed inside the filter card; replaces the standalone "Sắp xếp danh sách" selector. */
   sortSlot?: ReactNode;
+  /** Omit the default choice when the page already supplies a concrete sort. */
+  hideDefaultSortOption?: boolean;
+  showSortDropdown?: boolean;
   /** Extra reset for feature-owned filter state (called by "Xóa lọc"). */
   onClear?: () => void;
   columns: Column<T>[];
@@ -69,6 +72,7 @@ interface DataTableProps<T> {
   onRowClick?: (row: T) => void;
   selectedKey?: string | null;
   searchPlaceholder?: string;
+  matchesSearch?: (row: T, search: string) => boolean;
   /** false hides the "Advanced filter" card. */
   searchable?: boolean;
   filters?: FilterDef<T>[];
@@ -82,6 +86,8 @@ interface DataTableProps<T> {
   pageSizeOptions?: readonly number[];
   /** When set, paging/search are delegated to REST server (?page=&size=&search=). Filters still apply client-side. */
   server?: ServerPaging | RestServerPaging;
+  /** Rows already reflect the filter values sent to the server. */
+  serverFilters?: boolean;
   /** When set, paging/search are delegated to GraphQL Relay cursor pagination. */
   cursor?: CursorServerPaging;
   /** When set, table headers become sortable triggers integrated with server-side sorting. */
@@ -97,6 +103,8 @@ interface DataTableProps<T> {
   /** Enables a consistent Excel export of the currently filtered table rows. */
   /** Pass null to hide the "Xuất Excel" button (e.g. when only the current page could be exported). */
   excelFileName?: string | null;
+  /** Fetch all filtered rows only when the user chooses to export a server-paged list. */
+  loadExportRows?: () => Promise<T[]>;
 }
 
 const ALL = 'Tất cả';
@@ -231,6 +239,8 @@ export function DataTable<T>({
   subtitle,
   titleAboveFilters = false,
   sortSlot,
+  hideDefaultSortOption = false,
+  showSortDropdown = false,
   onClear,
   columns,
   summaryColumns,
@@ -246,6 +256,7 @@ export function DataTable<T>({
   onRowClick,
   selectedKey,
   searchPlaceholder = 'Tìm kiếm…',
+  matchesSearch,
   searchable = true,
   filters = [],
   filterExtra,
@@ -253,6 +264,7 @@ export function DataTable<T>({
   pageSize = 10,
   pageSizeOptions = DEFAULT_PAGE_SIZES,
   server,
+  serverFilters = false,
   cursor,
   serverSort,
   emptyText = 'Không có bản ghi phù hợp bộ lọc.',
@@ -260,6 +272,7 @@ export function DataTable<T>({
   urlState = true,
   nowrap = false,
   excelFileName,
+  loadExportRows,
 }: DataTableProps<T>) {
   const inUrlScope = useContext(UrlStateScope);
   const effectiveExcelFileName = excelFileName === null ? undefined : excelFileName ?? (typeof title === 'string' ? title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') : 'danh-sach');
@@ -281,12 +294,12 @@ export function DataTable<T>({
   const q = (mode === 'client' ? search : '').trim().toLowerCase();
   const filtered = useMemo(() => {
     const all = rows ?? [];
-    if (mode === 'cursor') return all; // Cursor mode data is already sliced and filtered by GraphQL
+    if (mode === 'cursor' || serverFilters) return all; // Cursor mode data is already sliced and filtered by GraphQL
     return all.filter((r) => {
-      if (q && !columns.some((c) => cellText(c, r).toLowerCase().includes(q))) return false;
+      if (q && !(matchesSearch?.(r, q) ?? columns.some((c) => cellText(c, r).toLowerCase().includes(q)))) return false;
       return filters.every((f) => !fv[f.label] || fv[f.label] === ALL || f.value(r) === fv[f.label]);
     });
-  }, [rows, q, fv, filters, columns, mode]);
+  }, [rows, q, fv, filters, columns, mode, matchesSearch, serverFilters]);
 
   // Derived totals and page sizes
   const total = cursor
@@ -299,12 +312,15 @@ export function DataTable<T>({
   const pageCount = Math.max(1, Math.ceil(total / (size || 1)));
   const ready = !loading && rows !== undefined;
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<unknown>(null);
   const exportExcel = async () => {
     if (!effectiveExcelFileName) return;
     setExporting(true);
+    setExportError(null);
     try {
-      await downloadExcel(`${effectiveExcelFileName}.xlsx`, [{ name: 'Dữ liệu', title: typeof title === 'string' ? title : 'Danh sách dữ liệu', blocks: [{ columns: columns.map(c => ({ header: c.header })), rows: filtered.map(row => columns.map(c => cellText(c, row))) }] }]);
-    } finally { setExporting(false); }
+      const exportRows = loadExportRows ? await loadExportRows() : filtered;
+      await downloadExcel(`${effectiveExcelFileName}.xlsx`, [{ name: 'Dữ liệu', title: typeof title === 'string' ? title : 'Danh sách dữ liệu', blocks: [{ columns: columns.map(c => ({ header: c.header })), rows: exportRows.map(row => columns.map(c => cellText(c, row))) }] }]);
+    } catch (error) { setExportError(error); } finally { setExporting(false); }
   };
 
   // Ensure current page is within valid range for REST mode
@@ -354,7 +370,7 @@ export function DataTable<T>({
   const titleRow = (
       <>
       {(title || actions || effectiveExcelFileName) && (
-        <div className="row" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="row data-table-toolbar" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
           <div className="spacer" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <div>
               <span className={titleAboveFilters ? 'page-title' : 'bold'} style={titleAboveFilters ? undefined : { fontSize: 15 }}>
@@ -399,20 +415,18 @@ export function DataTable<T>({
             {filters.map((f) => (
               <label className="lbl" key={f.label}>
                 {f.label}
-                {f.searchable ? (
-                  <SearchSelect value={fv[f.label] ?? ALL} options={[ALL, ...f.options]} onChange={(v) => state.setFilter(f.label, v || ALL)} />
-                ) : (
-                  <Select value={fv[f.label] ?? ALL} options={[ALL, ...f.options]} onChange={(e) => state.setFilter(f.label, e.target.value)} />
-                )}
+                <SearchSelect ariaLabel={f.label} searchable={!!f.searchable} retainSelection
+                  placeholder={f.searchable ? `Tìm ${f.label.toLocaleLowerCase('vi')}…` : undefined}
+                  value={fv[f.label] ?? ALL} options={[ALL, ...f.options]} onChange={v => state.setFilter(f.label, v || ALL)} />
               </label>
             ))}
             {filterExtra}
             {sortSlot}
-            {hasSecondaryColumns && serverSort && !sortSlot && (
+            {(hasSecondaryColumns || showSortDropdown) && serverSort && !sortSlot && (
               <label className="lbl">Sắp xếp danh sách
-                <Select value={serverSort.field && serverSort.direction ? `${serverSort.field}:${serverSort.direction}` : ''}
-                  onChange={e => { const [field, direction] = e.target.value.split(':'); serverSort.onChange(field || serverSort.field || columns[0].key, direction as SortDirection | undefined); }}
-                  options={[{ value: '', label: 'Mặc định' }, ...columns.filter(c => c.sortable || serverSort.sortableFields?.includes(c.key)).flatMap(c => [
+                <SearchSelect searchable={false} ariaLabel="Sắp xếp danh sách" value={serverSort.field && serverSort.direction ? `${serverSort.field}:${serverSort.direction}` : ''}
+                  onChange={value => { const [field, direction] = value.split(':'); serverSort.onChange(field || serverSort.field || columns[0].key, direction as SortDirection | undefined); }}
+                  options={[...(hideDefaultSortOption ? [] : [{ value: '', label: 'Mặc định' }]), ...columns.filter(c => c.sortable || serverSort.sortableFields?.includes(c.key)).flatMap(c => [
                     { value: `${c.key}:asc`, label: `${c.header} · tăng dần` }, { value: `${c.key}:desc`, label: `${c.header} · giảm dần` },
                   ])]} />
               </label>
@@ -425,6 +439,7 @@ export function DataTable<T>({
       )}
 
       {!titleAboveFilters && titleRow}
+      {!!exportError && <p role="alert">{errorMessage(exportError)}</p>}
 
       {beforeTable}
       <section className={`card tbl-wrap table-fit${nowrap ? ' table-fit-requested-nowrap' : ''}`} style={{ minHeight: 120 }}>

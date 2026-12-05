@@ -28,6 +28,9 @@ export function buildPalletPick(pallet: WarehousePalletDetail, mode: PalletPickM
     const verified = retained.reduce<string[]>((codes, code) => addCartonScan(codes, code, pallet), []);
     if (quantity !== pallet.cartons.length - verified.length) throw new Error('Số thùng lấy phải đúng bằng tổng thùng trừ số thùng giữ lại đã quét.');
   }
+  if (pallet.cartons.some(carton => !retained.includes(carton.code) && carton.status !== 'Available')) {
+    throw new Error('Để lại các thùng bị khóa hoặc không khả dụng khi lấy một phần pallet.');
+  }
   return { palletCode: pallet.code, contentToken: pallet.contentToken, mode, quantity, excludedCartonCodes: [...retained], expectedVersion: version };
 }
 

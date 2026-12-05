@@ -7,6 +7,7 @@ export const configApi = {
   settings: async (): Promise<SystemSettings> => {
     const { businessConfigurations: rows } = await graphql<{ businessConfigurations: { key: string; value: unknown }[] }>('query { businessConfigurations { key value } }');
     const values = new Map(rows.map((r) => [r.key, r.value]));
+    const quoteResponseWindowMinutes = values.get('quote.response_window_minutes');
     const weights = values.get('allocation.weights') as { expiry: number; distance: number; coverage: number } | undefined;
     if (!weights || !values.has('allocation.service_radius_meters')) throw new Error('Chưa có cấu hình phân bổ được công bố.');
     return { allocation: { wE: weights.expiry, wD: weights.distance, wQ: weights.coverage },
@@ -14,6 +15,7 @@ export const configApi = {
       orderStepCartons: Number(values.get('order.order_step_cartons') ?? 1),
       defaultMlorRatio: Number(values.get('mlor.default_ratio') ?? 0.25),
       orderCompletionGraceDays: Number(values.get('order.completion_grace_days') ?? 0),
+      ...(typeof quoteResponseWindowMinutes === 'number' ? { quoteResponseWindowMinutes } : {}),
       payOsLinkLifetimeMinutes: Number(values.get('payment.payos_link_lifetime_minutes') ?? 0),
       demoFastScanEnabled: values.get('demo.fast_scan_enabled') === true };
   },

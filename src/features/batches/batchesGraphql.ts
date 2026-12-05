@@ -1,48 +1,7 @@
-/**
- * Batches via GraphQL `entities.batches` (HotChocolate cursor pagination).
- *
- * Fields confirmed safe from the Batch domain entity (FSCM-Backend
- * src/FSCM.Domain/Entities/Batch.cs — generic entities.batches resolver,
- * src/FSCM.API/GraphQL/EntityQuery.cs:147-148, aliased `InventoryBatchEntity`):
- *   id, batchCode, warehouseId, productId, productionDate, expirationDate,
- *   expiryStatus, stockStatus, createdAt, updatedAt
- *
- * NOT on the Batch entity (confirmed: "Domain Entities with Navigation Properties: 0"
- * in FSCM_Backend_GraphQL_Entity_Capability_Audit.md — zero nested GraphQL graphs):
- *   - productName, sku — live on Product, not Batch. Enriched via entities.products
- *     (see fetchProductCatalog below).
- *   - warehouseName, warehouseCode — live on Warehouse, not Batch. Enriched via the
- *     existing REST `useWarehouses()` hook already used by BatchesPage (unchanged;
- *     Warehouses module is out of this phase's scope).
- *   - onHandQuantity, reservedQuantity, availableQuantity — NOT on Batch at all.
- *     Confirmed (FSCM.Application/Features/Inventory/InventoryContracts.cs:18-22,
- *     InventoryService.cs:181-182/357) these map 1:1 to InventoryBalance's
- *     PhysicalQuantity/ReservedQuantity/AvailableQuantity. InventoryBalance IS
- *     GraphQL-exposed (entities.inventoryBalances) — enriched via fetchInventoryBalances.
- *   - lockedQuantity, hasLockRequiringResolution — computed server-side from
- *     InventoryLock, which is confirmed "Unexposed (REST Only)" in the Backend audit
- *     (entity #31). Stays on REST — BatchesPage already fetches all active locks in
- *     one batched REST call (`useBatchLocks({ status: 'Active' })`); this phase does
- *     not change that call, only how lock data is joined to the (now GraphQL) rows.
- *
- * Search: Batch's own `batchCode` is searchable server-side via `contains`. Matching
- * by SKU/product name or warehouse name requires joining through Product/Warehouse —
- * the Backend audit documents this as a known gap ("Cross-Entity Filtering: Cannot
- * filter batches by category code directly... without complex sub-queries"). Resolved
- * here WITHOUT an extra round trip: the product catalog (fetched once for the SKU
- * filter dropdown, see fetchProductCatalog) and the warehouse list (already loaded via
- * REST for the warehouse filter dropdown) are matched against the search term
- * client-side to resolve candidate productId/warehouseId sets, which are then pushed
- * into the GraphQL `where` as `{ productId: { in } }` / `{ warehouseId: { in } }` OR
- * branches alongside `{ batchCode: { contains } }`. No full-dataset fetch either way.
- *
- * HC0047: first/last must be literals in the query string, not variables.
- * HC0078: invalid/expired cursor returns code HC0078.
- */
+/** GraphQL cursor pagination for batch management. Quantities and display names are enriched separately. */
 
 import { graphql } from '@/shared/api/graphql';
 import { ApiError } from '@/shared/api/errors';
-import { addDays } from '@/shared/lib/dates';
 import type { PageInfo } from '@/shared/pagination/types';
 
 export const BATCHES_PAGE_SIZES = [10, 20, 50] as const;
@@ -61,18 +20,18 @@ export const BATCHES_SORT_MAP = {
 export type BatchSortField = keyof typeof BATCHES_SORT_MAP;
 export const BATCHES_SORTABLE_FIELDS = Object.keys(BATCHES_SORT_MAP) as readonly BatchSortField[];
 
+export type BatchExpiryStatus = 'Valid' | 'NearExpiry' | 'Expired';
+export type BatchInventoryStatus = 'Locked' | 'Disposed';
+export type BatchManagementStatus = BatchExpiryStatus | BatchInventoryStatus;
+
 export interface BatchesPageQuery {
   size: BatchesPageSize;
   after?: string;
   before?: string;
   warehouseId?: string;
+  regionWarehouseIds?: string[];
   productId?: string;
-  /** Raw Batch.expiryStatus values to match (e.g. ['Expired'], ['NearExpiry', 'Near-date']). */
-  expiryStatusIn?: string[];
-  /** Batch IDs to restrict to (used for the "Có hàng khóa" filter — resolved from REST lock data). */
-  idIn?: string[];
-  /** Batch IDs to exclude (used for the "Còn hạn" filter to exclude locked batches). */
-  idNin?: string[];
+  status?: BatchManagementStatus;
   search?: string;
   /** Product IDs matching `search` against the product catalog — resolved client-side, no extra round trip. */
   searchProductIds?: string[];
@@ -89,7 +48,8 @@ export interface BatchListRow {
   productId: string;
   productionDate: string;
   expirationDate: string;
-  expiryStatus: string;
+  expiryStatus: BatchExpiryStatus;
+  inventoryStatus: BatchInventoryStatus | null;
   stockStatus: string;
   version: number;
   createdAt: string;
@@ -103,7 +63,8 @@ interface RawBatchNode {
   productId: string;
   productionDate: string;
   expirationDate: string;
-  expiryStatus: string;
+  expiryStatus: BatchExpiryStatus;
+  inventoryStatus: BatchInventoryStatus | null;
   stockStatus: string;
   version: number;
   createdAt: string;
@@ -130,6 +91,7 @@ function mapNode(n: RawBatchNode): BatchListRow {
     productionDate: n.productionDate,
     expirationDate: n.expirationDate,
     expiryStatus: n.expiryStatus,
+    inventoryStatus: n.inventoryStatus,
     stockStatus: n.stockStatus,
     version: n.version,
     createdAt: n.createdAt,
@@ -155,6 +117,11 @@ function buildFilter(q: BatchesPageQuery): {
   const declarations: string[] = [];
   const variables: Record<string, unknown> = {};
 
+  if (q.regionWarehouseIds) {
+    conditions.push('{ warehouseId: { in: $regionWarehouseIds } }');
+    declarations.push('$regionWarehouseIds: [UUID!]!');
+    variables.regionWarehouseIds = q.regionWarehouseIds;
+  }
   if (q.warehouseId) {
     conditions.push('{ warehouseId: { eq: $warehouseId } }');
     declarations.push('$warehouseId: UUID!');
@@ -167,22 +134,11 @@ function buildFilter(q: BatchesPageQuery): {
     variables.productId = q.productId;
   }
 
-  if (q.expiryStatusIn && q.expiryStatusIn.length > 0) {
-    conditions.push('{ expiryStatus: { in: $expiryStatusIn } }');
-    declarations.push('$expiryStatusIn: [String!]!');
-    variables.expiryStatusIn = q.expiryStatusIn;
-  }
-
-  if (q.idIn && q.idIn.length > 0) {
-    conditions.push('{ id: { in: $idIn } }');
-    declarations.push('$idIn: [UUID!]!');
-    variables.idIn = q.idIn;
-  }
-
-  if (q.idNin && q.idNin.length > 0) {
-    conditions.push('{ id: { nin: $idNin } }');
-    declarations.push('$idNin: [UUID!]!');
-    variables.idNin = q.idNin;
+  if (q.status) {
+    const field = q.status === 'Locked' || q.status === 'Disposed' ? 'inventoryStatus' : 'expiryStatus';
+    conditions.push(`{ ${field}: { eq: $status } }`);
+    declarations.push('$status: String!');
+    variables.status = q.status;
   }
 
   if (q.search) {
@@ -234,12 +190,12 @@ export function buildBatchesPageQuery(q: BatchesPageQuery): {
 
   const query = `query BatchesPage${decl} {
   entities {
-    page: batches(${[paging, whereOf(conditions), order].filter(Boolean).join(', ')}) {
+    page: managedBatches(${[paging, whereOf(conditions), order].filter(Boolean).join(', ')}) {
       totalCount
       pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
       nodes {
         id batchCode warehouseId productId productionDate expirationDate
-        expiryStatus stockStatus version createdAt updatedAt
+        expiryStatus inventoryStatus stockStatus version createdAt updatedAt
       }
     }
   }
@@ -416,21 +372,6 @@ export async function fetchProductCatalog(): Promise<ProductCatalogEntry[]> {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Live expiry status — mirrors Backend's exact formula
-// (FSCM.Application/Features/Inventory/InventoryService.cs:365-369, CalculateExpiryStatus)
-//
-// entities.batches.expiryStatus is the Batch.ExpiryStatus COLUMN, updated once a day
-// by the nightly InventoryExpirySweepService — it can be stale by up to ~24h. REST
-// `/inventory` never reads that column for display; it recomputes expiry status live
-// from expirationDate + the product's nearDateThresholdHours + today's date on every
-// request. This reproduces that same computation client-side (same three raw inputs,
-// same formula) so the status BADGE shown to the user is always live, not a stale
-// snapshot — while GraphQL `where` filtering (which must run server-side, before
-// pagination) necessarily still filters on the persisted column. This asymmetry is
-// a documented, unavoidable limitation — see the Phase C.2 report §12.
-// ---------------------------------------------------------------------------
-
 /**
  * Mirrors Backend ToInventoryResult (InventoryService.cs:395-403, F41): issuable stock =
  * on-hand − reserved − active-locked (lock capped at the free, unreserved stock), and
@@ -445,17 +386,4 @@ export function calculateIssuableQuantity(
   if (expiryStatus === 'Expired') return 0;
   const free = Math.max(0, onHand - reserved);
   return Math.max(0, free - Math.min(lockedQuantity, free));
-}
-
-export type LiveExpiryStatus ='Valid' | 'NearExpiry' | 'Expired';
-
-export function calculateLiveExpiryStatus(
-  expirationDate: string,
-  nearDateThresholdHours: number,
-  todayIso: string,
-): LiveExpiryStatus {
-  if (expirationDate < todayIso) return 'Expired';
-  const thresholdDays = Math.ceil(nearDateThresholdHours / 24);
-  const nearIso = addDays(todayIso, thresholdDays);
-  return expirationDate <= nearIso ? 'NearExpiry' : 'Valid';
 }

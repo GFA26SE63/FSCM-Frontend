@@ -18,6 +18,8 @@ export interface Driver {
 }
 
 export interface WarehouseOption {
+  regionId?: string;
+  regionName?: string | null;
   id: string;
   code: string;
   name: string;

@@ -97,6 +97,8 @@ export const useCreateInventoryLock = () => {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['batches'] });
         queryClient.invalidateQueries({ queryKey: ['inventory-locks'] });
+        queryClient.invalidateQueries({ queryKey: ['qr-labels'] });
+        queryClient.invalidateQueries({ queryKey: ['qr-inventory'] });
       },
     },
   );
@@ -117,6 +119,8 @@ export const useReleaseInventoryLock = () => {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['batches'] });
         queryClient.invalidateQueries({ queryKey: ['inventory-locks'] });
+        queryClient.invalidateQueries({ queryKey: ['qr-labels'] });
+        queryClient.invalidateQueries({ queryKey: ['qr-inventory'] });
       },
     },
   );

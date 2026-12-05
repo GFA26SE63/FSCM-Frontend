@@ -9,14 +9,13 @@ import {
   Callout,
   DataTable,
   FormDialog,
-  Input,
   PageHeader,
-  Select,
+  SearchSelect,
   Stat,
   StatusChip,
   type Column,
 } from '@/shared/ui';
-import { DATE_SORT_OPTIONS, formatDate, formatMoney, statusLabels, type DateSortOrder } from '@/shared/lib';
+import { formatDate, formatMoney, statusLabels } from '@/shared/lib';
 import { useCollectReceivable, useReceivables } from '../hooks';
 import type { Receivable } from '../types';
 import { useOrderSales } from '@/features/orders/orderSales';
@@ -31,7 +30,7 @@ export function DebtsPage() {
   const mayCollect = can(user, 'payments.collect');
   const navigate = useNavigate();
 
-  const { page, pageSize, search, setSearch, pagingProps: basePagingProps } = useRestPagination({
+  const { page, pageSize, search, pagingProps: basePagingProps } = useRestPagination({
     defaultPageSize: 20,
     pageSizeOptions: [10, 20, 50],
     urlState: true,
@@ -39,16 +38,19 @@ export function DebtsPage() {
   const [statusFilter, setStatusFilter] = useEnumParam<ReceivableStatusFilter>(
     'status', RECEIVABLE_STATUSES, '', { resets: ['page'] },
   );
-  const [dateSort, setDateSort] = useEnumParam<DateSortOrder>(
-    'sort', ['newest', 'oldest'] as const, 'newest', { resets: ['page'] },
+  const [dateSort, setDateSort] = useEnumParam(
+    'sort', ['newest', 'oldest', 'dueFar', 'dueNear'] as const, 'newest', { resets: ['page'] },
   );
   const { setParams } = useQueryParams();
-  const hasActiveFilters = !!(search || statusFilter || dateSort !== 'newest');
   const clearFilters = () => setParams({ status: null, q: null, sort: null, page: null });
-
-  const query = useReceivables({ page, pageSize, status: statusFilter, search, oldestFirst: dateSort === 'oldest' });
+  const sortByDue = dateSort === 'dueFar' || dateSort === 'dueNear';
+  const query = useReceivables({
+    page, pageSize, status: statusFilter, search,
+    sortField: sortByDue ? 'due' : 'delivered', oldestFirst: dateSort === 'oldest' || dateSort === 'dueNear',
+  });
   const collect = useCollectReceivable();
   const [target, setTarget] = useState<Receivable | null>(null);
+  const expectedAmount = target?.status === 'Paid' ? target.confirmedAmount : target?.outstandingAmount ?? 0;
 
   const pageRows = query.data?.items ?? [];
   const totals = query.data?.totals;
@@ -79,16 +81,28 @@ export function DebtsPage() {
         <Stat label="Đã thu" value={(totals?.paidCount ?? 0) + ' đơn'} />
       </div>
       {(totals?.overdueCount ?? 0) > 0 && <Callout tone="danger">Có đơn quá hạn thanh toán – lọc "Quá hạn" để xem và liên hệ nhân viên bán hàng phụ trách.</Callout>}
-      <div className="row-wrap" style={{ gap: 12, marginBottom: 12 }}>
-        <label className="lbl">Tìm kiếm<Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Mã đơn, nhà bán lẻ, nhân viên bán hàng…" /></label>
-        <label className="lbl">Trạng thái<Select value={statusFilter} onChange={e => setStatusFilter(e.target.value as ReceivableStatusFilter)}
-          options={[{ value: '', label: 'Tất cả trạng thái' }, ...RECEIVABLE_STATUSES.filter(Boolean).map(value => ({ value, label: statusLabels.receivable[value as Exclude<ReceivableStatusFilter, ''>] }))]} /></label>
-        <label className="lbl">Sắp xếp<Select value={dateSort} onChange={e => setDateSort(e.target.value as DateSortOrder)} options={DATE_SORT_OPTIONS} /></label>
-        {hasActiveFilters && <Button onClick={clearFilters}>Xóa bộ lọc</Button>}
-      </div>
       <DataTable
         title="Danh sách công nợ"
-        searchable={false}
+        filterClassName="debts-filter-card"
+        searchPlaceholder="Mã đơn, nhà bán lẻ, nhân viên bán hàng…"
+        onClear={clearFilters}
+        filterExtra={<>
+          <label className="lbl">Trạng thái
+            <SearchSelect searchable={false} ariaLabel="Trạng thái công nợ" value={statusFilter}
+              onChange={value => setStatusFilter(value as ReceivableStatusFilter)}
+              options={[{ value: '', label: 'Tất cả trạng thái' }, ...RECEIVABLE_STATUSES.filter(Boolean).map(value => ({ value, label: statusLabels.receivable[value as Exclude<ReceivableStatusFilter, ''>] }))]} />
+          </label>
+          <label className="lbl">Ngày giao
+            <SearchSelect searchable={false} ariaLabel="Sắp xếp theo ngày giao" value={sortByDue ? '' : dateSort}
+              onChange={value => { if (value === 'newest' || value === 'oldest') setDateSort(value); }}
+              options={[{ value: '', label: 'Chọn sắp xếp', disabled: true }, { value: 'newest', label: 'Mới nhất' }, { value: 'oldest', label: 'Cũ nhất' }]} />
+          </label>
+          <label className="lbl">Hạn thanh toán
+            <SearchSelect searchable={false} ariaLabel="Sắp xếp theo hạn thanh toán" value={sortByDue ? dateSort : ''}
+              onChange={value => { if (value === 'dueFar' || value === 'dueNear') setDateSort(value); }}
+              options={[{ value: '', label: 'Chọn sắp xếp', disabled: true }, { value: 'dueFar', label: 'Hạn xa nhất' }, { value: 'dueNear', label: 'Hạn gần nhất' }]} />
+          </label>
+        </>}
         rows={pageRows}
         loading={query.isLoading}
         error={query.error}
@@ -97,9 +111,10 @@ export function DebtsPage() {
         server={pagingProps}
         onRowClick={(r) => navigate(`/orders/${r.orderId}`)}
         rowActionsWidth="150px"
-        rowActions={(r) => mayCollect && (r.status === 'Unpaid' || r.status === 'Overdue') ? (
+        rowActions={(r) => mayCollect && r.orderPaymentMethod === 'Credit' && r.orderStatus === 'Delivered' &&
+          r.deliveredDate && r.status !== 'Cancelled' && (r.outstandingAmount > 0 || r.confirmedAmount > 0) ? (
           <Button size="sm" variant="primary" onClick={() => setTarget(r)}>
-            Ghi nhận đã thu
+            {r.status === 'Paid' ? 'Kiểm tra hoàn tất' : 'Ghi nhận đã thu'}
           </Button>
         ) : null}
       />
@@ -110,18 +125,24 @@ export function DebtsPage() {
         columns={1}
         title={`Ghi nhận thu tiền · ${target?.orderCode ?? ''}`}
         submitLabel="Xác nhận đã thu đủ"
-        initial={{ method: 'BankTransfer' }}
+        initial={{ reference: '', receivedAmount: '' }}
         fields={[
-          { key: 'info', type: 'info', label: 'Nhà bán lẻ / số tiền', info: () => `${target?.retailerName} · ${formatMoney(target?.outstandingAmount)}` },
+          { key: 'info', type: 'info', label: 'Nhà bán lẻ / số tiền cần đối soát', info: () => `${target?.retailerName} · ${formatMoney(expectedAmount)}` },
           { key: 'method', type: 'info', label: 'Hình thức thu', info: () => 'Chuyển khoản đã đối soát' },
+          { key: 'reference', label: 'Mã giao dịch ngân hàng', required: true,
+            validate: value => String(value ?? '').trim().length > 100 ? 'Mã giao dịch tối đa 100 ký tự.' : undefined },
+          { key: 'receivedAmount', type: 'number', label: 'Số tiền trên giao dịch', required: true,
+            validate: value => Number(value) !== expectedAmount ? 'Số tiền phải khớp khoản cần đối soát.' : undefined },
         ]}
-        note="Thu đủ khoản được phép thu của đơn. Điểm tích lũy chỉ được xét khi đơn hoàn tất đủ điều kiện nhận hàng, đối soát tiền và xử lý khiếu nại."
+        note="Chỉ xác nhận sau khi đã đối chiếu mã và số tiền giao dịch với sao kê ngân hàng."
         onClose={() => setTarget(null)}
         onSubmit={async (values) => {
           if (!mayCollect || !target) return;
           await collect.mutateAsync({
             orderId: target.orderId,
-            collectionMethod: values.method,
+            collectionMethod: 'BankTransfer',
+            reference: String(values.reference).trim(),
+            receivedAmount: Number(values.receivedAmount),
             expectedVersion: target.version,
             operationKey: crypto.randomUUID(),
           });

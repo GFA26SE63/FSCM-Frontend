@@ -1,0 +1,9 @@
+.promo-form-selection .data-table-toolbar {
+  margin-bottom: 12px;
+}
+
+@media (min-width: 801px) {
+  .promo-selection-filter .filter-grid {
+    grid-template-columns: minmax(0, 1.75fr) repeat(2, minmax(0, 1fr)) auto;
+  }
+}

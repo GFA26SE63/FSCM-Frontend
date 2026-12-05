@@ -12,16 +12,17 @@ function load(mocks) {
   const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/features/warehouse-work/FactoryPending.tsx'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
-  new Function('require', 'exports', code)(name => mocks[name] ?? require(name), mod.exports);
+  new Function('require', 'exports', code)(name => name === '@/features/warehouses/components/WarehouseRegionFilters'
+    ? { WarehouseRegionFilters: 'warehouse-region-filters' } : mocks[name] ?? require(name), mod.exports);
   return mod.exports;
 }
-function render(warehouses, items, filter = '', admin = false) {
+function render(warehouses, items, filter = '', admin = false, region = '', sort = '') {
   let index = 0;
   const { FactoryPending } = load({
     react: { useState: init => [init, () => {}] },
     '@/shared/ui': { Card: 'card', QueryState: 'query', SimpleTable: 'table', ConfirmDialog: 'confirm-dialog' },
     '@/shared/lib/dates': { formatDate: x => x, formatInstantDateTime: x => x },
-    '@/shared/router/listState': { useStringParam: () => [[filter, ''][index++], () => {}] },
+    '@/shared/router/listState': { useStringParam: () => [[filter, region, '', sort][index++], () => {}] },
   });
   const tree = FactoryPending({ warehouses, query: { data: items }, admin, busy: false, onOpen() {}, refresh() {} });
   return { tree, table: all(tree, n => n.type === 'query')[0].props.children() };
@@ -32,19 +33,17 @@ const dispatch = (code, warehouse, pallets, extra = {}) => ({
   vehicleNumber: '59C-123.45', driverName: 'Tài xế Ba', pallets, receiptDocumentId: null, ...extra,
 });
 
-test('one assigned warehouse has a fixed warehouse label and excludes other warehouses from pending dispatches', () => {
+test('one assigned warehouse has a searchable warehouse filter and excludes other warehouses from pending dispatches', () => {
   const { tree, table } = render([{ id: 'W1', name: 'Kho A' }], [
     dispatch('PXN-1', 'W1', [pallet('P1')]), dispatch('PXN-2', 'W2', [pallet('P2')]),
   ]);
-  assert.equal(all(tree, n => n.type === 'select').filter(select =>
-    JSON.stringify(select).includes('Tất cả kho được phân công')).length, 0);
+  assert.equal(all(tree, n => n.type === 'warehouse-region-filters')[0].props.warehouseId, 'W1');
   assert.deepEqual(table.props.rows.map(d => d.dispatchCode), ['PXN-1']);
 });
 test('multi-warehouse selector filters pending dispatches while retaining the factory destination', () => {
   const item = dispatch('PXN-2', 'W2', [pallet('P2')]);
   const { tree, table } = render([{ id: 'W1', name: 'Kho A' }, { id: 'W2', name: 'Kho B' }], [dispatch('PXN-1', 'W1', [pallet('P1')]), item], 'W2');
-  assert.equal(all(tree, n => n.type === 'select').filter(select =>
-    JSON.stringify(select).includes('Tất cả kho được phân công')).length, 1);
+  assert.equal(all(tree, n => n.type === 'warehouse-region-filters')[0].props.warehouseId, 'W2');
   assert.deepEqual(table.props.rows, [item]);
 });
 test('a remembered filter for a revoked warehouse does not hide arrivals at the sole assigned warehouse', () => {
@@ -67,17 +66,21 @@ test('search matches any pallet code of a dispatch note', () => {
     react: { useState: init => [init, () => {}] },
     '@/shared/ui': { Card: 'card', QueryState: 'query', SimpleTable: 'table', ConfirmDialog: 'confirm-dialog' },
     '@/shared/lib/dates': { formatDate: x => x, formatInstantDateTime: x => x },
-    '@/shared/router/listState': { useStringParam: () => [['', 'pid-2'][index++], () => {}] },
+    '@/shared/router/listState': { useStringParam: () => [['', '', 'pid-2', ''][index++], () => {}] },
   });
   const tree = FactoryPending({ warehouses: [{ id: 'W1', name: 'Kho A' }], query: { data: [dispatch('PXN-1', 'W1', [pallet('PID-1'), pallet('PID-2')]), dispatch('PXN-3', 'W1', [pallet('PID-3')])] }, admin: false, busy: false, onOpen() {}, refresh() {} });
   const table = all(tree, n => n.type === 'query')[0].props.children();
   assert.deepEqual(table.props.rows.map(d => d.dispatchCode), ['PXN-1']);
 });
-test('admin observes unstarted arrivals and only opens an existing receipt', () => {
-  const { table } = render([{ id: 'W1', name: 'Kho A' }], [], '', true);
-  const actions = table.props.columns.at(-1);
-  assert.equal(actions.cell(dispatch('PXN-1', 'W1', [], { receiptDocumentId: null })), 'Chờ thủ kho kiểm đếm');
-  assert.equal(actions.cell(dispatch('PXN-1', 'W1', [], { receiptDocumentId: 'R1' })).props.children, 'Xem tiến độ kiểm đếm');
+test('dispatches with an open receipt leave the factory queue for both admin and keeper', () => {
+  const waiting = dispatch('PXN-1', 'W1', [pallet('P1')]);
+  const opened = dispatch('PXN-2', 'W1', [pallet('P2')], { receiptDocumentId: 'R1' });
+  for (const admin of [true, false]) {
+    const { table } = render([{ id: 'W1', name: 'Kho A' }], [waiting, opened], '', admin);
+    assert.deepEqual(table.props.rows, [waiting]);
+    const action = table.props.columns.at(-1).cell(waiting);
+    assert.equal(admin ? action : action.props.children, admin ? 'Chờ thủ kho kiểm đếm' : 'Bắt đầu kiểm đếm');
+  }
 });
 test('keeper opens one receipt for the whole dispatch note after explicit confirmation', () => {
   let modalState = null;
@@ -88,7 +91,7 @@ test('keeper opens one receipt for the whole dispatch note after explicit confir
     react: { useState: () => [modalState, v => { modalState = v; }] },
     '@/shared/ui': { Card: 'card', QueryState: 'query', SimpleTable: 'table', ConfirmDialog: 'confirm-dialog' },
     '@/shared/lib/dates': { formatDate: x => x, formatInstantDateTime: x => x },
-    '@/shared/router/listState': { useStringParam: () => [['', ''][paramIndex++], () => {}] },
+    '@/shared/router/listState': { useStringParam: () => [['', '', '', ''][paramIndex++], () => {}] },
   });
   const props = { warehouses: [{ id: 'W1', name: 'Kho A' }], query: { data: [row] }, admin: false, busy: false, onOpen(d) { opened.push(d); }, refresh() {} };
   const table = all(FactoryPending(props), n => n.type === 'query')[0].props.children();
@@ -102,4 +105,43 @@ test('keeper opens one receipt for the whole dispatch note after explicit confir
   assert.ok(JSON.stringify(dialog.props.message).includes('PID-1, PID-2'));
   dialog.props.onConfirm();
   assert.deepEqual(opened, [row]);
+});
+
+test('region filters factory dispatches and oldest compares dispatch timestamps chronologically', () => {
+  const warehouses = [
+    { id: 'W1', name: 'Kho A', regionId: 'north' },
+    { id: 'W2', name: 'Kho B', regionId: 'north' },
+    { id: 'W3', name: 'Kho C', regionId: 'south' },
+  ];
+  const items = [
+    dispatch('PXN-A', 'W1', [], { dispatchedAt: '2026-11-22T03:00:00Z' }),
+    dispatch('PXN-Z', 'W2', [], { dispatchedAt: '2026-11-22T07:00:00+07:00' }),
+    dispatch('PXN-B', 'W3', [], { dispatchedAt: '2026-11-21T00:00:00Z' }),
+  ];
+  const { table } = render(warehouses, items, '', false, 'north', 'oldest');
+  assert.deepEqual(table.props.rows.map(row => row.dispatchCode), ['PXN-Z', 'PXN-A']);
+});
+
+test('factory queue warehouse options keep region names on older GraphQL schemas', async () => {
+  const queries = [];
+  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/shared/api/directoryReads.ts'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const exports = {};
+  new Function('require', 'exports', code)(() => ({ graphql: async (query, variables) => {
+    queries.push({ query, variables });
+    if (query.includes('regionName')) throw new Error('The field `regionName` does not exist on the type `WarehouseResult`.');
+    if (query.includes('WarehouseOptionRegions')) return { entities: { regions: { nodes: [{ id: 'R1', name: 'Miền Nam' }] } } };
+    return { entities: { warehouseProfiles: [
+      { id: 'W1', name: 'Kho A', regionId: 'R1', isActive: true },
+      { id: 'W2', name: 'Kho B', regionId: 'R1', isActive: false },
+    ] } };
+  } }), exports);
+
+  const options = await exports.listWarehouseOptions(true);
+  assert.deepEqual(queries.map(({ variables }) => variables), [{ includeInactive: true }, { includeInactive: true }, { ids: ['R1'] }]);
+  assert.doesNotMatch(queries[1].query, /regionName/);
+  assert.deepEqual(options.map(({ regionName, status }) => [regionName, status]), [
+    ['Miền Nam', 'Active'], ['Miền Nam', 'Paused'],
+  ]);
 });
