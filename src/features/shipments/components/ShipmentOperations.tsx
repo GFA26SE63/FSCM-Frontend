@@ -157,7 +157,7 @@ export function ShipmentActionRow({
 
 
       {(shipment.status === 'Ready' || shipment.status === 'Issued') && mayDispatch && (
-        <div className="row-wrap shipment-assignment-controls">
+        <div className="stack shipment-assignment-controls">
           <label className="lbl">Tài xế
             <SearchSelect value={selectedDriver?.id ?? ''} retainSelection
               disabled={!assignmentLoaded || assign.isPending || dispatch.isPending}
@@ -178,27 +178,30 @@ export function ShipmentActionRow({
                 value: item.id, label: [item.plateNumber, `${formatNumber(item.capacity)} thùng`, item.vehicleType].filter(Boolean).join(' · '),
               }))]} />
           </label>
-          <Button
-            size="sm"
-            loading={assign.isPending}
-            disabled={!assignmentLoaded || !selectedDriver || !selectedVehicle || dispatch.isPending}
-            onClick={() => {
-              if (selectedDriver && selectedVehicle) {
-                setReason('');
-                setReasonError(false);
-                setStartAfterAssign(false);
-                setPendingAssignment({ shipment, driver: selectedDriver, vehicle: selectedVehicle });
-              }
-            }}
-          >
-            {shipment.driverId && shipment.vehicleId ? 'Cập nhật xe & tài xế' : 'Gán xe & tài xế'}
-          </Button>
-          {shipment.driverId && shipment.vehicleId && <Button size="sm" disabled={assign.isPending || dispatch.isPending} onClick={() => {
-            setReason('');
-            setReasonError(false);
-            setPendingAssignment({ shipment, driver: null, vehicle: null });
-          }}>Bỏ phân công</Button>}
           {assignmentLoaded && warehouseVehicles.length === 0 && <span className="muted small">Kho chưa có xe đang hoạt động đủ tải cho {formatNumber(shipment.totalQuantity)} thùng.</span>}
+          <div className="row-wrap">
+            <Button
+              size="sm"
+              variant="primary"
+              loading={assign.isPending}
+              disabled={!assignmentLoaded || !selectedDriver || !selectedVehicle || dispatch.isPending}
+              onClick={() => {
+                if (selectedDriver && selectedVehicle) {
+                  setReason('');
+                  setReasonError(false);
+                  setStartAfterAssign(false);
+                  setPendingAssignment({ shipment, driver: selectedDriver, vehicle: selectedVehicle });
+                }
+              }}
+            >
+              {shipment.driverId && shipment.vehicleId ? 'Cập nhật xe & tài xế' : 'Gán xe & tài xế'}
+            </Button>
+            {shipment.driverId && shipment.vehicleId && <Button size="sm" disabled={assign.isPending || dispatch.isPending} onClick={() => {
+              setReason('');
+              setReasonError(false);
+              setPendingAssignment({ shipment, driver: null, vehicle: null });
+            }}>Bỏ phân công</Button>}
+          </div>
         </div>
       )}
 
