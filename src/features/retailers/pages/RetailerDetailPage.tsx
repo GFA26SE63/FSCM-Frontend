@@ -318,6 +318,10 @@ function RetailerView({ r }: { r: Retailer }) {
                   value: r.assessmentNote || 'Chưa có thông tin',
                 },
                 {
+                  label: 'Người khai báo',
+                  value: r.declaredByName || 'Chưa có thông tin',
+                },
+                {
                   label: 'Nguồn khai báo',
                   value: r.source || (r.declaredByUserId ? 'Nhân viên kinh doanh' : 'Chưa có thông tin'),
                 },
@@ -342,6 +346,9 @@ function RetailerView({ r }: { r: Retailer }) {
             empty="Chưa có thông tin sales quản lý."
             columns={[
               { header: 'Nhân viên sales', cell: (sales) => sales.salesName || 'Không tìm thấy thông tin' },
+              { header: 'Nhóm sales', cell: (sales) => [sales.salesGroupCode, sales.salesGroupName].filter(Boolean).join(' · ') || 'Chưa phân nhóm' },
+              { header: 'Sales manager', cell: (sales) => sales.salesManagerName || 'Chưa phân công' },
+              { header: 'Khu vực', cell: (sales) => [sales.regionCode, sales.regionName].filter(Boolean).join(' · ') || 'Chưa có thông tin' },
               { header: 'Trạng thái', cell: (sales) => <StatusChip value={sales.isActive ? 'Hoạt động' : 'Ngừng hoạt động'} /> },
             ]}
           />
