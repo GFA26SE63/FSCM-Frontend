@@ -1,6 +1,6 @@
 /** SPEC §9 – status codes (API, English) ↔ UI labels (Vietnamese, as in the prototype). */
 export const statusLabels = {
-  order: { Allocating: 'Đang phân bổ', Quoted: 'Chờ nhà bán lẻ xác nhận báo giá', AllocationFailed: 'Phân bổ lỗi', OutOfStock: 'Thiếu hàng', AllocationConflict: 'Xung đột tồn', Withdrawn: 'Đã hủy', QuoteRejected: 'Báo giá bị từ chối', QuoteExpired: 'Báo giá hết hạn', PaymentPending: 'Chờ thanh toán', ConvertedToPo: 'Đã phát hành đơn thực hiện', Picking: 'Đang soạn hàng', Rejected: 'Đã từ chối', Cancelled: 'Đã hủy', Issued: 'Đã xuất kho', Delivering: 'Đang giao', Delivered: 'Đã giao', Completed: 'Hoàn tất' },
+  order: { Allocating: 'Đang phân bổ', Quoted: 'Chờ nhà bán lẻ xác nhận báo giá', AllocationFailed: 'Phân bổ lỗi', OutOfStock: 'Thiếu hàng', AllocationConflict: 'Xung đột tồn', Withdrawn: 'Đã hủy', QuoteRejected: 'Báo giá bị từ chối', QuoteExpired: 'Báo giá hết hạn', DeliveryRejected: 'Giao không thành công', PaymentPending: 'Chờ thanh toán', ConvertedToPo: 'Đã phát hành đơn thực hiện', Picking: 'Đang soạn hàng', Rejected: 'Đã từ chối', Cancelled: 'Đã hủy', Issued: 'Đã xuất kho', Delivering: 'Đang giao', Delivered: 'Đã giao', Completed: 'Hoàn tất' },
   receivable: { AwaitingDelivery: 'Chờ giao', Unpaid: 'Chưa thu', PartiallyPaid: 'Đã thu một phần', Paid: 'Đã thu đủ', Overdue: 'Quá hạn', Cancelled: 'Đã hủy' },
   product: { Draft: 'Nháp', Published: 'Đang bán', Inactive: 'Ngừng bán' },
   transfer: { Suggested: 'Gợi ý', InTransit: 'Đang vận chuyển', Received: 'Đã nhận', Cancelled: 'Đã hủy' },
