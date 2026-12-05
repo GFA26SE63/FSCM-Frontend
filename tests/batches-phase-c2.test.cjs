@@ -11,15 +11,6 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 
-// This repo's TS path aliases (@/...) aren't resolved by plain Node, so we load
-// batchesGraphql.ts's pure functions by transpiling just enough by hand: read the
-// file and eval the specific exported functions is fragile — instead we test the
-// pure, alias-free helpers directly against the compiled dist output is overkill too.
-// Simplest reliable approach: source-level assertions for structure/fields (matching
-// the style already used by sorting-phase-a.test.cjs and phase-b-architecture.test.cjs
-// for build-query functions), plus a standalone reimplementation-based check for
-// calculateLiveExpiryStatus's pure date arithmetic (no imports needed).
-
 function readSource(relPath) {
   return fs.readFileSync(path.join(root, relPath), 'utf8');
 }
@@ -28,28 +19,12 @@ const graphqlCode = readSource('src/features/batches/batchesGraphql.ts');
 const pageCode = readSource('src/features/batches/pages/BatchesPage.tsx');
 const hooksCode = readSource('src/features/batches/hooks.ts');
 
-// ---------------------------------------------------------------------------
-// 1. Exposed fields match the confirmed Batch entity (no invented fields)
-// ---------------------------------------------------------------------------
-describe('Batch entity field allowlist', () => {
-  test('GraphQL query selects only confirmed Batch entity fields', () => {
+describe('Batch management fields', () => {
+  test('requests shelf life and inventory status independently', () => {
+    assert.ok(graphqlCode.includes('page: managedBatches('));
     assert.ok(graphqlCode.includes('id batchCode warehouseId productId productionDate expirationDate'));
-    assert.ok(graphqlCode.includes('expiryStatus stockStatus version createdAt updatedAt'));
-  });
-
-  test('productName/sku/warehouseName are documented as enrichment, not Batch fields', () => {
-    assert.ok(graphqlCode.includes('NOT on the Batch entity'));
-    assert.ok(graphqlCode.includes('entities.products'));
-  });
-
-  test('onHand/reserved/available are documented as InventoryBalance fields, not Batch', () => {
-    assert.ok(graphqlCode.includes('InventoryBalance'));
-    assert.ok(graphqlCode.includes('physicalQuantity reservedQuantity availableQuantity'));
-  });
-
-  test('lockedQuantity is documented as REST-only (InventoryLock unexposed)', () => {
-    assert.ok(graphqlCode.includes('InventoryLock'));
-    assert.ok(graphqlCode.toLowerCase().includes('unexposed'));
+    assert.ok(graphqlCode.includes('expiryStatus inventoryStatus stockStatus version createdAt updatedAt'));
+    assert.ok(graphqlCode.includes('inventoryStatus: n.inventoryStatus'));
   });
 });
 
@@ -81,7 +56,7 @@ describe('Sort allowlist', () => {
 });
 
 // ---------------------------------------------------------------------------
-// 3. Filter construction — warehouseId/productId/expiryStatus/id in/nin, search OR
+// 3. Filter construction — warehouse, product, management status and search
 // ---------------------------------------------------------------------------
 describe('Filter construction', () => {
   test('warehouseId filter uses eq on a UUID variable', () => {
@@ -93,14 +68,9 @@ describe('Filter construction', () => {
     assert.ok(graphqlCode.includes('{ productId: { eq: $productId } }'));
   });
 
-  test('expiryStatusIn filter uses in on a String list variable', () => {
-    assert.ok(graphqlCode.includes('{ expiryStatus: { in: $expiryStatusIn } }'));
-    assert.ok(graphqlCode.includes("'$expiryStatusIn: [String!]!'"));
-  });
-
-  test('idIn / idNin filters use confirmed HotChocolate operators (in, nin)', () => {
-    assert.ok(graphqlCode.includes('{ id: { in: $idIn } }'));
-    assert.ok(graphqlCode.includes('{ id: { nin: $idNin } }'));
+  test('status filter uses the matching shelf life or inventory field', () => {
+    assert.ok(graphqlCode.includes("q.status === 'Locked' || q.status === 'Disposed' ? 'inventoryStatus' : 'expiryStatus'"));
+    assert.ok(graphqlCode.includes("'$status: String!'"));
   });
 
   test('search combines batchCode contains with resolved product/warehouse id-in branches', () => {
@@ -156,69 +126,13 @@ describe('Enrichment batching (no N+1)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 6. Live expiry status mirrors the Backend's exact formula
-// (FSCM.Application/Features/Inventory/InventoryService.cs: CalculateExpiryStatus)
-// ---------------------------------------------------------------------------
-describe('calculateLiveExpiryStatus — mirrors Backend formula', () => {
-  // Pure reimplementation matching calculateLiveExpiryStatus in batchesGraphql.ts,
-  // to verify the *algorithm* without fighting this repo's path aliases in plain Node.
-  function addDaysIso(iso, days) {
-    const d = new Date(iso + 'T00:00:00Z');
-    d.setUTCDate(d.getUTCDate() + days);
-    return d.toISOString().slice(0, 10);
-  }
-  function calc(expirationDate, nearDateThresholdHours, todayIso) {
-    if (expirationDate < todayIso) return 'Expired';
-    const thresholdDays = Math.ceil(nearDateThresholdHours / 24);
-    const nearIso = addDaysIso(todayIso, thresholdDays);
-    return expirationDate <= nearIso ? 'NearExpiry' : 'Valid';
-  }
-
-  test('expirationDate in the past → Expired', () => {
-    assert.equal(calc('2026-01-01', 72, '2026-06-01'), 'Expired');
-  });
-
-  test('expirationDate within threshold window → NearExpiry', () => {
-    // threshold 72h = 3 days; today 2026-06-01, expiration 2026-06-03 (2 days away)
-    assert.equal(calc('2026-06-03', 72, '2026-06-01'), 'NearExpiry');
-  });
-
-  test('expirationDate beyond threshold window → Valid', () => {
-    assert.equal(calc('2026-07-01', 72, '2026-06-01'), 'Valid');
-  });
-
-  test('exact threshold boundary → NearExpiry (inclusive)', () => {
-    assert.equal(calc('2026-06-04', 72, '2026-06-01'), 'NearExpiry');
-  });
-
-  test('same-day expiration with zero threshold → NearExpiry (<=  is inclusive, matches Backend)', () => {
-    assert.equal(calc('2026-06-01', 0, '2026-06-01'), 'NearExpiry');
-  });
-
-  test('batchesGraphql.ts formula matches this reimplementation structurally', () => {
-    assert.ok(graphqlCode.includes("if (expirationDate < todayIso) return 'Expired'"));
-    assert.ok(graphqlCode.includes('Math.ceil(nearDateThresholdHours / 24)'));
-  });
-});
-
-// ---------------------------------------------------------------------------
-// 7. Status filter mapping preserves pre-migration behavior for "Đã tiêu hủy"
-// ---------------------------------------------------------------------------
-describe('Status filter mapping', () => {
-  test('"Đã tiêu hủy" maps to expiryStatus Disposed — same as pre-migration (always empty)', () => {
-    assert.ok(pageCode.includes("case 'Đã tiêu hủy':"));
-    assert.ok(pageCode.includes("expiryStatusIn: ['Disposed']"));
-  });
-
-  test('"Có hàng khóa" maps to idIn of active lock batch IDs (REST-sourced)', () => {
-    assert.ok(pageCode.includes("case 'Có hàng khóa':"));
-    assert.ok(pageCode.includes('idIn: lockedBatchIds'));
-  });
-
-  test('"Còn hạn" excludes locked batches via idNin, matching pre-migration precedence', () => {
-    assert.ok(pageCode.includes("case 'Còn hạn':"));
-    assert.ok(pageCode.includes('idNin: lockedBatchIds'));
+describe('Status filter and badges', () => {
+  test('all five badges use the same status labels as the filters', () => {
+    for (const [status, label] of Object.entries({ Valid: 'Còn hạn', NearExpiry: 'Cận hạn', Expired: 'Hết hạn', Locked: 'Có hàng khóa', Disposed: 'Đã tiêu hủy' })) {
+      assert.ok(pageCode.includes(`${status}: { label: '${label}'`));
+    }
+    assert.ok(pageCode.includes('STATUS_DISPLAY[status].label === statusFilter'));
+    assert.ok(pageCode.includes('[STATUS_DISPLAY[b.expiryStatus], STATUS_DISPLAY[b.inventoryStatus]]'));
   });
 });
 
@@ -229,7 +143,7 @@ describe('Mutations stay REST (Phase C.2 §7)', () => {
   const apiCode = readSource('src/features/batches/api.ts');
 
   test('batchApi.createLock / releaseLock remain REST POST calls', () => {
-    assert.ok(apiCode.includes("post<void>('/inventory-locks', input)"));
+    assert.ok(apiCode.includes("post<void>('/inventory-locks', { quantity: 0, ...input })"));
     assert.ok(apiCode.includes("/inventory-locks/${encodeURIComponent(lockId)}/release"));
   });
 

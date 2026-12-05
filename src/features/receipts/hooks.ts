@@ -59,7 +59,7 @@ export function useReceiptLookups() {
 
   const warehouses = useQuery({
     queryKey: ['receipts', 'warehouses', user?.id],
-    queryFn: receiptApi.warehouses,
+    queryFn: () => receiptApi.warehouses(),
     enabled: Boolean(user),
     gcTime: 0,
   });

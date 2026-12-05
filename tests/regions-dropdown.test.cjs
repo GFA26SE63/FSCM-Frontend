@@ -180,8 +180,8 @@ test('Contextual staff preselection works from row actions and is not forced fro
   );
   // Row button in GroupDetailPage passes specific row member
   assert.ok(
-    groupDetailPageCode.includes('setTransferTarget(m.name)'),
-    'GroupDetailPage row action must pass contextual staff name m.name',
+    groupDetailPageCode.includes('setTransferTarget(member.name)'),
+    'GroupDetailPage row action must pass the selected member name',
   );
 });
 

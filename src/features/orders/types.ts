@@ -158,7 +158,7 @@ export interface OrderPaymentSummaryResult {
 }
 
 export interface OrderDetail extends OrderSummary {
-  allocationAudit?: { weights: TraceWeights; lines: { lineId: string; sku: string; filters: TraceCandidate[]; scores: TraceScore[] }[] } | null;
+  allocationAudit?: { weights: TraceWeights; lines: { lineId: string; sku: string; totalShelfLifeHours?: number | null; filters: TraceCandidate[]; scores: TraceScore[] }[] } | null;
   reviewedByUserId: string | null;
   creditTermDays: number;
   payment?: OrderPaymentSummaryResult | null;
@@ -218,6 +218,8 @@ export interface TraceCandidate {
   estimatedArrivalAt: string | null;
   remainingShelfLifeHours: number | null;
   requiredShelfLifeHours: number | null;
+  availableQuantity?: number | null;
+  distanceMeters?: number | null;
 }
 
 /**

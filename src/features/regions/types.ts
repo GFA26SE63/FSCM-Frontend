@@ -12,6 +12,7 @@ export interface Area {
 
 export interface GroupMember {
   userId?: string;
+  email?: string;
   name: string;
   groupCode: string;
   revenueAfterPromo?: number;
@@ -74,5 +75,5 @@ export interface GroupRetailerItem {
   contact: string;
   phone: string;
   kind?: string;
-  status: 'Active' | 'Locked';
+  status: string;
 }

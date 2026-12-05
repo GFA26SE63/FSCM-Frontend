@@ -82,7 +82,7 @@ describe('Backend contract — source analysis', () => {
   test('receivables query includes the UI page, page size and total count', () => {
     assert.match(apiCode, /receivablesPage\(page: \$page, pageSize: \$pageSize/);
     assert.match(apiCode, /page pageSize totalCount/);
-    assert.match(pageCode, /useReceivables\(\{ page, pageSize,/);
+    assert.match(pageCode, /useReceivables\(\{\s*page, pageSize,/);
   });
 
   test('all required financial fields are in the GraphQL query', () => {
@@ -268,7 +268,7 @@ describe('URL state preservation — source analysis', () => {
   });
 
   test('search is URL-persisted via useRestPagination setSearch', () => {
-    assert.ok(pageCode.includes('setSearch(e.target.value)'), 'search must call setSearch (URL-persisted)');
+    assert.match(pageCode, /urlState: true[\s\S]*server=\{pagingProps\}/);
   });
 
   test('combined URL restores all filters on refresh', () => {
@@ -303,7 +303,7 @@ describe('clear filters', () => {
   });
 
   test('Clear Filters button has Vietnamese label', () => {
-    assert.ok(pageCode.includes('Xóa bộ lọc'), 'clear filters button must use Vietnamese label');
+    assert.match(pageCode, /onClear=\{clearFilters\}/);
   });
 });
 
@@ -356,14 +356,10 @@ describe('pagination architecture — source analysis', () => {
     assert.ok(pageCode.includes('server={pagingProps}'), 'receivables DataTable must use server prop');
   });
 
-  test('no searchPlaceholder or filters on receivables DataTable (moved to filter bar)', () => {
-    // The original DebtsPage used searchPlaceholder and filters on DataTable
-    // These are now removed in favour of the unified filter bar
-    // We verify the code does NOT set these on the main DataTable
-    // Check no searchPlaceholder
-    assert.ok(!pageCode.includes('searchPlaceholder='), 'searchPlaceholder must be removed from DataTable(s)');
-    // Check no filters prop
-    assert.ok(!pageCode.includes('filters={['), 'internal DataTable filters must be removed');
+  test('receivables uses the debounced DataTable search and both date sorts', () => {
+    assert.match(pageCode, /searchPlaceholder="Mã đơn, nhà bán lẻ, nhân viên bán hàng…"/);
+    assert.match(pageCode, /sortField: sortByDue \? 'due' : 'delivered'/);
+    assert.match(apiCode, /sortField: \$sortField/);
   });
 
   test('refund records are only listed on the dedicated Refunds screen', () => {
@@ -385,9 +381,9 @@ describe('payment actions preserved', () => {
     assert.ok(pageCode.includes('collect.mutateAsync'), 'collect mutation must be wired');
   });
 
-  test('refund creation, evidence and verification remain on the Refunds screens', () => {
+  test('refund evidence and verification remain on the Refunds screens without manual creation in lists', () => {
     assert.doesNotMatch(pageCode, /useCreateRefund|useSubmitRefundEvidence|useVerifyRefund/);
-    assert.match(refundsPage, /create\.mutateAsync/);
+    assert.doesNotMatch(refundsPage, /useCreateRefund|create\.mutateAsync/);
     assert.match(refundDetailPage, /submit\.mutateAsync/);
     assert.match(refundDetailPage, /verify\.mutateAsync/);
   });

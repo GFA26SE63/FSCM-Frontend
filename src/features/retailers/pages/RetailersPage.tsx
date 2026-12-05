@@ -1,25 +1,26 @@
 import { useState } from 'react';
 import { useNavigate } from '@/shared/router/compat';
-import { useEnumParam, useQueryParams } from '@/shared/router/listState';
+import { useEnumParam, useQueryParams, useStringParam } from '@/shared/router/listState';
 import { useCursorPagination } from '@/shared/pagination';
 import { decodeSort, PAGINATION_PARAM_NAMES, PAGINATION_RESETS, parsePageSize } from '@/shared/pagination/urlSync';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/permissions';
+import { useRetailerModelTypes } from '@/shared/hooks/useRetailerModelTypes';
 import {
   Button,
   DataTable,
   PageHeader,
-  Select,
+  SearchSelect,
   StatusChip,
   type Column,
 } from '@/shared/ui';
 import { useRetailersPage } from '../hooks';
 import {
   RETAILERS_PAGE_SIZES,
-  RETAILERS_SORT_MAP,
+  RETAILERS_DEFAULT_SORT,
   RETAILERS_SORTABLE_FIELDS,
+  isRetailerSortField,
   type RetailerListRow,
-  type RetailerSortField,
   type RetailersPageSize,
 } from '../retailersGraphql';
 import { RetailerFormDialog } from '../components/RetailerFormDialog';
@@ -48,6 +49,17 @@ export function RetailersPage() {
   const { user } = useAuth();
   const { params } = useQueryParams();
   const [createOpen, setCreateOpen] = useState(false);
+  const models = useRetailerModelTypes();
+  const [modelFilter, setModelFilter] = useStringParam('retailerType', { resets: PAGE_RESETS });
+  const modelLabels = new Map(models.data?.map(model => [model.code, model.label]));
+  const modelOptions = [
+    { value: '', label: 'Tất cả' },
+    ...(models.data ?? []).map(model => ({
+      value: model.code,
+      label: model.enabled ? model.label : `${model.label} (ngừng sử dụng)`,
+    })),
+  ];
+  if (modelFilter && !modelLabels.has(modelFilter)) modelOptions.push({ value: modelFilter, label: modelFilter });
 
   const after = params.get('after') ?? undefined;
   const before = after ? undefined : (params.get('before') ?? undefined);
@@ -62,15 +74,16 @@ export function RetailersPage() {
   );
 
   const rawSort = decodeSort(params.get(PAGINATION_PARAM_NAMES.SORT));
-  const activeSort = rawSort?.field && RETAILERS_SORT_MAP[rawSort.field as RetailerSortField]
-    ? { field: rawSort.field as RetailerSortField, direction: rawSort.direction }
-    : undefined;
+  const activeSort = rawSort && isRetailerSortField(rawSort.field)
+    ? { field: rawSort.field, direction: rawSort.direction }
+    : RETAILERS_DEFAULT_SORT;
 
   const query = useRetailersPage({
     size: pageSize,
     after,
     before,
     status: statusFilter || undefined,
+    retailerType: modelFilter || undefined,
     search: search || undefined,
     sort: activeSort,
   });
@@ -92,7 +105,9 @@ export function RetailersPage() {
     { key: 'name', header: 'Điểm bán', sortable: true, text: (row) => row.name },
     { key: 'phone', header: 'Số điện thoại', width: '140px', text: (row) => row.phone ?? '—' },
     { key: 'address', header: 'Địa chỉ', text: (row) => row.address ?? '—' },
-    { key: 'type', header: 'Loại hình', text: (row) => row.retailerType },
+    { key: 'type', header: 'Loại hình', text: (row) => modelLabels.get(row.retailerType) ?? row.retailerType },
+    { key: 'declaredBy', header: 'Người khai báo', text: (row) => row.declaredByName ?? 'Chưa có thông tin' },
+    { key: 'salesOwner', header: 'Sales quản lý', text: (row) => row.responsibleSalesName ?? 'Chưa phân công' },
     {
       key: 'credit',
       header: 'Công nợ',
@@ -127,20 +142,29 @@ export function RetailersPage() {
         error={query.isPlaceholderData ? undefined : query.error}
         rowKey={(row) => row.id}
         columns={columns}
-        summaryColumns={['code', 'name', 'phone', 'address', 'type', 'status']}
+        summaryColumns={['code', 'name', 'phone', 'address', 'type', 'declaredBy', 'salesOwner', 'status']}
         onRowClick={(row) => navigate(`/retailers/${row.id}`)}
         searchPlaceholder="Mã, tên điểm bán, địa chỉ, số điện thoại..."
         cursor={pagingProps}
-        serverSort={{ ...sortProps, sortableFields: RETAILERS_SORTABLE_FIELDS }}
+        serverSort={{ ...sortProps, ...activeSort, sortableFields: RETAILERS_SORTABLE_FIELDS }}
+        hideDefaultSortOption
+        onClear={() => { setStatusFilter(''); setModelFilter(''); }}
         filterExtra={
-          <label className="lbl">
-            Trạng thái
-            <Select
-              value={statusFilter}
-              options={STATUS_FILTER_OPTIONS}
-              onChange={(e) => setStatusFilter(e.target.value as StatusValue)}
-            />
-          </label>
+          <>
+            <label className="lbl">
+              Trạng thái
+              <SearchSelect searchable={false} ariaLabel="Trạng thái"
+                value={statusFilter}
+                options={STATUS_FILTER_OPTIONS}
+                onChange={value => setStatusFilter(value as StatusValue)}
+              />
+            </label>
+            <label className="lbl">
+              Loại mô hình
+              <SearchSelect searchable={false} ariaLabel="Loại mô hình" value={modelFilter} options={modelOptions} onChange={setModelFilter} />
+              {models.error && <span className="field-hint">Không tải được danh sách loại mô hình.</span>}
+            </label>
+          </>
         }
       />
       {createOpen && <RetailerFormDialog open retailer={null} onClose={() => setCreateOpen(false)} />}

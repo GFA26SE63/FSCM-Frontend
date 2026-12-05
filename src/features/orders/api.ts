@@ -107,8 +107,11 @@ export const orderApi = {
               shelfLife distance coverage maximumDistanceMeters
             }
             lines {
-              lineId sku
-              filters { batchId batchCode warehouseId warehouseCode stage passed reason estimatedArrivalAt remainingShelfLifeHours requiredShelfLifeHours }
+              lineId sku totalShelfLifeHours
+              filters {
+                batchId batchCode warehouseId warehouseCode stage passed reason estimatedArrivalAt
+                remainingShelfLifeHours requiredShelfLifeHours availableQuantity distanceMeters
+              }
               scores { iteration rank batchId batchCode warehouseId warehouseCode remainingDemand shelfLifeScore distanceScore coverageScore weightedScore selected selectedQuantity }
             }
           }

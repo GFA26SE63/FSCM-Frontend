@@ -1,5 +1,5 @@
 export type StocktakeStatus = 'Draft' | 'Submitted' | 'Approved' | 'Rejected' | 'Cancelled';
-export interface StocktakeWarehouse { id: string; code: string; name: string }
+export interface StocktakeWarehouse { id: string; code: string; name: string; regionId?: string | null; regionName?: string | null }
 export interface StocktakeCandidate {
   batchId: string; batchCode: string; sku: string; productName: string; expirationDate: string | null;
   physicalQuantity: number; reservedQuantity: number; lockedQuantity: number; qrTracked: boolean;

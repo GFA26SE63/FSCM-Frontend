@@ -5,20 +5,21 @@ import { useReturnToList } from '@/shared/router/listState';
 import {
   //Chip,
   QueryState,
-  useToast,
 } from '@/shared/ui';
 import { formatDate, formatDateTime } from '@/shared/lib';
 import { formatLockReason } from '@/shared/lib/status';
 import { useAuth } from '@/shared/auth/AuthContext';
-import { can } from '@/shared/auth/permissions';
+import { can, hasScreen } from '@/shared/auth/permissions';
 import { useBatch, useBatchCartons, useBatchLocks } from '../hooks';
 import { useReceiptUserNames } from '@/features/receipts/userNames';
 import { QrLabelsPanel } from '@/features/qr-labels';
 import {
   LockBatchDialog,
   ReleaseBatchLockDialog,
+  type InventoryLockTarget,
 } from '../components/BatchLockDialog';
 import type { BatchCarton, InventoryHistoryItem, InventoryLockItem } from '../types';
+import { AllocationRecoveryPanel } from '../components/AllocationRecoveryPanel';
 
 /**
  * Resolves the pallet IDs associated with a specific transaction in batch history.
@@ -31,8 +32,7 @@ import type { BatchCarton, InventoryHistoryItem, InventoryLockItem } from '../ty
  * - Explicit Carton / Pallet references:
  *   If referenceCode directly matches a cartonCode or palletCode in the batch's carton inventory.
  * - Other transactions (Lock, Release, OrderReserve, TransferReserve, Disposal, Adjustment):
- *   In FSCM, allocation, locking, adjustment, and disposal operate at the batch level, not the pallet level.
- *   The Backend does not record pallet IDs for these transactions.
+ *   Some stock transactions carry only the batch ID and no pallet or carton reference.
  *   Per specification: "Do not assign the same pallet to every transaction merely because the transactions
  *   belong to the same Batch. If no pallet is assigned or associated, display 'Chưa gán pallet'."
  */
@@ -98,7 +98,6 @@ export function BatchDetailPage() {
   const returnToList = useReturnToList();
   const query = useBatch(code);
   const { user } = useAuth();
-  const toast = useToast();
 
   const canLock = can(user, 'inventory.lock');
   const canUnlock = can(user, 'inventory.unlock');
@@ -107,21 +106,17 @@ export function BatchDetailPage() {
   const assignedWhIds = user?.scope?.warehouseIds ?? [];
   const assignedWhCode = user?.warehouseCode;
 
-  const [lockOpen, setLockOpen] = useState(false);
+  const [lockTarget, setLockTarget] = useState<InventoryLockTarget | null>(null);
   const [releaseTarget, setReleaseTarget] = useState<InventoryLockItem | null>(null);
 
   const batch = query.data;
-  const { data: locks = [] } = useBatchLocks({
+  const locksQuery = useBatchLocks({
     batchId: batch?.batchId,
   });
 
-  const activeLock = locks.find((l) => l.status === 'Active');
+  const activeLocks = (locksQuery.data ?? []).filter(lock => lock.status === 'Active');
   const cartons = useBatchCartons(batch?.batchId, batch?.batchCode);
   const users = useReceiptUserNames((batch?.history ?? []).map((h) => h.createdByUserId));
-
-  const handleDisposalNotice = () => {
-    toast.show('Chức năng này hiện chưa sử dụng được.');
-  };
 
   return (
     <QueryState query={query}>
@@ -132,11 +127,15 @@ export function BatchDetailPage() {
             (b.warehouseId && assignedWhIds.includes(b.warehouseId)) ||
             (b.warehouseCode && b.warehouseCode === assignedWhCode));
 
-        const isLocked = b.lockedQuantity > 0 || !!activeLock;
+        const isLocked = b.lockedQuantity > 0 || activeLocks.length > 0;
         const isExpired = b.expiryStatus === 'Expired';
         const isNear = b.expiryStatus === 'NearExpiry' || b.expiryStatus === 'Near-date';
+        const lastStockMovement = (b.history ?? []).filter(item => item.onHandDelta !== 0)
+          .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))[0];
+        const disposal = b.onHandQuantity === 0 && lastStockMovement?.onHandAfter === 0 &&
+          ['WriteOff', 'Disposal'].includes(lastStockMovement.transactionType) ? lastStockMovement : undefined;
 
-        const statusLabel = isLocked
+        const statusLabel = disposal ? 'Đã tiêu hủy' : isLocked
           ? 'Có hàng khóa'
           : isExpired
             ? 'Hết hạn'
@@ -144,7 +143,7 @@ export function BatchDetailPage() {
               ? 'Cận hạn'
               : 'Còn hạn';
 
-        const statusStyle = isLocked
+        const statusStyle = disposal ? { background: '#F1F5F9', color: '#334155' } : isLocked
           ? { background: '#FDECEA', color: '#B42318' }
           : isExpired
             ? { background: '#FDECEA', color: '#B42318' }
@@ -170,7 +169,7 @@ export function BatchDetailPage() {
             }}
           >
             {/* Top Bar matching Prototype Generic Detail */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
               <button
                 type="button"
                 className="btn"
@@ -186,39 +185,12 @@ export function BatchDetailPage() {
                   {statusLabel}
                 </span>
               </div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-
-                {isLocked ? (
-                  <>
-                    {canUnlock && activeLock && (
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={() => setReleaseTarget(activeLock)}
-                      >
-                        Mở khóa
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="btn btn-danger-solid"
-                      onClick={handleDisposalNotice}
-                    >
-                      Lập phiếu hủy
-                    </button>
-                  </>
-                ) : (
-                  canLockThisBatch && (
-                    <button
-                      type="button"
-                      className="btn btn-danger-solid"
-                      onClick={() => setLockOpen(true)}
-                    >
-                      Khóa hàng hỏng / hết hạn
-                    </button>
-                  )
-                )}
-              </div>
+              {canLockThisBatch && locksQuery.isSuccess && b.onHandQuantity > b.lockedQuantity && (
+                <button type="button" className="btn btn-danger"
+                  onClick={() => setLockTarget({ kind: 'batch', code: b.batchCode })}>
+                  Khóa cả lô
+                </button>
+              )}
             </div>
 
             {/* Fields Card - 2-column grid matching prototype */}
@@ -262,8 +234,8 @@ export function BatchDetailPage() {
                   <span className="fl">Bị khóa</span>
                   <span className="fval">
                     {isLocked
-                      ? `${b.lockedQuantity.toLocaleString('vi-VN')} thùng · ${formatLockReason(activeLock?.reason)}`
-                      : '0'}
+                      ? `${b.lockedQuantity.toLocaleString('vi-VN')} thùng`
+                      : '0 thùng'}
                   </span>
                 </div>
                 <div className="fv">
@@ -281,7 +253,19 @@ export function BatchDetailPage() {
               </div>
             </section>
 
-            {/* Warning block if locked */}
+            {disposal && (
+              <section className="card" style={{ padding: 16 }}>
+                <h2 className="sec">Đã ghi sổ xuất hủy</h2>
+                <div>
+                  {Math.abs(disposal.onHandDelta).toLocaleString('vi-VN')} thùng
+                  {disposal.referenceCode && <> · Phiếu {hasScreen(user, 'disposal')
+                    ? <Link to={`/disposal/${encodeURIComponent(disposal.referenceCode)}`}>{disposal.referenceCode}</Link>
+                    : disposal.referenceCode}</>}
+                  {disposal.note && ` · ${disposal.note}`}
+                </div>
+              </section>
+            )}
+
             {isLocked && (
               <section
                 className="card"
@@ -295,14 +279,23 @@ export function BatchDetailPage() {
                 }}
               >
                 <h2 className="sec" style={{ color: '#8A3B09' }}>
-                  Hàng bị khóa: {formatLockReason(activeLock?.reason)}
+                  Hàng bị khóa
                 </h2>
                 <span style={{ fontSize: 13.5, lineHeight: 1.55 }}>
-                  {activeLock?.note ? `${activeLock.note}. ` : ''}Số lượng bị khóa sẽ không được cấp phát cho đơn hàng mới.
+                  Số lượng bị khóa sẽ không được cấp phát cho đơn hàng mới.
                   {b.hasLockRequiringResolution && (
                     <> Lượng khóa ảnh hưởng đến số lượng đã giữ cho đơn hàng. Vui lòng kiểm tra và xử lý các đơn hàng liên quan trước khi xuất hủy.</>
                   )}
                 </span>
+                {activeLocks.length > 0 && <SimpleTable paginate rows={activeLocks} columns={[
+                  { header: 'Đối tượng', cell: lock => lock.targetCode
+                    ? `${lock.palletId ? 'Pallet' : 'Thùng'} ${lock.targetCode}` : 'Theo số lượng' },
+                  { header: 'Số thùng', cell: lock => lock.lockedQuantity },
+                  { header: 'Lý do', cell: lock => formatLockReason(lock.reason) },
+                  { header: 'Ghi chú', cell: lock => lock.note || '—' },
+                  { header: 'Thao tác', cell: lock => canUnlock && !lock.targetCode && lock.reason !== 'PickingQuarantine' &&
+                    <button type="button" className="btn btn-sm" onClick={() => setReleaseTarget(lock)}>Mở khóa</button> },
+                ]} />}
               </section>
             )}
 
@@ -325,6 +318,8 @@ export function BatchDetailPage() {
                   : `Đang có ${b.reservedQuantity.toLocaleString('vi-VN')} thùng được giữ cho các đơn hàng xuất kho.`}
               </p>
             </section>
+
+            <AllocationRecoveryPanel locks={locksQuery.data ?? []} />
 
             {/* Table 2: Lịch sử nhập – xuất – khóa */}
             <section
@@ -423,15 +418,19 @@ export function BatchDetailPage() {
                 batchId={b.batchId}
                 batchCode={b.batchCode}
                 batch={b}
+                locks={activeLocks}
+                onLock={canLockThisBatch && locksQuery.isSuccess ? setLockTarget : undefined}
+                onUnlock={canUnlock ? setReleaseTarget : undefined}
               />
             )}
 
             {/* Lock and Unlock Modals */}
             {canLock && (
               <LockBatchDialog
-                open={lockOpen}
+                open={lockTarget !== null}
                 batch={b}
-                onClose={() => setLockOpen(false)}
+                target={lockTarget}
+                onClose={() => setLockTarget(null)}
               />
             )}
             {canUnlock && (

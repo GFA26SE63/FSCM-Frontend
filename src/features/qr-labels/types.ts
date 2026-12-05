@@ -20,6 +20,8 @@ export interface QrLabel {
 
   goodsReceiptId: string | null;
   receiptCode: string | null;
+  currentPalletCode?: string | null;
+  originalPalletCode?: string | null;
 
   quantity: number;
   status: string;
@@ -40,6 +42,7 @@ export interface QrLabel {
 
 export interface QrLabelEvent {
   id: string;
+  labelId?: string | null;
   operationKey: string;
   eventType: string;
 
@@ -92,12 +95,15 @@ export function isPrintableLabel(label: QrLabel): boolean {
 export function labelStatusText(status: string): string {
   const labels: Record<string, string> = {
     Available: 'Sẵn sàng',
+    Locked: 'Đã khóa',
+    UnassignedLock: 'Chưa xác định thùng khóa',
     Picked: 'Đã soạn',
     InTransit: 'Đang giao',
     Delivered: 'Đã giao',
     Missing: 'Thiếu',
     Invalidated: 'Đã vô hiệu hóa',
     Split: 'Đã tách · chỉ lưu lịch sử',
+    Quarantined: 'Cách ly / đã khóa',
   };
 
   return labels[status] ?? status;

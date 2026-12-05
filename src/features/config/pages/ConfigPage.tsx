@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { Button, Callout, Card, PageHeader, QueryState, Tabs, ToggleSwitch } from '@/shared/ui';
+import { AuthenticationSettingsSection } from '../components/AuthenticationSettingsSection';
+import { InventoryReasonSettingsSection } from '../components/InventoryReasonSettingsSection';
+import { RetailerModelSettings } from '../components/RetailerModelSettings';
 import { EmailSettingsSection } from '../components/EmailSettingsSection';
 import { BackgroundJobsSection } from '../components/BackgroundJobsSection';
 import { WeightsEditor } from '../components/WeightsEditor';
@@ -41,7 +44,7 @@ export function SettingsForm({ settings }: { settings: SystemSettings }) {
 
 export function ConfigPage() {
   const settings = useSettings(), transit = useTransitTable(), schedule = useRunSchedule(), jobs = useBackgroundJobs();
-  const [tab, setTab] = useState<'allocation' | 'delivery' | 'batches' | 'payment' | 'email'>('allocation');
+  const [tab, setTab] = useState<'allocation' | 'delivery' | 'batches' | 'inventory-reasons' | 'retailers' | 'payment' | 'authentication' | 'email'>('allocation');
   const [deliveryTab, setDeliveryTab] = useState<'conditions' | 'transit'>('conditions');
   return <div className="config-page">
     <PageHeader title="Cấu hình hệ thống" subtitle="Quản lý cấu hình theo từng nhóm chức năng." />
@@ -49,8 +52,11 @@ export function ConfigPage() {
       { key: 'allocation', label: 'Phân bổ đơn hàng' },
       { key: 'delivery', label: 'Vận chuyển & Giao hàng' },
       { key: 'batches', label: 'Quản lý lô hàng' },
+      { key: 'inventory-reasons', label: 'Xử lý hàng' },
+      { key: 'retailers', label: 'Nhà bán lẻ' },
       { key: 'payment', label: 'Báo giá & Thanh toán' },
-      { key: 'email', label: 'Email & Xác thực' },
+      { key: 'authentication', label: 'Xác thực' },
+      { key: 'email', label: 'Email' },
     ]} value={tab} onChange={setTab} />
     <div role="tabpanel" aria-label="Phân bổ đơn hàng" hidden={tab !== 'allocation'} className="config-panel">
       <QueryState query={settings}>{s => <SettingsForm key={JSON.stringify([s.allocation, s.demoFastScanEnabled])} settings={s} />}</QueryState>
@@ -79,13 +85,23 @@ export function ConfigPage() {
     <div role="tabpanel" aria-label="Quản lý lô hàng" hidden={tab !== 'batches'} className="config-panel">
       <QueryState query={jobs}>{s => <BackgroundJobsSection key={JSON.stringify([s.dateTracker, s.inventoryOutbox, s.allocationRecovery])} current={s} />}</QueryState>
     </div>
-    <div role="tabpanel" aria-label="Email & Xác thực" hidden={tab !== 'email'} className="config-panel">
+    <div role="tabpanel" aria-label="Xác thực" hidden={tab !== 'authentication'} className="config-panel">
+      {tab === 'authentication' && <AuthenticationSettingsSection />}
+    </div>
+    <div role="tabpanel" aria-label="Xử lý hàng" hidden={tab !== 'inventory-reasons'} className="config-panel">
+      {tab === 'inventory-reasons' && <InventoryReasonSettingsSection />}
+    </div>
+    <div role="tabpanel" aria-label="Email" hidden={tab !== 'email'} className="config-panel">
       {tab === 'email' && <EmailSettingsSection />}
+    </div>
+    <div role="tabpanel" aria-label="Nhà bán lẻ" hidden={tab !== 'retailers'} className="config-panel">
+      {tab === 'retailers' && <RetailerModelSettings />}
     </div>
     <div role="tabpanel" aria-label="Báo giá & Thanh toán" hidden={tab !== 'payment'} className="config-panel">
       <QueryState query={jobs}>{s => <QueryState query={settings}>{business =>
         <PaymentSettingsForm deadline={s.orderDeadline} linkLifetime={business.payOsLinkLifetimeMinutes}
-          key={JSON.stringify([s.orderDeadline, business.payOsLinkLifetimeMinutes])} />
+          quoteResponseWindow={business.quoteResponseWindowMinutes}
+          key={JSON.stringify([s.orderDeadline, business.payOsLinkLifetimeMinutes, business.quoteResponseWindowMinutes])} />
       }</QueryState>}</QueryState>
     </div>
   </div>;

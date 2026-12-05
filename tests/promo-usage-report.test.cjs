@@ -37,11 +37,18 @@ test('promoApi.usage sends exact program, selected pagination and reporting wind
     }),
   });
 
-  const res = await promoApi.usage('KM-SUMMER', 2, 20);
+  const res = await promoApi.usage('KM-SUMMER', {
+    page: 2, pageSize: 20, itemSearch: 'SO-001', itemOrderStatus: 'Completed',
+    itemSort: 'quantity', itemSortDescending: false,
+  });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].params.page, 2);
   assert.equal(calls[0].params.pageSize, 20);
   assert.equal(calls[0].params.exactProgramCode, 'KM-SUMMER');
+  assert.equal(calls[0].params.itemSearch, 'SO-001');
+  assert.equal(calls[0].params.itemOrderStatus, 'Completed');
+  assert.equal(calls[0].params.itemSort, 'quantity');
+  assert.equal(calls[0].params.itemSortDescending, false);
   const rangeDays = (Date.parse(calls[0].params.toDate) - Date.parse(calls[0].params.fromDate)) / 86400000;
   assert.ok(rangeDays <= 366, 'Promo usage window must respect backend 367-day limit');
   assert.equal(res.items.length, 1);

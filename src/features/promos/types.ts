@@ -1,4 +1,4 @@
-export type PromoStatus = 'Running' | 'Paused' | 'Ended';
+export type PromoStatus = 'Draft' | 'Running' | 'Scheduled' | 'Paused' | 'Ended';
 
 export interface PromoProductRule { productId: string; minimumQuantity: number; discountPercent: number }
 
@@ -14,6 +14,7 @@ export interface PromoSummary {
   startAt: string;
   endAt: string;
   isActive: boolean;
+  isDraft?: boolean;
 }
 
 export interface PromoDetail extends PromoSummary {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Callout, Chip, ConfirmDialog, Input, Select, type Tone } from '@/shared/ui';
+import { Button, Callout, Chip, ConfirmDialog, Input, SearchSelect, type Tone } from '@/shared/ui';
 import { formatNumber } from '@/shared/lib';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { hasOperation } from '@/shared/auth/permissions';
@@ -157,23 +157,27 @@ export function ShipmentActionRow({
 
 
       {(shipment.status === 'Ready' || shipment.status === 'Issued') && mayDispatch && (
-        <div className="row-wrap" style={{ gap: 8, marginTop: 8 }}>
-          <Select
-            value={selectedDriver?.id ?? ''}
-            disabled={!assignmentLoaded || assign.isPending || dispatch.isPending}
-            aria-label={`Tài xế cho ${shipment.shipmentCode}`}
-            onChange={(event) => setDriverId(event.target.value)}
-            placeholder="Chọn tài xế"
-            options={warehouseDrivers.map((item) => ({ value: item.id, label: `${item.code} · ${item.fullName}` }))}
-          />
-          <Select
-            value={selectedVehicle?.id ?? ''}
-            disabled={!assignmentLoaded || assign.isPending || dispatch.isPending}
-            aria-label={`Xe cho ${shipment.shipmentCode}`}
-            onChange={(event) => setVehicleId(event.target.value)}
-            placeholder="Chọn xe"
-            options={warehouseVehicles.map((item) => ({ value: item.id, label: `${item.plateNumber} · ${formatNumber(item.capacity)} thùng` }))}
-          />
+        <div className="row-wrap shipment-assignment-controls">
+          <label className="lbl">Tài xế
+            <SearchSelect value={selectedDriver?.id ?? ''} retainSelection
+              disabled={!assignmentLoaded || assign.isPending || dispatch.isPending}
+              ariaLabel={`Tài xế cho ${shipment.shipmentCode}`}
+              onChange={setDriverId}
+              placeholder="Tìm theo tên hoặc mã tài xế…"
+              options={[{ value: '', label: 'Chọn tài xế' }, ...warehouseDrivers.map(item => ({
+                value: item.id, label: `${item.code} · ${item.fullName}`,
+              }))]} />
+          </label>
+          <label className="lbl">Xe
+            <SearchSelect value={selectedVehicle?.id ?? ''} retainSelection
+              disabled={!assignmentLoaded || assign.isPending || dispatch.isPending}
+              ariaLabel={`Xe cho ${shipment.shipmentCode}`}
+              onChange={setVehicleId}
+              placeholder="Tìm theo biển số hoặc loại xe…"
+              options={[{ value: '', label: 'Chọn xe' }, ...warehouseVehicles.map(item => ({
+                value: item.id, label: [item.plateNumber, `${formatNumber(item.capacity)} thùng`, item.vehicleType].filter(Boolean).join(' · '),
+              }))]} />
+          </label>
           <Button
             size="sm"
             loading={assign.isPending}

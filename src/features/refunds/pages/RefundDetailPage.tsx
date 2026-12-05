@@ -36,12 +36,13 @@ function RefundDetail({ refund }: { refund: Refund }) {
   const submittedByMe = !!user && refund.submittedByUserId === user.id;
   const selfVerificationBlocked = submittedByMe && user?.role !== 'Admin';
   const canVerify = mayVerify && refund.status === 'AwaitingVerification' && !selfVerificationBlocked;
+  const complaintPath = refund.complaintCode ? `/complaints/${encodeURIComponent(refund.complaintCode)}` : '/complaints';
 
   return (
     <>
       <PageHeader
         back="/refunds"
-        title={`Hồ sơ hoàn · ${refund.orderCode}`}
+        title={`Hồ sơ hoàn · ${refund.code ?? refund.orderCode}`}
         subtitle={refund.recipient}
         chips={<RefundStatusChip status={refund.status} />}
         actions={
@@ -101,13 +102,13 @@ function RefundDetail({ refund }: { refund: Refund }) {
               label: 'Nguồn',
               value: refund.receiptDiscrepancyId ? (
                 <a
-                  href="/complaints"
+                  href={complaintPath}
                   onClick={(event) => {
                     event.preventDefault();
-                    navigate('/complaints');
+                    navigate(complaintPath);
                   }}
                 >
-                  Khiếu nại {refund.receiptDiscrepancyId.slice(0, 8)}
+                  Khiếu nại {refund.complaintCode}
                 </a>
               ) : (
                 'Không gắn khiếu nại'

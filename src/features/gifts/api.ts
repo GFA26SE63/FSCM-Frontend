@@ -70,14 +70,15 @@ export const giftApi = {
     const pageSize = filter.pageSize ?? GIFT_PAGE_SIZE;
     if (![10, 20, 50].includes(pageSize)) throw new ApiError(400, 'Số quà mỗi trang phải là 10, 20 hoặc 50.');
     const clauses = [
-      ...(filter.search ? ['{ or: [{ code: { contains: $search } }, { name: { contains: $search } }] }'] : []),
-      ...(filter.status === 'OutOfStock' ? ['{ availableQuantity: { eq: 0 } }']
-        : filter.status ? [`{ isActive: { eq: ${filter.status === 'Active'} } }`] : []),
+      ...(filter.status === 'OutOfStock' ? ['{ isActive: { eq: true } }', '{ availableQuantity: { eq: 0 } }']
+        : filter.status === 'Active' ? ['{ isActive: { eq: true } }', '{ or: [{ availableQuantity: { eq: null } }, { availableQuantity: { gt: 0 } }] }']
+          : filter.status === 'Paused' ? ['{ isActive: { eq: false } }'] : []),
     ];
     const backwards = !!filter.before;
     const data = await graphql<{ entities: { loyaltyRewards: { nodes: RewardApi[]; totalCount: number; pageInfo: GiftPage['pageInfo'] } } }>(`
       query GiftPage($cursor: String${filter.search ? ', $search: String!' : ''}) {
         entities { loyaltyRewards(${backwards ? 'last' : 'first'}: ${pageSize}, ${backwards ? 'before' : 'after'}: $cursor,
+          ${filter.search ? 'search: $search,' : ''}
           ${clauses.length ? `where: { and: [${clauses.join(', ')}] },` : ''}
           order: ${filter.sort === 'oldest' ? '[{ createdAt: ASC }, { id: ASC }]' : filter.sort === 'pointsAsc'
             ? '[{ requiredPoints: ASC }, { id: ASC }]' : filter.sort === 'pointsDesc'

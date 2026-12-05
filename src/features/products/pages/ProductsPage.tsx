@@ -8,7 +8,7 @@ import {
   Button,
   DataTable,
   PageHeader,
-  Select,
+  SearchSelect,
   StatusChip,
   type Column,
 } from '@/shared/ui';
@@ -59,7 +59,7 @@ export function ProductsPage() {
   const rawSort = decodeSort(params.get(PAGINATION_PARAM_NAMES.SORT));
   const activeSort = rawSort?.field && PRODUCTS_SORT_MAP[rawSort.field as ProductSortField]
     ? { field: rawSort.field as ProductSortField, direction: rawSort.direction }
-    : undefined;
+    : { field: 'sku' as const, direction: 'asc' as const };
 
   const categoriesQuery = useCategoryOptions();
 
@@ -111,7 +111,6 @@ export function ProductsPage() {
   const categoryOptions = [
     { label: 'Tất cả danh mục', value: '' },
     ...(categoriesQuery.data ?? [])
-      .filter((c) => c.isActive)
       .map((c) => ({ label: `${c.code} · ${c.name}`, value: c.id })),
   ];
 
@@ -189,23 +188,30 @@ export function ProductsPage() {
         summaryColumns={['imageUrl', 'sku', 'name', 'categoryName', 'price', 'status']}
         searchPlaceholder="SKU, tên, danh mục…"
         cursor={pagingProps}
+        sortSlot={<label className="lbl">Sắp xếp
+          <SearchSelect searchable={false} ariaLabel="Sắp xếp sản phẩm" value={activeSort.field + ':' + activeSort.direction}
+            onChange={value => { const [field, direction] = value.split(':'); sortProps.onChange(field, direction === 'desc' ? 'desc' : 'asc'); }}
+            options={[{ value: 'sku:asc', label: 'SKU tăng dần' }, { value: 'sku:desc', label: 'SKU giảm dần' },
+              { value: 'price:asc', label: 'Giá tăng dần' }, { value: 'price:desc', label: 'Giá giảm dần' },
+              { value: 'name:asc', label: 'Tên A–Z' }, { value: 'name:desc', label: 'Tên Z–A' }]} />
+        </label>}
         serverSort={{ ...sortProps, sortableFields: PRODUCTS_SORTABLE_FIELDS }}
         filterExtra={
           <>
             <label className="lbl">
               Trạng thái
-              <Select
+              <SearchSelect searchable={false} ariaLabel="Trạng thái sản phẩm"
                 value={statusFilter}
                 options={STATUS_FILTER_OPTIONS}
-                onChange={(e) => setStatusFilter(e.target.value as StatusValue)}
+                onChange={value => setStatusFilter(value as StatusValue)}
               />
             </label>
             <label className="lbl">
               Danh mục
-              <Select
+              <SearchSelect ariaLabel="Danh mục" retainSelection placeholder="Tìm mã hoặc tên danh mục…"
                 value={categoryFilter}
                 options={categoryOptions}
-                onChange={(e) => setCategoryFilter(e.target.value)}
+                onChange={setCategoryFilter}
               />
             </label>
           </>

@@ -1,3 +1,5 @@
+import { useWarehouseFilterOptions } from '@/features/warehouses/hooks';
+import { getWarehouseIdsInRegion, WarehouseRegionFilters } from '@/features/warehouses/components/WarehouseRegionFilters';
 import { useState } from 'react';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { errorMessage } from '@/shared/api/errors';
@@ -6,7 +8,7 @@ import { parsePage, useEnumParam, useQueryParams, useStringParam } from '@/share
 import { Button, Callout, Card, Chip, PageHeader, Pagination, Select, SimpleTable, Stat, type Tone } from '@/shared/ui';
 import { formatCases, formatNumber, formatPercent, statusLabel } from '@/shared/lib';
 import { formatDate, formatInstantDateTime } from '@/shared/lib/dates';
-import { usePickingListPage, useWarehouseOptions } from '../hooks';
+import { usePickingListPage } from '../hooks';
 import { PAGE_SIZES, PICKING_SORT_MAP, PICKING_STATUSES, type PageSize, type PickingSortField } from '../pickingGraphql';
 import { decodeSort, encodeSort, PAGINATION_PARAM_NAMES, PAGINATION_RESETS } from '@/shared/pagination/urlSync';
 import type { PickingListRow, PickingRowItem, PickingStatus } from '../types';
@@ -28,6 +30,7 @@ export function RunPickingPage() {
   const { user } = useAuth();
   const { params, setParams } = useQueryParams();
   const [rawWarehouseId, setWarehouseId] = useStringParam('warehouseId', { resets: PAGE_RESETS });
+  const [regionId, setRegionId] = useStringParam('region', { resets: PAGE_RESETS });
   const [status, setStatus] = useEnumParam<PickingStatus | ''>('status', ['', ...PICKING_STATUSES], '', { resets: PAGE_RESETS });
   const [sizeParam, setSize] = useEnumParam<`${PageSize}`>('size', SIZE_VALUES, '20', { resets: PAGE_RESETS });
   const size = Number(sizeParam) as PageSize;
@@ -45,15 +48,15 @@ export function RunPickingPage() {
   };
   const requestedPage = parsePage(params.get('page'));
   const [openId, setOpenId] = useState<string | null>(null);
-  const warehouses = useWarehouseOptions();
+  const warehouses = useWarehouseFilterOptions();
   const visibleWarehouses = user?.role === 'WarehouseKeeper'
     ? (warehouses.data ?? []).filter((warehouse) =>
-        user.scopeLabels?.warehouses.some((scope) => scope.id === warehouse.id))
+        user.scope?.warehouseIds.includes(warehouse.id) || user.scopeLabels?.warehouses.some(scope => scope.id === warehouse.id))
     : (warehouses.data ?? []);
   // Kho trên URL không thuộc danh sách kho được phép xem → "Tất cả kho".
   const warehouseId = !rawWarehouseId || !warehouses.data || visibleWarehouses.some((w) => w.id === rawWarehouseId) ? rawWarehouseId : '';
   // Backend bắt buộc scope qua EntityQueryService; danh sách ID này chỉ giúp thu hẹp truy vấn.
-  const scopeWarehouseIds = user?.role === 'WarehouseKeeper' ? user.scope?.warehouseIds ?? [] : undefined;
+  const scopeWarehouseIds = getWarehouseIdsInRegion(visibleWarehouses, regionId) ?? (user?.role === 'WarehouseKeeper' ? user.scope?.warehouseIds ?? [] : undefined);
   const lists = usePickingListPage(
     {
       size,
@@ -65,7 +68,7 @@ export function RunPickingPage() {
       scopeWarehouseIds,
       sort: activeSort,
     },
-    !!user && (!rawWarehouseId || !!warehouses.data),
+    !!user && ((!rawWarehouseId && !regionId) || !!warehouses.data),
   );
   const data = lists.data;
   const totalPages = data ? Math.max(1, Math.ceil(data.totalCount / size)) : 1;
@@ -96,15 +99,8 @@ export function RunPickingPage() {
       />
       <Card title="Bộ lọc">
         <div className="row-wrap" style={{ gap: 12 }}>
-          <Select
-            value={warehouseId}
-            onChange={(event) => setWarehouseId(event.target.value)}
-            placeholder="Tất cả kho"
-            options={visibleWarehouses.map((warehouse) => ({
-              value: warehouse.id,
-              label: `${warehouse.code} · ${warehouse.name}`,
-            }))}
-          />
+          <WarehouseRegionFilters warehouses={visibleWarehouses} warehouseId={warehouseId} regionId={regionId}
+            onWarehouseChange={setWarehouseId} onRegionChange={setRegionId} />
           <Select
             value={status}
             onChange={(event) => setStatus(event.target.value as PickingStatus | '')}

@@ -17,12 +17,10 @@ test('custom operational lists provide real Excel exports', () => {
   }
 });
 
-test('refund obligation export is in the card header, not joined to the table', () => {
+test('refunds use the shared table export for existing refund records', () => {
   const source = page('refunds', 'pages', 'RefundsPage.tsx');
-  assert.match(source, /title=\{<div><h2 className="sec"/);
-  assert.ok(source.includes('actions={<Button'));
-  assert.ok(source.includes('exportObligations()}>Xuất Excel</Button>}'));
-  assert.match(source, /excelFileName=""/);
+  assert.match(source, /<DataTable\s+title="Hồ sơ hoàn tiền"/);
+  assert.doesNotMatch(source, /exportObligations|Khoản cần tạo hồ sơ hoàn|excelFileName/);
 });
 
 test('batches relies on the single shared DataTable Excel control', () => {

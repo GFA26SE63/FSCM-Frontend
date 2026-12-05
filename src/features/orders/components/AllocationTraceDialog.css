@@ -155,6 +155,38 @@
 .allocation-disclosure-body > p { margin: 0 0 8px; }
 .allocation-disclosure-body .tbl { min-width: 650px; }
 .allocation-disclosure-body .tbl-wrap { overflow-x: auto; }
+.allocation-score-section { position: relative; min-width: 0; }
+.allocation-score-section > .allocation-disclosure > summary { padding-right: 135px; }
+.allocation-formula-trigger { position: absolute; top: 6px; right: 12px; }
+.allocation-score-section .tbl { min-width: 770px; }
+.allocation-score strong { display: block; }
+.allocation-score small {
+  display: block;
+  margin-top: 3px;
+  color: var(--c-muted);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.allocation-formula-popup {
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 18px;
+  overflow: auto;
+  border: 1px solid var(--c-border-soft);
+  border-radius: 12px;
+  background: var(--c-surface);
+  color: inherit;
+}
+.allocation-formula-popup::backdrop { background: rgb(0 0 0 / 42%); }
+.allocation-formula-popup header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.allocation-formula-popup h4 { margin: 0; }
+.allocation-formula-popup dl { margin: 12px 0 0; }
+.allocation-formula-popup dt { font-weight: 600; }
+.allocation-formula-popup dd { margin: 2px 0 9px; }
+
 .allocation-positive { color: var(--c-success); }
 .allocation-audit-empty { margin: 0 2px; }
 

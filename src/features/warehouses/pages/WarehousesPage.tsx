@@ -13,7 +13,7 @@ import {
   Input,
   Modal,
   PageHeader,
-  Select,
+  SearchSelect,
   StatusChip,
   Tabs,
   TextArea,
@@ -48,8 +48,8 @@ export function WarehousesPage() {
   const activeTab: 'regions' | 'all-whs' = tabParam === 'warehouses' || tabParam === 'all-whs' ? 'all-whs' : 'regions';
   const { setParams } = useQueryParams();
   const setActiveTab = (tab: 'regions' | 'all-whs') => setParams({ tab: tab === 'all-whs' ? 'warehouses' : null });
-  const [regionSortOrder, setRegionSortOrder] = useEnumParam<SortOrder>('regions.sort', SORT_ORDERS, 'desc');
-  const [whSortOrder, setWhSortOrder] = useEnumParam<SortOrder>('warehouses.sort', SORT_ORDERS, 'desc');
+  const [regionSortOrder, setRegionSortOrder] = useEnumParam<SortOrder>('regions.sort', SORT_ORDERS, 'desc', { resets: ['regions.page'] });
+  const [whSortOrder, setWhSortOrder] = useEnumParam<SortOrder>('warehouses.sort', SORT_ORDERS, 'desc', { resets: ['warehouses.page'] });
 
   // Modal create region state
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -283,22 +283,18 @@ export function WarehousesPage() {
           rowKey={(r) => r.id}
           onRowClick={(r) => navigate(`/whs/regions/${r.id}`)}
           searchPlaceholder="Mã, tên vùng, mô tả…"
+          filters={[
+            { label: 'Trạng thái', param: 'status', value: r => r.isActive ? 'Active' : 'Inactive',
+              options: [{ value: 'Active', label: 'Hoạt động' }, { value: 'Inactive', label: 'Ngừng hoạt động' }] },
+          ]}
+          sortSlot={<label className="lbl">Sắp xếp
+            <SearchSelect searchable={false} ariaLabel="Sắp xếp vùng hoạt động" value={regionSortOrder}
+              onChange={direction => setRegionSortOrder(direction === 'asc' ? 'asc' : 'desc')}
+              options={[{ value: 'desc', label: 'Mới nhất' }, { value: 'asc', label: 'Cũ nhất' }]} />
+          </label>}
+          onClear={() => setRegionSortOrder('desc')}
           actions={
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ fontSize: 13, color: '#475569', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                  Sắp xếp:
-                </span>
-                <Select
-                  value={regionSortOrder}
-                  onChange={(e) => setRegionSortOrder(e.target.value as SortOrder)}
-                  options={[
-                    { value: 'desc', label: 'Mới nhất trước (DESC)' },
-                    { value: 'asc', label: 'Cũ nhất trước (ASC)' },
-                  ]}
-                  style={{ width: 190 }}
-                />
-              </div>
               {isAdmin && (
                 <Button
                   variant="primary"
@@ -425,22 +421,20 @@ export function WarehousesPage() {
           rowKey={(w) => w.code}
           onRowClick={(w) => navigate(`/whs/${w.code}`)}
           searchPlaceholder="Mã, tên kho, địa chỉ…"
+          filters={[
+            { label: 'Vùng', param: 'region', searchable: true, value: w => w.regionId ?? '',
+              options: rawRegions.map(region => ({ value: region.id, label: region.code + ' · ' + region.name })) },
+            { label: 'Trạng thái', param: 'status', value: w => w.status,
+              options: [{ value: 'Active', label: 'Hoạt động' }, { value: 'Paused', label: 'Tạm ngừng' }] },
+          ]}
+          sortSlot={<label className="lbl">Sắp xếp
+            <SearchSelect searchable={false} ariaLabel="Sắp xếp danh sách kho" value={whSortOrder}
+              onChange={direction => setWhSortOrder(direction === 'asc' ? 'asc' : 'desc')}
+              options={[{ value: 'desc', label: 'Mới nhất' }, { value: 'asc', label: 'Cũ nhất' }]} />
+          </label>}
+          onClear={() => setWhSortOrder('desc')}
           actions={
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ fontSize: 13, color: '#475569', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                  Sắp xếp:
-                </span>
-                <Select
-                  value={whSortOrder}
-                  onChange={(e) => setWhSortOrder(e.target.value as SortOrder)}
-                  options={[
-                    { value: 'desc', label: 'Mới nhất trước (DESC)' },
-                    { value: 'asc', label: 'Cũ nhất trước (ASC)' },
-                  ]}
-                  style={{ width: 190 }}
-                />
-              </div>
               {isAdmin && (
                 <Button
                   variant="primary"
@@ -672,10 +666,10 @@ export function WarehousesPage() {
               <label style={{ fontSize: 13, fontWeight: 600, color: '#1E293B', whiteSpace: 'nowrap' }}>
                 Vùng hoạt động:
               </label>
-              <Select
+              <SearchSelect retainSelection
                 value={mapRegionFilter}
-                onChange={(e) => {
-                  setMapRegionFilter(e.target.value);
+                onChange={(value) => {
+                  setMapRegionFilter(value);
                   setMapWarehouseFilter('all');
                 }}
                 options={[
@@ -685,7 +679,7 @@ export function WarehousesPage() {
                     label: `${r.name} (${r.code})`,
                   })),
                 ]}
-                style={{ minWidth: 220 }}
+
               />
             </div>
 
@@ -693,9 +687,9 @@ export function WarehousesPage() {
               <label style={{ fontSize: 13, fontWeight: 600, color: '#1E293B', whiteSpace: 'nowrap' }}>
                 Kho:
               </label>
-              <Select
+              <SearchSelect retainSelection
                 value={mapWarehouseFilter}
-                onChange={(e) => setMapWarehouseFilter(e.target.value)}
+                onChange={(value) => setMapWarehouseFilter(value)}
                 options={[
                   { value: 'all', label: mapRegionFilter === 'all' ? 'Tất cả kho' : 'Tất cả kho trong vùng' },
                   ...mapWarehouseOptions.map((w) => ({
@@ -703,7 +697,7 @@ export function WarehousesPage() {
                     label: `${w.code} · ${w.name}`,
                   })),
                 ]}
-                style={{ minWidth: 240 }}
+
               />
             </div>
           </div>

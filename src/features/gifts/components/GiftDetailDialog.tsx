@@ -17,7 +17,7 @@ export function GiftDetailDialog({ gift, program, loading, error, onRetry, onClo
       { label: 'Tên quà', value: gift.name },
       { label: 'Chương trình khách hàng thân thiết', value: program ? `${program.code} · ${program.name}`
         : loading ? 'Đang tải…' : `Mã định danh: ${gift.loyaltyProgramId}` },
-      { label: 'Trạng thái', value: <StatusChip domain="active" value={gift.status} /> },
+      { label: 'Trạng thái', value: <StatusChip domain="active" value={gift.status === 'Active' && gift.stock === 0 ? 'OutOfStock' : gift.status} /> },
       { label: 'Điểm đổi cho 1 quà', value: formatNumber(gift.points) },
       { label: 'Còn có thể cấp', value: gift.stock === null ? 'Không giới hạn' : formatNumber(gift.stock) },
       { label: 'Đã đổi', value: gift.redeemed === null ? 'Chưa xác định' : formatNumber(gift.redeemed) },

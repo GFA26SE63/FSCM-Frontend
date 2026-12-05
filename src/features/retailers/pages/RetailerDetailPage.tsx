@@ -113,7 +113,7 @@ function DebtTab({ retailer }: { retailer: Retailer }) {
 }
 
 function RetailerView({ r }: { r: Retailer }) {
-  const [tab, setTab] = useState<'info' | 'mlor' | 'debt' | 'hist'>('info');
+  const [tab, setTab] = useState<'info' | 'mlor' | 'debt' | 'hist' | 'sales'>('info');
   const [edit, setEdit] = useState(false);
   const [review, setReview] = useState(false);
   const { user } = useAuth();
@@ -198,6 +198,7 @@ function RetailerView({ r }: { r: Retailer }) {
             key: 'hist',
             label: 'Lịch sử thay đổi',
           },
+          { key: 'sales', label: 'Thông tin sales quản lý' },
         ]}
       />
 
@@ -317,6 +318,10 @@ function RetailerView({ r }: { r: Retailer }) {
                   value: r.assessmentNote || 'Chưa có thông tin',
                 },
                 {
+                  label: 'Người khai báo',
+                  value: r.declaredByName || 'Chưa có thông tin',
+                },
+                {
                   label: 'Nguồn khai báo',
                   value: r.source || (r.declaredByUserId ? 'Nhân viên kinh doanh' : 'Chưa có thông tin'),
                 },
@@ -333,6 +338,22 @@ function RetailerView({ r }: { r: Retailer }) {
       {tab === 'debt' && <DebtTab retailer={r} />}
 
       {tab === 'hist' && <RetailerAuditTimeline retailer={r} />}
+
+      {tab === 'sales' && (
+        <Card title="Sales quản lý nhà bán lẻ" flush>
+          <SimpleTable
+            rows={r.salesHistory ?? []}
+            empty="Chưa có thông tin sales quản lý."
+            columns={[
+              { header: 'Nhân viên sales', cell: (sales) => sales.salesName || 'Không tìm thấy thông tin' },
+              { header: 'Nhóm sales', cell: (sales) => [sales.salesGroupCode, sales.salesGroupName].filter(Boolean).join(' · ') || 'Chưa phân nhóm' },
+              { header: 'Sales manager', cell: (sales) => sales.salesManagerName || 'Chưa phân công' },
+              { header: 'Khu vực', cell: (sales) => [sales.regionCode, sales.regionName].filter(Boolean).join(' · ') || 'Chưa có thông tin' },
+              { header: 'Trạng thái', cell: (sales) => <StatusChip value={sales.isActive ? 'Hoạt động' : 'Ngừng hoạt động'} /> },
+            ]}
+          />
+        </Card>
+      )}
 
       <RetailerFormDialog open={edit} retailer={r} onClose={() => setEdit(false)} />
       {review && <RetailerReviewDialog retailer={{ id: r.id ?? '', code: r.code ?? '' }} onClose={() => setReview(false)} />}

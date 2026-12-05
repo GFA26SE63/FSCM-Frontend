@@ -6,6 +6,7 @@ export const useReceivables = (query: ReceivablesPageQuery) =>
   useQuery({
     queryKey: ['debts', 'list', query],
     queryFn: () => debtApi.page(query),
+    placeholderData: previous => previous,
   });
 
 export const useCollectReceivable = () =>

@@ -1,5 +1,5 @@
 import { loadPromotionsReport } from '@/features/reports/reportsGraphql';
-import { post } from '@/shared/api/http';
+import { post, put } from '@/shared/api/http';
 import { graphql } from '@/shared/api/graphql';
 import type { CategoryOption, ProductOption, PromoDetail, PromoInput, PromoSummary, RetailerOption } from './types';
 
@@ -85,12 +85,15 @@ export const promoApi = {
     `, { includeInactive: true });
     return data.entities.promotionReads;
   },
-  get: (id: string) => graphql<{ promotionRead: PromoDetail }>(`query PromotionRead($id: UUID!) { promotionRead(id: $id) { id code name promotionType minimumQuantity discountPercent startAt endAt isActive createdByUserId createdAt updatedAt productIds categoryIds retailerIds } }`, { id }).then(data => data.promotionRead),
+  get: (id: string) => graphql<{ promotionRead: PromoDetail }>(`query PromotionRead($id: UUID!) { promotionRead(id: $id) { id code name promotionType minimumQuantity discountPercent startAt endAt isActive createdByUserId createdAt updatedAt isDraft productIds categoryIds retailerIds campaignMode productRules { productId minimumQuantity discountPercent } } }`, { id }).then(data => data.promotionRead),
   create: async (input: PromoInput): Promise<PromoDetail> => {
     const saved = await post<PromoDetail[]>('/promotions/campaigns', input);
     if (saved.length === 0) throw new Error('Máy chủ chưa xác nhận chương trình khuyến mãi.');
     return saved[0];
   },
+  updateDraft: (draft: PromoDetail, input: PromoInput) => put<PromoDetail>(`/promotions/${draft.id}/draft`, {
+    ...input, expectedUpdatedAt: draft.updatedAt,
+  }),
   /** The server calls it deactivate; the screen says "tạm dừng", which is what it means. */
   pause: (id: string) => post<PromoDetail>(`/promotions/${id}/deactivate`),
   activate: (id: string) => post<PromoDetail>(`/promotions/${id}/activate`),
@@ -102,15 +105,21 @@ export const promoApi = {
   appliedRetailers: (ids: string[]) => ids.length
     ? retailers(ids)
     : retailers(undefined, 'Active'),
-  usage: async (programCode: string, page: number, pageSize: number) => {
+  usage: async (programCode: string, filters: {
+    page: number;
+    pageSize: number;
+    itemSearch?: string;
+    itemOrderStatus?: string;
+    itemSort?: string;
+    itemSortDescending?: boolean;
+  }) => {
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
     const from = new Date(Date.parse(`${today}T00:00:00Z`) - 365 * 86_400_000).toISOString().slice(0, 10);
     const res = await loadPromotionsReport({
       fromDate: from,
       toDate: today,
       exactProgramCode: programCode,
-      page,
-      pageSize,
+      ...filters,
     });
     return {
       totalCount: res.items.totalCount,
