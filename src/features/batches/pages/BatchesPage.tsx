@@ -180,8 +180,8 @@ export function BatchesPage() {
       const expiryStatus = b.expiryStatus;
       const availableQuantity = calculateIssuableQuantity(onHandQuantity, reservedQuantity, lockedQuantity, expiryStatus);
       const remaining = daysBetween(todayIso, b.expirationDate);
-      const shelfLifeDays = 365; // REST never returned a real value either — see report §8
-      const remainingPct = shelfLifeDays > 0 ? Math.round((remaining / shelfLifeDays) * 100) : 0;
+      const shelfLifeDays = (product?.shelfLifeHours ?? 0) / 24;
+      const remainingPct = shelfLifeDays > 0 ? Math.max(0, Math.min(100, Math.round((remaining / shelfLifeDays) * 100))) : undefined;
 
       return {
         batchId: b.id,
@@ -280,9 +280,9 @@ export function BatchesPage() {
       width: '100px',
       align: 'right',
       render: (b) => (
-        <span>{(b.remainingDays ?? 0) > 0 ? `${b.remainingPct ?? 0}%` : '0%'}</span>
+        <span>{b.remainingPct == null ? '—' : `${b.remainingPct}%`}</span>
       ),
-      text: (b) => ((b.remainingDays ?? 0) > 0 ? `${b.remainingPct ?? 0}%` : '0%'),
+      text: (b) => (b.remainingPct == null ? '—' : `${b.remainingPct}%`),
     },
     {
       key: 'onHand',
