@@ -1,4 +1,5 @@
 import { graphql } from '@/shared/api/graphql';
+import { ApiError } from '@/shared/api/errors';
 import { post } from '@/shared/api/http';
 import type {
   OrderDetail,
@@ -51,7 +52,7 @@ export const orderApi = {
   list: listOrders,
 
   get: async (id: string): Promise<OrderDetail> => {
-    const data = await graphql<{ entities: { orderRead: OrderDetail } }>(`
+    const read = (includeRecovery: boolean) => graphql<{ entities: { orderRead: OrderDetail } }>(`
       query OrderRead($id: UUID!) {
         entities { orderRead(id: $id) {
           id orderCode retailerId retailerCode retailerName salesGroupId createdByUserId source status
@@ -95,7 +96,7 @@ export const orderApi = {
             id status dispatchedAt deliveredAt
           }
           indicativeAmount officialAmount allocationRunCode officialPricedAt
-          allocationRecoveryPriceReduction cancelledByAllocationRecovery
+          ${includeRecovery ? 'allocationRecoveryPriceReduction cancelledByAllocationRecovery' : ''}
           warehouseProgress {
             warehouseId warehouseCode pickingListId pickingCode pickingStatus shipmentId shipmentCode
             shipmentStatus plannedQuantity pickedQuantity receivedQuantity
@@ -120,6 +121,14 @@ export const orderApi = {
         } }
       }
     `, { id });
+    const data = await read(true).catch((error: unknown) => {
+      // Dev can serve the previous API during a rolling deployment.
+      const missingRecoveryFields = error instanceof ApiError && error.status === 400 &&
+        error.originalDetail?.split('\n').every(message =>
+          /^(?:\d+\. )?The field `(?:allocationRecoveryPriceReduction|cancelledByAllocationRecovery)` does not exist on the type `OrderDetailResult`\.$/.test(message.trim()));
+      if (!missingRecoveryFields) throw error;
+      return read(false);
+    });
     const order = data.entities.orderRead;
     for (const line of order.allocationAudit?.lines ?? []) {
       for (const filter of line.filters) {
