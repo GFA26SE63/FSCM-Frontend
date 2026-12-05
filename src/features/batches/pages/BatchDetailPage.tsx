@@ -218,8 +218,8 @@ export function BatchDetailPage() {
                 <div className="fv">
                   <span className="fl">Hạn sử dụng</span>
                   <span className="fval">
-                    {formatDate(b.expirationDate)} · còn {(b.remainingDays ?? 0) > 0 ? b.remainingDays : 0} ngày (
-                    {(b.remainingDays ?? 0) > 0 ? (b.remainingPct ?? 0) : 0}% tổng hạn dùng)
+                    {formatDate(b.expirationDate)} · còn {Math.max(0, b.remainingDays ?? 0)} ngày
+                    {b.remainingPct != null && ` (${b.remainingPct}% tổng hạn dùng)`}
                   </span>
                 </div>
                 <div className="fv">
