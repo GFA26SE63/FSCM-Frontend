@@ -370,13 +370,13 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
           {(drivers.isError || vehicles.isError) && <Callout tone="danger">Không tải được danh sách xe hoặc tài xế. Vui lòng thử lại.</Callout>}
           {assign.isError && <Callout tone="danger">{errorMessage(assign.error)}</Callout>}
           <label className="lbl">Tài xế
-            <SearchSelect ariaLabel="Tài xế" retainSelection inlineOptions placeholder={drivers.isLoading ? 'Đang tải tài xế…' : 'Tìm tên hoặc mã tài xế…'}
+            <SearchSelect ariaLabel="Tài xế" retainSelection placeholder={drivers.isLoading ? 'Đang tải tài xế…' : 'Tìm tên hoặc mã tài xế…'}
               value={driverId} onChange={setDriverId} disabled={drivers.isLoading || assign.isPending}
               options={[{ value: '', label: 'Chọn tài xế' }, ...(drivers.data ?? []).filter(item => item.isActive && item.warehouseId === selected.sourceWarehouseId)
                 .map(item => ({ value: item.id, label: item.fullName + ' · ' + item.code }))]} />
           </label>
           <label className="lbl">Xe
-            <SearchSelect ariaLabel="Xe" retainSelection inlineOptions placeholder={vehicles.isLoading ? 'Đang tải xe…' : 'Tìm biển số hoặc loại xe…'}
+            <SearchSelect ariaLabel="Xe" retainSelection placeholder={vehicles.isLoading ? 'Đang tải xe…' : 'Tìm biển số hoặc loại xe…'}
               value={vehicleId} onChange={setVehicleId} disabled={vehicles.isLoading || assign.isPending}
               options={[{ value: '', label: 'Chọn xe' }, ...(vehicles.data ?? []).filter(item => item.isActive && item.warehouseId === selected.sourceWarehouseId)
                 .map(item => ({ value: item.id, label: item.plateNumber + ' · ' + item.vehicleType }))]} />
