@@ -247,7 +247,8 @@ test('edit picker offers only active retailers without silently deleting existin
   const table = nodes(tree, n => n.type === 'DataTable')[0];
   assert.equal(table.props.rows.length, 1);
   const checkbox = table.props.columns[0].render(table.props.rows[0]);
-  assert.match(checkbox.props.label, /Open shop/);
+  assert.equal(checkbox.props.ariaLabel, 'Chọn 2 · Open shop');
+  assert.equal(checkbox.props.label, undefined);
   checkbox.props.onChange(true);
   assert.deepEqual(changed, ['inactive', 'active']);
 });
