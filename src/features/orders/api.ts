@@ -95,6 +95,7 @@ export const orderApi = {
             id status dispatchedAt deliveredAt
           }
           indicativeAmount officialAmount allocationRunCode officialPricedAt
+          allocationRecoveryPriceReduction cancelledByAllocationRecovery
           warehouseProgress {
             warehouseId warehouseCode pickingListId pickingCode pickingStatus shipmentId shipmentCode
             shipmentStatus plannedQuantity pickedQuantity receivedQuantity

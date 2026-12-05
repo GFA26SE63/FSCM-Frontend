@@ -14,6 +14,21 @@ function load(file, mocks) {
   return mod.exports;
 }
 
+test('order lot totals reconcile only with the recorded lock recovery adjustment', () => {
+  const { hasReconciledOfficialTotal } = load('features/orders/priceBreakdown.ts', {});
+  const order = {
+    officialAmount: 100000,
+    allocationRecoveryPriceReduction: 20000,
+    lines: [{ allocationFragments: [{ netAmount: 40000 }, { netAmount: 40000 }] }],
+  };
+  assert.equal(hasReconciledOfficialTotal(order), true);
+  assert.equal(hasReconciledOfficialTotal({ ...order, allocationRecoveryPriceReduction: 0 }), false);
+  assert.equal(hasReconciledOfficialTotal({ ...order, cancelledByAllocationRecovery: true }), false);
+  const empty = { ...order, lines: [{ allocationFragments: [] }] };
+  assert.equal(hasReconciledOfficialTotal(empty), false);
+  assert.equal(hasReconciledOfficialTotal({ ...empty, cancelledByAllocationRecovery: true }), true);
+});
+
 test('configuration reads versioned keys and saves supported values in backend units', async () => {
   const calls = [];
   const { configApi } = load('features/config/api.ts', {
