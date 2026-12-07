@@ -25,12 +25,11 @@ export function TraceLookup({ initialCode = '', title = 'Truy xuất nguồn g�
     {code && <QueryState query={trace}>{t => <>
       <p>SKU <b>{t.sku}</b> · lô hàng gốc <b>{t.batch.code}</b> · Nhà máy {t.batch.factoryCode} · dây chuyền {t.batch.productionLine}</p>
       <p>NSX {formatDate(t.batch.productionDate)} · HSD {formatDate(t.batch.expirationDate)} · {t.batch.unitsPerCarton} sản phẩm/thùng</p>
-      <p>Pallet: {t.pallet?.code ?? 'Tra cứu lô hàng'} · thùng: {t.carton?.code ?? '—'} · số sê-ri: {t.unit?.code ?? '—'}</p>
+      <p>{t.pallet && <>Pallet gốc {t.pallet.code} · </>}Thùng {t.carton?.code ?? '—'} · số sê-ri {t.unit?.code ?? '—'}</p>
       {t.pallet && <p>Trạng thái chuyến nhà máy: {status[t.pallet.status]}{t.pallet.receivedAt && ` · Nhận ${formatInstantDateTime(t.pallet.receivedAt)}`}</p>}
       {t.units.length > 0 && <details><summary>{t.units.length} số sê-ri sản phẩm trong thùng</summary><SimpleTable rows={t.units} columns={[
         { header: 'Số thứ tự', cell: u => u.sequence }, { header: 'Số sê-ri sản phẩm', cell: u => u.code },
       ]} /></details>}
-      <p>Pallet bên trên là pallet đóng gói ban đầu; thùng có thể đã tách và chuyển kho.</p>
       <SimpleTable rows={t.currentStock} columns={[
         { header: 'Thùng', cell: c => c.cartonId }, { header: 'Kho hiện tại / kho xuất khi đang chuyển', cell: c => c.warehouseId }, { header: 'Trạng thái hiện tại', cell: c => statusLabel('stock', c.status) },
       ]} />
