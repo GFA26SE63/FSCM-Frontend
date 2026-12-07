@@ -29,7 +29,7 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
   const mocks = {
     '@/features/warehouses/components/WarehouseRegionFilters': { WarehouseRegionFilters: 'warehouse-region-filters' },
     '@/features/warehouses/hooks': { useWarehouses: () => ({ data: [] }), useRegions: () => ({ data: [] }) },
-    './PalletReceiving': { PalletReceiving: 'inspection' },
+    './FactoryCartonReceiving': { FactoryCartonReceiving: 'inspection' },
     './PalletCamera': { PalletCamera: 'camera' },
     './TransferReceipt': { TransferReceipt: 'transfer-receipt' },
     './PickingShortagesPanel': { PickingShortagesPanel: 'picking-shortages' },

@@ -9,24 +9,30 @@ import { useApiMutation } from '@/shared/hooks/useApiMutation';
 import { Button, Callout, Input, Modal, Select, TextArea } from '@/shared/ui';
 import { PalletCamera } from './PalletCamera';
 
+const isFactoryCartonLine = (code: string) => code.startsWith('CDL-');
+
+interface ReplacementLine { code: string; batchCode: string; cartonCount: number }
+
 interface Report {
   palletCode: string;
+  batchCode?: string;
+  sku?: string;
   missingCartonCodes?: string[];
   replacementCartonCodes?: string[];
   outstandingReplacementCartonCodes?: string[];
   cartons?: { disposition: string }[];
-  supplements?: { receiptId: string; receiptCode: string; palletCode: string; receivedCodes: string[]; dispatchCode?: string; traceabilitySyncStatus?: 'Pending' | 'Retrying' | 'Synced' }[];
-  replacementDispatches?: { id: string; code: string; cartonCount: number; palletCodes: string[] }[];
+  supplements?: { receiptId: string; receiptCode: string; palletCode: string; receivedCodes: string[]; dispatchCode?: string; closedDispatchCartonCount?: number; traceabilitySyncStatus?: 'Pending' | 'Retrying' | 'Synced' }[];
+  replacementDispatches?: { id: string; code: string; cartonCount: number; palletCodes: string[]; lines?: ReplacementLine[] }[];
 }
 
 function loadReports(id: string, includeReplacementDispatches = false) {
   return graphql<{ warehouseReceiptReports: Report[] }>(`
     query FactorySupplementReports($id: UUID!, $includeReplacementDispatches: Boolean!) {
       warehouseReceiptReports(id: $id, includeReplacementDispatches: $includeReplacementDispatches) {
-        palletCode missingCartonCodes replacementCartonCodes outstandingReplacementCartonCodes
+        palletCode batchCode sku missingCartonCodes replacementCartonCodes outstandingReplacementCartonCodes
         cartons { disposition }
-        supplements { receiptId receiptCode palletCode receivedCodes dispatchCode traceabilitySyncStatus }
-        replacementDispatches @include(if: $includeReplacementDispatches) { id code cartonCount palletCodes }
+        supplements { receiptId receiptCode palletCode receivedCodes dispatchCode closedDispatchCartonCount traceabilitySyncStatus }
+        replacementDispatches @include(if: $includeReplacementDispatches) { id code cartonCount palletCodes lines { code batchCode cartonCount } }
       }
     }
   `, { id, includeReplacementDispatches }).then(result => result.warehouseReceiptReports);
@@ -60,12 +66,15 @@ export function FactorySupplementAction({ id, version }: { id: string; version: 
   const [reason, setReason] = useState('');
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [scanError, setScanError] = useState('');
-  const receive = useApiMutation((data: { palletCode: string; cartonCodes: string[] }) => post(`${url}/receive-pallet`, {
+  const [line, setLine] = useState<ReplacementLine>();
+  const [count, setCount] = useState('');
+  const receive = useApiMutation((data: { palletCode: string; cartonCodes: string[]; receivedCount?: number }) => post(`${url}/receive-pallet`, {
     palletCode: data.palletCode, expectedVersion: version, cartons: [],
-    supplement: { requestId, originalPalletCode: original, cartonCodes: data.cartonCodes, reason },
+    supplement: { requestId, originalPalletCode: original, cartonCodes: data.cartonCodes, reason, receivedCount: data.receivedCount },
   }), { success: 'Đã ghi sổ phiếu nhập bổ sung.' });
   const pending = query.data?.filter(row => outstandingCodes(row).length) ?? [];
-  const selected = pending.find(row => row.palletCode === original);
+  const legacyPending = pending.filter(row => !isFactoryCartonLine(row.palletCode));
+  const selected = legacyPending.find(row => row.palletCode === original);
   const history = query.data?.flatMap(row => row.supplements ?? []) ?? [];
 
   function choosePallet(originalCode: string, receivedCode: string) {
@@ -73,6 +82,7 @@ export function FactorySupplementAction({ id, version }: { id: string; version: 
     setPallet(receivedCode);
     setCartons('');
     setScanError('');
+    setLine(undefined);
   }
 
   async function scanCode(value: string) {
@@ -109,12 +119,23 @@ export function FactorySupplementAction({ id, version }: { id: string; version: 
           const linked = dispatches.data?.find(item => item.palletCode === row.palletCode)?.replacementDispatches ?? [];
           const received = row.supplements?.reduce((total, receipt) => total + receipt.receivedCodes.length, 0) ?? 0;
           return <div key={row.palletCode}>
-            <strong>{row.palletCode}</strong>
+            <strong>{isFactoryCartonLine(row.palletCode) ? [row.sku, row.batchCode].filter(Boolean).join(' · ') : row.palletCode}</strong>
             <p>Đã xuất bù {dispatches.isSuccess ? linked.reduce((total, note) => total + note.cartonCount, 0) : '—'} · Kho đã nhập bổ sung {received} · Còn cần bù {outstandingCodes(row).length} thùng</p>
             {linked.map(note => <div key={note.id}>
               <b>{note.code}</b> · Đã xuất {note.cartonCount} · Đã nhận {row.supplements?.filter(receipt => note.palletCodes.includes(receipt.palletCode))
                 .reduce((total, receipt) => total + receipt.receivedCodes.length, 0) ?? 0} thùng
-              {note.palletCodes.map(code => {
+              {note.lines?.map(item => {
+                const closed = row.supplements?.some(receipt => receipt.palletCode === item.code && receipt.closedDispatchCartonCount != null);
+                return <div key={item.code}>{item.batchCode} · {item.cartonCount} thùng{' '}
+                  {allowed && !closed && <Button size="sm" disabled={receive.isPending} onClick={() => {
+                    choosePallet(row.palletCode, item.code);
+                    setRequestId(crypto.randomUUID()); setLine(item); setCount(String(item.cartonCount));
+                    setReason('Nhận bổ sung từ nhà máy');
+                  }}>Kiểm đếm thùng bù</Button>}
+                  {closed && ' · Đã đối chiếu'}
+                </div>;
+              })}
+              {note.palletCodes.filter(code => !isFactoryCartonLine(code)).map(code => {
                 const canReceive = allowed && outstandingCodes(row).length > 0;
                 return canReceive ? <button type="button" className="btn btn-sm" key={code}
                   onClick={() => choosePallet(row.palletCode, code)}>
@@ -130,7 +151,27 @@ export function FactorySupplementAction({ id, version }: { id: string; version: 
           {row.traceabilitySyncStatus === 'Pending' && ' · Chờ gửi về nhà máy'}
           {row.traceabilitySyncStatus === 'Retrying' && ' · Đang thử gửi lại về nhà máy'}
         </div>)}
-        {allowed && pending.length > 0 && <form className="stack" onSubmit={event => {
+        {allowed && line && <form className="stack" onSubmit={event => {
+          event.preventDefault();
+          const receivedCount = Number(count);
+          const cartonCodes = receivedCount > 0 && receivedCount < line.cartonCount ? cartonCodesOf(cartons) : [];
+          receive.mutate({ palletCode: line.code, cartonCodes, receivedCount }, { onSuccess: () => {
+            setRequestId(crypto.randomUUID()); choosePallet('', ''); setReason('');
+          } });
+        }}>
+          <h4>Nhập bổ sung lô {line.batchCode}</h4>
+          <label>Số thùng đạt <Input type="number" min={0} max={line.cartonCount} step={1} value={count}
+            onChange={event => setCount(event.target.value)} required disabled={receive.isPending} /></label>
+          {Number(count) > 0 && Number(count) < line.cartonCount && <label>Mã thùng thực nhận đạt
+            <TextArea rows={2} value={cartons} onChange={event => setCartons(event.target.value)} required disabled={receive.isPending} /></label>}
+          <label>Lý do đối chiếu <Input value={reason} onChange={event => setReason(event.target.value)}
+            maxLength={300} required disabled={receive.isPending} /></label>
+          <div className="row-wrap">
+            <Button type="submit" variant="primary" loading={receive.isPending}>Ghi sổ phiếu nhập bổ sung</Button>
+            <Button type="button" disabled={receive.isPending} onClick={() => choosePallet('', '')}>Hủy</Button>
+          </div>
+        </form>}
+        {allowed && !line && legacyPending.length > 0 && <form className="stack" onSubmit={event => {
           event.preventDefault();
           const cartonCodes = cartonCodesOf(cartons);
           if (!selected || !cartonCodes.length) return;
@@ -139,10 +180,10 @@ export function FactorySupplementAction({ id, version }: { id: string; version: 
           } });
         }}>
           <label>Pallet gốc <Select value={original} placeholder="Chọn pallet cần bù"
-            options={pending.map(row => ({ value: row.palletCode, label: `${row.palletCode} · cần bù ${outstandingCodes(row).length} thùng` }))}
+            options={legacyPending.map(row => ({ value: row.palletCode, label: `${row.palletCode} · cần bù ${outstandingCodes(row).length} thùng` }))}
             onChange={event => {
               const code = event.target.value;
-              choosePallet(code, pending.find(row => row.palletCode === code)?.missingCartonCodes?.length ? code : '');
+              choosePallet(code, legacyPending.find(row => row.palletCode === code)?.missingCartonCodes?.length ? code : '');
             }} /></label>
           {selected && <>
             <label>Mã pallet thực nhận <Input value={pallet} onChange={event => setPallet(event.target.value)} required /></label>

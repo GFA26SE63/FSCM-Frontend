@@ -21,6 +21,7 @@ export interface FactoryInboundDispatch {
   pallets: FactoryInboundPallet[]; receiptDocumentId: string | null;
 }
 
+const byCarton = (d: FactoryInboundDispatch) => d.pallets.some(row => row.palletCode.startsWith('CDL-'));
 const cartons = (d: FactoryInboundDispatch) => d.pallets.reduce((sum, p) => sum + (p.cartonCount || 0), 0);
 
 export function FactoryPending({ query, warehouses, admin, busy, onOpen, refresh }: {
@@ -45,7 +46,7 @@ export function FactoryPending({ query, warehouses, admin, busy, onOpen, refresh
   const warehouseName = (id: string) => warehouses.find(w => w.id === id)?.name ?? id;
   return <div className="stack">
     <AdvancedFilterCard className="factory-pending-filters">
-      <label className="lbl factory-pending-search">Tìm kiếm<input className="inp" value={search} onChange={e => setSearch(e.target.value)} placeholder="Mã phiếu xuất, pallet, lô hàng, SKU hoặc biển số xe" /></label>
+      <label className="lbl factory-pending-search">Tìm kiếm<input className="inp" value={search} onChange={e => setSearch(e.target.value)} placeholder="Mã phiếu xuất, lô hàng, SKU hoặc biển số xe" /></label>
       <WarehouseRegionFilters warehouses={warehouses} warehouseLabel="Kho nhận" warehouseId={effectiveWarehouse}
         regionId={regionFilter} onWarehouseChange={setWarehouseFilter} onRegionChange={setRegionFilter} />
       <label className="lbl">Sắp xếp<SearchSelect searchable={false} ariaLabel="Sắp xếp" value={sort === 'oldest' ? 'oldest' : ''} onChange={setSort}
@@ -53,13 +54,12 @@ export function FactoryPending({ query, warehouses, admin, busy, onOpen, refresh
       <div className="warehouse-filter-action"><button className="btn" type="button" disabled={busy || query.isLoading} onClick={refresh}>Làm mới hàng chờ nhận</button></div>
     </AdvancedFilterCard>
   <Card title="Hàng chờ nhận từ nhà máy">
-    <p>Mỗi dòng là một phiếu xuất xưởng của nhà máy, có thể gồm nhiều pallet. Sau khi mở phiếu, tiếp tục kiểm đếm trong Yêu cầu nhập kho.</p>
     <QueryState query={query}>{() => <SimpleTable paginate resetPageKey={[search, warehouseFilter, regionFilter, sort].join('|')} rows={sorted} columns={[
       { header: 'Phiếu xuất / ngày xuất', width: '260px', cell: d => <><b className="warehouse-pallet-code">{d.dispatchCode}</b><div className="muted">{d.dispatchedAt ? formatInstantDateTime(d.dispatchedAt) : '—'}</div></> },
       { header: 'Xe / tài xế', width: '180px', cell: d => [d.vehicleNumber, d.driverName].filter(Boolean).join(' · ') || '—' },
-      { header: 'Pallet cần nhận', width: '300px', cell: d => <>
-        <b>{`${d.pallets.length} pallet · ${cartons(d)} thùng`}</b>
-        {d.pallets.map(p => <div key={p.palletId} className="muted"><span className="warehouse-pallet-code">{p.palletCode}</span> · {p.sku} · HSD {formatDate(p.expirationDate)}</div>)}
+      { header: 'Thùng dự kiến', width: '300px', cell: d => <>
+        <b>{`${cartons(d)} thùng carton`}</b>
+        {d.pallets.map(p => <div key={p.palletId} className="muted"><span className="warehouse-pallet-code">{byCarton(d) ? p.batchCode : p.palletCode}</span> · {p.sku} · {p.cartonCount} thùng · HSD {formatDate(p.expirationDate)}</div>)}
       </> },
       { header: 'Kho nhận cố định', width: '180px', cell: d => warehouseName(d.destinationWarehouseId) },
       { header: 'Thao tác', width: '210px', cell: d => admin ? 'Chờ thủ kho kiểm đếm'
@@ -76,16 +76,16 @@ export function FactoryPending({ query, warehouses, admin, busy, onOpen, refresh
         onOpen(target);
       }}
       message={<div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <p>Bạn sắp mở một phiếu nhập kho (PNK) cho toàn bộ pallet của phiếu xuất sau:</p>
+        <p>Bạn sắp mở một phiếu nhập kho (PNK) cho phiếu xuất xưởng sau.</p>
         <div style={{ background: 'var(--c-bg-subtle, #f8f9fa)', padding: 12, borderRadius: 8, fontSize: 14 }}>
           <div><b>Phiếu xuất:</b> <span className="warehouse-pallet-code">{confirming.dispatchCode}</span></div>
           <div><b>Xe / tài xế:</b> {[confirming.vehicleNumber, confirming.driverName].filter(Boolean).join(' · ') || '—'}</div>
-          <div><b>Số lượng dự kiến:</b> {confirming.pallets.length} pallet · {cartons(confirming)} thùng</div>
-          <div><b>Pallet:</b> {confirming.pallets.map(p => p.palletCode).join(', ')}</div>
+          <div><b>Số lượng dự kiến:</b> {cartons(confirming)} thùng carton</div>
+          <div><b>{byCarton(confirming) ? 'Lô hàng' : 'Pallet'}:</b> {confirming.pallets.map(p => byCarton(confirming) ? p.batchCode : p.palletCode).join(', ')}</div>
           <div><b>Kho nhận cố định:</b> {warehouseName(confirming.destinationWarehouseId)}</div>
         </div>
         <p style={{ margin: 0, fontSize: 13, color: 'var(--c-text-muted, #666)' }}>
-          Trên phiếu, quét lần lượt từng pallet rồi kiểm đếm thùng (CID). Khi đã nhận đủ các pallet, bấm hoàn tất để ghi sổ nhập kho.
+          Xác nhận kết quả kiểm đếm từng dòng trước khi hoàn tất phiếu nhập kho.
         </p>
       </div>}
     />}
