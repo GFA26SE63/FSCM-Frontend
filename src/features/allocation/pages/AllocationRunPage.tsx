@@ -12,11 +12,10 @@ import {
 import { formatCases, formatMoney, formatShortDateTime, statusLabel } from '@/shared/lib';
 import type { OrderStatus, OrderSummary } from '@/features/orders/types';
 import { fetchAllocationOrdersPage } from '../allocationOrdersApi';
+import { PurchaseOrderBatches } from '../components/PurchaseOrderBatches';
 
 /**
- * Read-only operational history for the Review-2 real-time allocation flow.
- * Shows Sales Orders (SO) that have entered the allocation pipeline.
- * Each row is one Sales Order; allocation state/result fields are properties OF that SO.
+ * Per-order allocation history remains available below the batch review.
  *
  * BACKEND DEPENDENCY — date range filter (from/to) requires Backend to add
  * `from` and `to` query params to GET /api/v1/orders. See allocationOrdersApi.ts.
@@ -32,13 +31,14 @@ import { fetchAllocationOrdersPage } from '../allocationOrdersApi';
  * The allocation-phase statuses exposed here cover the monitoring use case.
  */
 const ORDER_STATUS_FILTER_VALUES = [
-  '', 'Allocating', 'Quoted', 'AllocationFailed', 'OutOfStock', 'AllocationConflict',
+  '', 'Allocating', 'AwaitingAllocationApproval', 'Quoted', 'AllocationFailed', 'OutOfStock', 'AllocationConflict',
 ] as const;
 type OrderStatusFilter = (typeof ORDER_STATUS_FILTER_VALUES)[number];
 
 const STATUS_OPTIONS = [
-  { label: 'Tất cả trạng thái đơn bán hàng', value: '' },
+  { label: 'Tất cả trạng thái PO / SO', value: '' },
   { label: 'Đang phân bổ', value: 'Allocating' },
+  { label: 'Chờ duyệt phân bổ', value: 'AwaitingAllocationApproval' },
   { label: 'Đã báo giá', value: 'Quoted' },
   { label: 'Phân bổ thất bại', value: 'AllocationFailed' },
   { label: 'Hết hàng', value: 'OutOfStock' },
@@ -99,7 +99,7 @@ export function AllocationRunPage() {
     },
     {
       key: 'order',
-      header: 'Đơn bán hàng / nhà bán lẻ',
+      header: 'PO / SO và nhà bán lẻ',
       width: '220px',
       text: (order) => `${order.orderCode} ${order.retailerCode} ${order.retailerName}`,
       render: (order) => (
@@ -155,7 +155,7 @@ export function AllocationRunPage() {
     },
     {
       key: 'status',
-      header: 'Trạng thái đơn bán hàng',
+      header: 'Trạng thái',
       width: '165px',
       render: (order) => <StatusChip domain="order" value={order.status as OrderStatus} />,
     },
@@ -164,20 +164,21 @@ export function AllocationRunPage() {
   return (
     <>
       <PageHeader
-        title="Giám sát phân bổ theo thời gian thực"
-        subtitle="Mỗi đơn bán hàng được chọn lô hàng/kho ngay khi gửi. Hệ thống giữ tồn sau phân bổ thành công, tính giảm HSD theo lô hàng rồi gửi báo giá cho nhà bán lẻ; quản trị viên không duyệt phương án."
+        title="Phân bổ đơn hàng"
+        subtitle="PO của nhà bán lẻ được gom theo các giờ chốt 09:00, 13:00 và 17:00 (giờ Việt Nam)."
       />
+      <PurchaseOrderBatches />
       <DataTable
-        title="Lịch sử xử lý đơn bán hàng"
+        title="Lịch sử xử lý PO và SO"
         rows={rows}
         loading={query.isLoading || query.isFetching}
         error={query.error}
         rowKey={(order) => order.id}
         columns={columns}
-        searchPlaceholder="Mã đơn bán hàng, nhà bán lẻ…"
+        searchPlaceholder="Mã PO, mã SO, nhà bán lẻ…"
         filterExtra={
           <><Select
-            aria-label="Lọc theo trạng thái đơn bán hàng"
+            aria-label="Lọc theo trạng thái"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as OrderStatusFilter)}
             options={STATUS_OPTIONS}
