@@ -8,6 +8,7 @@ import { formatMoney, statusLabel } from '@/shared/lib';
 
 interface BatchOrder {
   orderId: string;
+  requestCode?: string;
   purchaseOrderCode: string;
   retailerName: string;
   status: string;
@@ -30,7 +31,7 @@ const cutoffLabel = (value: string) => new Intl.DateTimeFormat('vi-VN', {
 }).format(new Date(value));
 
 const columns: Column<BatchOrder>[] = [
-  { key: 'purchaseOrderCode', header: 'PO', render: row => row.purchaseOrderCode },
+  { key: 'requestCode', header: 'Mã yêu cầu', render: row => row.requestCode ?? row.purchaseOrderCode },
   { key: 'retailerName', header: 'Nhà bán lẻ', render: row => row.retailerName },
   { key: 'status', header: 'Kết quả', render: row => row.failure ?? statusLabel('order', row.status) },
   { key: 'total', header: 'Giá đề xuất', render: row => row.failure ? '—' : formatMoney(row.proposedTotal) },
@@ -57,9 +58,9 @@ export function PurchaseOrderBatches() {
   });
 
   return (
-    <section aria-label="Duyệt phân bổ PO">
+    <section aria-label="Duyệt phân bổ yêu cầu đặt hàng">
       <DataTable
-        title="Các đợt phân bổ PO"
+        title="Các đợt phân bổ yêu cầu đặt hàng"
         rows={batch?.orders ?? []}
         columns={columns}
         loading={batches.isLoading}
@@ -75,7 +76,7 @@ export function PurchaseOrderBatches() {
       {batch?.canApprove && (
         <div className="row-actions">
           {confirm ? <>
-            <span>Duyệt đợt {cutoffLabel(batch.cutoffAt)} và gửi báo giá cho các PO đủ hàng?</span>
+            <span>Duyệt đợt {cutoffLabel(batch.cutoffAt)} và gửi báo giá cho các yêu cầu đủ hàng?</span>
             <button type="button" disabled={approve.isPending} onClick={() => approve.mutate(batch.cutoffAt)}>Xác nhận gửi</button>
             <button type="button" disabled={approve.isPending} onClick={() => setConfirm(false)}>Hủy</button>
           </> : <button type="button" onClick={() => setConfirm(true)}>Duyệt và gửi báo giá</button>}
