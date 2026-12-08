@@ -36,7 +36,7 @@ const ORDER_STATUS_FILTER_VALUES = [
 type OrderStatusFilter = (typeof ORDER_STATUS_FILTER_VALUES)[number];
 
 const STATUS_OPTIONS = [
-  { label: 'Tất cả trạng thái PO / SO', value: '' },
+  { label: 'Tất cả trạng thái', value: '' },
   { label: 'Đang phân bổ', value: 'Allocating' },
   { label: 'Chờ duyệt phân bổ', value: 'AwaitingAllocationApproval' },
   { label: 'Đã báo giá', value: 'Quoted' },
@@ -99,7 +99,7 @@ export function AllocationRunPage() {
     },
     {
       key: 'order',
-      header: 'PO / SO và nhà bán lẻ',
+      header: 'Mã đơn và nhà bán lẻ',
       width: '220px',
       text: (order) => `${order.orderCode} ${order.retailerCode} ${order.retailerName}`,
       render: (order) => (
@@ -165,17 +165,17 @@ export function AllocationRunPage() {
     <>
       <PageHeader
         title="Phân bổ đơn hàng"
-        subtitle="PO của nhà bán lẻ được gom theo các giờ chốt 09:00, 13:00 và 17:00 (giờ Việt Nam)."
+        subtitle="Yêu cầu đặt hàng được gom theo các giờ chốt 09:00, 13:00 và 17:00 (giờ Việt Nam)."
       />
       <PurchaseOrderBatches />
       <DataTable
-        title="Lịch sử xử lý PO và SO"
+        title="Lịch sử xử lý đơn hàng"
         rows={rows}
         loading={query.isLoading || query.isFetching}
         error={query.error}
         rowKey={(order) => order.id}
         columns={columns}
-        searchPlaceholder="Mã PO, mã SO, nhà bán lẻ…"
+        searchPlaceholder="Mã yêu cầu, mã PO, mã SO, nhà bán lẻ…"
         filterExtra={
           <><Select
             aria-label="Lọc theo trạng thái"
