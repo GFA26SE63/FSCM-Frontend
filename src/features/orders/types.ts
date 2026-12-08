@@ -2,6 +2,7 @@ import type { OrderDisplayStatus } from './orderDisplayStatus';
 
 export type OrderStatus =
   | 'Allocating'
+  | 'AwaitingAllocationApproval'
   | 'Quoted'
   | 'AllocationFailed'
   | 'OutOfStock'
