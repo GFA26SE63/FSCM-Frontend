@@ -1,6 +1,7 @@
 export interface Weights { wE: number; wD: number; wQ: number }
 export interface SystemSettings {
   allocation: Weights;
+  allocationCutoffTimes: string[];
   dmaxRetailerKm: number;
   orderStepCartons: number;
   defaultMlorRatio: number;

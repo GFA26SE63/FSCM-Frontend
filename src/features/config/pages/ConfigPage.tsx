@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Callout, Card, PageHeader, QueryState, Tabs, ToggleSwitch } from '@/shared/ui';
+import { Button, Callout, Card, FormField, Input, PageHeader, QueryState, Tabs, ToggleSwitch } from '@/shared/ui';
 import { AuthenticationSettingsSection } from '../components/AuthenticationSettingsSection';
 import { InventoryReasonSettingsSection } from '../components/InventoryReasonSettingsSection';
 import { RetailerModelSettings } from '../components/RetailerModelSettings';
@@ -11,17 +11,32 @@ import { DeliverySettingsForm } from '../components/DeliverySettingsForm';
 import { PaymentSettingsForm } from '../components/PaymentSettingsForm';
 import { useBackgroundJobs, useRunSchedule, useSaveConfig, useSettings, useTransitTable } from '../hooks';
 import type { SystemSettings } from '../types';
-import { validAllocationWeights } from '../validation';
+import { validAllocationCutoffs, validAllocationWeights } from '../validation';
 import '../config.css';
 
 export function SettingsForm({ settings }: { settings: SystemSettings }) {
   const [weights, setWeights] = useState({ wE: String(settings.allocation.wE), wD: String(settings.allocation.wD), wQ: String(settings.allocation.wQ) });
   const [demoFastScan, setDemoFastScan] = useState(settings.demoFastScanEnabled);
+  const [cutoffTimes, setCutoffTimes] = useState(settings.allocationCutoffTimes);
   const save = useSaveConfig();
-  const valid = validAllocationWeights(Object.values(weights));
+  const validWeights = validAllocationWeights(Object.values(weights));
+  const validCutoffs = validAllocationCutoffs(cutoffTimes);
+  const valid = validWeights && validCutoffs;
   return <div className="config-sections">
     <Card title="Trọng số phân bổ đơn hàng">
       <WeightsEditor value={weights} onChange={setWeights} />
+    </Card>
+    <Card title="Giờ chốt phân bổ đơn hàng">
+      <div className="config-section-body">
+        <div className="config-fields config-fields--three">
+          {[0, 1, 2].map(index => <FormField key={index} label={`Giờ chốt ${index + 1}`}>
+            <Input type="time" step={60} aria-label={`Giờ chốt ${index + 1}`} value={cutoffTimes[index] ?? ''}
+              onChange={event => setCutoffTimes(current => [0, 1, 2].map(i => i === index ? event.target.value : current[i] ?? ''))} />
+          </FormField>)}
+        </div>
+        <p className="muted">Giờ Việt Nam (UTC+7). Yêu cầu chưa phân bổ dùng lịch mới; các đợt đã phân bổ giữ nguyên giờ chốt.</p>
+        {!validCutoffs && <Callout tone="danger">Nhập đủ 3 giờ chốt khác nhau, theo thứ tự tăng dần.</Callout>}
+      </div>
     </Card>
     <Card title="Quét nhanh trên ứng dụng di động">
       <div className="config-section-body">
@@ -29,13 +44,13 @@ export function SettingsForm({ settings }: { settings: SystemSettings }) {
         {demoFastScan && <Callout tone="danger">Khi bật, ứng dụng nhận sẵn danh sách mã thùng của phiếu nhập, phiếu xuất kho và lô hàng đang giao, nên việc quét không còn chứng minh hàng thực tế. Chỉ bật khi demo và tắt ngay sau đó.</Callout>}
       </div>
     </Card>
-    {!valid && <Callout tone="danger">Trọng số phải không âm và có tổng bằng 1.</Callout>}
+    {!validWeights && <Callout tone="danger">Trọng số phải không âm và có tổng bằng 1.</Callout>}
     <div className="config-actions">
       <Button variant="primary" disabled={!valid} loading={save.isPending} onClick={() => {
         if (!valid || save.isPending) return;
-        save.mutate({ keys: ['allocation.weights', 'demo.fast_scan_enabled'], settings: {
+        save.mutate({ keys: ['allocation.weights', 'allocation.cutoff_times', 'demo.fast_scan_enabled'], settings: {
           ...settings, allocation: { wE: Number(weights.wE), wD: Number(weights.wD), wQ: Number(weights.wQ) },
-          demoFastScanEnabled: demoFastScan,
+          demoFastScanEnabled: demoFastScan, allocationCutoffTimes: cutoffTimes,
         } });
       }}>Lưu cấu hình phân bổ</Button>
     </div>
@@ -59,7 +74,7 @@ export function ConfigPage() {
       { key: 'email', label: 'Email' },
     ]} value={tab} onChange={setTab} />
     <div role="tabpanel" aria-label="Phân bổ đơn hàng" hidden={tab !== 'allocation'} className="config-panel">
-      <QueryState query={settings}>{s => <SettingsForm key={JSON.stringify([s.allocation, s.demoFastScanEnabled])} settings={s} />}</QueryState>
+      <QueryState query={settings}>{s => <SettingsForm key={JSON.stringify([s.allocation, s.allocationCutoffTimes, s.demoFastScanEnabled])} settings={s} />}</QueryState>
     </div>
     <div role="tabpanel" aria-label="Vận chuyển & Giao hàng" hidden={tab !== 'delivery'} className="config-panel">
       <div className="config-subtabs">

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { http } from '@/shared/api/http';
 import { useNavigate } from '@/shared/router/compat';
 import { useEnumParam } from '@/shared/router/listState';
 import { useRestPagination, paginationQueryKeys } from '@/shared/pagination';
@@ -48,6 +49,8 @@ const SORT_VALUES = ['desc', 'asc'] as const;
 
 export function AllocationRunPage() {
   const navigate = useNavigate();
+  const schedule = useQuery({ queryKey: ['allocation-cutoff-times'],
+    queryFn: async () => (await http.get<string[]>('/allocation/purchase-order-batches/schedule')).data });
 
   const [statusFilter, setStatusFilter] = useEnumParam<OrderStatusFilter>(
     'status',
@@ -165,7 +168,8 @@ export function AllocationRunPage() {
     <>
       <PageHeader
         title="Phân bổ đơn hàng"
-        subtitle="Yêu cầu đặt hàng được gom theo các giờ chốt 09:00, 13:00 và 17:00 (giờ Việt Nam)."
+        subtitle={schedule.data ? `Yêu cầu đặt hàng được gom theo các giờ chốt ${schedule.data.join(', ')} (giờ Việt Nam).`
+          : schedule.isError ? 'Không đọc được lịch phân bổ. Vui lòng tải lại trang.' : 'Đang tải lịch phân bổ…'}
       />
       <PurchaseOrderBatches />
       <DataTable

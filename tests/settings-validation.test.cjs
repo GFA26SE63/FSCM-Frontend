@@ -129,3 +129,13 @@ test('campaign form reuses its request ID after a lost response and changes it f
   await find(PromoFormPage()).props.onClick();
   assert.notEqual(calls[0].requestId, calls[2].requestId);
 });
+
+test('allocation cutoffs require exactly three increasing minute-precision local times', () => {
+  assert.equal(validation.validAllocationCutoffs(['08:30', '12:15', '18:45']), true);
+  assert.equal(validation.validAllocationCutoffs(['00:00', '00:01', '23:59']), true);
+  for (const slots of [[], ['09:00', '13:00'], ['09:00', '09:00', '17:00'],
+    ['13:00', '09:00', '17:00'], ['9:00', '13:00', '17:00'], ['09:00', '13:00', '24:00'],
+    ['09:00:00', '13:00', '17:00'], ['', '13:00', '17:00']]) {
+    assert.equal(validation.validAllocationCutoffs(slots), false, JSON.stringify(slots));
+  }
+});

@@ -1,3 +1,7 @@
+export const validAllocationCutoffs = (slots: string[]): boolean =>
+  slots.length === 3 && slots.every(slot => /^([01]\d|2[0-3]):[0-5]\d$/.test(slot))
+    && slots[0] < slots[1] && slots[1] < slots[2];
+
 /** Compare the decimals actually serialized to JSON, avoiding binary floating point sums. */
 export function validAllocationWeights(values: string[]): boolean {
   if (values.length !== 3 || values.some((v) => !v.trim() || !Number.isFinite(Number(v)) || Number(v) < 0 || Number(v) > 1)) return false;
