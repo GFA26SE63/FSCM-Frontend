@@ -166,11 +166,10 @@ export function AllocationRunPage() {
 
   return (
     <>
-      <PageHeader
-        title="Phân bổ đơn hàng"
-        subtitle={schedule.data ? `Yêu cầu đặt hàng được gom theo các giờ chốt ${schedule.data.join(', ')} (giờ Việt Nam).`
+      <PageHeader title="Phân bổ đơn hàng" />
+      <p className="muted" role="status">{schedule.data ? `Yêu cầu đặt hàng được gom theo các giờ chốt ${schedule.data.join(', ')} (giờ Việt Nam).`
           : schedule.isError ? 'Không đọc được lịch phân bổ. Vui lòng tải lại trang.' : 'Đang tải lịch phân bổ…'}
-      />
+      </p>
       <PurchaseOrderBatches />
       <DataTable
         title="Lịch sử xử lý đơn hàng"
