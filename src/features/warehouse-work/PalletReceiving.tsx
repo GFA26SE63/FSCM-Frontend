@@ -108,9 +108,10 @@ export function PalletReceiving({ documentId, version, editable, receivedCount =
     damaged: rows.filter(r => r.disposition === 'Damaged').length,
     missing: rows.filter(r => r.disposition === 'Missing').length,
   };
+  const cartonReport = reports.data?.some(row => row.palletCode.startsWith('CDL-')) === true;
   return <section>
-    <h3 style={{ marginBottom: 10 }}>Kiểm đếm pallet và sổ hàng cách ly</h3>
-    <p>Quét pallet chỉ mở danh sách kiểm đếm. Xác nhận nhận mới cộng thùng đạt vào tồn. Hàng hỏng giữ tại vị trí cách ly, không có QR khả dụng để soạn; hàng thiếu không cộng tồn. Kết quả đã nhận không sửa trực tiếp.</p>
+    <h3 style={{ marginBottom: 10 }}>{cartonReport ? 'Kiểm đếm thùng carton' : 'Kiểm đếm pallet và sổ hàng cách ly'}</h3>
+    {!cartonReport && <p>Quét pallet chỉ mở danh sách kiểm đếm. Xác nhận nhận mới cộng thùng đạt vào tồn. Hàng hỏng giữ tại vị trí cách ly, không có QR khả dụng để soạn; hàng thiếu không cộng tồn. Kết quả đã nhận không sửa trực tiếp.</p>}
     {error && <p role="alert" className="danger">{error}</p>}
     {reports.isError && <p role="alert">{errorMessage(reports.error)}</p>}
     {expected.isError && <p role="alert">{errorMessage(expected.error)}</p>}
@@ -162,13 +163,13 @@ export function PalletReceiving({ documentId, version, editable, receivedCount =
       </div>
     </>}
     {scans.isError && <p role="alert">{errorMessage(scans.error)}</p>}
-    <h3 className="pallet-receiving-history">Lịch sử quét pallet trên phiếu</h3>
+    {!cartonReport && <><h3 className="pallet-receiving-history">Lịch sử quét pallet trên phiếu</h3>
     <SimpleTable rows={scans.data ?? []} columns={[
       { header: 'Pallet', cell: s => s.palletCode },
       { header: 'Thời gian máy chủ', cell: s => formatInstantDateTime(s.scannedAt) },
       { header: 'Người quét', cell: s => s.scannedByName || s.scannedByUserId },
       { header: 'Thiết bị', cell: () => 'Camera' },
-    ]} empty="Phiếu chưa có lần quét pallet hợp lệ." />
+    ]} empty="Phiếu chưa có lần quét pallet hợp lệ." /></>}
     <h3 className="pallet-receiving-history">Hàng đã kiểm đếm theo lô</h3>
     {receivedByBatch.size === 0 && <p>Chưa xác nhận kiểm đếm pallet.</p>}
     {Array.from(receivedByBatch, ([batch, pallets]) => (

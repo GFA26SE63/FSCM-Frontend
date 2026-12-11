@@ -54,9 +54,9 @@ test('a dispatch note with two pallets is one row listing both pallets, vehicle 
   const row = dispatch('PXN-1', 'W1', [pallet('PID-1', 10), pallet('PID-2', 12)]);
   const { table } = render([{ id: 'W1', name: 'Kho A' }], [row]);
   assert.equal(table.props.rows.length, 1);
-  const palletCell = table.props.columns.find(c => c.header === 'Pallet cần nhận').cell(row);
+  const palletCell = table.props.columns.find(c => c.header === 'Thùng dự kiến').cell(row);
   const text = JSON.stringify(palletCell);
-  assert.ok(text.includes('2 pallet · 22 thùng'));
+  assert.ok(text.includes('22 thùng carton'));
   assert.ok(text.includes('PID-1') && text.includes('PID-2'));
   assert.equal(table.props.columns.find(c => c.header === 'Xe / tài xế').cell(row), '59C-123.45 · Tài xế Ba');
 });

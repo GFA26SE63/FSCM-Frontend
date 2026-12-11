@@ -3,7 +3,7 @@ import { qrLabelApi } from '@/features/qr-labels/api';
 import { loadBatchInventory, loadQrInventory, type QrStock } from '@/features/inventory/inventoryGraphql';
 import { useRegions, useWarehouses } from '@/features/warehouses/hooks';
 import { hasOperation, hasScreen } from '@/shared/auth/permissions';
-import { PalletReceiving } from "./PalletReceiving";
+import { FactoryCartonReceiving } from "./FactoryCartonReceiving";
 import { PalletCamera } from './PalletCamera';
 import { TransferReceipt, type TransferReceiptCarton, type TransferSupplement } from './TransferReceipt';
 import { PalletPicking } from './PalletPicking';
@@ -782,8 +782,8 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
       {d.note && <p className="muted" style={{ fontStyle: 'italic', margin: '4px 0 12px 0' }}>Ghi chú: {d.note}</p>}
       {d.reason === 'Factory' && d.kind === 'Receipt' && <div className="notice-banner" style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', padding: '12px 16px', borderRadius: 8, marginBottom: 16 }}>
         <strong>Liên kết truy xuất nguồn gốc nhập kho:</strong>
-        <p style={{ margin: '4px 0 0 0' }}>Lô SX Nhà máy (BID), Pallet đóng gói (PID), Thùng carton (CID), Phiếu Nhập Kho (PNK: <b>{d.code}</b>) và Lô kho FSCM (Batch).</p>
-        <p style={{ margin: '4px 0 0 0', fontSize: 13, color: '#166534' }}>Thủ kho quét kiểm đếm từng thùng từ Pallet. Khi hoàn tất phiếu nhập, các thùng Đạt tự động được ghi tăng tồn khả dụng và gửi xác nhận (ACK) về hệ thống Traceability nhà máy.</p>
+        <p style={{ margin: '4px 0 0 0' }}>Lô sản xuất (BID), thùng carton (CID), phiếu nhập kho <b>{d.code}</b> và lô tồn FSCM.</p>
+        <p style={{ margin: '4px 0 0 0', fontSize: 13, color: '#166534' }}>Chỉ thùng đạt được cộng vào tồn khả dụng. Kết quả kiểm đếm được gửi về nhà máy.</p>
       </div>}
       {d.reason === 'Transfer' && d.status === 'Cancelled' && <p role="status">Phiếu đã hủy và được lưu để tra cứu.</p>}
       {transferFailed && <p role="status" className="notice-banner">Giao luân chuyển thất bại. Chờ điều phối giao lại trước khi kiểm đếm.</p>}
@@ -838,7 +838,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
         ...(d.kind === 'Receipt' ? [] : [{ header: 'Đơn hàng', cell: (l: typeof active.lines[number]) => l.orderCode ?? '—' }]),
         { header: 'SKU / sản phẩm', cell: l => `${l.sku} · ${l.productName}` },
         { header: 'Mã tồn / lô hàng nhà máy', cell: l => [l.batchCode, l.sourceLotCode].filter(Boolean).join(' · ') || 'Chờ nhập' }, { header: 'HSD', cell: l => formatDate(l.expirationDate) },
-        { header: 'Số thùng', cell: l => l.quantity }, { header: 'Đã quét', cell: l => active.cartons.filter(c => c.lineId === l.id && c.scannedAt).length },
+        { header: 'Số thùng', cell: l => l.quantity }, { header: d.reason === 'Factory' ? 'Đã ghi nhận' : 'Đã quét', cell: l => active.cartons.filter(c => c.lineId === l.id && c.scannedAt).length },
       ]} />}
       {(d.kind === 'Picking' || d.kind === 'Issue') && d.reason === 'Order' && <PickingShortagesPanel key={`${d.id}:${d.version}`}
         lines={active.lines.map(line => ({ ...line, remaining: line.quantity - active.cartons.filter(c => c.lineId === line.id && c.scannedAt).length }))}
@@ -852,7 +852,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
       {d.kind !== 'Request' && <>
         {d.reason === 'Factory' && <>
           <p>Kho nhận cố định: <b>{whName(d.warehouseId)}</b> · Theo chỉ định của nhà máy.</p>
-          <PalletReceiving key={d.id + legacyPalletOf(d.id)}
+          <FactoryCartonReceiving key={d.id + legacyPalletOf(d.id)}
             initialCode={legacyPalletOf(d.id)}
             documentId={d.id} version={d.version} receivedCount={active.cartons.length} editable={d.status === 'Open'} />
         </>}{d.reason !== 'Factory' && !transferReceipt && <p>Tiến độ: {active.cartons.filter(c => c.scannedAt).length} / {active.lines.reduce((s, l) => s + l.quantity, 0)} thùng. Mỗi mã QR đại diện một thùng chứa một SKU.</p>}
@@ -892,7 +892,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           <button className="btn" disabled={busy}>Xác nhận sửa thùng</button>
           <button className="btn" type="button" disabled={busy} onClick={() => setCartonEdit(null)}>Hủy sửa thùng</button>
         </form>}
-        {!transferReceipt && d.reason !== 'Factory' && <><h3 className={d.kind === 'Receipt' ? 'pallet-receiving-history' : undefined} style={{ marginBottom: 10 }}>{d.kind === 'Receipt' ? 'Lịch sử quét thùng trên phiếu' : 'Danh sách thùng'}</h3><SimpleTable paginate rows={d.kind === 'Receipt' ? active.cartons.filter(c => c.scannedAt) : active.cartons} columns={[
+        {!transferReceipt && (d.reason !== 'Factory' || active.cartons.length > 0) && <><h3 className={d.kind === 'Receipt' ? 'pallet-receiving-history' : undefined} style={{ marginBottom: 10 }}>{d.kind === 'Receipt' ? 'Thùng đã ghi nhận trên phiếu' : 'Danh sách thùng'}</h3><SimpleTable paginate rows={d.kind === 'Receipt' ? active.cartons.filter(c => c.scannedAt) : active.cartons} columns={[
           { header: 'Mã thùng / QR', cell: c => c.cartonId },
           ...(d.kind === 'Receipt' ? [] : [{
             header: 'Sửa khi đang soạn', cell: (c: Carton) => (d.kind === 'Picking' || d.kind === 'Issue') && ['Open', 'Prepared'].includes(d.status) ? <div className="row-wrap">

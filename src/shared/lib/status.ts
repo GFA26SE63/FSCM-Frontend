@@ -1,6 +1,6 @@
 /** SPEC §9 – status codes (API, English) ↔ UI labels (Vietnamese, as in the prototype). */
 export const statusLabels = {
-  order: { Allocating: 'Đang phân bổ', Quoted: 'Chờ nhà bán lẻ xác nhận báo giá', AllocationFailed: 'Phân bổ lỗi', OutOfStock: 'Thiếu hàng', AllocationConflict: 'Xung đột tồn', Withdrawn: 'Đã hủy', QuoteRejected: 'Báo giá bị từ chối', QuoteExpired: 'Báo giá hết hạn', DeliveryRejected: 'Giao không thành công', PaymentPending: 'Chờ thanh toán', ConvertedToPo: 'Đã phát hành đơn thực hiện', Picking: 'Đang soạn hàng', Rejected: 'Đã từ chối', Cancelled: 'Đã hủy', Issued: 'Đã xuất kho', Delivering: 'Đang giao', Delivered: 'Đã giao', Completed: 'Hoàn tất' },
+  order: { AwaitingAllocationApproval: 'Chờ duyệt phân bổ', Allocating: 'Đang phân bổ', Quoted: 'Chờ nhà bán lẻ xác nhận báo giá', AllocationFailed: 'Phân bổ lỗi', OutOfStock: 'Thiếu hàng', AllocationConflict: 'Xung đột tồn', Withdrawn: 'Đã hủy', QuoteRejected: 'Báo giá bị từ chối', QuoteExpired: 'Báo giá hết hạn', DeliveryRejected: 'Giao không thành công', PaymentPending: 'Chờ thanh toán', ConvertedToPo: 'Đã phát hành đơn thực hiện', Picking: 'Đang soạn hàng', Rejected: 'Đã từ chối', Cancelled: 'Đã hủy', Issued: 'Đã xuất kho', Delivering: 'Đang giao', Delivered: 'Đã giao', Completed: 'Hoàn tất' },
   receivable: { AwaitingDelivery: 'Chờ giao', Unpaid: 'Chưa thu', PartiallyPaid: 'Đã thu một phần', Paid: 'Đã thu đủ', Overdue: 'Quá hạn', Cancelled: 'Đã hủy' },
   product: { Draft: 'Nháp', Published: 'Đang bán', Inactive: 'Ngừng bán' },
   transfer: { Suggested: 'Gợi ý', InTransit: 'Đang vận chuyển', Received: 'Đã nhận', Cancelled: 'Đã hủy' },
@@ -24,7 +24,7 @@ export const statusLabels = {
   warehouseType: { Central: 'Kho tổng', Regional: 'Kho vùng' },
   loyaltyProgram: { Running: 'Đang chạy', Paused: 'Tạm dừng' },
   expirySweep: { Running: 'Đang xử lý', Completed: 'Đã hoàn tất kiểm tra', Failed: 'Kiểm tra thất bại' },
-  allocation: { Allocating: 'Đang phân bổ', Processing: 'Đang xử lý', Succeeded: 'Thành công',
+  allocation: { AwaitingApproval: 'Chờ duyệt phân bổ', Allocating: 'Đang phân bổ', Processing: 'Đang xử lý', Succeeded: 'Thành công',
     OutOfStock: 'Thiếu hàng', Conflict: 'Xung đột tồn kho', TechnicalFailed: 'Lỗi xử lý',
     Allocated: 'Đã phân bổ', Failed: 'Phân bổ thất bại', NotApplicable: 'Không áp dụng',
     Short: 'Thiếu hàng', Released: 'Đã trả lại tồn giữ chỗ' },
