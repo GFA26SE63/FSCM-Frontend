@@ -82,20 +82,23 @@ test('configuration reads versioned keys and saves supported values in backend u
       assert.match(query, /businessConfigurations/);
       return { businessConfigurations: [
       { key: 'allocation.weights', value: { expiry: .7, distance: .2, coverage: .1 } },
+      { key: 'allocation.cutoff_times', value: ['08:30', '12:15', '18:45'] },
       { key: 'allocation.service_radius_meters', value: 35000 },
       { key: 'order.order_step_cartons', value: 2 }, { key: 'mlor.default_ratio', value: .4 },
     ] }; } },
   });
   const settings = await configApi.settings();
   assert.equal(settings.dmaxRetailerKm, 35);
+  assert.deepEqual(settings.allocationCutoffTimes, ['08:30', '12:15', '18:45']);
   assert.deepEqual(settings.allocation, { wE: .7, wD: .2, wQ: .1 });
   await configApi.saveSettings(settings);
   assert.deepEqual(calls.map(c => c.url), ['/configurations/batch']);
-  assert.deepEqual(calls[0].body.entries.map(e => e.key), ['allocation.weights', 'allocation.service_radius_meters', 'order.order_step_cartons', 'mlor.default_ratio', 'order.completion_grace_days', 'payment.payos_link_lifetime_minutes', 'demo.fast_scan_enabled']);
-  assert.equal(calls[0].body.entries[5].value, 0, 'unset PayOS link lifetime saves as 0 = no deadline');
-  assert.equal(calls[0].body.entries[6].value, false);
-  assert.equal(calls[0].body.entries[1].value, 35000);
-  assert.equal(calls[0].body.entries[3].value, .4);
+  assert.deepEqual(calls[0].body.entries.map(e => e.key), ['allocation.weights', 'allocation.cutoff_times', 'allocation.service_radius_meters', 'order.order_step_cartons', 'mlor.default_ratio', 'order.completion_grace_days', 'payment.payos_link_lifetime_minutes', 'demo.fast_scan_enabled']);
+  assert.deepEqual(calls[0].body.entries[1].value, ['08:30', '12:15', '18:45']);
+  assert.equal(calls[0].body.entries[6].value, 0, 'unset PayOS link lifetime saves as 0 = no deadline');
+  assert.equal(calls[0].body.entries[7].value, false);
+  assert.equal(calls[0].body.entries[2].value, 35000);
+  assert.equal(calls[0].body.entries[4].value, .4);
 });
 
 test('shipment exception resolution sends current version and a trimmed result', async () => {
