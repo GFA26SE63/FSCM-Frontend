@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link, useNavigate } from '@/shared/router/compat';
 import { useQuery } from '@tanstack/react-query';
 import { graphql } from '@/shared/api/graphql';
 import { post } from '@/shared/api/http';
@@ -8,6 +9,9 @@ import { hasOperation } from '@/shared/auth/permissions';
 import { useApiMutation } from '@/shared/hooks/useApiMutation';
 import { Button, Callout, Input, Modal, Select, TextArea } from '@/shared/ui';
 import { PalletCamera } from './PalletCamera';
+import { FactoryCartonScanner } from './FactoryCartonScanner';
+import { ScannedCartonList } from './ScannedCartonList';
+import { useCartonScanDraft } from './useCartonScanDraft';
 
 const isFactoryCartonLine = (code: string) => code.startsWith('CDL-');
 
@@ -44,7 +48,11 @@ const hasReplacement = (row: Report) => row.replacementCartonCodes
   : !!row.cartons?.some(carton => carton.disposition === 'Missing');
 const cartonCodesOf = (value: string) => value.trim().split(/[\s,;]+/).filter(Boolean);
 
-export function FactorySupplementAction({ id, version }: { id: string; version: number }) {
+export function FactorySupplementAction({ id, version, countTarget }: {
+  id: string; version: number; countTarget?: { original: string; replacement: string };
+}) {
+  const navigate = useNavigate();
+  const receiptPath = `/warehouse-inbound/${encodeURIComponent(id)}`;
   const { user } = useAuth();
   const allowed = hasOperation(user, 'api:WarehouseDocuments.ReceivePallet');
   const url = `/warehouse-documents/${id}`;
@@ -58,19 +66,32 @@ export function FactorySupplementAction({ id, version }: { id: string; version: 
   const dispatches = useQuery({
     queryKey: ['factory-supplement', id, 'dispatches'],
     queryFn: () => loadReports(id, true),
-    enabled: open && !!query.data?.some(hasReplacement),
+    enabled: !!countTarget || (open && !!query.data?.some(hasReplacement)),
   });
-  const [original, setOriginal] = useState('');
-  const [pallet, setPallet] = useState('');
+  const [selectedOriginal, setOriginal] = useState('');
+  const [selectedPallet, setPallet] = useState('');
+  const original = countTarget?.original ?? selectedOriginal;
+  const pallet = countTarget?.replacement ?? selectedPallet;
   const [cartons, setCartons] = useState('');
   const [reason, setReason] = useState('');
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
-  const [scanError, setScanError] = useState('');
-  const [line, setLine] = useState<ReplacementLine>();
-  const [count, setCount] = useState('');
+  const [review, setReview] = useState(false);
+  const target = dispatches.data?.find(row => row.palletCode === original);
+  const alreadyCounted = target?.supplements?.some(row => row.palletCode === pallet && row.closedDispatchCartonCount != null);
+  const line = countTarget && !alreadyCounted
+    ? target?.replacementDispatches?.flatMap(note => note.lines ?? []).find(row => row.code === pallet)
+    : undefined;
+  const [countInput, setCount] = useState<string>();
+  const count = countInput ?? String(line?.cartonCount ?? '');
+  const draft = useCartonScanDraft(id + ':' + original + ':' + pallet.trim(), (open || !!countTarget) && !!original && !!pallet.trim());
+  const scanned = draft.rows.map(item => item.code);
+  const damaged = draft.rows.filter(item => item.damaged);
+  const damage = damaged.length ? damaged.map(item => ({
+    cartonCode: item.code, disposition: 'Damaged', reason: item.reason?.trim() ?? '', quarantineLocation: item.location?.trim() ?? '',
+  })) : undefined;
   const receive = useApiMutation((data: { palletCode: string; cartonCodes: string[]; receivedCount?: number }) => post(`${url}/receive-pallet`, {
     palletCode: data.palletCode, expectedVersion: version, cartons: [],
-    supplement: { requestId, originalPalletCode: original, cartonCodes: data.cartonCodes, reason, receivedCount: data.receivedCount },
+    supplement: { requestId, originalPalletCode: original, cartonCodes: data.cartonCodes, reason: reason.trim() || "Nhận bổ sung từ nhà máy", receivedCount: data.receivedCount, damagedCartons: damage },
   }), { success: 'Đã ghi sổ phiếu nhập bổ sung.' });
   const pending = query.data?.filter(row => outstandingCodes(row).length) ?? [];
   const legacyPending = pending.filter(row => !isFactoryCartonLine(row.palletCode));
@@ -81,32 +102,46 @@ export function FactorySupplementAction({ id, version }: { id: string; version: 
     setOriginal(originalCode);
     setPallet(receivedCode);
     setCartons('');
-    setScanError('');
-    setLine(undefined);
+    setReview(false);
   }
 
-  async function scanCode(value: string) {
-    if (!selected || receive.isPending) return;
-    const code = value.trim();
-    if (/^PID-[^\s,;]+$/i.test(code)) {
-      if (pallet.trim() !== code) setCartons('');
-      setPallet(code);
-      setScanError('');
-      return;
-    }
-    if (!/^CID-[^\s,;]+$/i.test(code)) {
-      setScanError('Mã vừa quét không phải tem QR pallet (PID) hoặc thùng (CID) của nhà máy.');
-      return;
-    }
-    if (!pallet.trim()) {
-      setScanError('Quét hoặc nhập mã pallet thực nhận trước khi quét thùng.');
-      return;
-    }
-    setScanError('');
-    setCartons(current => cartonCodesOf(current).some(existing => existing.toUpperCase() === code.toUpperCase())
-      ? current : [current.trim(), code].filter(Boolean).join('\n'));
+  if (countTarget) {
+    if (!allowed) return <Callout tone="warn">Bạn không có quyền kiểm đếm hàng nhận bổ sung.</Callout>;
+    if (dispatches.isLoading) return <p>Đang tải dòng hàng xuất bù…</p>;
+    if (dispatches.isError) return <Callout tone="danger">{errorMessage(dispatches.error)}</Callout>;
+    if (!line) return <Callout tone="warn">Dòng xuất bù không tồn tại hoặc đã được đối chiếu.</Callout>;
+    return <form className="stack" onSubmit={event => {
+      event.preventDefault();
+      const receivedCount = scanned.length || Number(count);
+      if (scanned.length > 0 && receivedCount < line.cartonCount && !review) {
+        setReview(true);
+        return;
+      }
+      const cartonCodes = scanned.length ? scanned : receivedCount > 0 && receivedCount < line.cartonCount ? cartonCodesOf(cartons) : [];
+      receive.mutate({ palletCode: line.code, cartonCodes, receivedCount }, { onSuccess: () => {
+        draft.clear(); navigate(receiptPath, { replace: true });
+      } });
+    }}>
+      <h4>Nhập bổ sung lô {line.batchCode}</h4>
+      <p className="muted">Phiếu xuất bù có {line.cartonCount} thùng.</p>
+      <FactoryCartonScanner key={line.code} documentId={id} lineCode={line.code} lot={line.batchCode} sku={target?.sku} originalLineCode={original} disabled={receive.isPending}
+        onCode={code => { draft.add(code); setReview(false); }} />
+      <ScannedCartonList draft={draft} disabled={receive.isPending} />
+      {review && scanned.length < line.cartonCount && <Callout tone="warn">
+        Còn {line.cartonCount - scanned.length} thùng chưa quét. Có thể quét tiếp hoặc xác nhận số thực nhận.
+      </Callout>}
+      <label>Số thùng thực nhận <Input type="number" min={0} max={line.cartonCount} step={1} value={scanned.length || count}
+        readOnly={scanned.length > 0} onChange={event => setCount(event.target.value)} required disabled={receive.isPending} /></label>
+      {!scanned.length && Number(count) > 0 && Number(count) < line.cartonCount && <label>Mã thùng thực nhận đạt
+        <TextArea rows={2} value={cartons} onChange={event => setCartons(event.target.value)} required disabled={receive.isPending} /></label>}
+      {(!scanned.length || review) && <label>Lý do đối chiếu <Input value={reason} onChange={event => setReason(event.target.value)}
+        maxLength={300} placeholder="Nhận bổ sung từ nhà máy" disabled={receive.isPending} /></label>}
+      <div className="row-wrap">
+        <Button type="submit" variant="primary" loading={receive.isPending}>Ghi sổ phiếu nhập bổ sung</Button>
+        <Button type="button" disabled={receive.isPending} onClick={() => navigate(receiptPath)}>Hủy</Button>
+      </div>
+    </form>;
   }
-
   if (!open && !query.isError && !pending.length && !history.length) return null;
   return <>
     <Button aria-haspopup="dialog" onClick={() => setOpen(true)}>Nhận bổ sung theo phiếu thiếu</Button>
@@ -127,11 +162,8 @@ export function FactorySupplementAction({ id, version }: { id: string; version: 
               {note.lines?.map(item => {
                 const closed = row.supplements?.some(receipt => receipt.palletCode === item.code && receipt.closedDispatchCartonCount != null);
                 return <div key={item.code}>{item.batchCode} · {item.cartonCount} thùng{' '}
-                  {allowed && !closed && <Button size="sm" disabled={receive.isPending} onClick={() => {
-                    choosePallet(row.palletCode, item.code);
-                    setRequestId(crypto.randomUUID()); setLine(item); setCount(String(item.cartonCount));
-                    setReason('Nhận bổ sung từ nhà máy');
-                  }}>Kiểm đếm thùng bù</Button>}
+                  {allowed && !closed && <Link className="btn btn-sm"
+                    to={receiptPath + '/kiem-dem?' + new URLSearchParams({ original: row.palletCode, replacement: item.code })}>Kiểm đếm thùng bù</Link>}
                   {closed && ' · Đã đối chiếu'}
                 </div>;
               })}
@@ -151,32 +183,12 @@ export function FactorySupplementAction({ id, version }: { id: string; version: 
           {row.traceabilitySyncStatus === 'Pending' && ' · Chờ gửi về nhà máy'}
           {row.traceabilitySyncStatus === 'Retrying' && ' · Đang thử gửi lại về nhà máy'}
         </div>)}
-        {allowed && line && <form className="stack" onSubmit={event => {
+        {allowed && legacyPending.length > 0 && <form className="stack" onSubmit={event => {
           event.preventDefault();
-          const receivedCount = Number(count);
-          const cartonCodes = receivedCount > 0 && receivedCount < line.cartonCount ? cartonCodesOf(cartons) : [];
-          receive.mutate({ palletCode: line.code, cartonCodes, receivedCount }, { onSuccess: () => {
-            setRequestId(crypto.randomUUID()); choosePallet('', ''); setReason('');
-          } });
-        }}>
-          <h4>Nhập bổ sung lô {line.batchCode}</h4>
-          <label>Số thùng đạt <Input type="number" min={0} max={line.cartonCount} step={1} value={count}
-            onChange={event => setCount(event.target.value)} required disabled={receive.isPending} /></label>
-          {Number(count) > 0 && Number(count) < line.cartonCount && <label>Mã thùng thực nhận đạt
-            <TextArea rows={2} value={cartons} onChange={event => setCartons(event.target.value)} required disabled={receive.isPending} /></label>}
-          <label>Lý do đối chiếu <Input value={reason} onChange={event => setReason(event.target.value)}
-            maxLength={300} required disabled={receive.isPending} /></label>
-          <div className="row-wrap">
-            <Button type="submit" variant="primary" loading={receive.isPending}>Ghi sổ phiếu nhập bổ sung</Button>
-            <Button type="button" disabled={receive.isPending} onClick={() => choosePallet('', '')}>Hủy</Button>
-          </div>
-        </form>}
-        {allowed && !line && legacyPending.length > 0 && <form className="stack" onSubmit={event => {
-          event.preventDefault();
-          const cartonCodes = cartonCodesOf(cartons);
+          const cartonCodes = scanned.length ? scanned : cartonCodesOf(cartons);
           if (!selected || !cartonCodes.length) return;
           receive.mutate({ palletCode: pallet.trim(), cartonCodes }, { onSuccess: () => {
-            setRequestId(crypto.randomUUID()); choosePallet('', ''); setReason('');
+            draft.clear(); setRequestId(crypto.randomUUID()); choosePallet('', ''); setReason('');
           } });
         }}>
           <label>Pallet gốc <Select value={original} placeholder="Chọn pallet cần bù"
@@ -186,13 +198,17 @@ export function FactorySupplementAction({ id, version }: { id: string; version: 
               choosePallet(code, legacyPending.find(row => row.palletCode === code)?.missingCartonCodes?.length ? code : '');
             }} /></label>
           {selected && <>
-            <label>Mã pallet thực nhận <Input value={pallet} onChange={event => setPallet(event.target.value)} required /></label>
-            <label>Tem thùng thực nhận đạt <TextArea rows={3} value={cartons} onChange={event => setCartons(event.target.value)} required /></label>
-            <PalletCamera key={`${original}:${pallet.trim()}`} target="pallet hoặc thùng"
-              onScan={scanCode} disabled={receive.isPending}
-              description={pallet.trim() ? 'Quét từng tem CID của thùng đạt để thêm vào danh sách.' : 'Quét tem PID của pallet thực nhận trước, rồi quét tem CID của từng thùng đạt.'} />
-            {scanError && <Callout tone="warn">{scanError}</Callout>}
-            <label>Lý do nhận bổ sung <Input value={reason} maxLength={300} onChange={event => setReason(event.target.value)} required /></label>
+            <label>Mã pallet thực nhận <Input value={pallet} onChange={event => { setPallet(event.target.value); setCartons(''); }} required /></label>
+            {!scanned.length && <label>Tem thùng thực nhận <TextArea rows={3} value={cartons} onChange={event => setCartons(event.target.value)} required /></label>}
+            <PalletCamera target="pallet" disabled={receive.isPending} onScan={async code => {
+              if (!/^PID-[^\s,;]+$/i.test(code.trim())) throw new Error('PID');
+              if (pallet.trim() !== code.trim()) setCartons('');
+              setPallet(code.trim());
+            }} description="Quét tem PID để chọn pallet nếu nhận theo phiếu cũ." />
+            {pallet.trim() && <FactoryCartonScanner key={pallet.trim()} documentId={id} lineCode={pallet.trim()}
+              originalLineCode={original} disabled={receive.isPending} onCode={draft.add} />}
+            <ScannedCartonList draft={draft} disabled={receive.isPending} />
+            {!scanned.length && <label>Lý do nhận bổ sung <Input value={reason} maxLength={300} onChange={event => setReason(event.target.value)} required /></label>}
             {pallet === original && <details><summary>Tem còn thiếu trên pallet gốc</summary><ul>{selected.missingCartonCodes?.map(code => <li key={code}>{code}</li>)}</ul></details>}
             <Button type="submit" variant="primary" loading={receive.isPending}>Ghi sổ phiếu nhập bổ sung</Button>
           </>}

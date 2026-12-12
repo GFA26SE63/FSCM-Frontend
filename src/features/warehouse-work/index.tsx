@@ -495,6 +495,23 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     </Button>
   );
   const canCancelRequest = !canCancelTransfer && canCreate && d?.kind === 'Request' && d.status === 'Open';
+  if (workflow === 'inbound' && location.pathname.endsWith('/kiem-dem')) {
+    const params = new URLSearchParams(location.search);
+    const back = `/warehouse-inbound/${encodeURIComponent(d?.id ?? selected)}`;
+    const originalLineCode = params.get('original');
+    const replacementLineCode = params.get('replacement');
+    return <>
+      <PageHeader title={originalLineCode ? 'Kiểm đếm hàng nhận bổ sung' : 'Kiểm đếm thùng nhập kho'} subtitle={d?.code} back={back} />
+      <QueryState query={docs}>{() => factoryReceipt && d ? <Card>
+        {originalLineCode && replacementLineCode
+          ? <FactorySupplementAction key={location.search} id={d.id} version={d.version}
+            countTarget={{ original: originalLineCode, replacement: replacementLineCode }} />
+          : <FactoryCartonReceiving key={location.search} documentId={d.id} version={d.version}
+            receivedCount={active?.cartons.length ?? 0} editable={d.status === 'Open'} initialCode=""
+            countLineId={params.get('line') ?? ''} />}
+      </Card> : <Card>Phiếu nhập nhà máy không tồn tại hoặc ngoài phạm vi của bạn.</Card>}</QueryState>
+    </>;
+  }
   return <>
     <PageHeader title={selected ? `Chi tiết ${screen.title.toLocaleLowerCase('vi')}` : creating ? screen.create : screen.title} subtitle={screen.description}
       back={selected || creating ? screen.path + (d?.reason === 'Transfer' && workflow !== 'transfer' ? '?source=Transfer' : '') : undefined}

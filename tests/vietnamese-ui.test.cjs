@@ -39,7 +39,11 @@ test('Vietnamese navigation preserves the new warehouse routes, document paths a
     assert.equal(route.label, title);
     assert.deepEqual(route.roles, kind === 'trace' ? ['Admin', 'Operator', 'WarehouseKeeper'] : ['Admin', 'WarehouseKeeper']);
     assert.equal(workflow.warehouseScreens[kind].path, '/' + key);
-    if (kind !== 'trace') assert.deepEqual(route.sub.map(item => item.path), ['new', ':documentId']);
+    if (kind === 'inbound') {
+      assert.deepEqual(route.sub.map(item => item.path), ['new', ':documentId/kiem-dem', ':documentId']);
+    } else if (kind !== 'trace') {
+      assert.deepEqual(route.sub.map(item => item.path), ['new', ':documentId']);
+    }
   }
   assert.equal(APP_ROUTES.find(item => item.key === 'warehouse-work').hidden, true);
   assert.equal(workflow.warehouseDocumentPath({ id: 'receipt-1', reason: 'Factory' }), '/warehouse-inbound/receipt-1');

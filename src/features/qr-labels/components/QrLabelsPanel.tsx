@@ -1,4 +1,4 @@
-import { Chip, Modal, SimpleTable, Tabs } from '@/shared/ui';
+import { Modal, SimpleTable, Tabs } from '@/shared/ui';
 import { useState } from 'react';
 
 import { errorMessage } from '@/shared/api/errors';
@@ -33,13 +33,7 @@ interface Props {
 const PALLET_LABEL_STATUSES = [...QR_LABEL_STATUSES, 'Locked', 'Quarantined', 'UnassignedLock'] as const;
 const STATUS_TABS = ['all', ...PALLET_LABEL_STATUSES, 'other'] as const;
 const knownStatuses = new Set<string>(PALLET_LABEL_STATUSES);
-type QrStatusTab = typeof STATUS_TABS[number];
 type CartonSort = 'codeAsc' | 'codeDesc' | 'status';
-const palletGroupKey = (label: QrLabel) => label.currentPalletCode
-  ? `current:${label.currentPalletCode}`
-  : label.originalPalletCode ? `original:${label.originalPalletCode}` : 'loose';
-const palletGroupName = (label: QrLabel) => label.currentPalletCode ?? label.originalPalletCode ?? 'Chưa gán pallet';
-
 function AuthorizedQrLabelsPanel({
   batchId,
   batchCode,
@@ -52,10 +46,8 @@ function AuthorizedQrLabelsPanel({
   const { user } = useAuth();
   const [target, setTarget] = useState<PrintTarget | null>(null);
   const [detailLabel, setDetailLabel] = useState<QrLabel | null>(null);
-  const [selectedPallet, setSelectedPallet] = useState<string | null>(null);
-  const [legacyStatus, setLegacyStatus] = useEnumParam('qrStatus', STATUS_TABS, 'all');
-  const [palletStatuses, setPalletStatuses] = useState<Record<string, QrStatusTab>>({});
-  const [palletSorts, setPalletSorts] = useState<Record<string, CartonSort>>({});
+  const [status, setStatus] = useEnumParam('qrStatus', STATUS_TABS, 'all');
+  const [sort, setSort] = useState<CartonSort>('codeAsc');
 
   const query = useBatchQrLabels(ownerId, batchId);
 
@@ -82,51 +74,25 @@ function AuthorizedQrLabelsPanel({
       return 'Locked';
     return hasUnassignedLock ? 'UnassignedLock' : label.status;
   };
-  const hasPallets = labels.some(label => label.currentPalletCode || label.originalPalletCode);
-  const showPalletList = hasPallets && selectedPallet === null;
-  const status = selectedPallet === null ? legacyStatus : palletStatuses[selectedPallet] ?? 'all';
-  const setStatus = (next: QrStatusTab) => {
-    if (selectedPallet === null) setLegacyStatus(next);
-    else setPalletStatuses(current => ({ ...current, [selectedPallet]: next }));
-  };
-  const palletGroups = new Map<string, {
-    key: string; code: string; type: string; current: boolean; count: number; available: number; statuses: Map<string, number>;
-  }>();
-  for (const label of labels) {
-    const key = palletGroupKey(label);
-    const group = palletGroups.get(key);
-    const labelStatus = displayStatus(label);
-    const available = Number(labelStatus === 'Available' || labelStatus === 'UnassignedLock');
-    if (group) {
-      group.count++;
-      group.available += available;
-      group.statuses.set(labelStatus, (group.statuses.get(labelStatus) ?? 0) + 1);
-    }
-    else palletGroups.set(key, {
-      key,
-      code: palletGroupName(label),
-      type: label.currentPalletCode ? 'Pallet tại kho' : label.originalPalletCode ? 'Pallet gốc' : '—',
-      current: Boolean(label.currentPalletCode),
-      count: 1,
-      available,
-      statuses: new Map([[labelStatus, 1]]),
-    });
-  }
-  const activeGroup = selectedPallet === null ? undefined : palletGroups.get(selectedPallet);
-  const scopedLabels = selectedPallet === null ? labels : labels.filter(label => palletGroupKey(label) === selectedPallet);
-  const visibleLabels = showPalletList ? labels : scopedLabels.filter(label =>
+  const visibleLabels = labels.filter(label =>
     status === 'all' || (status === 'other' ? !knownStatuses.has(displayStatus(label)) : displayStatus(label) === status));
-  const sort = selectedPallet === null ? 'codeAsc' : palletSorts[selectedPallet] ?? 'codeAsc';
-  const tableLabels = showPalletList ? [] : selectedPallet === null ? visibleLabels : [...visibleLabels].sort((a, b) => {
+  const tableLabels = visibleLabels.sort((a, b) => {
     const byCode = a.qrCode.localeCompare(b.qrCode);
     if (sort === 'status') return labelStatusText(displayStatus(a)).localeCompare(labelStatusText(displayStatus(b)), 'vi') || byCode;
     return sort === 'codeDesc' ? -byCode : byCode;
   });
-  const otherCount = scopedLabels.filter(label => !knownStatuses.has(displayStatus(label))).length;
+  const firstCartonByPallet = new Map<string, string>();
+  for (const label of tableLabels) {
+    if (label.currentPalletCode && !firstCartonByPallet.has(label.currentPalletCode))
+      firstCartonByPallet.set(label.currentPalletCode, label.qrCode);
+  }
+  const unavailablePallets = new Set(labels.flatMap(label =>
+    label.currentPalletCode && !['Available', 'UnassignedLock'].includes(displayStatus(label)) ? [label.currentPalletCode] : []));
+  const otherCount = labels.filter(label => !knownStatuses.has(displayStatus(label))).length;
   const statusItems = [
-    { key: 'all' as const, label: 'Tất cả', count: scopedLabels.length },
+    { key: 'all' as const, label: 'Tất cả', count: labels.length },
     ...PALLET_LABEL_STATUSES.filter(value => value !== 'UnassignedLock' || hasUnassignedLock || status === value)
-      .map(value => ({ key: value, label: value === 'Split' ? 'Đã tách' : labelStatusText(value), count: scopedLabels.filter(label => displayStatus(label) === value).length })),
+      .map(value => ({ key: value, label: value === 'Split' ? 'Đã tách' : labelStatusText(value), count: labels.filter(label => displayStatus(label) === value).length })),
     ...(otherCount > 0 || status === 'other' ? [{ key: 'other' as const, label: 'Khác', count: otherCount }] : []),
   ];
 
@@ -155,7 +121,7 @@ function AuthorizedQrLabelsPanel({
   // QR labels are generated automatically for every received carton when the goods receipt is
   // approved, so this panel only lists, prints and inspects them (no manual generation).
   const canPrint = can(user, 'qr.print');
-  const printWholeBatch = selectedPallet === null && (showPalletList || status === 'all');
+  const printWholeBatch = status === 'all';
   const statusTabs = <div className="qr-label-status-tabs"><Tabs value={status} onChange={setStatus} items={statusItems} /></div>;
 
   return (
@@ -226,7 +192,6 @@ function AuthorizedQrLabelsPanel({
       {hasUnassignedLock && <p role="status" className="muted">
         Có {unassignedQuantity.toLocaleString('vi-VN')} thùng bị khóa theo số lượng của cả lô. Phiếu khóa chưa chỉ định pallet hoặc mã thùng.
       </p>}
-      {!query.isPending && !query.error && !hasPallets && selectedPallet === null && statusTabs}
 
       {query.isPending ? (
         <p role="status">Đang tải danh sách tem…</p>
@@ -254,83 +219,27 @@ function AuthorizedQrLabelsPanel({
             Chưa có mã QR cho lô hàng này. Tem QR sẽ được tự sinh khi phiếu nhập kho của lô được duyệt.
           </p>
         </div>
-      ) : showPalletList ? <>
-        <dl aria-label="Tổng hợp mã QR của lô" style={{
-          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8, margin: '0 0 16px',
-        }}>
-          {[{ key: 'pallets', label: 'Pallet tại kho', count: [...palletGroups.values()].filter(group => group.current).length },
-            { key: 'labels', label: 'Tổng tem QR', count: labels.length }, ...statusItems.slice(1)].map(item => (
-            <div className="card" style={{ padding: '8px 10px' }} key={item.key}>
-              <dt className="muted small">{item.label}</dt>
-              <dd style={{ margin: 0, fontSize: 19, fontWeight: 700 }}>{item.count.toLocaleString('vi-VN')}</dd>
-            </div>
-          ))}
-        </dl>
+      ) : (
         <div className="qr-carton-list">
-        <SimpleTable compact paginate resetPageKey={status} rows={[...palletGroups.values()]}
-          onRowClick={group => setSelectedPallet(group.key)}
-          empty="Không có pallet hoặc thùng ở trạng thái đã chọn."
-          columns={[
-            { header: 'Mã pallet', cell: group => (
-              <div className="qr-carton-actions">
-                <button type="button" className="btn btn-sm" onClick={event => {
-                  event.stopPropagation();
-                  setSelectedPallet(group.key);
-                }}>{group.code}</button>
-                <small className="muted">{group.type} · {group.count} tem</small>
-              </div>
-            ) },
-            { header: 'Trạng thái thùng', cell: group => (
-              <div className="qr-carton-actions">
-                <Chip tone={(group.statuses.get('Available') ?? 0) > 0 ? 'success' : 'neutral'}>
-                  Sẵn sàng {group.statuses.get('Available') ?? 0}
-                </Chip>
-                {[...group.statuses].filter(([value]) => value !== 'Available').map(([value, count]) => (
-                  <Chip key={value} tone={value === 'Locked' || value === 'Quarantined' ? 'warn' : 'neutral'}>
-                    {labelStatusText(value)} {count}
-                  </Chip>
-                ))}
-              </div>
-            ) },
-            { header: 'Khóa hàng', cell: group => {
-              if (!group.current) return '—';
-              const hold = palletLock(group.code);
-              if (hold) return onUnlock
-                ? <div className="qr-carton-actions"><button type="button" className="btn btn-sm" onClick={event => {
-                  event.stopPropagation(); onUnlock(hold);
-                }}>Mở khóa pallet</button></div>
-                : 'Đã khóa';
-              if (wholeBatchLocked) return 'Khóa theo lô';
-              return onLock && group.available === group.count && <div className="qr-carton-actions"><button type="button" className="btn btn-sm" onClick={event => {
-                event.stopPropagation(); onLock({ kind: 'pallet', code: group.code });
-              }}>Khóa pallet</button></div>;
-            } },
-          ]} />
-        </div>
-      </> : (
-        <div className="qr-carton-list">
-          {selectedPallet !== null && <div className="row-wrap" style={{ gap: 8, marginBottom: 12 }}>
-            <button type="button" className="btn btn-sm" onClick={() => setSelectedPallet(null)}>← Danh sách pallet</button>
-            {activeGroup && <strong>{activeGroup.code}</strong>}
+          <div className="row-wrap" style={{ gap: 8, marginBottom: 12 }}>
+            <strong>Danh sách thùng carton</strong>
             <label className="lbl" style={{ marginLeft: 'auto' }}>Sắp xếp
-              <select className="inp" value={sort} onChange={event => {
-                const value = event.target.value as CartonSort;
-                setPalletSorts(current => ({ ...current, [selectedPallet]: value }));
-              }}>
-                <option value="codeAsc">Mã tem A–Z</option>
-                <option value="codeDesc">Mã tem Z–A</option>
+              <select className="inp" value={sort} onChange={event => setSort(event.target.value as CartonSort)}>
+                <option value="codeAsc">Mã tem A-Z</option>
+                <option value="codeDesc">Mã tem Z-A</option>
                 <option value="status">Trạng thái</option>
               </select>
             </label>
-          </div>}
-          {selectedPallet !== null && statusTabs}
-          <SimpleTable compact paginate resetPageKey={selectedPallet === null ? status : `${selectedPallet}:${status}:${sort}`}
+          </div>
+          {statusTabs}
+          <SimpleTable compact paginate resetPageKey={status + ':' + sort}
             rows={tableLabels.map(label => ({ label, printable: isPrintableLabel(label) }))}
             empty="Không có mã QR ở trạng thái đã chọn." columns={[
               { header: 'Mã tem / sản phẩm', cell: ({ label }) => <>
                 <strong>{label.qrCode}</strong>
                 <div>{label.sku} · {label.productName}</div>
                 <div className="muted small">{label.batchCode}</div>
+                {label.currentPalletCode && <div className="muted small">Pallet hiện tại: {label.currentPalletCode}</div>}
                 {label.parentQrCode && <div className="muted small">Tách từ {label.parentQrCode}</div>}
               </> },
               { header: 'Số lượng / HSD', cell: ({ label }) => <>
@@ -380,6 +289,15 @@ function AuthorizedQrLabelsPanel({
                         >
                           Chi tiết
                         </button>
+                        {(() => {
+                          const code = label.currentPalletCode;
+                          if (!code || firstCartonByPallet.get(code) !== label.qrCode) return null;
+                          const hold = palletLock(code);
+                          if (hold) return onUnlock && <button type="button" className="btn btn-sm"
+                            onClick={() => onUnlock(hold)}>Mở khóa pallet</button>;
+                          return !wholeBatchLocked && !unavailablePallets.has(code) && onLock && <button type="button" className="btn btn-sm"
+                            onClick={() => onLock({ kind: 'pallet', code })}>Khóa pallet</button>;
+                        })()}
                         {(() => {
                           const hold = cartonLock(label.qrCode);
                           if (hold) return onUnlock ? <button type="button" className="btn btn-sm"

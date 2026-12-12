@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '@/shared/api/http';
 import { errorMessage } from '@/shared/api/errors';
 import { ConfirmDialog, SimpleTable } from '@/shared/ui';
+import { useToast } from '@/shared/ui/Toast';
 import { PalletCamera } from './PalletCamera';
 import { formatInstantDateTime } from '@/shared/lib/dates';
 
@@ -30,6 +31,7 @@ const trimmed = (r: Inspection): Inspection => ({ ...r, reason: r.reason.trim(),
 
 export function PalletReceiving({ documentId, version, editable, receivedCount = 0, initialCode = '' }: { documentId: string; version: number; editable: boolean; receivedCount?: number; initialCode?: string }) {
   const client = useQueryClient();
+  const toast = useToast();
   const [scan, setScan] = useState<Scan>();
   const [manifest, setManifest] = useState<Manifest>();
   const [rows, setRows] = useState<Inspection[]>([]);
@@ -44,6 +46,17 @@ export function PalletReceiving({ documentId, version, editable, receivedCount =
   const expectation = asExpectation(expected.data);
   const remaining = expectation?.pallets.filter(p => !p.received) ?? [];
   const allReceived = !!expectation && expectation.pallets.length > 0 && remaining.length === 0;
+  const draftKey = (entry: Scan) => 'factory-pallet-inspection:' + entry.scannedByUserId + ':' + documentId + ':' + entry.palletCode;
+  function saveDraft() {
+    if (!scan) return;
+    try {
+      sessionStorage.setItem(draftKey(scan), JSON.stringify(rows));
+      setDraftSaved(true);
+    } catch {
+      setError('Trình duyệt không lưu được bản nháp. Danh sách vẫn còn trên màn hình.');
+    }
+  }
+
   async function preview(code: string) {
     if (running.current) return;
     const wrong = expectation && scanProblem(expectation, code);
@@ -53,7 +66,16 @@ export function PalletReceiving({ documentId, version, editable, receivedCount =
       setScan(undefined); setManifest(undefined); setRows([]);
       const { data } = await http.post<Scan>(`${path}/pallet-scans`, { code: code.trim(), expectedVersion: version, source: 'Camera' });
       setScan(data); setManifest(data.manifest);
-      setRows(data.manifest.cartons.map(c => ({ cartonCode: c.code, disposition: '', reason: '', quarantineLocation: '' })));
+      let saved: Inspection[] = [];
+      try {
+        const raw = sessionStorage.getItem(draftKey(data));
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) saved = parsed;
+      } catch { /* Continue with an empty inspection. */ }
+      const restored = new Map(saved.map(row => [row.cartonCode, row]));
+      setRows(data.manifest.cartons.map(c => restored.get(c.code) ??
+        { cartonCode: c.code, disposition: '', reason: '', quarantineLocation: '' }));
+      setDraftSaved(saved.length > 0);
     } catch (e) { setError(errorMessage(e)); }
     finally { await refresh(); running.current = false; setBusy(false); }
   }
@@ -62,6 +84,7 @@ export function PalletReceiving({ documentId, version, editable, receivedCount =
     running.current = true; setBusy(true); setError('');
     try {
       await http.post(`${path}/receive-pallet`, { palletCode: manifest.pallet.code, expectedVersion: scan.documentVersion, scanId: scan.id, cartons: rows.map(trimmed) });
+      try { sessionStorage.removeItem(draftKey(scan)); } catch { /* Receipt is already confirmed. */ }
       setManifest(undefined); setRows([]); setScan(undefined);
       await refresh();
     } catch (e) { setError(errorMessage(e)); await refresh(); }
@@ -78,11 +101,15 @@ export function PalletReceiving({ documentId, version, editable, receivedCount =
     finally { running.current = false; setBusy(false); }
   }
   const valid = !!scan && rows.length > 0 && rows.every(r => r.disposition && (r.disposition === 'Accepted' || r.reason.trim()) && (r.disposition !== 'Damaged' || r.quarantineLocation.trim()));
-  const update = (code: string, value: Partial<Inspection>) => setRows(items => items.map(r => r.cartonCode === code ? { ...r, ...value } : r));
+  const update = (code: string, value: Partial<Inspection>) => {
+    setDraftSaved(false);
+    setRows(items => items.map(row => row.cartonCode === code ? { ...row, ...value } : row));
+  };
   const [confirming, setConfirming] = useState(false);
   // "Thiếu cả pallet": the pallet on the dispatch note never arrived, so it cannot be scanned.
   const [missingTarget, setMissingTarget] = useState('');
   const [missingReasonState, setMissingReason] = useState('');
+  const [draftSaved, setDraftSaved] = useState(false);
   const missingReason = missingReasonState ?? '';
   const missingCount = expectation?.pallets.filter(p => p.missing).length ?? 0;
   const receivedByBatch = new Map<string, Report[]>();
@@ -144,8 +171,21 @@ export function PalletReceiving({ documentId, version, editable, receivedCount =
         <p role="status">Đã quét đúng pallet · {scan && formatInstantDateTime(scan.scannedAt)}. Chờ kiểm đếm và xác nhận nhập.</p>
         {scan?.productionRecallHeld && <p role="alert" className="danger">Lô đang bị giữ để thu hồi. Ghi nhận số thùng thực nhận và chuyển pallet vào khu vực giữ hàng thu hồi.</p>}
         <p>{manifest.pallet.code} · {manifest.sku} · {rows.length} carton</p>
+        <PalletCamera target="thùng" continuous disabled={busy} onScan={async value => {
+          const code = value.trim().toUpperCase();
+          const row = rows.find(item => item.cartonCode.toUpperCase() === code);
+          if (!row) {
+            setError('Thùng không thuộc lô trên pallet đang kiểm đếm.');
+            return;
+          }
+          setError('');
+          if (!row.disposition) {
+            update(row.cartonCode, { disposition: 'Accepted' });
+            toast.showLatest(['Đã quét ' + row.cartonCode, manifest.sku, expectation?.pallets.find(p => p.palletCode === manifest.pallet.code)?.batchCode].filter(Boolean).join(' · '), 5000);
+          }
+        }} />
         <button className="btn" disabled={busy} onClick={() => setRows(items => items.map(r => r.disposition ? r : { ...r, disposition: 'Accepted' }))}>Đánh dấu các carton chưa kiểm là đạt</button>
-        <SimpleTable rows={rows} columns={[
+        <SimpleTable rows={[...rows.filter(row => row.disposition), ...rows.filter(row => !row.disposition)]} columns={[
           { header: 'CID', cell: r => r.cartonCode },
           { header: 'Kiểm đếm', cell: r => <select className="inp inp-sm" disabled={busy} aria-label={`Kết quả ${r.cartonCode}`} value={r.disposition} onChange={e => update(r.cartonCode, { disposition: e.target.value as Inspection['disposition'] })}>{Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select> },
           { header: 'Lý do thiếu/hỏng', cell: r => <input maxLength={300} disabled={busy || r.disposition === 'Accepted'} aria-label={`Lý do ${r.cartonCode}`} value={r.reason} onChange={e => update(r.cartonCode, { reason: e.target.value })} onBlur={e => update(r.cartonCode, { reason: e.target.value.trim() })} /> },
@@ -153,6 +193,8 @@ export function PalletReceiving({ documentId, version, editable, receivedCount =
         ]} />
         <p>Đạt: {counts.accepted} · Cách ly: {counts.damaged} · Thiếu: {counts.missing}</p>
         <div className="pallet-receiving-actions">
+          <button className="btn btn-sm" disabled={busy || !rows.some(row => row.disposition)} onClick={saveDraft}>Lưu tạm lượt quét</button>
+          {draftSaved && <span role="status">Đã lưu tạm. Có thể tiếp tục quét.</span>}
           <button className="btn btn-primary" disabled={busy || !valid} onClick={() => setConfirming(true)}>Xác nhận kết quả và nhận pallet</button>
           <button className="btn" disabled={busy} onClick={() => { setManifest(undefined); setRows([]); setScan(undefined); }}>Hủy kiểm đếm chưa lưu</button>
         </div>

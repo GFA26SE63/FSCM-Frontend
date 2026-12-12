@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { IScannerControls } from '@zxing/browser';
 
-export function PalletCamera({ disabled, onScan, target = 'pallet', description }: { disabled: boolean; onScan: (code: string) => Promise<void>; target?: 'pallet' | 'thùng' | 'pallet hoặc thùng'; description?: string }) {
+export function PalletCamera({ disabled, onScan, target = 'pallet', description, continuous = false }: { disabled: boolean; onScan: (code: string) => Promise<void>; target?: 'pallet' | 'thùng' | 'pallet hoặc thùng'; description?: string; continuous?: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const controls = useRef<IScannerControls | null>(null);
   const generation = useRef(0);
+  const callback = useRef(onScan);
+  useEffect(() => { callback.current = onScan; }, [onScan]);
   const [active, setActive] = useState(false);
   const [error, setError] = useState('');
   function stop() {
@@ -24,10 +26,28 @@ export function PalletCamera({ disabled, onScan, target = 'pallet', description 
       const { BrowserQRCodeReader } = await import('@zxing/browser');
       if (current !== generation.current || !video.current) return;
       const reader = new BrowserQRCodeReader();
+      let processing = false;
+      let lastCode = '';
+      let lastSeen = 0;
       const scanner = await reader.decodeFromConstraints({ audio: false, video: { facingMode: { ideal: 'environment' } } }, video.current!, (result, _error, scanner) => {
-        if (!result || current !== generation.current) return;
-        generation.current++; scanner.stop(); controls.current = null; setActive(false);
-        void onScan(result.getText()).catch(() => setError('Không đối chiếu được mã. Thử quét lại.'));
+        if (!result || current !== generation.current || processing) return;
+        const code = result.getText();
+        const now = Date.now();
+        if (continuous) {
+          if (code === lastCode && now - lastSeen < 1000) {
+            lastSeen = now;
+            return;
+          }
+          processing = true;
+          lastCode = code;
+          lastSeen = now;
+        } else {
+          generation.current++; scanner.stop(); controls.current = null; setActive(false);
+        }
+        setError('');
+        void callback.current(code)
+          .catch(() => setError('Không đối chiếu được mã. Thử quét lại.'))
+          .finally(() => { processing = false; });
       });
       if (current !== generation.current) scanner.stop();
       else controls.current = scanner;
