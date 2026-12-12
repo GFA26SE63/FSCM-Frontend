@@ -19,7 +19,7 @@ const historyModel = (() => {
 })();
 function page(states, docs = [], post = async () => ({ data: { document: { id: 'receipt', reason: 'Factory' } } }), {
   workflow = 'inbound', role = 'WarehouseKeeper', scope = ['warehouse'], search = '?new=1', push = () => {},
-  factoryRequests = false, warehouses = [], queries = [], setQueryData = () => {}, rememberLocation = () => {},
+  factoryRequests = false, warehouses = [], queries = [], setQueryData = () => {}, rememberLocation = () => {}, pathname,
   readGraphql = async () => ({ entities: { warehouseTransfers: { nodes: [], pageInfo: { hasNextPage: false } } } }),
 } = {}) {
   let stateIndex = 0;
@@ -73,7 +73,7 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
       const fallback = ['region', 'destinationWarehouse', 'destinationRegion'].includes(name) ? '' : states[stateIndex++];
       return [new URLSearchParams(search).get(name) ?? fallback, () => {}];
     }, rememberLocation },
-    'react-router-dom': { Link: 'a', Redirect: 'redirect', useHistory: () => ({ push }), useLocation: () => ({ search: '', pathname: workflowModule.exports.warehouseScreens[workflow].path + (search === '?new=1' ? '/new' : '') }), useParams: () => ({ documentId: new URLSearchParams(search).get('document') ?? undefined }) },
+    'react-router-dom': { Link: 'a', Redirect: 'redirect', useHistory: () => ({ push }), useLocation: () => ({ search: pathname ? search : '', pathname: pathname ?? workflowModule.exports.warehouseScreens[workflow].path + (search === '?new=1' ? '/new' : '') }), useParams: () => ({ documentId: new URLSearchParams(search).get('document') ?? undefined }) },
   };
   const mod = { exports: {} };
   new Function('require', 'exports', 'module', code)(name => Object.hasOwn(mocks, name) ? mocks[name] : require(name), mod.exports, mod);
@@ -142,6 +142,18 @@ test('factory receipt places the supplement action next to printing in the docum
   assert.equal(all(header, node => node.type === 'button' && node.props.children === 'In / Xuất PDF phiếu nhập kho').length, 1);
 });
 
+test('receipt and supplement count routes open a separate scanning page', () => {
+  const docs = [{ document: { id: 'receipt', code: 'PNK-1', kind: 'Receipt', reason: 'Factory', status: 'Open', version: 4, warehouseId: 'warehouse' }, lines: [], cartons: [] }];
+  const read = search => page(states(), docs, undefined, { pathname: '/warehouse-inbound/receipt/kiem-dem', search });
+  const receipt = read('?document=receipt&line=line-1');
+  assert.equal(all(receipt, node => node.type === 'header')[0].props.back, '/warehouse-inbound/receipt');
+  const form = all(receipt, node => node.type === 'query')[0].props.children();
+  assert.equal(all(form, node => node.type === 'inspection')[0].props.countLineId, 'line-1');
+  const supplement = all(read('?document=receipt&original=CDL-1&replacement=CDL-2'), node => node.type === 'query')[0].props.children();
+  assert.deepEqual(all(supplement, node => node.type === 'factory-supplement')[0].props.countTarget,
+    { original: 'CDL-1', replacement: 'CDL-2' });
+});
+
 test('the supplement form opens in a dialog and loads replacement dispatches on demand', async () => {
   const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/features/warehouse-work/FactorySupplementPanel.tsx'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
@@ -167,6 +179,20 @@ test('the supplement form opens in a dialog and loads replacement dispatches on 
     '@/shared/hooks/useApiMutation': { useApiMutation: mutation => ({ isPending: false, mutate: mutation }) },
     '@/shared/ui': { Button: 'button', Modal: 'modal', Callout: 'callout', Input: 'input', Select: 'select', TextArea: 'textarea' },
     './PalletCamera': { PalletCamera: 'camera' },
+    './FactoryCartonScanner': { FactoryCartonScanner: 'carton-scanner' },
+    '@/shared/router/compat': { Link: 'a', useNavigate: () => () => {} },
+    './ScannedCartonList': { ScannedCartonList: 'carton-list' },
+    './useCartonScanDraft': {
+      useCartonScanDraft: () => {
+        const i = index++;
+        state[i] ??= [];
+        return {
+          rows: state[i],
+          add: code => { if (!state[i].some(row => row.code === code)) state[i].push({ code, damaged: false }); },
+          clear: () => { state[i] = []; },
+        };
+      },
+    },
   };
   const mod = { exports: {} };
   new Function('require', 'exports', 'module', code)(name => Object.hasOwn(mocks, name) ? mocks[name] : require(name), mod.exports, mod);
@@ -207,25 +233,73 @@ test('the supplement form opens in a dialog and loads replacement dispatches on 
   assert.equal(all(render(), node => node.type === 'input')[0].props.value, '');
 
   const camera = () => all(render(), node => node.type === 'camera')[0];
-  assert.equal(camera().props.target, 'pallet hoặc thùng');
-  await camera().props.onScan('CID-too-early');
-  assert.match(all(render(), node => node.type === 'callout')[0].props.children, /trước khi quét thùng/);
+  const scanner = () => all(render(), node => node.type === 'carton-scanner')[0];
+  assert.equal(camera().props.target, 'pallet');
+  assert.equal(scanner(), undefined);
+  await assert.rejects(() => camera().props.onScan('CID-too-early'));
   await camera().props.onScan('  PID-BU-2  ');
   assert.equal(all(render(), node => node.type === 'input')[0].props.value, 'PID-BU-2');
-  await camera().props.onScan('UNIT-OTHER');
-  assert.match(all(render(), node => node.type === 'callout')[0].props.children, /không phải tem QR pallet/);
-  await camera().props.onScan('  CID-BU-2  ');
-  await camera().props.onScan('cid-bu-2');
-  await camera().props.onScan('CID-BU-3');
-  const [scannedCartons] = all(render(), node => node.type === 'textarea');
-  assert.equal(scannedCartons.props.value, 'CID-BU-2\nCID-BU-3');
+  assert.equal(scanner().props.lineCode, 'PID-BU-2');
+  assert.equal(scanner().props.originalLineCode, 'PID-2');
+  scanner().props.onCode('CID-BU-2');
+  scanner().props.onCode('CID-BU-2');
+  scanner().props.onCode('CID-BU-3');
+  const [cartonList] = all(render(), node => node.type === 'carton-list');
+  assert.deepEqual(cartonList.props.draft.rows.map(row => row.code), ['CID-BU-2', 'CID-BU-3']);
+  Object.assign(cartonList.props.draft.rows[1], { damaged: true, location: 'Q01', reason: 'Móp thùng' });
   assert.deepEqual(writes, []);
-  all(render(), node => node.type === 'input')[1].props.onChange({ target: { value: 'Nhận bù' } });
   all(render(), node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} });
   assert.equal(writes[0][0], '/warehouse-documents/receipt/receive-pallet');
   assert.equal(writes[0][1].palletCode, 'PID-BU-2');
   assert.equal(writes[0][1].supplement.originalPalletCode, 'PID-2');
   assert.deepEqual(writes[0][1].supplement.cartonCodes, ['CID-BU-2', 'CID-BU-3']);
+  assert.equal(writes[0][1].supplement.damagedCartons[0].cartonCode, 'CID-BU-3');
+  assert.equal(writes[0][1].supplement.damagedCartons[0].quarantineLocation, 'Q01');
+  assert.equal(writes[0][1].supplement.damagedCartons[0].reason, 'Móp thùng');
+});
+
+test('factory carton scanner only accepts codes on the selected lot and returns the canonical code', async () => {
+  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/features/warehouse-work/FactoryCartonScanner.tsx'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  const state = [];
+  let index = 0;
+  const reads = [];
+  const scanned = [], notices = [];
+  const mocks = {
+    '@/shared/ui/Toast': { useToast: () => ({ showLatest: (...args) => notices.push(args) }) },
+    react: { useState: initial => {
+      const i = index++;
+      if (!(i in state)) state[i] = initial;
+      return [state[i], value => { state[i] = value; }];
+    } },
+    '@tanstack/react-query': { useQueryClient: () => ({ fetchQuery: query => query.queryFn() }) },
+    '@/shared/api/graphql': { graphql: async (_query, variables) => {
+      reads.push(variables);
+      return { warehouseReceiptCartonCodes: ['CID-LOT-1'] };
+    } },
+    '@/shared/api/errors': { errorMessage: error => error.message },
+    '@/shared/ui': { Callout: 'callout' },
+    './PalletCamera': { PalletCamera: 'camera' },
+  };
+  const mod = { exports: {} };
+  new Function('require', 'exports', 'module', code)(name => Object.hasOwn(mocks, name) ? mocks[name] : require(name), mod.exports, mod);
+  function render() {
+    index = 0;
+    return mod.exports.FactoryCartonScanner({ documentId: 'receipt', lineCode: 'CDL-LOT', originalLineCode: 'CDL-ORIGINAL',
+      disabled: false, lot: 'BID-01', sku: 'SKU001', onCode: carton => scanned.push(carton) });
+  }
+  const camera = () => all(render(), node => node.type === 'camera')[0];
+  assert.equal(camera().props.continuous, true);
+  await camera().props.onScan('PID-LOT-1');
+  assert.equal(reads.length, 0);
+  await camera().props.onScan('CID-OTHER');
+  assert.match(all(render(), node => node.type === 'callout')[0].props.children, /không thuộc dòng lô/);
+  assert.deepEqual(scanned, []);
+  await camera().props.onScan(' cid-lot-1 ');
+  assert.deepEqual(scanned, ['CID-LOT-1']);
+  assert.deepEqual(notices, [['Đã quét CID-LOT-1 · SKU001 · BID-01', 5000]]);
+  assert.deepEqual(reads.at(-1), { id: 'receipt', lineCode: 'CDL-LOT', originalLineCode: 'CDL-ORIGINAL' });
 });
 
 test('Admin confirms cancellation of open transfer documents using the selected version', async () => {
@@ -489,6 +563,7 @@ function inspection(states, { reports = [], post = async () => {}, get = async (
     './PalletCamera': { PalletCamera: 'camera' },
     '@/shared/api/graphql': {},
     '@/shared/lib/dates': { formatInstantDateTime: value => value },
+    '@/shared/ui/Toast': { useToast: () => ({ showLatest() {} }) },
   };
   const mod = { exports: {} };
   new Function('require', 'exports', 'module', code)(name => Object.hasOwn(mocks, name) ? mocks[name] : require(name), mod.exports, mod);

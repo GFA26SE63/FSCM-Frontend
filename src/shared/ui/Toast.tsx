@@ -9,6 +9,7 @@ interface ToastItem {
 
 interface ToastApi {
   show: (text: string) => void;
+  showLatest: (text: string, duration: number) => void;
   error: (err: unknown) => void;
   mutationSuccess: (text?: string) => void;
   mutationError: (err: unknown) => void;
@@ -25,9 +26,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const recent = useRef(new Map<string, number>());
   const mounted = useRef(true);
 
-  useEffect(() => () => {
-    mounted.current = false;
-    if (timer.current) clearTimeout(timer.current);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (timer.current) clearTimeout(timer.current);
+    };
   }, []);
 
   const fingerprint = (text: string, tone: ToastItem['tone']) => `${tone}:${text.trim()}`;
@@ -44,7 +48,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  function push(text: string, tone: ToastItem['tone']) {
+  function push(text: string, tone: ToastItem['tone'], duration?: number) {
     const normalized = text.trim();
     if (!normalized) return;
     const now = Date.now();
@@ -64,14 +68,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       pendingErrors.current.push(item);
       return;
     }
-    if (tone === 'info' && active.current) return;
+    if (tone === 'info' && active.current && (duration === undefined || active.current.tone === 'error')) return;
     if (timer.current) clearTimeout(timer.current);
     active.current = item;
     if (mounted.current) setItems([item]);
-    timer.current = setTimeout(() => dismiss(id), tone === 'error' ? 6000 : 4000);
+    timer.current = setTimeout(() => dismiss(id), duration ?? (tone === 'error' ? 6000 : 4000));
   }
   const api: ToastApi = {
     show: (t) => push(t, 'info'),
+    showLatest: (t, duration) => push(t, 'info', duration),
     error: (e) => push(errorMessage(e), 'error'),
     mutationSuccess: (t) => push(t ?? 'Thao tác thành công.', 'info'),
     mutationError: (e) => push(errorMessage(e), 'error'),

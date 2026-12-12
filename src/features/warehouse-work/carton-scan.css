@@ -1,0 +1,32 @@
+.carton-scan-rows {
+  overflow-x: auto;
+}
+.carton-scan-list {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.carton-scan-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.4fr) auto minmax(120px, 1fr) minmax(110px, 0.8fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 620px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: 8px;
+}
+.carton-scan-row > code {
+  overflow-wrap: anywhere;
+}
+.carton-scan-row .check {
+  white-space: nowrap;
+}
+.carton-scan-row .check input {
+  accent-color: var(--c-primary);
+}
+.carton-scan-remove {
+  grid-column: 5;
+}
