@@ -56,6 +56,7 @@ export const orderApi = {
       query OrderRead($id: UUID!) {
         entities { orderRead(id: $id) {
           id orderCode retailerId retailerCode retailerName salesGroupId createdByUserId source status
+          isDemandOrder parentSalesOrderId deliveryWaveId awaitingStaffReview
           paymentMethod creditTermDays deliveryAddress requestedDeliveryDate note subtotalAmount
           discountAmount finalAmount finalPricePendingAllocation allocationState allocationRunId
           allocationResult rejectionReason offlineEstimatedAmount hasOfflineDifference version

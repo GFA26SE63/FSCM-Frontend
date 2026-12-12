@@ -160,6 +160,10 @@ export interface OrderPaymentSummaryResult {
 }
 
 export interface OrderDetail extends OrderSummary {
+  isDemandOrder?: boolean;
+  parentSalesOrderId?: string | null;
+  deliveryWaveId?: string | null;
+  awaitingStaffReview?: boolean;
   allocationAudit?: { weights: TraceWeights; lines: { lineId: string; sku: string; totalShelfLifeHours?: number | null; filters: TraceCandidate[]; scores: TraceScore[] }[] } | null;
   reviewedByUserId: string | null;
   creditTermDays: number;
