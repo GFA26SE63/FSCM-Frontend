@@ -13,6 +13,7 @@ import {
 import { formatCases, formatMoney, formatShortDateTime, statusLabel } from '@/shared/lib';
 import type { OrderStatus, OrderSummary } from '@/features/orders/types';
 import { fetchAllocationOrdersPage } from '../allocationOrdersApi';
+import { DeliveryPlanningBatches } from '../components/DeliveryPlanningBatches';
 import { PurchaseOrderBatches } from '../components/PurchaseOrderBatches';
 
 /**
@@ -170,6 +171,7 @@ export function AllocationRunPage() {
       <p className="muted" role="status">{schedule.data ? `Yêu cầu đặt hàng được gom theo các giờ chốt ${schedule.data.join(', ')} (giờ Việt Nam).`
           : schedule.isError ? 'Không đọc được lịch phân bổ. Vui lòng tải lại trang.' : 'Đang tải lịch phân bổ…'}
       </p>
+      <DeliveryPlanningBatches />
       <PurchaseOrderBatches />
       <DataTable
         title="Lịch sử xử lý đơn hàng"
