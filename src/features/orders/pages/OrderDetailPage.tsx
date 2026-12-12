@@ -31,6 +31,7 @@ import {
 } from '@/shared/lib';
 import { useOrder } from '../hooks';
 import { OrderTotals } from '../components/OrderTotals';
+import { DeliveryPlanPanel } from '../delivery-waves/DeliveryPlanPanel';
 import { OrderCartons } from '../components/OrderCartons';
 import { useOrderSales } from '../orderSales';
 import {
@@ -293,6 +294,15 @@ function OrderBody({
       order,
     );
 
+  if (order.isDemandOrder) return <>
+    <PageHeader back="/orders" title={order.orderCode} subtitle={`${order.retailerName} · Nhu cầu giao nhiều đợt`} />
+    <DeliveryPlanPanel orderId={order.id} />
+    <Card title="Nhu cầu đặt hàng"><SimpleTable rows={order.lines} columns={[
+      { header: 'SKU', cell: line => line.sku }, { header: 'Sản phẩm', cell: line => line.productName },
+      { header: 'Số thùng', align: 'right', cell: line => line.quantity },
+    ]} /></Card>
+  </>;
+
   return (
     <OrderActions>
       {({
@@ -344,6 +354,7 @@ function OrderBody({
             }
           />
 
+          <DeliveryPlanPanel orderId={order.id} />
           {order.rejectionReason && (
             <Callout tone="danger">
               <b>

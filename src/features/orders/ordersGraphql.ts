@@ -178,7 +178,7 @@ function buildOrderClause(sort?: OrdersPageQuery['sort']): string {
 
 /** Build the filter conditions and variable declarations. */
 function buildFilter(q: OrdersPageQuery) {
-  const conditions: string[] = [];
+  const conditions: string[] = ['{ parentSalesOrderId: { eq: null } }'];
   const declarations: string[] = [];
   const variables: Record<string, unknown> = {};
 

@@ -1,0 +1,8 @@
+.delivery-plan { display: grid; gap: 12px; padding: 16px; }
+.delivery-plan p { margin: 0; }
+.delivery-plan-wave { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--c-border); border-radius: 8px; min-width: 0; overflow-wrap: anywhere; }
+.delivery-plan form { display: grid; gap: 16px; }
+.delivery-plan label { display: grid; gap: 6px; }
+.delivery-plan input, .delivery-plan textarea { max-width: 100%; width: 100%; padding: 8px 10px; border: 1px solid var(--c-border); border-radius: 6px; color: inherit; background: var(--c-bg, white); }
+.delivery-plan textarea { min-height: 72px; }
+.delivery-plan .row-wrap { gap: 8px; }
