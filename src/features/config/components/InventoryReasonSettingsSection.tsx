@@ -1,60 +1,54 @@
 import { useState } from 'react';
-import { Button, Callout, Card, FormField, QueryState, Select, Tabs, TextArea } from '@/shared/ui';
-import { formatLockReason } from '@/shared/lib/status';
+import { Button, Callout, Card, Input, QueryState, SimpleTable, Tabs, ToggleSwitch } from '@/shared/ui';
 import { useDisposalReasonOptions, useInventoryLockReasonOptions, type StockLockReasonOption } from '@/shared/hooks/useInventoryReasonOptions';
 import { useSaveConfigurationEntries } from '../hooks';
 
-const reasonListHint = 'Nhập mỗi lý do trên một dòng theo thứ tự muốn hiển thị. Xóa dòng để bỏ lý do. Mục Khác đã có sẵn.';
+const reasonListHint = 'Lý do hiển thị theo thứ tự các dòng. Xóa dòng để bỏ lý do. Mục Khác đã có sẵn.';
+
+let rowSeq = 0;
+const nextId = () => ++rowSeq;
+
+type LockRow = { id: number; label: string; code: string; enabled: boolean; saved: boolean };
+const newCode = () => `Custom-${crypto.randomUUID().replace(/-/g, '').slice(0, 8)}`;
 
 function LockReasonsForm({ initial }: { initial: StockLockReasonOption[] }) {
-  const editable = initial.filter(reason => reason.code !== 'Other');
-  const [text, setText] = useState(() => editable.filter(reason => reason.enabled).map(reason => reason.label).join('\n'));
-  const [groups, setGroups] = useState<Map<string, string>>(() => new Map());
+  const other = initial.filter(reason => reason.code === 'Other');
+  const [rows, setRows] = useState<LockRow[]>(() => initial.filter(reason => reason.code !== 'Other')
+    .map(reason => ({ id: nextId(), label: reason.label, code: reason.code, enabled: reason.enabled, saved: true })));
   const save = useSaveConfigurationEntries();
-  const labels = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  const existing = new Map(editable.map(reason => [reason.label.toLowerCase(), reason.code]));
-  const selected = labels.map(label => {
-    const name = label.toLowerCase();
-    const existingCode = existing.get(name);
-    return { label, code: existingCode ?? groups.get(name), renamed: !existingCode };
-  });
-  const assigned = selected.flatMap(reason => reason.code ? [reason.code] : []);
-  const knownCodes = new Set(selected.filter(reason => !reason.renamed).map(reason => reason.code));
+  const patch = (id: number, change: Partial<LockRow>) => setRows(cur => cur.map(row => row.id === id ? { ...row, ...change } : row));
+  const labels = rows.map(row => row.label.trim());
   const names = new Set(labels.map(label => label.toLowerCase()));
-  const error = labels.length > editable.length ? `Nhập tối đa ${editable.length} lý do khóa hàng.`
+  const error = rows.length + other.length > 50 ? 'Nhập tối đa 50 lý do khóa hàng.'
+    : labels.some(label => !label) ? 'Tên lý do không được để trống.'
     : labels.some(label => label.length > 100) ? 'Mỗi lý do được nhập tối đa 100 ký tự.'
     : names.size !== labels.length || names.has('khác') ? 'Tên lý do phải khác nhau. Mục Khác đã có sẵn.'
     : undefined;
-  const canSave = !error && assigned.length === labels.length && new Set(assigned).size === assigned.length;
   return <Card title="Lý do khóa hàng">
     <div className="config-section-body">
-      <FormField label="Danh sách lý do" hint={reasonListHint}>
-        <TextArea rows={8} value={text} readOnly={save.isPending} invalid={Boolean(error)}
-          aria-invalid={Boolean(error)} onChange={event => setText(event.target.value)} />
-      </FormField>
+      <p className="muted small">{reasonListHint} Lý do đã lưu không xóa được vì lịch sử khóa còn dùng; hãy tắt “Đang dùng” để ngừng chọn.</p>
+      <SimpleTable paginate={false} rows={rows} empty="Chưa có lý do nào." columns={[
+        { header: '#', width: '48px', cell: (_row, index) => index + 1 },
+        { header: 'Lý do', cell: row => <Input aria-label="Lý do khóa hàng" value={row.label} disabled={save.isPending}
+          invalid={Boolean(error)} onChange={event => patch(row.id, { label: event.target.value })} /> },
+        { header: 'Đang dùng', width: '120px', cell: row => <ToggleSwitch label="Đang dùng" checked={row.enabled} disabled={save.isPending}
+          onChange={enabled => patch(row.id, { enabled })} /> },
+        { header: '', width: '80px', cell: row => row.saved ? null : <Button size="sm" disabled={save.isPending}
+          onClick={() => setRows(cur => cur.filter(item => item.id !== row.id))}>Xóa</Button> },
+      ]} />
+      <div className="config-actions">
+        <Button disabled={save.isPending || rows.length + other.length >= 50}
+          onClick={() => setRows(cur => [...cur, { id: nextId(), label: '', code: newCode(), enabled: true, saved: false }])}>Thêm lý do</Button>
+      </div>
       {error && <Callout tone="danger">{error}</Callout>}
-      {!error && selected.filter(reason => reason.renamed).map(reason => <FormField
-        key={reason.label} label={`Nhóm lý do cho “${reason.label}”`} required>
-        <Select placeholder="Chọn nhóm lý do" value={reason.code ?? ''} disabled={save.isPending}
-          options={editable.map(group => ({
-            value: group.code,
-            label: formatLockReason(group.code),
-            disabled: knownCodes.has(group.code) || selected.some(other => other !== reason && other.code === group.code),
-          }))}
-          onChange={event => {
-            const code = event.target.value;
-            setGroups(current => new Map(current).set(reason.label.toLowerCase(), code));
-          }} />
-      </FormField>)}
       {save.error && <Callout tone="danger">{save.error.message}</Callout>}
       <div className="config-actions">
-        <Button variant="primary" loading={save.isPending} disabled={!canSave}
+        <Button variant="primary" loading={save.isPending} disabled={Boolean(error)}
           onClick={() => {
-            if (!canSave) return;
+            if (error) return;
             save.mutate([{ key: 'inventory.lock_reasons', value: [
-              ...selected.map(({ code, label }) => ({ code, label, enabled: true })),
-              ...editable.filter(reason => !assigned.includes(reason.code)).map(reason => ({ ...reason, enabled: false })),
-              ...initial.filter(reason => reason.code === 'Other'),
+              ...rows.map(({ code, label, enabled }) => ({ code, label: label.trim(), enabled })),
+              ...other,
             ] }]);
           }}>
           Lưu lý do khóa hàng
@@ -65,9 +59,9 @@ function LockReasonsForm({ initial }: { initial: StockLockReasonOption[] }) {
 }
 
 function DisposalReasonsForm({ initial }: { initial: string[] }) {
-  const [text, setText] = useState(() => initial.join('\n'));
+  const [rows, setRows] = useState(() => initial.map(value => ({ id: nextId(), value })));
   const save = useSaveConfigurationEntries();
-  const reasons = text.split(/\r?\n/).map(reason => reason.trim()).filter(Boolean);
+  const reasons = rows.map(row => row.value.trim()).filter(Boolean);
   const names = new Set(reasons.map(reason => reason.toLowerCase()));
   const error = reasons.length > 50 ? 'Nhập tối đa 50 lý do hủy hàng.'
     : reasons.some(reason => reason.length > 100 || /\p{Cc}/u.test(reason))
@@ -77,13 +71,17 @@ function DisposalReasonsForm({ initial }: { initial: string[] }) {
         : undefined;
   return <Card title="Lý do hủy hàng">
     <div className="config-section-body">
-      <FormField label="Danh sách lý do" hint={<>
-        {reasonListHint}
-        {!error && reasons.length > 0 && <><br />{reasons.map((reason, index) => `${index + 1}. ${reason}`).join(' · ')}</>}
-      </>}>
-        <TextArea rows={8} value={text} readOnly={save.isPending} invalid={Boolean(error)}
-          aria-invalid={Boolean(error)} onChange={event => setText(event.target.value)} />
-      </FormField>
+      <p className="muted small">{reasonListHint}</p>
+      <SimpleTable paginate={false} rows={rows} empty="Chưa có lý do nào." columns={[
+        { header: '#', width: '48px', cell: (_row, index) => index + 1 },
+        { header: 'Lý do', cell: row => <Input aria-label="Lý do hủy hàng" value={row.value} disabled={save.isPending}
+          invalid={Boolean(error)} onChange={event => setRows(cur => cur.map(item => item.id === row.id ? { ...item, value: event.target.value } : item))} /> },
+        { header: '', width: '80px', cell: row => <Button size="sm" disabled={save.isPending}
+          onClick={() => setRows(cur => cur.filter(item => item.id !== row.id))}>Xóa</Button> },
+      ]} />
+      <div className="config-actions">
+        <Button disabled={save.isPending || rows.length >= 50} onClick={() => setRows(cur => [...cur, { id: nextId(), value: '' }])}>Thêm lý do</Button>
+      </div>
       {error && <Callout tone="danger">{error}</Callout>}
       {save.error && <Callout tone="danger">{save.error.message}</Callout>}
       <div className="config-actions">

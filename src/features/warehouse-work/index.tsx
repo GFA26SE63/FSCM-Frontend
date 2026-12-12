@@ -7,7 +7,6 @@ import { FactoryCartonReceiving } from "./FactoryCartonReceiving";
 import { PalletCamera } from './PalletCamera';
 import { TransferReceipt, type TransferReceiptCarton, type TransferSupplement } from './TransferReceipt';
 import { PalletPicking } from './PalletPicking';
-import { WarehousePalletManager } from './WarehousePalletManager';
 import { FactoryPending, type FactoryInboundDispatch } from './FactoryPending';
 import { FactoryReceiptHistory } from './FactoryReceiptHistory';
 import { FactorySupplementAction } from './FactorySupplementPanel';
@@ -125,7 +124,6 @@ function WarehouseTraceCenter({ warehouses }: { warehouses: WarehouseFilterOptio
   const openCarton = (row: QrStock) => { setSelectedRow(row); setSelectedCode(row.cartonCode); };
 
   return <div className="warehouse-trace-center stack">
-    <WarehousePalletManager warehouses={traceWarehouses} />
     <TraceLookup title="Tra cứu nguồn gốc theo mã bất kỳ (BID / PID / CID / UID)" />
     <AdvancedFilterCard as="form" onSubmit={e => { e.preventDefault(); setFilters(current => ({ ...current, search: search.trim(), page: 1 })); }}>
       <label className="lbl warehouse-trace-search">Tìm CID / PID / BID / SKU <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Quét hoặc nhập mã để tra cứu" /></label>

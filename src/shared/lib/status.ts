@@ -50,16 +50,10 @@ export const statusLabels = {
 } as const;
 
 export type StatusDomain = keyof typeof statusLabels;
-export type InventoryLockReason = 'Expired' | 'Damaged' | 'QualityHold' | 'Recall' | 'Other';
+/** Built-in codes plus admin-defined `Custom-xxxx` codes from the configured list. */
+export type InventoryLockReason = string;
 
-export const INVENTORY_LOCK_REASONS = [
-  { value: 'Expired', label: 'Hết hạn sử dụng' },
-  { value: 'Damaged', label: 'Hàng bị hư hỏng' },
-  { value: 'QualityHold', label: 'Chờ kiểm tra chất lượng' },
-  { value: 'Recall', label: 'Thu hồi hàng' },
-  { value: 'Other', label: 'Lý do khác' },
-] as const;
-
+/** Static fallback for built-in codes; use `useLockReasonLabel` for the configured wording. */
 export function formatLockReason(reason?: string | null): string {
   if (!reason) return 'Chưa xác định';
   const map = statusLabels.inventoryLockReason as Record<string, string>;

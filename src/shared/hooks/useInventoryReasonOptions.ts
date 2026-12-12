@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { graphql } from '@/shared/api/graphql';
-import type { InventoryLockReason } from '@/shared/lib/status';
+import { formatLockReason, type InventoryLockReason } from '@/shared/lib/status';
 
 export interface StockLockReasonOption {
   code: InventoryLockReason;
@@ -23,3 +23,9 @@ export const useDisposalReasonOptions = (enabled = true) => useQuery({
   )).disposalReasonOptions,
   enabled,
 });
+
+/** Label of a lock reason code as configured; unknown codes fall back to the built-in wording. */
+export function useLockReasonLabel() {
+  const { data } = useInventoryLockReasonOptions();
+  return (code?: string | null) => data?.find(option => option.code === code)?.label ?? formatLockReason(code);
+}
