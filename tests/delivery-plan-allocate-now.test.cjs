@@ -24,6 +24,7 @@ function panel(role = 'Admin', status = 'Queued', pending = false) {
     '@/shared/ui': { QueryState: 'query', Card: 'card', Callout: 'callout', Button: 'button' },
     './api': { deliveryPlanApi: { get: () => Promise.resolve(plan) } },
     '@/features/allocation/deliveryPlanningApi': { deliveryPlanningApi: { allocateQueued: (...args) => { calls.push(args); return Promise.resolve({ processed: 5 }); } } },
+    './DeliveryWaveWorkspace': { DeliveryWaveWorkspace: 'workspace' }, './DeliveryPlanApproval': { DeliveryPlanApproval: 'approval' },
     '../api': {}, './planEditing': { canWithdrawDemandPlan: () => false }, './deliveryPlan.css': {},
   };
   const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/features/orders/delivery-waves/DeliveryPlanPanel.tsx'), 'utf8'), {
