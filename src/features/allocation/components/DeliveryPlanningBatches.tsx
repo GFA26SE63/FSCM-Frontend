@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { http, post } from '@/shared/api/http';
+import { useAuth } from '@/shared/auth/AuthContext';
+import { deliveryPlanningApi } from '../deliveryPlanningApi';
 import { errorMessage } from '@/shared/api/errors';
 import { Button, Callout, Card } from '@/shared/ui';
 import './deliveryPlanning.css';
@@ -29,6 +31,7 @@ const cutoffLabel = (value: string) => new Intl.DateTimeFormat('vi-VN', {
 }).format(new Date(value));
 
 export function DeliveryPlanningBatches() {
+  const { user } = useAuth();
   const client = useQueryClient();
   const query = useQuery({ queryKey: key,
     queryFn: async () => (await http.get<PlanningBatch[]>(`${endpoint}/batches`)).data,
@@ -38,14 +41,28 @@ export function DeliveryPlanningBatches() {
     mutationFn: () => post<number | { processed: number }>(`${endpoint}/run`, {}),
     onSuccess: () => { void client.invalidateQueries({ queryKey: key }); void client.invalidateQueries({ queryKey: ['delivery-plan'] }); },
   });
+  const allocate = useMutation({
+    mutationFn: deliveryPlanningApi.allocateQueued,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: key });
+      void client.invalidateQueries({ queryKey: ['delivery-plan'] });
+      void client.invalidateQueries({ queryKey: ['orders'] });
+    },
+  });
+  const hasQueued = query.data?.some(batch => batch.orders.some(order => order.status === 'Queued')) === true;
+  const busy = run.isPending || allocate.isPending;
   return <Card title="Hàng đợi lập lịch giao SO">
-    <p className="muted">SO được xử lý theo thứ tự tiếp nhận tại giờ chốt (giờ Việt Nam). Chạy lập lịch chỉ xử lý giờ chốt đã đến và các phương án bị ảnh hưởng; duyệt từng SO để gửi retailer.</p>
+    <p className="muted">Phân bổ tất cả đơn chờ chạy toàn bộ SO đang chờ, kể cả chưa đến giờ chốt, theo tồn kho và lịch sản xuất. Đơn đến trước được ưu tiên; chọn lô theo FEFO. Sau khi chạy, duyệt từng SO để gửi retailer xác nhận.</p>
     <div className="row-wrap">
-      <Button disabled={run.isPending} onClick={() => run.mutate()}>Chạy lập lịch đến hạn</Button>
+      {user?.role === 'Admin' && <Button variant="primary" loading={allocate.isPending} disabled={busy || !hasQueued}
+        onClick={() => allocate.mutate()}>Phân bổ tất cả đơn chờ</Button>}
+      <Button disabled={busy} onClick={() => run.mutate()}>Chạy lập lịch đến hạn</Button>
       <Button disabled={query.isFetching} onClick={() => { void query.refetch(); }}>Tải lại hàng đợi</Button>
     </div>
     {query.isLoading && <p role="status">Đang tải hàng đợi…</p>}
-    {(query.error || run.error) && <Callout tone="danger">{errorMessage(query.error ?? run.error)}</Callout>}
+    <p className="muted">Chạy lập lịch đến hạn chỉ xử lý giờ chốt đã đến và các phương án bị ảnh hưởng.</p>
+    {(query.error || run.error || allocate.error) && <Callout tone="danger">{errorMessage(query.error ?? run.error ?? allocate.error)}</Callout>}
+    {allocate.isSuccess && <p role="status">Đã phân bổ {allocate.data.processed} SO đang chờ. Kiểm tra và duyệt các phương án bên dưới.</p>}
     {run.isSuccess && <p role="status">Đã xử lý {typeof run.data === 'number' ? run.data : run.data.processed} SO đến hạn hoặc có thay đổi.</p>}
     {query.data?.length === 0 && <p>Không có SO đang chờ lập lịch hoặc duyệt.</p>}
     {query.data?.map(batch => <section className="delivery-planning-batch" key={batch.cutoffAt} aria-label={`Giờ chốt ${cutoffLabel(batch.cutoffAt)}`}>
