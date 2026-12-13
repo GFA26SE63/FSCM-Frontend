@@ -61,7 +61,7 @@ export function DeliveryPlanPanel({ orderId }: { orderId: string }) {
         {mutation.error && <Callout tone="danger">{errorMessage(mutation.error)}</Callout>}
         {!edits && <div className="row-wrap">
           {user?.role === 'Admin' && plan.planId && plan.status === 'Queued' &&
-            <Button disabled={mutation.isPending} onClick={() => run(() => deliveryPlanApi.act(orderId, 'allocate-now', plan.version))}>Phân bổ ngay</Button>}
+            <Button variant="primary" loading={mutation.isPending} disabled={mutation.isPending} onClick={() => run(() => deliveryPlanApi.act(orderId, 'allocate-now', plan.version))}>Phân bổ ngay</Button>}
           {staff && plan.planId && !['Completed', 'Queued', 'Withdrawn', 'Cancelled'].includes(plan.status) && <>
             <Button disabled={mutation.isPending} onClick={() => run(() => deliveryPlanApi.act(orderId, 'propose', plan.version))}>Đề xuất lại</Button>
             <Button disabled={mutation.isPending || !plan.waves.some(w => !w.executionOrderId && w.status !== 'Preparing')}
@@ -121,7 +121,7 @@ export function DeliveryPlanPanel({ orderId }: { orderId: string }) {
               <Button disabled={mutation.isPending} onClick={() => run(() => deliveryPlanApi.wave(orderId, wave.id, 'approve-quote', wave.version))}>Duyệt lô và giá, gửi retailer</Button>}
           </div>
         </section>)}
-        {!plan.waves.length && <p className="muted">{['Withdrawn', 'Cancelled'].includes(plan.status) ? 'SO đã rút; các đợt chưa thực hiện đã hủy.' : plan.status === 'Queued' ? 'Phương án giao được lập khi đến giờ chốt.' : plan.status === 'AwaitingApproval' ? 'Đang chờ phương án được duyệt.' : 'Chưa có đợt giao. Đề xuất lại sau khi cập nhật nguồn hàng.'}</p>}
+        {!plan.waves.length && <p className="muted">{['Withdrawn', 'Cancelled'].includes(plan.status) ? 'SO đã rút; các đợt chưa thực hiện đã hủy.' : plan.status === 'Queued' ? user?.role === 'Admin' ? 'Có thể phân bổ ngay hoặc chờ đến giờ chốt.' : 'Phương án giao được lập khi đến giờ chốt.' : plan.status === 'AwaitingApproval' ? 'Đang chờ phương án được duyệt.' : 'Chưa có đợt giao. Đề xuất lại sau khi cập nhật nguồn hàng.'}</p>}
       </div>
     </Card>;
   }}</QueryState>;
