@@ -157,10 +157,8 @@ test('inventory lock reasons map exactly to backend enum and Vietnamese labels',
   assert.equal(status.formatLockReason(null), 'Chưa xác định');
   assert.equal(status.formatLockReason(undefined), 'Chưa xác định');
 
-  // Verify dropdown options definition
-  assert.equal(status.INVENTORY_LOCK_REASONS.length, 5);
-  const values = status.INVENTORY_LOCK_REASONS.map((r) => r.value);
-  assert.deepEqual(values, ['Expired', 'Damaged', 'QualityHold', 'Recall', 'Other']);
+  // Dropdown options come from the backend (inventoryLockReasonOptions); only the built-in fallback labels are static.
+  assert.deepEqual(Object.keys(status.statusLabels.inventoryLockReason), ['Expired', 'Damaged', 'QualityHold', 'Recall', 'Other']);
 });
 
 test('Batch Detail Page: "Thông tin nhập kho" and "Danh sách carton" sections are completely removed', () => {

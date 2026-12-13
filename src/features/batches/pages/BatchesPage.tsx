@@ -12,7 +12,7 @@ import {
 } from '@/shared/ui';
 import { formatDate, vietnamDate } from '@/shared/lib';
 import { daysBetween } from '@/shared/lib/dates';
-import { formatLockReason } from '@/shared/lib/status';
+import { useLockReasonLabel } from '@/shared/hooks/useInventoryReasonOptions';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/permissions';
 import { useEnumParam, useQueryParams, useStringParam } from '@/shared/router/listState';
@@ -52,6 +52,7 @@ type BatchStatusFilter = (typeof BATCH_STATUS_OPTIONS)[number];
 const PAGE_RESETS = PAGINATION_RESETS;
 
 export function BatchesPage() {
+  const lockReasonLabel = useLockReasonLabel();
   const navigate = useNavigate();
   const { user } = useAuth();
   const canPrintQr = can(user, 'qr.print');
@@ -314,7 +315,7 @@ export function BatchesPage() {
         return b.lockedQuantity > 0 ? (
           <span
             style={{ color: '#B42318', fontWeight: 600 }}
-            title={locks.map(lock => [lock.targetCode, formatLockReason(lock.reason)].filter(Boolean).join(' · ')).join('\n') || undefined}
+            title={locks.map(lock => [lock.targetCode, lockReasonLabel(lock.reason)].filter(Boolean).join(' · ')).join('\n') || undefined}
           >
             {b.lockedQuantity.toLocaleString('vi-VN')}
           </span>

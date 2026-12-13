@@ -10,8 +10,7 @@ import {
   TextArea,
   useToast,
 } from '@/shared/ui';
-import { formatLockReason } from '@/shared/lib/status';
-import { useInventoryLockReasonOptions } from '@/shared/hooks/useInventoryReasonOptions';
+import { useInventoryLockReasonOptions, useLockReasonLabel } from '@/shared/hooks/useInventoryReasonOptions';
 import { useCreateInventoryLock, useReleaseInventoryLock } from '../hooks';
 import type { BatchInventoryItem, InventoryLockItem } from '../types';
 
@@ -195,6 +194,7 @@ export function ReleaseBatchLockDialog({
 }) {
   const [note, setNote] = useState('');
   const [generalError, setGeneralError] = useState<string | null>(null);
+  const lockReasonLabel = useLockReasonLabel();
 
   const releaseLock = useReleaseInventoryLock();
   const toast = useToast();
@@ -267,7 +267,7 @@ export function ReleaseBatchLockDialog({
             </span>
           </div>
           <div>
-            <b>Lý do khóa:</b> {formatLockReason(lock.reason)}
+            <b>Lý do khóa:</b> {lockReasonLabel(lock.reason)}
           </div>
           {lock.note && (
             <div className="muted small">

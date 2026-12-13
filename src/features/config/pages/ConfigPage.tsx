@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Callout, Card, FormField, Input, PageHeader, QueryState, Tabs, ToggleSwitch } from '@/shared/ui';
+import { Button, Callout, Card, Input, PageHeader, QueryState, SimpleTable, Tabs, ToggleSwitch } from '@/shared/ui';
 import { AuthenticationSettingsSection } from '../components/AuthenticationSettingsSection';
 import { InventoryReasonSettingsSection } from '../components/InventoryReasonSettingsSection';
 import { RetailerModelSettings } from '../components/RetailerModelSettings';
@@ -29,14 +29,18 @@ export function SettingsForm({ settings }: { settings: SystemSettings }) {
     </Card>
     <Card title="Giờ chốt phân bổ đơn hàng">
       <div className="config-section-body">
-        <div className="config-fields config-fields--three">
-          {[0, 1, 2].map(index => <FormField key={index} label={`Giờ chốt ${index + 1}`}>
-            <Input type="time" step={60} aria-label={`Giờ chốt ${index + 1}`} value={cutoffTimes[index] ?? ''}
-              onChange={event => setCutoffTimes(current => [0, 1, 2].map(i => i === index ? event.target.value : current[i] ?? ''))} />
-          </FormField>)}
+        <SimpleTable paginate={false} rows={cutoffTimes.map((value, index) => ({ value, index }))} empty="Chưa có giờ chốt nào." columns={[
+          { header: '#', width: '48px', cell: row => row.index + 1 },
+          { header: 'Giờ chốt', cell: row => <Input type="time" step={60} aria-label={`Giờ chốt ${row.index + 1}`} value={row.value}
+            onChange={event => setCutoffTimes(current => current.map((slot, i) => i === row.index ? event.target.value : slot))} /> },
+          { header: '', width: '80px', cell: row => <Button size="sm" disabled={cutoffTimes.length <= 1}
+            onClick={() => setCutoffTimes(current => current.filter((_, i) => i !== row.index))}>Xóa</Button> },
+        ]} />
+        <div className="config-actions">
+          <Button disabled={cutoffTimes.length >= 24} onClick={() => setCutoffTimes(current => [...current, ''])}>Thêm giờ chốt</Button>
         </div>
         <p className="muted">Giờ Việt Nam (UTC+7). Yêu cầu chưa phân bổ dùng lịch mới; các đợt đã phân bổ giữ nguyên giờ chốt.</p>
-        {!validCutoffs && <Callout tone="danger">Nhập đủ 3 giờ chốt khác nhau, theo thứ tự tăng dần.</Callout>}
+        {!validCutoffs && <Callout tone="danger">Cần từ 1 đến 24 giờ chốt khác nhau, nhập đủ và theo thứ tự tăng dần.</Callout>}
       </div>
     </Card>
     <Card title="Quét nhanh trên ứng dụng di động">

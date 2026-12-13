@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@/shared/router/compat';
 import { http } from '@/shared/api/http';
 import { errorMessage } from '@/shared/api/errors';
-import { DataTable, Select, type Column } from '@/shared/ui';
+import { Button, ConfirmDialog, DataTable, Select, type Column } from '@/shared/ui';
 import { formatMoney, statusLabel } from '@/shared/lib';
 
 interface BatchOrder {
@@ -49,6 +49,10 @@ export function PurchaseOrderBatches() {
   });
   const available = batches.data ?? [];
   const batch = available.find(item => item.cutoffAt === selected) ?? available[0];
+  const runNow = useMutation({
+    mutationFn: async () => (await http.post<{ planned: number }>(endpoint + '/run-now')).data,
+    onSuccess: () => { setSelected(''); void queryClient.invalidateQueries({ queryKey: key }); },
+  });
   const approve = useMutation({
     mutationFn: async (cutoffAt: string) => (await http.post<{ quotesIssued: number }>(endpoint + '/approve', { cutoffAt })).data,
     onSuccess: () => {
@@ -73,17 +77,24 @@ export function PurchaseOrderBatches() {
             options={available.map(item => ({ value: item.cutoffAt, label: cutoffLabel(item.cutoffAt) }))} />
         ) : undefined}
       />
-      {batch?.canApprove && (
-        <div className="row-actions">
-          {confirm ? <>
-            <span>Duyệt đợt {cutoffLabel(batch.cutoffAt)} và gửi báo giá cho các yêu cầu đủ hàng?</span>
-            <button type="button" disabled={approve.isPending} onClick={() => approve.mutate(batch.cutoffAt)}>Xác nhận gửi</button>
-            <button type="button" disabled={approve.isPending} onClick={() => setConfirm(false)}>Hủy</button>
-          </> : <button type="button" onClick={() => setConfirm(true)}>Duyệt và gửi báo giá</button>}
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 16, marginTop: 16 }}>
+        <div>
+          <Button loading={runNow.isPending} onClick={() => runNow.mutate()}>Chạy phân bổ ngay</Button>
+          <div className="muted small" style={{ marginTop: 4 }}>Xử lý các yêu cầu đang chờ, không đợi giờ chốt.</div>
         </div>
-      )}
-      {approve.error && <p role="alert">{errorMessage(approve.error)}</p>}
-      {approve.data && <p role="status">Đã gửi {approve.data.quotesIssued} báo giá.</p>}
+        {batch?.canApprove && <div style={{ textAlign: 'right' }}>
+          <Button variant="primary" onClick={() => setConfirm(true)}>Duyệt và gửi báo giá</Button>
+          <div className="muted small" style={{ marginTop: 4 }}>Gửi báo giá cho đợt đang chọn.</div>
+        </div>}
+      </div>
+      {batch && <ConfirmDialog open={confirm} title="Duyệt và gửi báo giá"
+        message={<>Duyệt đợt <b>{cutoffLabel(batch.cutoffAt)}</b> và gửi báo giá cho các yêu cầu đủ hàng?</>}
+        confirmLabel="Xác nhận gửi" onClose={() => setConfirm(false)}
+        onConfirm={() => approve.mutateAsync(batch.cutoffAt).catch(() => setConfirm(false))} />}
+      {runNow.error && <p role="alert" className="error">{errorMessage(runNow.error)}</p>}
+      {runNow.data && <p role="status" className="muted">Đã chạy phân bổ cho {runNow.data.planned} yêu cầu đang chờ.</p>}
+      {approve.error && <p role="alert" className="error">{errorMessage(approve.error)}</p>}
+      {approve.data && <p role="status" className="muted">Đã gửi {approve.data.quotesIssued} báo giá.</p>}
     </section>
   );
 }

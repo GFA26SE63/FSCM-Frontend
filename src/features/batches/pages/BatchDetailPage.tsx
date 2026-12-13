@@ -7,7 +7,7 @@ import {
   QueryState,
 } from '@/shared/ui';
 import { formatDate, formatDateTime } from '@/shared/lib';
-import { formatLockReason } from '@/shared/lib/status';
+import { useLockReasonLabel } from '@/shared/hooks/useInventoryReasonOptions';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can, hasScreen } from '@/shared/auth/permissions';
 import { useBatch, useBatchLocks } from '../hooks';
@@ -44,6 +44,7 @@ function transactionTypeLabel(h: InventoryHistoryItem): string {
 }
 
 export function BatchDetailPage() {
+  const lockReasonLabel = useLockReasonLabel();
   const { code = '' } = useParams();
   const returnToList = useReturnToList();
   const query = useBatch(code);
@@ -240,7 +241,7 @@ export function BatchDetailPage() {
                   { header: 'Đối tượng', cell: lock => lock.targetCode
                     ? `${lock.palletId ? 'Nhóm lịch sử' : 'Thùng'} ${lock.targetCode}` : 'Theo số lượng' },
                   { header: 'Số thùng', cell: lock => lock.lockedQuantity },
-                  { header: 'Lý do', cell: lock => formatLockReason(lock.reason) },
+                  { header: 'Lý do', cell: lock => lockReasonLabel(lock.reason) },
                   { header: 'Ghi chú', cell: lock => lock.note || '—' },
                   { header: 'Thao tác', cell: lock => canUnlock && !lock.targetCode && lock.reason !== 'PickingQuarantine' &&
                     <button type="button" className="btn btn-sm" onClick={() => setReleaseTarget(lock)}>Mở khóa</button> },

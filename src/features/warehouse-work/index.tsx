@@ -527,10 +527,10 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     </>}
     {error && <p role="alert" className="danger">{error}</p>}{notice && <p role="status">{notice}</p>}
     {!selected && !creating && isInbound && !factoryRequests && <AdvancedFilterCard>
-        <label className="lbl">Tìm kiếm<input className="inp" value={search} onChange={e => setSearch(e.target.value)} placeholder="Mã phiếu, SKU, lô hàng hoặc đơn hàng" /></label>
-        {warehouseFilters}
-        <label className="lbl">Sắp xếp<SearchSelect searchable={false} ariaLabel="Sắp xếp" value={documentSort === 'oldest' ? 'oldest' : ''} onChange={setDocumentSort}
-          options={[{ value: '', label: 'Mới nhất' }, { value: 'oldest', label: 'Cũ nhất' }]} /></label>
+      <label className="lbl">Tìm kiếm<input className="inp" value={search} onChange={e => setSearch(e.target.value)} placeholder="Mã phiếu, SKU, lô hàng hoặc đơn hàng" /></label>
+      {warehouseFilters}
+      <label className="lbl">Sắp xếp<SearchSelect searchable={false} ariaLabel="Sắp xếp" value={documentSort === 'oldest' ? 'oldest' : ''} onChange={setDocumentSort}
+        options={[{ value: '', label: 'Mới nhất' }, { value: 'oldest', label: 'Cũ nhất' }]} /></label>
     </AdvancedFilterCard>}
     {!selected && !creating && isInbound && !factoryRequests && operationReason !== 'Transfer' && activeTab === 'todo' && <Card title="Phiếu nhập kho chờ kiểm đếm">
       <p className="muted">Các phiếu nhập kho đã mở nhưng chưa hoàn tất ghi sổ. Chọn phiếu để tiếp tục kiểm đếm.</p>
@@ -723,8 +723,10 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
               { header: 'Lệnh điều chuyển / ngày lập', width: '320px', cell: w => <div><b className="warehouse-pallet-code">{w.document.code}</b><div className="muted">{formatInstantDateTime(w.document.createdAt)}</div></div> },
               { header: 'Kho', width: '220px', cell: w => `${whName(w.document.warehouseId)}${w.document.destinationWarehouseId && w.document.destinationWarehouseId !== w.document.warehouseId ? ' → ' + whName(w.document.destinationWarehouseId) : ''}` },
               { header: 'Số thùng', width: '130px', cell: w => `${w.lines.reduce((s, l) => s + l.quantity, 0)} carton` },
-              { header: 'Trạng thái', width: '150px', cell: w => w.document.status === 'Open' && w.pickingShortages?.some(shortage => !shortage.isRecovered)
-                ? 'Đang xử lý thiếu hàng' : filterStatuses[w.document.status] ?? statuses[w.document.status] ?? w.document.status },
+              {
+                header: 'Trạng thái', width: '150px', cell: w => w.document.status === 'Open' && w.pickingShortages?.some(shortage => !shortage.isRecovered)
+                  ? 'Đang xử lý thiếu hàng' : filterStatuses[w.document.status] ?? statuses[w.document.status] ?? w.document.status
+              },
             ]} empty="Không có chứng từ phù hợp." />}</QueryState>
           </Card>
         </>
