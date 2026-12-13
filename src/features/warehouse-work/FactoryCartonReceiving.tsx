@@ -8,7 +8,6 @@ import { useAuth } from '@/shared/auth/AuthContext';
 import { hasOperation } from '@/shared/auth/permissions';
 import { Button, Callout, Input, QueryState, SimpleTable, TextArea } from '@/shared/ui';
 import { formatDate } from '@/shared/lib/dates';
-import { PalletReceiving } from './PalletReceiving';
 import { FactoryCartonScanner } from './FactoryCartonScanner';
 import { ScannedCartonList } from './ScannedCartonList';
 import { useCartonScanDraft } from './useCartonScanDraft';
@@ -36,7 +35,6 @@ interface Expectation {
 
 const cartonCodes = (text: string) => text.trim().split(/[\s,;]+/).filter(Boolean);
 
-const isFactoryCartonLine = (code: string) => code.startsWith('CDL-');
 
 export function FactoryCartonReceiving(props: {
   documentId: string;
@@ -95,7 +93,7 @@ export function FactoryCartonReceiving(props: {
 
   if (expected.isLoading || expected.isError) return <QueryState query={expected}>{() => null}</QueryState>;
   if (countLineId !== undefined) {
-    const selected = expectation?.pallets.find(row => !row.received && isFactoryCartonLine(row.palletCode) && row.palletId === countLineId);
+    const selected = expectation?.pallets.find(row => !row.received && row.palletId === countLineId);
     if (!selected || !canCount) return <Callout tone="warn">Dòng hàng không còn chờ kiểm đếm hoặc bạn không có quyền nhận hàng.</Callout>;
     return <section className="stack">
       {error && <Callout tone="danger">{error}</Callout>}
@@ -110,7 +108,7 @@ export function FactoryCartonReceiving(props: {
         })} />
     </section>;
   }
-  if (!expectation?.pallets.some(row => isFactoryCartonLine(row.palletCode))) return <PalletReceiving {...props} />;
+  if (!expectation) return <Callout tone="warn">Chưa có danh sách thùng cần nhận từ phiếu xuất.</Callout>;
 
   return <section className="stack">
     <h3>Kiểm đếm thùng carton</h3>

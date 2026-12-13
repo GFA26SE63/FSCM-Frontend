@@ -370,13 +370,7 @@ export function WarehouseDialog({
               </div>
             </FormField>
 
-            <FormField label="Sức chứa (pallet)">
-              <Input
-                type="number"
-                value={form.capacityPallets}
-                onChange={(e) => set('capacityPallets', Number(e.target.value))}
-              />
-            </FormField>
+
 
             <FormField
               label="Tồn tối thiểu (thùng / SKU)"

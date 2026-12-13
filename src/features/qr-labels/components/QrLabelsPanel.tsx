@@ -81,13 +81,6 @@ function AuthorizedQrLabelsPanel({
     if (sort === 'status') return labelStatusText(displayStatus(a)).localeCompare(labelStatusText(displayStatus(b)), 'vi') || byCode;
     return sort === 'codeDesc' ? -byCode : byCode;
   });
-  const firstCartonByPallet = new Map<string, string>();
-  for (const label of tableLabels) {
-    if (label.currentPalletCode && !firstCartonByPallet.has(label.currentPalletCode))
-      firstCartonByPallet.set(label.currentPalletCode, label.qrCode);
-  }
-  const unavailablePallets = new Set(labels.flatMap(label =>
-    label.currentPalletCode && !['Available', 'UnassignedLock'].includes(displayStatus(label)) ? [label.currentPalletCode] : []));
   const otherCount = labels.filter(label => !knownStatuses.has(displayStatus(label))).length;
   const statusItems = [
     { key: 'all' as const, label: 'Tất cả', count: labels.length },
@@ -190,7 +183,7 @@ function AuthorizedQrLabelsPanel({
       </div>
 
       {hasUnassignedLock && <p role="status" className="muted">
-        Có {unassignedQuantity.toLocaleString('vi-VN')} thùng bị khóa theo số lượng của cả lô. Phiếu khóa chưa chỉ định pallet hoặc mã thùng.
+        Có {unassignedQuantity.toLocaleString('vi-VN')} thùng bị khóa theo số lượng của cả lô. Phiếu khóa chưa chỉ định mã thùng.
       </p>}
 
       {query.isPending ? (
@@ -239,7 +232,6 @@ function AuthorizedQrLabelsPanel({
                 <strong>{label.qrCode}</strong>
                 <div>{label.sku} · {label.productName}</div>
                 <div className="muted small">{label.batchCode}</div>
-                {label.currentPalletCode && <div className="muted small">Pallet hiện tại: {label.currentPalletCode}</div>}
                 {label.parentQrCode && <div className="muted small">Tách từ {label.parentQrCode}</div>}
               </> },
               { header: 'Số lượng / HSD', cell: ({ label }) => <>
@@ -290,19 +282,10 @@ function AuthorizedQrLabelsPanel({
                           Chi tiết
                         </button>
                         {(() => {
-                          const code = label.currentPalletCode;
-                          if (!code || firstCartonByPallet.get(code) !== label.qrCode) return null;
-                          const hold = palletLock(code);
-                          if (hold) return onUnlock && <button type="button" className="btn btn-sm"
-                            onClick={() => onUnlock(hold)}>Mở khóa pallet</button>;
-                          return !wholeBatchLocked && !unavailablePallets.has(code) && onLock && <button type="button" className="btn btn-sm"
-                            onClick={() => onLock({ kind: 'pallet', code })}>Khóa pallet</button>;
-                        })()}
-                        {(() => {
                           const hold = cartonLock(label.qrCode);
                           if (hold) return onUnlock ? <button type="button" className="btn btn-sm"
                             onClick={() => onUnlock(hold)}>Mở khóa thùng</button> : 'Đã khóa';
-                          if (label.currentPalletCode && palletLock(label.currentPalletCode)) return 'Khóa theo pallet';
+                          if (label.currentPalletCode && palletLock(label.currentPalletCode)) return 'Đang khóa theo nhóm lịch sử';
                           const labelStatus = displayStatus(label);
                           return onLock && (labelStatus === 'Available' || labelStatus === 'UnassignedLock') && <button type="button" className="btn btn-sm"
                             onClick={() => onLock({ kind: 'carton', code: label.qrCode })}>Khóa thùng</button>;

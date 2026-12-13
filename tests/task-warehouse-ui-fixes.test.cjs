@@ -14,29 +14,11 @@ function load(file) {
   return module.exports;
 }
 
-test('pallet receiving asks for confirmation before "Xác nhận kết quả và nhận pallet"', () => {
-  const src = read('features/warehouse-work/PalletReceiving.tsx');
-  assert.ok(src.includes('onClick={() => setConfirming(true)}>Xác nhận kết quả và nhận pallet'));
-  assert.ok(!src.includes('onClick={() => void receive()}'), 'receive must only run from the ConfirmDialog');
-  assert.ok(src.includes('<ConfirmDialog') && src.includes('onConfirm={async () => { await receive();'));
-});
-
-test('pallet receiving trims "Lý do thiếu/hỏng" and "Vị trí cách ly" on blur and when sending', () => {
-  const src = read('features/warehouse-work/PalletReceiving.tsx');
-  assert.ok(src.includes("onBlur={e => update(r.cartonCode, { reason: e.target.value.trim() })}"));
-  assert.ok(src.includes("onBlur={e => update(r.cartonCode, { quarantineLocation: e.target.value.trim() })}"));
-  assert.ok(src.includes('cartons: rows.map(trimmed)'));
-  assert.match(src, /const trimmed = \(r: Inspection\): Inspection => \(\{ \.\.\.r, reason: r\.reason\.trim\(\), quarantineLocation: r\.quarantineLocation\.trim\(\) \}\)/);
-});
-
-test('pallet receiving action rows and scan history are spaced apart', () => {
-  const src = read('features/warehouse-work/PalletReceiving.tsx');
-  assert.equal((src.match(/className="pallet-receiving-actions"/g) ?? []).length, 2);
-  assert.ok(src.includes('<h3 className="pallet-receiving-history">Lịch sử quét pallet trên phiếu</h3>'));
-  const css = read('features/warehouse-work/warehouse-work.css');
-  assert.match(css, /\.pallet-receiving-actions \{[^}]*gap: 12px;[^}]*margin: 16px 0;/);
-  assert.match(css, /\.pallet-receiving-history \{ margin: 28px 0 10px; \}/);
-  assert.match(css, /\.pallet-camera \{ margin-bottom: 16px; \}/);
+test('factory receipts never mount the retired pallet scanner', () => {
+  const src = read('features/warehouse-work/FactoryCartonReceiving.tsx');
+  assert.doesNotMatch(src, /PalletReceiving/);
+  const supplement = read('features/warehouse-work/FactorySupplementPanel.tsx');
+  assert.doesNotMatch(supplement, /target="pallet"|Nhận pallet|Mã pallet thực nhận/);
 });
 
 test('receipt, outbound and transfer lists show carton counts without an order count', () => {

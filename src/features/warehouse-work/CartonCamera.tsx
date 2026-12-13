@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { IScannerControls } from '@zxing/browser';
 
-export function PalletCamera({ disabled, onScan, target = 'pallet', description, continuous = false }: { disabled: boolean; onScan: (code: string) => Promise<void>; target?: 'pallet' | 'thùng' | 'pallet hoặc thùng'; description?: string; continuous?: boolean }) {
+export function CartonCamera({ disabled, onScan, target = 'thùng', description, continuous = false }: { disabled: boolean; onScan: (code: string) => Promise<void>; target?: 'thùng'; description?: string; continuous?: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const controls = useRef<IScannerControls | null>(null);
   const generation = useRef(0);
