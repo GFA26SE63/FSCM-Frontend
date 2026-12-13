@@ -4,9 +4,8 @@ import { loadBatchInventory, loadQrInventory, type QrStock } from '@/features/in
 import { useRegions, useWarehouses } from '@/features/warehouses/hooks';
 import { hasOperation, hasScreen } from '@/shared/auth/permissions';
 import { FactoryCartonReceiving } from "./FactoryCartonReceiving";
-import { PalletCamera } from './PalletCamera';
+import { CartonCamera } from './CartonCamera';
 import { TransferReceipt, type TransferReceiptCarton, type TransferSupplement } from './TransferReceipt';
-import { PalletPicking } from './PalletPicking';
 import { FactoryPending, type FactoryInboundDispatch } from './FactoryPending';
 import { FactoryReceiptHistory } from './FactoryReceiptHistory';
 import { FactorySupplementAction } from './FactorySupplementPanel';
@@ -137,8 +136,8 @@ function WarehouseTraceCenter({ warehouses }: { warehouses: WarehouseFilterOptio
         <button className="btn" type="button" disabled={inventory.isFetching} onClick={() => { void inventory.refetch(); if (selectedCode) void detail.refetch(); }}>Làm mới</button>
       </div>
     </AdvancedFilterCard>
-    <Card title="Danh sách thùng carton trong kho (Pallet · Carton · SKU · Nhà máy)">
-      <p className="muted">Tra cứu toàn diện từng thùng carton đã nhận vào hệ thống FSCM. Tìm kiếm nhanh theo mã Thùng (CID), mã Pallet (PID), mã Lô sản xuất (BID), SKU hoặc HSD.</p>
+    <Card title="Danh sách thùng carton trong kho">
+      <p className="muted">Tra cứu toàn diện từng thùng carton đã nhận vào hệ thống FSCM. Tìm kiếm nhanh theo mã Thùng (CID), mã Lô sản xuất (BID), SKU hoặc HSD.</p>
 
       <QueryState query={inventory}>{data => <>
         <SimpleTable paginate={false} rows={data.items} onRowClick={openCarton} columns={[
@@ -161,7 +160,6 @@ function WarehouseTraceCenter({ warehouses }: { warehouses: WarehouseFilterOptio
 
     {selectedCode && <Modal open width={980} title={`Chi tiết thùng · ${selectedCode}`} onClose={() => setSelectedCode('')}>
       {selectedRow && <Fields cols={2} items={[
-        { label: 'Pallet gốc (PID)', value: selectedRow.palletCode },
         { label: 'Lô sản xuất nhà máy (BID)', value: selectedRow.productionBatchCode },
         { label: 'Lô kho', value: <Link to={`/batches/${encodeURIComponent(selectedRow.stockBatchId)}`}>{selectedRow.stockBatchCode}</Link> },
         { label: 'Ngày sản xuất', value: formatDate(selectedRow.productionDate) },
@@ -550,14 +548,14 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           <div className="step-badge">Bước 1</div>
           <div>
             <strong>Tiếp nhận phiếu xuất nhà máy</strong>
-            <p>Xe nhà máy chở một hoặc nhiều pallet đến kho. Chọn phiếu xuất và bấm Bắt đầu kiểm đếm để mở một PNK cho toàn bộ pallet.</p>
+            <p>Chọn phiếu xuất nhà máy để mở phiếu nhập và kiểm đếm từng thùng carton.</p>
           </div>
         </div>
         <div className="warehouse-guide-step">
           <div className="step-badge">Bước 2</div>
           <div>
             <strong>Kiểm đếm thùng (CID)</strong>
-            <p>Quét camera hoặc mã pallet để nạp danh sách thùng carton. Phân loại Đạt, Hỏng (cách ly) hoặc Thiếu.</p>
+            <p>Chọn dòng lô hàng và quét QR thùng carton. Phân loại Đạt, Hỏng (cách ly) hoặc Thiếu.</p>
           </div>
         </div>
         <div className="warehouse-guide-step">
@@ -574,7 +572,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           if (dispatch.dispatchNoteId) {
             void act(`${base}/factory-receipts/from-dispatch`, { dispatchNoteId: dispatch.dispatchNoteId }, false, dispatch);
           } else if (dispatch.pallets[0]?.palletCode) {
-            void act(`${base}/factory-receipts/from-pallet`, { palletCode: dispatch.pallets[0].palletCode }, false, dispatch);
+            void act(`${base}/factory-receipts/from-line`, { lineCode: dispatch.pallets[0].palletCode }, false, dispatch);
           }
         }} />}</QueryState>}
       {operationReason === 'Transfer' && <Card title="Hàng luân chuyển chờ nhận">
@@ -882,9 +880,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           scan={code => act(`${base}/${d.id}/scans`, { cartonId: code.trim(), expectedVersion: d.version })}
           post={cartonExceptions => act(`${base}/${d.id}/post`, { expectedVersion: d.version, cartonExceptions })}
           postSupplement={transferSupplement => act(`${base}/${d.id}/post`, { expectedVersion: d.version, transferSupplement })} />}
-        {/* Keep uncertain pallet requests mounted if a background refresh advances the document status. */}
-        {(d.reason === 'Order' || d.reason === 'Transfer') && (d.kind === 'Picking' || d.kind === 'Issue') && (d.status === 'Open' || busy) && hasOperation(user, 'api:WarehouseDocuments.PickingPallet') && hasOperation(user, 'api:WarehouseDocuments.PickPallet') && <PalletPicking key={d.id} documentId={d.id} version={d.version} disabled={busy || d.status !== 'Open'} onBusyChange={setBusy} />}
-        {d.reason !== 'Factory' && d.kind !== 'Receipt' && (d.status === 'Open' || d.status === 'Prepared') && <section className="warehouse-carton-scanner"><h3>Quét thùng xuất kho</h3><PalletCamera target="thùng" disabled={busy || d.status !== 'Open'} onScan={async code => { if (code.trim()) await act(`${base}/${d.id}/scans`, { cartonId: code.trim(), expectedVersion: d.version }); }} /><form onSubmit={e => { e.preventDefault(); if (scan.trim()) void act(`${base}/${d.id}/scans`, { cartonId: scan.trim(), expectedVersion: d.version }); }} className="row-wrap" style={{ gap: 12, margin: '14px 0' }}>
+        {d.reason !== 'Factory' && d.kind !== 'Receipt' && (d.status === 'Open' || d.status === 'Prepared') && <section className="warehouse-carton-scanner"><h3>Quét thùng xuất kho</h3><CartonCamera target="thùng" disabled={busy || d.status !== 'Open'} onScan={async code => { if (code.trim()) await act(`${base}/${d.id}/scans`, { cartonId: code.trim(), expectedVersion: d.version }); }} /><form onSubmit={e => { e.preventDefault(); if (scan.trim()) void act(`${base}/${d.id}/scans`, { cartonId: scan.trim(), expectedVersion: d.version }); }} className="row-wrap" style={{ gap: 12, margin: '14px 0' }}>
           <FormField label="Mã thùng / QR"><Input ref={scanInput} autoComplete="off" value={scan} onChange={e => setScan(e.target.value)} placeholder="Nhập mã hoặc quét bằng máy đọc QR" disabled={busy || d.status !== 'Open'} /></FormField>
           <button className="btn" disabled={busy || !scan.trim() || d.status !== 'Open'}>Ghi nhận thùng</button>
           <button type="button" className="btn btn-primary" disabled={busy || active.cartons.length === 0 || active.cartons.filter(c => c.scannedAt).length !== active.lines.reduce((s, l) => s + l.quantity, 0)} onClick={() => void act(`${base}/${d.id}/post`, { expectedVersion: d.version })}>Xác nhận xuất và ghi sổ PXK</button>
@@ -915,7 +911,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
               <button className="btn btn-sm" disabled={busy} onClick={() => setCartonEdit({ documentId: d.id, cartonCode: c.cartonId, replace: true, replacementCode: '', reason: '' })}>Đổi thùng đạt</button>
               <button className="btn btn-sm" disabled={busy} onClick={() => setCartonEdit({ documentId: d.id, cartonCode: c.cartonId, replace: false, replacementCode: '', reason: '', quarantineLocation: '' })}>Cách ly thùng hỏng</button>
             </div> : 'Đã khóa / không áp dụng'
-          }]), { header: 'Pallet gốc / sản phẩm trong thùng', cell: c => { const m = active.pallets?.find(p => p.cartonCode === c.cartonId); return m ? `${m.palletCode} · ${m.unitsPerCarton} sản phẩm` : 'Hàng tồn cũ'; } }, { header: 'SKU', cell: c => active.lines.find(l => l.id === c.lineId)?.sku },
+          }]), { header: 'SKU', cell: c => active.lines.find(l => l.id === c.lineId)?.sku },
           { header: 'Quét lúc', cell: c => c.scannedAt ? formatInstantDateTime(c.scannedAt) : 'Chờ quét' },
         ]} /></>}
       </>}

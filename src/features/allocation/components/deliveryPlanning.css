@@ -1,0 +1,8 @@
+.delivery-planning-batch { margin-top: 16px; }
+.delivery-planning-batch h3 { margin: 0 0 8px; font-size: 14px; }
+.delivery-planning-table { min-width: 760px; }
+.delivery-planning-table th:first-child { width: 18%; }
+.delivery-planning-table th:nth-child(2) { width: 15%; }
+.delivery-planning-table th:last-child { width: 27%; }
+.delivery-planning-table td { vertical-align: top; }
+.delivery-planning-table td p { margin: 0 0 8px; }

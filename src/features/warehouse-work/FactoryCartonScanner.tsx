@@ -4,7 +4,7 @@ import { graphql } from '@/shared/api/graphql';
 import { errorMessage } from '@/shared/api/errors';
 import { Callout } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
-import { PalletCamera } from './PalletCamera';
+import { CartonCamera } from './CartonCamera';
 
 export function FactoryCartonScanner({ documentId, lineCode, originalLineCode, lot, sku, disabled, onCode }: {
   documentId: string;
@@ -49,7 +49,7 @@ export function FactoryCartonScanner({ documentId, lineCode, originalLineCode, l
   }
 
   return <>
-    <PalletCamera target="thùng" continuous disabled={disabled || !lineCode} onScan={scan}
+    <CartonCamera target="thùng" continuous disabled={disabled || !lineCode} onScan={scan}
       description="Quét liên tục các tem CID của dòng lô đang kiểm đếm. Bấm Dừng camera để tạm nghỉ." />
     {error && <Callout tone="warn">{error}</Callout>}
   </>;

@@ -173,74 +173,13 @@ test('Batch Detail Page: "Thông tin nhập kho" and "Danh sách carton" section
   assert.equal(detailCode.includes('isReceiptTx'), false);
 });
 
-test('Batch Detail Page: Table headers order has Pallet ID immediately after Chứng từ', () => {
-  const detailFile = path.resolve(__dirname, '../src/features/batches/pages/BatchDetailPage.tsx');
-  const detailCode = fs.readFileSync(detailFile, 'utf8');
-
-  const historyStart = detailCode.indexOf('Lịch sử nhập – xuất – khóa');
-  const tableHead = detailCode.slice(historyStart, detailCode.indexOf(']} />', historyStart));
-  assert.ok(historyStart >= 0, 'History table section must exist');
-
-  assert.ok(tableHead.includes('Thời điểm'));
-  assert.ok(tableHead.includes('Loại giao dịch'));
-  assert.ok(tableHead.includes('Chứng từ'));
-  assert.ok(tableHead.includes('Pallet ID'));
-  assert.ok(tableHead.includes('Số lượng'));
-  assert.ok(tableHead.includes('Người thực hiện'));
-
-  const chungTuIdx = tableHead.indexOf('Chứng từ');
-  const palletIdx = tableHead.indexOf('Pallet ID');
-  const soLuongIdx = tableHead.indexOf('Số lượng');
-
-  assert.ok(chungTuIdx < palletIdx, 'Pallet ID must come after Chứng từ');
-  assert.ok(palletIdx < soLuongIdx, 'Pallet ID must come before Số lượng');
-  assert.ok(tableHead.includes('empty="Chưa có ghi nhận giao dịch nhập / xuất nào cho lô hàng này."'));
+test('Batch history shows carton transactions without a physical pallet column', () => {
+  const code = fs.readFileSync(path.resolve(__dirname, '../src/features/batches/pages/BatchDetailPage.tsx'), 'utf8');
+  assert.ok(!code.includes('Pallet ID'));
+  assert.ok(!code.includes('getPalletsForTransaction'));
+  assert.ok(code.includes('transactionType'));
 });
 
-test('Batch Detail Page: Pallet ID mapping logic matches receiptCode and handles multiple pallets', () => {
-  const detailFile = path.resolve(__dirname, '../src/features/batches/pages/BatchDetailPage.tsx');
-  const detailCode = fs.readFileSync(detailFile, 'utf8');
-
-  assert.ok(detailCode.includes('getPalletsForTransaction'));
-  assert.ok(detailCode.includes('Chưa gán pallet'));
-
-  const cartons = [
-    { cartonCode: 'C1', palletCode: 'PAL-01', stockBatchId: 'B1', receiptCode: 'PN-01', status: 'Available', receivedAt: null },
-    { cartonCode: 'C2', palletCode: 'PAL-02', stockBatchId: 'B1', receiptCode: 'PN-01', status: 'Available', receivedAt: null },
-    { cartonCode: 'C3', palletCode: 'PAL-03', stockBatchId: 'B1', receiptCode: 'PN-02', status: 'Available', receivedAt: null },
-    { cartonCode: 'C4', palletCode: null, stockBatchId: 'B1', receiptCode: 'PN-03', status: 'Available', receivedAt: null },
-  ];
-
-  const fnMatch = detailCode.match(/function getPalletsForTransaction[\s\S]*?\n\}/);
-  assert.ok(fnMatch, 'getPalletsForTransaction must be defined');
-
-  const jsCode = ts.transpileModule(fnMatch[0], {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-  }).outputText;
-  const getPallets = new Function('h', 'cartons', `${jsCode}; return getPalletsForTransaction(h, cartons);`);
-
-  // Multiple pallets for single receipt PN-01
-  const p1 = getPallets({ referenceCode: 'PN-01', transactionType: 'Receipt' }, cartons);
-  assert.deepEqual(p1, ['PAL-01', 'PAL-02']);
-
-  // Single pallet for PN-02
-  const p2 = getPallets({ referenceCode: 'PN-02', transactionType: 'Receipt' }, cartons);
-  assert.deepEqual(p2, ['PAL-03']);
-
-  // Receipt with null pallet
-  const p3 = getPallets({ referenceCode: 'PN-03', transactionType: 'Receipt' }, cartons);
-  assert.deepEqual(p3, []);
-
-  // Non-receipt transaction without carton/pallet match (OrderReserve, Lock, Disposal)
-  const pOrder = getPallets({ referenceCode: 'ORD-999', transactionType: 'OrderReserve' }, cartons);
-  assert.deepEqual(pOrder, []);
-
-  const pLock = getPallets({ referenceCode: 'LOCK-1', transactionType: 'Lock' }, cartons);
-  assert.deepEqual(pLock, []);
-
-  const pNoRef = getPallets({ referenceCode: undefined, transactionType: 'Disposal' }, cartons);
-  assert.deepEqual(pNoRef, []);
-});
 
 test('Batch Detail Page: Transaction type column has sufficient width and preserves exact labels and styles', () => {
   const detailFile = path.resolve(__dirname, '../src/features/batches/pages/BatchDetailPage.tsx');

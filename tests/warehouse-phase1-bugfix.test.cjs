@@ -24,13 +24,13 @@ test('FE-15: single, multiple and no keepers; never IDs', () => {
   assert.deepEqual(keeperNamesOf([{ userId: 'u1', fullName: ' ' }]), []);
 });
 
-test('FE-15: detail requests GraphQL keepers and shows all names; single batch/pallet field', () => {
+test('FE-15: detail requests GraphQL keepers and shows all names; batch count without pallet tracking', () => {
   const api = read('features/warehouses/api.ts');
   assert.match(api, /keepers \{ userId fullName email \}/);
   const page = read('features/warehouses/pages/WarehouseDetailPage.tsx');
   assert.match(page, /keeperNames\.join\(', '\)/);
   assert.match(page, /— Chưa gán/);
-  assert.match(page, /lô hàng \(\$\{palletCountText\(palletCount\)\} pallet\)/);
+  assert.ok(!page.includes('palletCount'));
   assert.ok(!/capacityPallets/.test(page));
 });
 
@@ -52,20 +52,8 @@ test('FE-16: step filter semantics (combined with search/warehouse already appli
   assert.deepEqual(apply('Receipt'), []);
 });
 
-test('FE-15.1: warehouse pallet-count query; real 0 vs missing data', () => {
-  const api = read('features/warehouses/api.ts');
-  assert.match(api, /palletCount: loadWarehousePalletCount/);
-  assert.match(read('features/inventory/inventoryGraphql.ts'), /warehousePalletCount\(warehouseId: \$warehouseId\)/);
-  const page = read('features/warehouses/pages/WarehouseDetailPage.tsx');
-  const src = page.slice(page.indexOf('export function palletCountText'));
-  const ts = require('typescript');
-  const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-  const m = { exports: {} }; new Function('module', 'exports', js)(m, m.exports);
-  const f = m.exports.palletCountText;
-  assert.equal(f({ data: 0 }), '0');
-  assert.equal(f({ data: 1 }), '1');
-  assert.equal(f({ data: 12 }), '12');
-  assert.equal(f({ isLoading: true }), '…');
-  assert.equal(f({ isError: true }), '—');
-  assert.equal(f({}), '—');
+test('warehouse screens never request retired pallet inventory counts', () => {
+  assert.ok(!read('features/warehouses/api.ts').includes('palletCount:'));
+  assert.ok(!read('features/inventory/inventoryGraphql.ts').includes('warehousePalletCount'));
+  assert.ok(!read('features/warehouses/pages/WarehouseDetailPage.tsx').includes('useWarehousePalletCount'));
 });

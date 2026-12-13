@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { ApiError, errorMessage } from '@/shared/api/errors';
 import { Button, Checkbox, Fields, FormField, Input, Modal, TextArea } from '@/shared/ui';
-import { PalletCamera } from '@/features/warehouse-work/PalletCamera';
+import { CartonCamera } from '@/features/warehouse-work/CartonCamera';
 import { stocktakesApi } from './api';
 import { stocktakeAccess } from './access';
 import { countEdits, countsPayload, qrQuantity, scanLabel, stocktakeStatusLabels, toggleLabel } from './model';
@@ -130,7 +130,7 @@ export function StocktakeDetail({ id, onClose, onChanged }: { id: string; onClos
                 onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void recordScan(scan); } }} placeholder="Quét hoặc nhập mã QR hiện có" /></FormField>
               <Button disabled={!editable || !scan.trim()} onClick={() => void recordScan(scan)}>Ghi nhận QR</Button>
             </div>
-            {editable && <PalletCamera disabled={!editable} onScan={recordScan} target="thùng" />}
+            {editable && <CartonCamera disabled={!editable} onScan={recordScan} target="thùng" />}
           </section>}
           <p className="muted">Đơn vị: thùng. Bỏ trống = chưa kiểm đếm; nhập 0 = đã đếm và không có hàng. Mỗi lô chênh lệch cần có lý do.</p>
           {document.lines.map(line => {

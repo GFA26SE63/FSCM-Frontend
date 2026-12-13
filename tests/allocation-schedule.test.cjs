@@ -27,7 +27,7 @@ function render(schedule) {
     '@/shared/api/http': { http: {} }, '@/shared/router/compat': router, '@/shared/router/listState': listState,
     '@/shared/pagination': { useRestPagination: () => ({ page: 1, pageSize: 20, search: '', pagingProps: {} }), paginationQueryKeys: { restPage: () => ['orders'] } },
     '@/shared/ui': { PageHeader, DataTable: () => null, Select: () => null, StatusChip: () => null },
-    '@/shared/lib': {}, '../allocationOrdersApi': {}, '../components/PurchaseOrderBatches': { PurchaseOrderBatches: () => null },
+    '@/shared/lib': {}, '../allocationOrdersApi': {}, '../components/DeliveryPlanningBatches': { DeliveryPlanningBatches: () => null }, '../components/PurchaseOrderBatches': { PurchaseOrderBatches: () => null },
   });
   return renderToStaticMarkup(React.createElement(AllocationRunPage));
 }
