@@ -18,6 +18,7 @@ export interface DeliveryWave {
   officialAmount: number | null;
   paymentStatus: string | null;
   version: number;
+  canPrepare?: boolean;
   lines: DeliveryWaveLine[];
 }
 export interface DeliveryWaveEdit {
@@ -33,6 +34,11 @@ export interface DeliveryPlan {
   status: string;
   version: number;
   note: string | null;
+  cutoffAt?: string | null;
+  plannedAt?: string | null;
+  impactReason?: string | null;
+  requiresReconfirmation?: boolean;
+  canWithdraw?: boolean;
   orderedQuantity: number;
   receivedQuantity: number;
   remainingQuantity: number;
