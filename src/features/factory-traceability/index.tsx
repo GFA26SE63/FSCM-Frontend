@@ -11,7 +11,7 @@ interface Pallet { id: string; code: string; status: string; destinationWarehous
 interface Carton { id: string; code: string; sequence: number }
 interface Unit { id: string; code: string; sequence: number }
 interface Trace { currentStock: { cartonId: string; warehouseId: string; status: string; stockBatchId: string }[]; batch: Batch; sku: string; pallet: Pallet | null; carton: Carton | null; unit: Unit | null; units: Unit[]; history: { cartonId: string; code: string; kind: string; reason: string; status: string; warehouseId: string; scannedAt: string | null }[] }
-const status: Record<string, string> = { Packed: 'Đã đóng pallet', Dispatched: 'Đã xuất nhà máy', Received: 'Kho đã nhận' };
+const status: Record<string, string> = { Packed: 'Đã đóng thùng', Dispatched: 'Đã xuất nhà máy', Received: 'Kho đã nhận' };
 
 export function TraceLookup({ initialCode = '', title = 'Truy xuất nguồn gốc nhà máy' }: { initialCode?: string; title?: string }) {
   const [input, setInput] = useState(initialCode);
@@ -19,13 +19,13 @@ export function TraceLookup({ initialCode = '', title = 'Truy xuất nguồn g�
   const trace = useQuery({ queryKey: ['factory-trace', code], queryFn: () => graphql<{ factoryTrace: Trace }>(`query FactoryTrace($code: String!) { factoryTrace(code: $code) { sku batch { id code factoryCode productionLine productionDate expirationDate unitsPerCarton } pallet { id code status destinationWarehouseId receivedAt } carton { id code sequence } unit { id code sequence } units { id code sequence } history { cartonId code kind reason status warehouseId scannedAt } currentStock { cartonId warehouseId status stockBatchId } } }`, { code }).then(data => data.factoryTrace), enabled: !!code, retry: false });
   return <Card title={title}>
     <form className="row-wrap" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); setCode(input.trim()); }}>
-      <label>Mã lô hàng / pallet / thùng / sản phẩm <input required value={input} onChange={e => setInput(e.target.value)} placeholder="BID / PID / CID / UID" /></label>
+      <label>Mã lô hàng / thùng / sản phẩm <input required value={input} onChange={e => setInput(e.target.value)} placeholder="BID / CID / UID" /></label>
       <button className="btn" disabled={trace.isFetching}>Tra cứu</button>
     </form>
     {code && <QueryState query={trace}>{t => <>
       <p>SKU <b>{t.sku}</b> · lô hàng gốc <b>{t.batch.code}</b> · Nhà máy {t.batch.factoryCode} · dây chuyền {t.batch.productionLine}</p>
       <p>NSX {formatDate(t.batch.productionDate)} · HSD {formatDate(t.batch.expirationDate)} · {t.batch.unitsPerCarton} sản phẩm/thùng</p>
-      <p>{t.pallet && <>Pallet gốc {t.pallet.code} · </>}Thùng {t.carton?.code ?? '—'} · số sê-ri {t.unit?.code ?? '—'}</p>
+      <p>Thùng {t.carton?.code ?? '—'} · số sê-ri {t.unit?.code ?? '—'}</p>
       {t.pallet && <p>Trạng thái chuyến nhà máy: {status[t.pallet.status]}{t.pallet.receivedAt && ` · Nhận ${formatInstantDateTime(t.pallet.receivedAt)}`}</p>}
       {t.units.length > 0 && <details><summary>{t.units.length} số sê-ri sản phẩm trong thùng</summary><SimpleTable rows={t.units} columns={[
         { header: 'Số thứ tự', cell: u => u.sequence }, { header: 'Số sê-ri sản phẩm', cell: u => u.code },
@@ -47,7 +47,7 @@ export function FactoryTraceabilityPage() {
   return <>
     <PageHeader title="Hệ thống nhà máy · truy xuất nguồn gốc" subtitle="Nhà máy vận hành trong ứng dụng riêng. FSCM nhận danh sách đóng gói và gửi xác nhận nhập hàng qua API." />
     <Card title="Mở ứng dụng truy xuất nguồn gốc"><QueryState query={application}>{data => <>
-      <p>Tạo lô hàng, đóng thùng, xếp pallet, in QR và phát hành đến kho trên ứng dụng nhà máy.</p>
+      <p>Tạo lô hàng theo số carton, in QR từng thùng và xuất đến kho trên ứng dụng nhà máy.</p>
       <a className="btn btn-primary" href={data.url} target="_blank" rel="noopener noreferrer">Mở hệ thống truy xuất nguồn gốc</a>
       <p><Link to="/warehouse-inbound">Mở màn hình nhập kho của FSCM</Link></p>
     </>}</QueryState></Card>

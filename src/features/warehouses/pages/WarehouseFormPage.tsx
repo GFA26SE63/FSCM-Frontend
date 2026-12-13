@@ -471,7 +471,7 @@ function WarehouseEditor({
             </div>
           </FormField>
 
-          
+
 
           <FormField
             label="Tồn tối thiểu (thùng / SKU) *"

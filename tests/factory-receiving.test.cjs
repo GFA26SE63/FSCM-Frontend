@@ -30,7 +30,7 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
     '@/features/warehouses/components/WarehouseRegionFilters': { WarehouseRegionFilters: 'warehouse-region-filters' },
     '@/features/warehouses/hooks': { useWarehouses: () => ({ data: [] }), useRegions: () => ({ data: [] }) },
     './FactoryCartonReceiving': { FactoryCartonReceiving: 'inspection' },
-    './PalletCamera': { PalletCamera: 'camera' },
+    './CartonCamera': { CartonCamera: 'camera' },
     './TransferReceipt': { TransferReceipt: 'transfer-receipt' },
     './PickingShortagesPanel': { PickingShortagesPanel: 'picking-shortages' },
     './ProductionRecallsPanel': { ProductionRecallsPanel: 'production-recalls' },
@@ -199,7 +199,7 @@ test('the supplement form opens in a dialog and loads replacement dispatches on 
     '@/shared/auth/permissions': { hasOperation: () => true },
     '@/shared/hooks/useApiMutation': { useApiMutation: mutation => ({ isPending: false, mutate: mutation }) },
     '@/shared/ui': { Button: 'button', Modal: 'modal', Callout: 'callout', Input: 'input', Select: 'select', TextArea: 'textarea' },
-    './PalletCamera': { PalletCamera: 'camera' },
+    './CartonCamera': { CartonCamera: 'camera' },
     './FactoryCartonScanner': { FactoryCartonScanner: 'carton-scanner' },
     '@/shared/router/compat': { Link: 'a', useNavigate: () => () => {} },
     './ScannedCartonList': { ScannedCartonList: 'carton-list' },
@@ -298,7 +298,7 @@ test('factory carton scanner only accepts codes on the selected lot and returns 
     } },
     '@/shared/api/errors': { errorMessage: error => error.message },
     '@/shared/ui': { Callout: 'callout' },
-    './PalletCamera': { PalletCamera: 'camera' },
+    './CartonCamera': { CartonCamera: 'camera' },
   };
   const mod = { exports: {} };
   new Function('require', 'exports', 'module', code)(name => Object.hasOwn(mocks, name) ? mocks[name] : require(name), mod.exports, mod);

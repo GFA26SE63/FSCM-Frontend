@@ -370,7 +370,7 @@ export function WarehouseDialog({
               </div>
             </FormField>
 
-            
+
 
             <FormField
               label="Tồn tối thiểu (thùng / SKU)"
