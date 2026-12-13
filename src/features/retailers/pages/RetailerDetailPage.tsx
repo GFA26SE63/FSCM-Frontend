@@ -1,3 +1,4 @@
+import { DeliveryPolicyCard } from '../components/DeliveryPolicyCard';
 import { ImagePreview } from '@/shared/ui/ImagePreview';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can, hasOperation } from '@/shared/auth/permissions';
@@ -488,5 +489,5 @@ export function RetailerDetailPage() {
     );
   }
 
-  return <RetailerView r={retailer.data} />;
+  return <><RetailerView r={retailer.data} />{retailer.data.id && <DeliveryPolicyCard retailerId={retailer.data.id} />}</>;
 }
