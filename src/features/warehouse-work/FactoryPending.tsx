@@ -21,7 +21,6 @@ export interface FactoryInboundDispatch {
   pallets: FactoryInboundPallet[]; receiptDocumentId: string | null;
 }
 
-const byCarton = (d: FactoryInboundDispatch) => d.pallets.some(row => row.palletCode.startsWith('CDL-'));
 const cartons = (d: FactoryInboundDispatch) => d.pallets.reduce((sum, p) => sum + (p.cartonCount || 0), 0);
 
 export function FactoryPending({ query, warehouses, admin, busy, onOpen, refresh }: {
@@ -59,7 +58,7 @@ export function FactoryPending({ query, warehouses, admin, busy, onOpen, refresh
       { header: 'Xe / tài xế', width: '180px', cell: d => [d.vehicleNumber, d.driverName].filter(Boolean).join(' · ') || '—' },
       { header: 'Thùng dự kiến', width: '300px', cell: d => <>
         <b>{`${cartons(d)} thùng carton`}</b>
-        {d.pallets.map(p => <div key={p.palletId} className="muted"><span className="warehouse-pallet-code">{byCarton(d) ? p.batchCode : p.palletCode}</span> · {p.sku} · {p.cartonCount} thùng · HSD {formatDate(p.expirationDate)}</div>)}
+        {d.pallets.map(p => <div key={p.palletId} className="muted"><span className="warehouse-pallet-code">{p.batchCode}</span> · {p.sku} · {p.cartonCount} thùng · HSD {formatDate(p.expirationDate)}</div>)}
       </> },
       { header: 'Kho nhận cố định', width: '180px', cell: d => warehouseName(d.destinationWarehouseId) },
       { header: 'Thao tác', width: '210px', cell: d => admin ? 'Chờ thủ kho kiểm đếm'
@@ -81,7 +80,7 @@ export function FactoryPending({ query, warehouses, admin, busy, onOpen, refresh
           <div><b>Phiếu xuất:</b> <span className="warehouse-pallet-code">{confirming.dispatchCode}</span></div>
           <div><b>Xe / tài xế:</b> {[confirming.vehicleNumber, confirming.driverName].filter(Boolean).join(' · ') || '—'}</div>
           <div><b>Số lượng dự kiến:</b> {cartons(confirming)} thùng carton</div>
-          <div><b>{byCarton(confirming) ? 'Lô hàng' : 'Pallet'}:</b> {confirming.pallets.map(p => byCarton(confirming) ? p.batchCode : p.palletCode).join(', ')}</div>
+          <div><b>{'Lô hàng'}:</b> {confirming.pallets.map(p => p.batchCode).join(', ')}</div>
           <div><b>Kho nhận cố định:</b> {warehouseName(confirming.destinationWarehouseId)}</div>
         </div>
         <p style={{ margin: 0, fontSize: 13, color: 'var(--c-text-muted, #666)' }}>

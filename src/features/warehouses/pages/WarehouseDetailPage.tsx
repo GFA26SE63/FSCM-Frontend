@@ -22,7 +22,6 @@ import {
   useRetailerMapPoints,
   useUpdateWarehouseStatus,
   useWarehouse,
-  useWarehousePalletCount,
   useWarehouses,
 } from '../hooks';
 import type { MapPoint } from '../types';
@@ -35,7 +34,6 @@ export function WarehouseDetailPage() {
 
   const query = useWarehouse(code, canViewInventory);
   const wh = query.data;
-  const palletCount = useWarehousePalletCount(wh?.id, canViewInventory);
   const { data: allWarehouses = [] } = useWarehouses();
   const { data: regions = [] } = useRegions();
   const { data: retailers = [] } = useRetailerMapPoints();
@@ -203,7 +201,7 @@ export function WarehouseDetailPage() {
                 },
                 {
                   label: 'Số lô hàng đang có',
-                  value: `${whData.batchCount} lô hàng (${palletCountText(palletCount)} pallet)`,
+                  value: `${whData.batchCount} lô hàng`,
                 },
               ]}
             />
@@ -347,11 +345,4 @@ export function WarehouseDetailPage() {
       )}
     </QueryState>
   );
-}
-
-/** Real 0 shows "0"; loading shows "…"; error/no data shows "—" (never a fake 0). */
-export function palletCountText(q: { isLoading?: boolean; isError?: boolean; data?: number }): string {
-  if (q.isLoading) return '…';
-  if (q.isError || typeof q.data !== 'number') return '—';
-  return String(q.data);
 }

@@ -158,7 +158,7 @@ test('batch QR lists loose, pallet-assigned and historical cartons together', ()
   const panel = statusPanel({ labels: [current, historical, loose] });
 
   const overview = panel.render();
-  assert.match(overview, /WPL-1/);
+  assert.doesNotMatch(overview, /WPL-1/);
   for (const label of [current, historical, loose]) assert.ok(overview.includes(label.qrCode));
   assert.deepEqual(panel.rows.map(row => row.label), [current, historical, loose]);
   panel.tabs.onChange('Delivered');

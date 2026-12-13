@@ -85,6 +85,27 @@ function all(node, predicate) {
 }
 function states(scan = '', tab = '') { return ['warehouse', '', [], [], 'delivery note', scan, false, '', '', false, '', '', '', '', tab, null, undefined, null, '', null, { wh: 'warehouse', size: 10, cursors: [null] }]; }
 
+test('outbound preparation scans one physical carton per request without pallet shortcuts', async () => {
+  for (const reason of ['Order', 'Transfer']) {
+    for (const kind of ['Picking', 'Issue']) {
+      const writes = [];
+      const work = {
+        document: { id: 'outbound', code: 'PXK-1', kind, reason, status: 'Open', version: 7, warehouseId: 'warehouse' },
+        lines: [{ id: 'line-1', sku: 'SKU-1', quantity: 2 }], cartons: [],
+      };
+      const tree = page(states(), [work], async (...args) => { writes.push(args); return { data: work }; }, {
+        workflow: 'outbound', search: '?document=outbound',
+      });
+      assert.equal(all(tree, node => node.type === 'pallet-picking' || node.type === 'pallet-manager').length, 0);
+      const cameras = all(tree, node => node.type === 'camera');
+      assert.equal(cameras.length, 1);
+      assert.equal(cameras[0].props.target, 'thùng');
+      await cameras[0].props.onScan('  CID-ONLY-1  ');
+      assert.deepEqual(writes, [['/warehouse-documents/outbound/scans', { cartonId: 'CID-ONLY-1', expectedVersion: 7 }, undefined]]);
+    }
+  }
+});
+
 test('warehouse tabs mount only the work queue or the history for the selected operation', () => {
   const render = (workflow, search) => page(states(), [], undefined, { workflow, search, role: 'Admin' });
   const has = (tree, name) => all(tree, node => node.type === name).length > 0;
@@ -210,7 +231,7 @@ test('the supplement form opens in a dialog and loads replacement dispatches on 
 
   const [dialog] = all(render(), node => node.type === 'modal');
   assert.equal(dialog.props.open, true);
-  assert.equal(all(dialog, node => node.type === 'select')[0].props.options[0].label, 'PID-1 · cần bù 1 thùng');
+  assert.equal(all(dialog, node => node.type === 'select')[0].props.options[0].label, 'Lô hàng · cần bù 1 thùng');
   assert.equal(queries[1].enabled, true);
   await queries[1].queryFn();
   assert.deepEqual(reads[0][1], { id: 'receipt', includeReplacementDispatches: true });
@@ -220,7 +241,7 @@ test('the supplement form opens in a dialog and loads replacement dispatches on 
 
   reports[0] = {
     palletCode: 'PID-2', missingCartonCodes: [], cartons: [{ disposition: 'Damaged' }],
-    replacementCartonCodes: ['CID-2', 'CID-3'], outstandingReplacementCartonCodes: ['CID-2', 'CID-3'],
+    replacementCartonCodes: ['CID-2', 'CID-3'], outstandingReplacementCartonCodes: ['CID-2', 'CID-3'], replacementDispatches: [{ id: 'note-bu', code: 'PXN-BU', cartonCount: 2, palletCodes: ['PID-BU-2'] }],
   };
   const closed = render();
   assert.equal(queries[1].enabled, false);
@@ -228,17 +249,14 @@ test('the supplement form opens in a dialog and loads replacement dispatches on 
   const damagedDialog = all(render(), node => node.type === 'modal')[0];
   assert.equal(queries[1].enabled, true);
   const palletSelect = all(damagedDialog, node => node.type === 'select')[0];
-  assert.equal(palletSelect.props.options[0].label, 'PID-2 · cần bù 2 thùng');
+  assert.equal(palletSelect.props.options[0].label, 'Lô hàng · cần bù 2 thùng');
   palletSelect.props.onChange({ target: { value: 'PID-2' } });
-  assert.equal(all(render(), node => node.type === 'input')[0].props.value, '');
-
-  const camera = () => all(render(), node => node.type === 'camera')[0];
   const scanner = () => all(render(), node => node.type === 'carton-scanner')[0];
-  assert.equal(camera().props.target, 'pallet');
+  assert.equal(all(render(), node => node.type === 'camera').length, 0);
   assert.equal(scanner(), undefined);
-  await assert.rejects(() => camera().props.onScan('CID-too-early'));
-  await camera().props.onScan('  PID-BU-2  ');
-  assert.equal(all(render(), node => node.type === 'input')[0].props.value, 'PID-BU-2');
+  const sourceSelect = all(render(), node => node.type === 'select')[1];
+  assert.deepEqual(sourceSelect.props.options, [{ value: 'PID-BU-2', label: 'Lô hàng · dòng 1' }]);
+  sourceSelect.props.onChange({ target: { value: 'PID-BU-2' } });
   assert.equal(scanner().props.lineCode, 'PID-BU-2');
   assert.equal(scanner().props.originalLineCode, 'PID-2');
   scanner().props.onCode('CID-BU-2');
@@ -249,7 +267,7 @@ test('the supplement form opens in a dialog and loads replacement dispatches on 
   Object.assign(cartonList.props.draft.rows[1], { damaged: true, location: 'Q01', reason: 'Móp thùng' });
   assert.deepEqual(writes, []);
   all(render(), node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} });
-  assert.equal(writes[0][0], '/warehouse-documents/receipt/receive-pallet');
+  assert.equal(writes[0][0], '/warehouse-documents/receipt/receive-carton-supplement');
   assert.equal(writes[0][1].palletCode, 'PID-BU-2');
   assert.equal(writes[0][1].supplement.originalPalletCode, 'PID-2');
   assert.deepEqual(writes[0][1].supplement.cartonCodes, ['CID-BU-2', 'CID-BU-3']);
@@ -443,7 +461,7 @@ test('a dispatch-note row opens one PNK for the whole note without sending a war
   const navigations = [];
   const remembered = [];
   const dispatch = { key: 'note-1', dispatchNoteId: 'note-1', dispatchCode: 'PXN-1', destinationWarehouseId: 'factory-selected-warehouse',
-    pallets: [{ palletCode: 'PID-1' }, { palletCode: 'PID-2' }] };
+    pallets: [{ lineCode: 'PID-1' }, { palletCode: 'PID-2' }] };
   const receipt = { document: { id: 'receipt', reason: 'Factory', kind: 'Receipt', status: 'Open', warehouseId: dispatch.destinationWarehouseId, code: 'PNK-1' }, lines: [], cartons: [] };
   const cached = new Map([['warehouse-documents', []], ['factory-pending', [dispatch]]]);
   const tree = page(states('', 'factory'), [], async (...args) => { writes.push(args); return { data: receipt }; }, {
@@ -466,7 +484,7 @@ test('a dispatch-note row opens one PNK for the whole note without sending a war
   assert.equal(table.props.rows[0].cartons.length, 0);
 });
 
-test('pallets dispatched before dispatch notes still open a receipt from the single pallet', async () => {
+test('legacy dispatch sources open a carton receipt without a pallet scan', async () => {
   const writes = [];
   const navigations = [];
   const tree = page(states('', 'factory'), [], async (...args) => { writes.push(args); return { data: { document: { id: 'receipt', reason: 'Factory' } } }; }, { search: '', factoryRequests: true, push: path => navigations.push(path) });
@@ -474,8 +492,8 @@ test('pallets dispatched before dispatch notes still open a receipt from the sin
   pending.props.onOpen({ dispatchNoteId: null, dispatchCode: 'PID-1', destinationWarehouseId: 'factory-selected-warehouse', pallets: [{ palletCode: 'PID-1' }] });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(writes.length, 1);
-  assert.equal(writes[0][0], '/warehouse-documents/factory-receipts/from-pallet');
-  assert.deepEqual(writes[0][1], { palletCode: 'PID-1' });
+  assert.equal(writes[0][0], '/warehouse-documents/factory-receipts/from-line');
+  assert.deepEqual(writes[0][1], { lineCode: 'PID-1' });
   assert.equal(navigations[0], '/warehouse-inbound/receipt?pallet=PID-1');
   assert.equal(all(tree, n => n.type === 'form').length, 0);
 });
@@ -547,153 +565,6 @@ test('transfer receipts route to inbound and transfer picking/issues route to ou
   }
 });
 
-
-function inspection(states, { reports = [], post = async () => {}, get = async () => ({ pallet: { code: 'PID-1' }, cartons: [] }), initialCode = '', expected } = {}) {
-  let index = 0;
-  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/features/warehouse-work/PalletReceiving.tsx'), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
-  }).outputText;
-  const mocks = {
-    '@/features/warehouses/hooks': { useWarehouses: () => ({ data: [] }), useRegions: () => ({ data: [] }) },
-    react: { useState: () => [states[index++], () => {}], useRef: value => ({ current: value }) },
-    '@tanstack/react-query': { useQuery: options => ({ data: options.queryKey[0] === 'receipt-expected' ? expected : reports }), useQueryClient: () => ({ invalidateQueries: async () => {} }) },
-    '@/shared/api/http': { get, http: { post } },
-    '@/shared/api/errors': { errorMessage: e => e.message },
-    '@/shared/ui': { SimpleTable: 'table', ConfirmDialog: 'confirm' },
-    './PalletCamera': { PalletCamera: 'camera' },
-    '@/shared/api/graphql': {},
-    '@/shared/lib/dates': { formatInstantDateTime: value => value },
-    '@/shared/ui/Toast': { useToast: () => ({ showLatest() {} }) },
-  };
-  const mod = { exports: {} };
-  new Function('require', 'exports', 'module', code)(name => Object.hasOwn(mocks, name) ? mocks[name] : require(name), mod.exports, mod);
-  return mod.exports.PalletReceiving({ documentId: 'receipt', version: 3, editable: true, initialCode });
-}
-
-test('receipt shows expected pallet and camera instead of a prefilled confirmation input', () => {
-  const tree = inspection([undefined, undefined, [], '', false], { initialCode: 'PID-1' });
-  assert.equal(all(tree, n => n.type === 'camera').length, 1);
-  assert.equal(all(tree, n => n.type === 'input').length, 0);
-  assert.equal(all(tree, n => n.type === 'form').length, 0);
-});
-
-test('receipt groups cartons under their pallet and production lot', () => {
-  const tree = inspection([undefined, undefined, [], '', false], {
-    reports: [
-      { batchCode: 'LOT-1', palletCode: 'PID-1', cartons: [{ cartonCode: 'CID-1', disposition: 'Accepted' }] },
-      { batchCode: 'LOT-1', palletCode: 'PID-2', cartons: [{ cartonCode: 'CID-2', disposition: 'Damaged' }] },
-    ],
-  });
-  const lot = all(tree, node => node.type === 'details')[0];
-  const summaries = all(lot, node => node.type === 'summary');
-  assert.deepEqual(summaries[0].props.children, ['Lô ', 'LOT-1', ' · ', 2, ' pallet']);
-  const tables = all(lot, node => node.type === 'table');
-  assert.deepEqual(tables.map(table => table.props.rows.map(row => row.cartonCode)), [['CID-1'], ['CID-2']]);
-});
-
-test('camera decoding records one server scan without confirming receipt or increasing stock', async () => {
-  const writes = [];
-  const tree = inspection([undefined, undefined, [], '', false], {
-    post: async (...args) => { writes.push(args); return { data: { id: 'scan-1', documentVersion: 4, manifest: { pallet: { code: 'PID-1' }, cartons: [{ code: 'CID-1' }] } } }; },
-  });
-  const camera = all(tree, n => n.type === 'camera')[0];
-  await Promise.all([camera.props.onScan('PID-1'), camera.props.onScan('PID-1')]);
-  assert.deepEqual(writes, [['/warehouse-documents/receipt/pallet-scans', { code: 'PID-1', expectedVersion: 3, source: 'Camera' }]]);
-});
-
-test('receiving submits each disposition and quarantine location once', async () => {
-  const writes = [];
-  const rows = [
-    { cartonCode: 'A', disposition: 'Accepted', reason: '', quarantineLocation: '' },
-    { cartonCode: 'B', disposition: 'Damaged', reason: 'Wet', quarantineLocation: 'Q-01' },
-    { cartonCode: 'C', disposition: 'Missing', reason: 'Absent', quarantineLocation: '' },
-  ];
-  const tree = inspection([{ id: 'scan-1', documentVersion: 4, scannedAt: '2026-11-17T10:00:00Z' }, { pallet: { code: 'PID-1' }, sku: 'SKU', cartons: [] }, rows, '', false], { post: async (...args) => writes.push(args) });
-  const save = all(tree, n => n.type === 'button' && n.props.children === 'Xác nhận kết quả và nhận pallet')[0];
-  assert.equal(save.props.disabled, false);
-  // The button only opens the confirm popup; confirming (even twice) receives once.
-  save.props.onClick();
-  assert.equal(writes.length, 0);
-  const dialog = all(tree, n => n.type === 'confirm' && n.props.title === 'Xác nhận kết quả kiểm đếm pallet')[0];
-  void dialog.props.onConfirm(); void dialog.props.onConfirm();
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(writes.length, 1);
-  assert.deepEqual(writes[0], ['/warehouse-documents/receipt/receive-pallet', { palletCode: 'PID-1', expectedVersion: 4, scanId: 'scan-1', cartons: rows }]);
-});
-
-test('incomplete inspection and damage without quarantine location cannot be received', () => {
-  for (const row of [ { cartonCode: 'A', disposition: '', reason: '', quarantineLocation: '' }, { cartonCode: 'A', disposition: 'Damaged', reason: 'Wet', quarantineLocation: '' } ]) {
-    const tree = inspection([{ id: 'scan-1', documentVersion: 4, scannedAt: '2026-11-17T10:00:00Z' }, { pallet: { code: 'PID-1' } }, [row], '', false]);
-    assert.equal(all(tree, n => n.type === 'button' && n.props.children === 'Xác nhận kết quả và nhận pallet')[0].props.disabled, true);
-  }
-});
-
-test('empty receipt cannot close, but recorded all-missing receipt can close', () => {
-  for (const hasReport of [false, true]) {
-    const tree = inspection(['', undefined, [], '', false], { reports: hasReport ? [{ palletCode: 'PID-1', cartons: [{ cartonCode: 'A', disposition: 'Missing', reason: 'Absent' }] }] : [] });
-    assert.equal(all(tree, n => n.type === 'button' && n.props.children === 'Hoàn tất & Thực hiện nhập kho')[0].props.disabled, !hasReport);
-  }
-});
-
-
-const expectedPallet = (code, received) => ({ palletId: code, palletCode: code, batchCode: 'BID-1', sku: 'SKU', productName: 'Sữa', cartonCount: 10, expirationDate: '2026-12-31', received, receivedAt: received ? '2026-11-22T02:00:00Z' : null });
-const note = pallets => ({ dispatchNoteId: 'note-1', dispatchCode: 'PXN-1', vehicleNumber: '59C-123.45', driverName: 'Tài xế Ba', pallets });
-const text = node => JSON.stringify(node);
-
-test('dispatch-note PNK lists the pallets to receive and completes only after all are received', () => {
-  const closeButton = tree => all(tree, n => n.type === 'button' && n.props.children === 'Hoàn tất & Thực hiện nhập kho')[0];
-  const partial = inspection(['', undefined, [], '', false], { expected: note([expectedPallet('PID-1', true), expectedPallet('PID-2', false)]), reports: [{ palletCode: 'PID-1', cartons: [] }] });
-  const list = all(partial, n => n.type === 'table' && n.props.columns[0].header === 'Pallet cần nhận')[0];
-  assert.deepEqual(list.props.rows.map(p => p.palletCode), ['PID-1', 'PID-2']);
-  assert.ok(text(partial).includes('Đã xử lý 1 / 2 pallet'));
-  assert.equal(all(partial, n => n.type === 'camera').length, 1, 'scanner stays available for the next pallet');
-  assert.equal(closeButton(partial).props.disabled, true);
-
-  const done = inspection(['', undefined, [], '', false], { expected: note([expectedPallet('PID-1', true), expectedPallet('PID-2', true)]) });
-  assert.equal(closeButton(done).props.disabled, false);
-  assert.equal(all(done, n => n.type === 'camera').length, 0, 'no more pallets to scan');
-  assert.ok(text(done).includes('Đã nhận đủ 2 pallet'));
-});
-
-test('scanning a pallet that is not on the dispatch note, or already received, is refused before calling the server', async () => {
-  const writes = [];
-  const tree = inspection(['', undefined, [], '', false], { expected: note([expectedPallet('PID-1', true), expectedPallet('PID-2', false)]), post: async (...args) => { writes.push(args); return { data: {} }; } });
-  const camera = all(tree, n => n.type === 'camera')[0];
-  await camera.props.onScan('PID-9');
-  await camera.props.onScan('PID-1');
-  assert.equal(writes.length, 0);
-  await camera.props.onScan(' PID-2 ');
-  assert.equal(writes.length, 1);
-  assert.equal(writes[0][0], '/warehouse-documents/receipt/pallet-scans');
-  assert.equal(writes[0][1].code, 'PID-2');
-});
-
-test('a pallet that never arrived is recorded as "Thiếu cả pallet" with a trimmed reason', async () => {
-  const writes = [];
-  const expected = note([expectedPallet('PID-1', true), expectedPallet('PID-2', false)]);
-  // states: scan, manifest, rows, error, busy, confirming, missingTarget, missingReason
-  const tree = inspection(['', undefined, [], '', false, false, 'PID-2', '  Xe giao thiếu  '], { expected, post: async (...args) => { writes.push(args); return { data: {} }; } });
-  const list = all(tree, n => n.type === 'table' && n.props.columns[0].header === 'Pallet cần nhận')[0];
-  const action = list.props.columns.find(c => c.header === 'Thao tác');
-  assert.equal(action.cell(expected.pallets[0]), '—', 'received pallets cannot be marked missing');
-  assert.equal(action.cell(expected.pallets[1]).props.children, 'Đánh dấu thiếu cả pallet');
-  const dialog = all(tree, n => n.type === 'confirm' && n.props.title === 'Đánh dấu thiếu cả pallet')[0];
-  assert.equal(dialog.props.open, true);
-  await dialog.props.onConfirm();
-  assert.deepEqual(writes, [['/warehouse-documents/receipt/missing-pallet', { palletCode: 'PID-2', expectedVersion: 3, reason: 'Xe giao thiếu' }]]);
-});
-
-test('an empty reason is refused, and a missing pallet counts as handled so the PNK can be completed', async () => {
-  const writes = [];
-  const blank = inspection(['', undefined, [], '', false, false, 'PID-2', '   '], { expected: note([expectedPallet('PID-2', false)]), post: async (...args) => { writes.push(args); } });
-  await all(blank, n => n.type === 'confirm' && n.props.title === 'Đánh dấu thiếu cả pallet')[0].props.onConfirm();
-  assert.equal(writes.length, 0);
-  const done = inspection(['', undefined, [], '', false], { expected: note([expectedPallet('PID-1', true), { ...expectedPallet('PID-2', true), missing: true }]) });
-  assert.equal(all(done, n => n.type === 'button' && n.props.children === 'Hoàn tất & Thực hiện nhập kho')[0].props.disabled, false);
-  assert.ok(text(done).includes('thiếu cả pallet: 1'));
-  const status = all(done, n => n.type === 'table' && n.props.columns[0].header === 'Pallet cần nhận')[0].props.columns.find(c => c.header === 'Trạng thái');
-  assert.equal(status.cell({ ...expectedPallet('PID-2', true), missing: true }).props.children, 'Thiếu cả pallet');
-});
 
 test('transfer arrivals only offer posted issues for the receiving warehouse and open a receipt', async () => {
   const values = states(); values[13] = 'Transfer';

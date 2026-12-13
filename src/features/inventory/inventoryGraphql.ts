@@ -35,15 +35,6 @@ export async function loadQrInventory(filters: {
   return data.factoryQrInventory;
 }
 
-export async function loadWarehousePalletCount(warehouseId: string): Promise<number> {
-  const data = await graphql<{ warehousePalletCount: { currentPalletCount: number } }>(`
-    query WarehousePalletCount($warehouseId: UUID!) {
-      warehousePalletCount(warehouseId: $warehouseId) { currentPalletCount }
-    }
-  `, { warehouseId });
-  return data.warehousePalletCount.currentPalletCount;
-}
-
 export const loadBatchInventory = (params: { warehouseId?: string; productId?: string; includeExpired?: boolean } = {}) =>
   graphql<{ batchInventoryReads: Record<string, unknown>[] }>(`query BatchInventoryReads($warehouseId: UUID, $productId: UUID, $includeExpired: Boolean!) { batchInventoryReads(warehouseId: $warehouseId, productId: $productId, includeExpired: $includeExpired) { batchId batchCode warehouseId warehouseCode warehouseName productId sku productName shelfLifeHours expirationDate expiryStatus stockStatus onHandQuantity reservedQuantity lockedQuantity availableQuantity hasLockRequiringResolution version updatedAt } }`, { includeExpired: false, ...params }).then(data => data.batchInventoryReads);
 

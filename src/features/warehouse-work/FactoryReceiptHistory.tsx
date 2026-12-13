@@ -32,7 +32,7 @@ export function FactoryReceiptHistory<T extends HistoryDoc>({ rows, whName, stat
       open={!!shown}
       width={980}
       title={shown ? `Phiếu xuất nhà máy ${shown.group?.dispatchCode ?? ''}`.trim() : ''}
-      subtitle={shown ? `${shown.docs.length} phiếu nhập kho · ${shown.group?.pallets.length ?? 0} pallet` : undefined}
+      subtitle={shown ? `${shown.docs.length} phiếu nhập kho · ${shown.group?.pallets.length ?? 0} dòng hàng` : undefined}
       onClose={() => setShown(null)}
       footer={<button className="btn" onClick={() => setShown(null)}>Đóng</button>}
     >
@@ -42,7 +42,7 @@ export function FactoryReceiptHistory<T extends HistoryDoc>({ rows, whName, stat
           { label: 'Thời gian xuất xưởng', value: shown.group?.dispatchedAt ? formatInstantDateTime(shown.group.dispatchedAt) : '—' },
           { label: 'Trạng thái', value: chip(rowStatus(shown)) },
         ]} />
-        <p className="muted" style={{ margin: 0 }}>Các pallet của phiếu xuất này được nhận trên nhiều phiếu nhập (cách nhận cũ, mỗi pallet một PNK). Từ nay mỗi phiếu xuất được nhận trên một PNK.</p>
+        <p className="muted" style={{ margin: 0 }}>Phiếu xuất này được nhận trên nhiều phiếu nhập theo dữ liệu cũ. Các phiếu nhập vẫn giữ nguyên kết quả kiểm đếm từng thùng.</p>
         <div>
           <h3 className="sec" style={{ marginBottom: 8 }}>Phiếu nhập kho</h3>
           <SimpleTable rows={shown.docs} columns={[
@@ -54,9 +54,9 @@ export function FactoryReceiptHistory<T extends HistoryDoc>({ rows, whName, stat
           ]} />
         </div>
         <div>
-          <h3 className="sec" style={{ marginBottom: 8 }}>Pallet và kết quả kiểm đếm</h3>
-          <SimpleTable rows={shown.group?.pallets ?? []} empty="Chưa có pallet nào được xác nhận." columns={[
-            { header: 'Pallet', cell: p => <b className="warehouse-pallet-code">{p.palletCode}</b> },
+          <h3 className="sec" style={{ marginBottom: 8 }}>Kết quả kiểm đếm theo dòng hàng</h3>
+          <SimpleTable rows={shown.group?.pallets ?? []} empty="Chưa có dòng hàng nào được xác nhận." columns={[
+            { header: 'Dòng hàng', cell: p => `Dòng ${(shown.group?.pallets.indexOf(p) ?? 0) + 1}` },
             { header: 'PNK', cell: p => shown.docs.find(w => w.document.id === p.documentId)?.document.code ?? '—' },
             { header: 'Đạt', align: 'right', cell: p => p.accepted },
             { header: 'Hỏng · cách ly', align: 'right', cell: p => p.damaged },

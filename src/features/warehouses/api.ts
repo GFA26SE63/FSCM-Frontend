@@ -1,4 +1,4 @@
-import { loadBatchInventory, loadWarehousePalletCount } from '@/features/inventory/inventoryGraphql';
+import { loadBatchInventory } from '@/features/inventory/inventoryGraphql';
 import { getRegionRead, listUserOptions, listRegionReads, listRetailerLocations } from '@/shared/api/directoryReads';
 import { patch, post, put } from "@/shared/api/http";
 import { graphql } from "@/shared/api/graphql";
@@ -468,7 +468,6 @@ export async function listWarehouseKeeperNames(): Promise<Map<string, string[]>>
 
 export const warehouseApi = {
   /** Distinct pallets with ≥1 Available carton in the warehouse (GET /inventory/pallet-count, scope enforced server-side). */
-  palletCount: loadWarehousePalletCount,
   async listRegions(includeInactive = true): Promise<WarehouseRegion[]> {
     const res = await listRegionReads<RawRegion>(includeInactive);
     return res.map(normalizeRegion);

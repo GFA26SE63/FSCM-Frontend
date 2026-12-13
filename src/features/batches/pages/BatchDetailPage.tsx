@@ -10,7 +10,7 @@ import { formatDate, formatDateTime } from '@/shared/lib';
 import { formatLockReason } from '@/shared/lib/status';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can, hasScreen } from '@/shared/auth/permissions';
-import { useBatch, useBatchCartons, useBatchLocks } from '../hooks';
+import { useBatch, useBatchLocks } from '../hooks';
 import { useReceiptUserNames } from '@/features/receipts/userNames';
 import { QrLabelsPanel } from '@/features/qr-labels';
 import {
@@ -18,60 +18,10 @@ import {
   ReleaseBatchLockDialog,
   type InventoryLockTarget,
 } from '../components/BatchLockDialog';
-import type { BatchCarton, InventoryHistoryItem, InventoryLockItem } from '../types';
+import type { InventoryHistoryItem, InventoryLockItem } from '../types';
 import { AllocationRecoveryPanel } from '../components/AllocationRecoveryPanel';
 
-/**
- * Resolves the pallet IDs associated with a specific transaction in batch history.
- *
- * Relationship analysis:
- * - Receipt transactions (Receipt / GoodsReceipt / PurchaseReceipt / PN-*):
- *   Cartons created or received via a Goods Receipt have `receiptCode` matching `referenceCode`.
- *   Each carton records its assigned `palletCode` (or null if unassigned).
- *   We collect and deduplicate all pallet codes from cartons belonging to that receipt.
- * - Explicit Carton / Pallet references:
- *   If referenceCode directly matches a cartonCode or palletCode in the batch's carton inventory.
- * - Other transactions (Lock, Release, OrderReserve, TransferReserve, Disposal, Adjustment):
- *   Some stock transactions carry only the batch ID and no pallet or carton reference.
- *   Per specification: "Do not assign the same pallet to every transaction merely because the transactions
- *   belong to the same Batch. If no pallet is assigned or associated, display 'Chưa gán pallet'."
- */
-function getPalletsForTransaction(h: InventoryHistoryItem, cartons: BatchCarton[]): string[] {
-  if (!h.referenceCode || !cartons.length) return [];
-  const ref = h.referenceCode.trim().toLowerCase();
 
-  // 1. Match by receiptCode (Goods Receipt transactions)
-  const matchingByReceipt = cartons.filter(
-    (c) => c.receiptCode && c.receiptCode.trim().toLowerCase() === ref,
-  );
-  if (matchingByReceipt.length > 0) {
-    const pallets = matchingByReceipt
-      .map((c) => c.palletCode?.trim())
-      .filter((p): p is string => Boolean(p));
-    return Array.from(new Set(pallets));
-  }
-
-  // 2. Direct match by palletCode (if referenceCode is a Pallet ID)
-  const matchingPallet = cartons.find(
-    (c) => c.palletCode && c.palletCode.trim().toLowerCase() === ref,
-  );
-  if (matchingPallet && matchingPallet.palletCode) {
-    return [matchingPallet.palletCode.trim()];
-  }
-
-  // 3. Direct match by cartonCode (if referenceCode is a Carton ID)
-  const matchingByCarton = cartons.filter(
-    (c) => c.cartonCode && c.cartonCode.trim().toLowerCase() === ref,
-  );
-  if (matchingByCarton.length > 0) {
-    const pallets = matchingByCarton
-      .map((c) => c.palletCode?.trim())
-      .filter((p): p is string => Boolean(p));
-    return Array.from(new Set(pallets));
-  }
-
-  return [];
-}
 
 /** Vietnamese label for a Backend InventoryTransactionTypes value (FSCM.Application/Features/Inventory/InventoryConstants.cs). */
 const TRANSACTION_TYPE_LABELS: Record<string, string> = {
@@ -115,7 +65,6 @@ export function BatchDetailPage() {
   });
 
   const activeLocks = (locksQuery.data ?? []).filter(lock => lock.status === 'Active');
-  const cartons = useBatchCartons(batch?.batchId, batch?.batchCode);
   const users = useReceiptUserNames((batch?.history ?? []).map((h) => h.createdByUserId));
 
   return (
@@ -289,7 +238,7 @@ export function BatchDetailPage() {
                 </span>
                 {activeLocks.length > 0 && <SimpleTable paginate rows={activeLocks} columns={[
                   { header: 'Đối tượng', cell: lock => lock.targetCode
-                    ? `${lock.palletId ? 'Pallet' : 'Thùng'} ${lock.targetCode}` : 'Theo số lượng' },
+                    ? `${lock.palletId ? 'Nhóm lịch sử' : 'Thùng'} ${lock.targetCode}` : 'Theo số lượng' },
                   { header: 'Số thùng', cell: lock => lock.lockedQuantity },
                   { header: 'Lý do', cell: lock => formatLockReason(lock.reason) },
                   { header: 'Ghi chú', cell: lock => lock.note || '—' },
@@ -338,7 +287,6 @@ export function BatchDetailPage() {
                 <SimpleTable paginate rows={(b.history ?? []).map((h, i) => {
                         const typeName = transactionTypeLabel(h);
 
-                        const pallets = getPalletsForTransaction(h, cartons.data ?? []);
 
                         const qtyDelta =
                           h.onHandDelta !== 0
@@ -347,7 +295,7 @@ export function BatchDetailPage() {
                               ? (h.reservedDelta > 0 ? `+${h.reservedDelta}` : `${h.reservedDelta}`)
                               : '—';
 
-                         return { h, i, typeName, pallets, qtyDelta }; })} empty="Chưa có ghi nhận giao dịch nhập / xuất nào cho lô hàng này." columns={[{ header: "Thời điểm", cell: ({ h }) => <>{formatDateTime(h.occurredAt)}</> },
+                         return { h, i, typeName, qtyDelta }; })} empty="Chưa có ghi nhận giao dịch nhập / xuất nào cho lô hàng này." columns={[{ header: "Thời điểm", cell: ({ h }) => <>{formatDateTime(h.occurredAt)}</> },
 { header: "Loại giao dịch", width: '200px', cell: ({ typeName }) => <>
                               <span
                                 className="chip"
@@ -390,21 +338,6 @@ export function BatchDetailPage() {
                                 )
                               ) : (
                                 '—'
-                              )}
-                            </> },
-{ header: "Pallet ID", cell: ({ pallets }) => <>
-                              {pallets.length > 0 ? (
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                                  {pallets.map((pid) => (
-                                    <span key={pid} style={{ fontWeight: 600, wordBreak: 'break-all' }} title={pid}>
-                                      {pid}
-                                    </span>
-                                  ))}
-                                </div>
-                              ) : (
-                                <span className="muted" style={{ fontStyle: 'italic', fontSize: '13px' }}>
-                                  Chưa gán pallet
-                                </span>
                               )}
                             </> },
 { header: "Số lượng", cell: ({ qtyDelta }) => <>{qtyDelta}</> },

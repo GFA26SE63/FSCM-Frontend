@@ -102,7 +102,8 @@ test('keeper opens one receipt for the whole dispatch note after explicit confir
   paramIndex = 0;
   const dialog = all(FactoryPending(props), n => n.type === 'confirm-dialog')[0];
   assert.equal(dialog.props.title, 'Xác nhận mở phiếu nhập kho');
-  assert.ok(JSON.stringify(dialog.props.message).includes('PID-1, PID-2'));
+  assert.ok(!JSON.stringify(dialog.props.message).includes('PID-1, PID-2'));
+  assert.ok(JSON.stringify(dialog.props.message).includes(row.pallets[0].batchCode));
   dialog.props.onConfirm();
   assert.deepEqual(opened, [row]);
 });
