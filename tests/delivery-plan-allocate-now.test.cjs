@@ -22,7 +22,8 @@ function panel(role = 'Admin', status = 'Queued', pending = false) {
     '@/shared/api/errors': { errorMessage: String },
     '@/shared/lib': {},
     '@/shared/ui': { QueryState: 'query', Card: 'card', Callout: 'callout', Button: 'button' },
-    './api': { deliveryPlanApi: { act: (...args) => { calls.push(args); return Promise.resolve(plan); } } },
+    './api': { deliveryPlanApi: { get: () => Promise.resolve(plan) } },
+    '@/features/allocation/deliveryPlanningApi': { deliveryPlanningApi: { allocateQueued: (...args) => { calls.push(args); return Promise.resolve({ processed: 5 }); } } },
     '../api': {}, './planEditing': { canWithdrawDemandPlan: () => false }, './deliveryPlan.css': {},
   };
   const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/features/orders/delivery-waves/DeliveryPlanPanel.tsx'), 'utf8'), {
@@ -38,14 +39,14 @@ function panel(role = 'Admin', status = 'Queued', pending = false) {
     React.Children.forEach(node.props?.children, visit);
   }
   visit(tree);
-  return { button: buttons.find(b => b.props.children === 'Phân bổ ngay'), calls, invalidated, success };
+  return { button: buttons.find(b => b.props.children === 'Phân bổ tất cả đơn chờ'), calls, invalidated, success };
 }
 
-test('Admin can allocate a queued SO immediately using its current version', async () => {
+test('Admin action from SO detail allocates the whole queue without an order ID or version', async () => {
   const view = panel();
-  assert.ok(view.button, 'queued Admin view must offer Phân bổ ngay');
+  assert.ok(view.button, 'queued Admin view must offer the global queue action');
   await view.button.props.onClick();
-  assert.deepEqual(view.calls, [['so', 'allocate-now', 7]]);
+  assert.deepEqual(view.calls, [[]]);
   view.success({ status: 'AwaitingApproval' });
   assert.ok(view.invalidated.some(key => key[0] === 'delivery-planning-batches'));
   assert.ok(view.invalidated.some(key => key[0] === 'delivery-plan'), 'earlier SO plans must refresh too');
