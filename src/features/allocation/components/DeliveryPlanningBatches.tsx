@@ -50,18 +50,29 @@ export function DeliveryPlanningBatches() {
     },
   });
   const hasQueued = query.data?.some(batch => batch.orders.some(order => order.status === 'Queued')) === true;
-  const busy = run.isPending || allocate.isPending;
+  const prepare = useMutation({ mutationFn: deliveryPlanningApi.prepareReady, onSuccess: () => {
+    void client.invalidateQueries({ queryKey: key }); void client.invalidateQueries({ queryKey: ['delivery-plan'] });
+    void client.invalidateQueries({ queryKey: ['orders'] });
+  } });
+  const busy = run.isPending || allocate.isPending || prepare.isPending;
   return <Card title="Hàng đợi lập lịch giao SO">
     <p className="muted">Phân bổ tất cả đơn chờ chạy toàn bộ SO đang chờ, kể cả chưa đến giờ chốt, theo tồn kho và lịch sản xuất. Đơn đến trước được ưu tiên; chọn lô theo FEFO. Sau khi chạy, duyệt từng SO để gửi retailer xác nhận.</p>
     <div className="row-wrap">
       {user?.role === 'Admin' && <Button variant="primary" loading={allocate.isPending} disabled={busy || !hasQueued}
         onClick={() => allocate.mutate()}>Phân bổ tất cả đơn chờ</Button>}
       <Button disabled={busy} onClick={() => run.mutate()}>Chạy lập lịch đến hạn</Button>
+      {['Admin', 'Operator'].includes(user?.role ?? '') && <Button loading={prepare.isPending} disabled={busy}
+        onClick={() => prepare.mutate()}>Chuẩn bị tất cả đợt đủ điều kiện</Button>}
       <Button disabled={query.isFetching} onClick={() => { void query.refetch(); }}>Tải lại hàng đợi</Button>
     </div>
     {query.isLoading && <p role="status">Đang tải hàng đợi…</p>}
     <p className="muted">Chạy lập lịch đến hạn chỉ xử lý giờ chốt đã đến và các phương án bị ảnh hưởng.</p>
     {(query.error || run.error || allocate.error) && <Callout tone="danger">{errorMessage(query.error ?? run.error ?? allocate.error)}</Callout>}
+    {prepare.error && <Callout tone="danger">{errorMessage(prepare.error)}</Callout>}
+    {prepare.isSuccess && <p role="status">Đã chuẩn bị {prepare.data.prepared} đợt trên toàn hệ thống; {prepare.data.failed} đợt cần kiểm tra tại SO tương ứng.</p>}
+    {prepare.data?.results.filter(result => !result.prepared).map(result => <Callout key={result.waveId} tone="warn">
+      <Link to={`/orders/${result.salesOrderId}`}>{query.data?.flatMap(b => b.orders).find(o => o.salesOrderId === result.salesOrderId)?.orderCode ?? 'SO cần kiểm tra'}</Link>: {result.error}
+    </Callout>)}
     {allocate.isSuccess && <p role="status">Đã phân bổ {allocate.data.processed} SO đang chờ. Kiểm tra và duyệt các phương án bên dưới.</p>}
     {run.isSuccess && <p role="status">Đã xử lý {typeof run.data === 'number' ? run.data : run.data.processed} SO đến hạn hoặc có thay đổi.</p>}
     {query.data?.length === 0 && <p>Không có SO đang chờ lập lịch hoặc duyệt.</p>}

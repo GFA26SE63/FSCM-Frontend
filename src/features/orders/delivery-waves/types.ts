@@ -19,6 +19,10 @@ export interface DeliveryWave {
   paymentStatus: string | null;
   version: number;
   canPrepare?: boolean;
+  preparationOpensAt?: string | null;
+  nextPreparationAttemptAt?: string | null;
+  preparationError?: string | null;
+  preparationBlockReason?: string | null;
   lines: DeliveryWaveLine[];
   booking?: DeliveryBooking;
   cancellationReason?: string | null;

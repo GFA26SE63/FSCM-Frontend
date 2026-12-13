@@ -24,8 +24,10 @@ export function DeliveryPlanPanel({ orderId }: { orderId: string }) {
   const { user } = useAuth();
   const client = useQueryClient();
   const key = ['delivery-plan', orderId] as const;
-  const query = useQuery({ queryKey: key, queryFn: () => deliveryPlanApi.get(orderId) });
+  const query = useQuery({ queryKey: key, queryFn: () => deliveryPlanApi.get(orderId),
+    refetchInterval: query => query.state.data?.status === 'Confirmed' ? 15_000 : false });
   const [acknowledged, setAcknowledged] = useState<number | null>(null);
+  const [preparationResult, setPreparationResult] = useState('');
   const staff = user?.role === 'Admin' || user?.role === 'Operator';
   const mutation = useMutation({
     mutationFn: (operation: () => Promise<DeliveryPlan>) => operation(),
@@ -64,7 +66,14 @@ export function DeliveryPlanPanel({ orderId }: { orderId: string }) {
         {plan.issues?.map(issue => <Callout key={`${issue.code}-${issue.waveId}`} tone="warn">{issue.message}</Callout>)}
         {plan.note && <p className="muted">{plan.note}</p>}
         {mutation.error && <Callout tone="danger">{errorMessage(mutation.error)}</Callout>}
+        {preparationResult && <p role="status">{preparationResult}</p>}
         {<div className="row-wrap">
+          {staff && plan.status === 'Confirmed' && <Button disabled={mutation.isPending || !plan.waves.some(w => w.canPrepare)}
+            loading={mutation.isPending} onClick={() => run(async () => {
+              const result = await deliveryPlanApi.prepareReady(orderId);
+              setPreparationResult(`Đã chuẩn bị ${result.prepared} đợt của SO; ${result.failed} đợt cần kiểm tra. Xem chi tiết đợt để xử lý.`);
+              return deliveryPlanApi.get(orderId);
+            })}>Chuẩn bị tất cả đợt đủ điều kiện</Button>}
           {user?.role === 'Admin' && plan.planId && plan.status === 'Queued' &&
             <Button variant="primary" loading={mutation.isPending} disabled={mutation.isPending} onClick={() => run(async () => {
               await deliveryPlanningApi.allocateQueued();
@@ -92,6 +101,7 @@ export function DeliveryPlanPanel({ orderId }: { orderId: string }) {
         </div>}
         {user?.role === 'Admin' && plan.planId && plan.status === 'Queued' && <p className="muted">Chạy toàn bộ SO đang chờ trên hệ thống, kể cả các đơn đến sau đơn này, theo tồn kho và lịch sản xuất. Đơn đến trước được ưu tiên; lô hàng chọn theo FEFO. Phương án vẫn cần duyệt trước khi gửi retailer xác nhận.</p>}
         <DeliveryWaveWorkspace plan={plan} orderId={orderId} staff={staff} busy={mutation.isPending} perform={run} />
+        {staff && plan.status === 'Confirmed' && <p className="muted">Hệ thống tự tạo DO và phân bổ khi đến thời điểm chuẩn bị, có hàng thực tế và đủ booking. Nút chuẩn bị xử lý các đợt đủ điều kiện trong SO này; lô và giá vẫn cần nhân viên duyệt.</p>}
         {!plan.waves.length && <p className="muted">{['Withdrawn', 'Cancelled'].includes(plan.status) ? 'SO đã rút; các đợt chưa thực hiện đã hủy.' : plan.status === 'Queued' ? user?.role === 'Admin' ? 'Có thể phân bổ ngay hoặc chờ đến giờ chốt.' : 'Phương án giao được lập khi đến giờ chốt.' : plan.status === 'AwaitingApproval' ? 'Đang chờ phương án được duyệt.' : 'Chưa có đợt giao. Đề xuất lại sau khi cập nhật nguồn hàng.'}</p>}
       </div>
     </Card>;
