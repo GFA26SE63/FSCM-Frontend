@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 test('staff adjusts and approves forecast waves without promising a price', async ({ page }) => {
   const id = '11111111-1111-4111-8111-111111111111';
   const plan = { salesOrderId:id, isDemandOrder:true, parentSalesOrderId:null, planId:'plan', status:'AwaitingApproval',
+    warehouses:[{id:'wh',code:'WH1',name:'Kho 1'}], demandLines:[{productId:'p',sku:'SKU-FORECAST',productName:'Forecast product',orderedQuantity:20,planningQuantity:20,proposedCancelledQuantity:0}],
     version:1, note:null, orderedQuantity:20, receivedQuantity:0, remainingQuantity:20,
     waves:[{id:'wave',sequence:1,warehouseId:'wh',warehouseCode:'WH1',deliveryDate:'2026-12-20',status:'Planned',
       executionOrderId:null,documentCode:null,executionStatus:null,officialAmount:null,paymentStatus:null,version:1,
@@ -39,14 +40,64 @@ test('staff adjusts and approves forecast waves without promising a price', asyn
   });
   await page.goto(`/orders/${id}`);
   await expect(page.getByRole('heading',{name:'Kế hoạch giao nhiều đợt'})).toBeVisible();
-  await expect(page.getByText('Chưa chốt lô và giá',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Chi tiết đợt 1',exact:true}).click();
+  await expect(page.getByRole('dialog',{name:'Chi tiết đợt giao 1'})).toBeVisible();
+  await expect(page.getByText('Kế hoạch sản xuất dự kiến',{exact:true})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('link',{name:/Xem DO/})).toHaveCount(0);
   await page.getByRole('button',{name:'Điều chỉnh lịch',exact:true}).click();
-  await page.getByRole('button',{name:'Tách đợt',exact:true}).click();
-  await expect(page.locator('input[type=number]')).toHaveCount(2);
-  await page.getByRole('button',{name:'Lưu phương án',exact:true}).click();
-  await expect(page.getByRole('region',{name:/Đợt giao/})).toHaveCount(2);
+  await page.getByRole('button',{name:'Tách',exact:true}).click();
+  await expect(page.getByRole('region',{name:'Bảng đợt bản nháp'}).locator('tbody tr')).toHaveCount(2);
+  await page.getByRole('region',{name:'Bảng đợt bản nháp'}).locator('tbody tr').last().getByRole('button',{name:'Bỏ đợt',exact:true}).click();
+  await expect(page.getByText('SKU-FORECAST: 10 thùng',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Thêm đợt giao',exact:true}).click();
+  const editor = page.getByRole('dialog',{name:'Chỉnh đợt giao',exact:true});
+  await editor.getByLabel('Kho xuất').selectOption('wh');
+  await editor.getByLabel('Ngày giao dự kiến').fill('2026-12-20');
+  await editor.getByLabel('SKU-FORECAST · Forecast product').fill('10');
+  await editor.getByRole('button',{name:'Áp dụng vào bản nháp',exact:true}).click();
+  await expect(page.getByText('Đã bố trí hết nhu cầu còn lại.',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Lưu phương án và giữ nguồn',exact:true}).click();
+  await expect(page.getByRole('region',{name:'Bảng đợt giao'}).locator('tbody tr')).toHaveCount(2);
   await page.getByRole('button',{name:'Duyệt và gửi lịch cho retailer',exact:true}).click();
   await expect(page.getByText('Chờ retailer xác nhận lịch',{exact:true})).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('retailer reads shortage terms and must explicitly acknowledge the current version', async ({ page }) => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const plan = { salesOrderId: id, isDemandOrder: true, planId: 'plan', status: 'Approved', version: 4,
+    orderedQuantity: 20, remainingQuantity: 20, receivedQuantity: 0, waves: [], termsAcknowledgement: 'version-4-terms',
+    proposedCancelledQuantity: 5, shortageReason: 'Thiếu nguồn trong hạn nhận',
+    terms: { latestArrivalDate: '2026-12-22', minimumDeliveryCartons: 5, maximumDeliveries: 3, bookingRequired: true, holdHours: 24, expiryAction: 'AwaitDecision' },
+    demandLines: [{ productId: 'p', sku: 'SKU-SHORTAGE', proposedCancelledQuantity: 5 }] };
+  await page.addInitScript(() => sessionStorage.setItem('fscm.portal.session.v1', JSON.stringify({
+    id:'retailer-wave-test',remember:false,accessToken:'test-token',accessTokenExpiresAt:'2099-01-01',refreshToken:'test-refresh',refreshTokenExpiresAt:'2099-01-01' })));
+  let confirmed = false;
+  await page.route('**/api/v1/**', route => {
+    if (route.request().url().endsWith('/delivery-plan/confirm')) {
+      expect(route.request().postDataJSON()).toEqual({ expectedVersion: 4, termsAcknowledgement: 'version-4-terms' });
+      confirmed = true; plan.status = 'Confirmed'; plan.version++;
+    }
+    return route.fulfill({ json: route.request().url().includes('/delivery-plan') ? plan : [] });
+  });
+  await page.route('**/graphql', route => {
+    const {query} = route.request().postDataJSON();
+    if (query.includes('query Viewer')) return route.fulfill({ json: { data: { viewer: { id: 'retailer', role: 'Retailer', permissions: ['orders'], email: 'retailer@example.test', fullName: 'Retailer' } } } });
+    if (query.includes('query OrderRead(')) return route.fulfill({ json: { data: { entities: { orderRead: {
+      id, orderCode:'SO-TERMS', isDemandOrder:true, status:'Allocating', retailerName:'QA retailer', createdByUserId:'retailer',
+      lines:[], shipments:[], history:[], version:1, finalPricePendingAllocation:true } } } } });
+    return route.fulfill({ json:{data:{notifications:{items:[],unreadCount:0,totalCount:0},entities:{users:{nodes:[]}}}} });
+  });
+  await page.goto(`/orders/${id}`);
+  const confirm = page.getByRole('button', { name: 'Đồng ý lịch giao dự kiến', exact: true });
+  await expect(confirm).toBeDisabled();
+  await expect(page.getByText('SKU-SHORTAGE: đề xuất hủy 5 thùng.', { exact: true })).toBeVisible();
+  await expect(page.getByText('2026-12-22', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Điều chỉnh lịch', exact: true })).toHaveCount(0);
+  await page.getByRole('checkbox', { name: /Tôi đã xem lịch/ }).check();
+  await confirm.click();
+  await expect(page.getByText('Retailer đã xác nhận lịch', { exact: true })).toBeVisible();
+  expect(confirmed).toBe(true);
 });

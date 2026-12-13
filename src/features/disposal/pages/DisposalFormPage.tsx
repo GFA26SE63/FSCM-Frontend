@@ -121,7 +121,7 @@ export function DisposalFormPage() {
               </div>
             ) : <div className="row-wrap" style={{ gap: 12, marginBottom: 16 }}>
               <FormField label="Tìm kiếm">
-                <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Mã lô, pallet, thùng, SKU hoặc kho" />
+                <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Mã lô, thùng, SKU hoặc kho" />
               </FormField>
               <FormField label="Tình trạng">
                 <Select value={source} onChange={event => setSource(event.target.value)}

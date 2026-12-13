@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, FormField, Input, SimpleTable } from '@/shared/ui';
 import { formatInstantDateTime } from '@/shared/lib/dates';
-import { PalletCamera } from './PalletCamera';
+import { CartonCamera } from './CartonCamera';
 
 export interface TransferReceiptCarton {
   id: string;
@@ -66,7 +66,7 @@ export function TransferReceipt({ cartons, supplements = [], editable, canSupple
     <p>Đạt {accepted} · Cách ly {damaged} · Thiếu {missing.length} · Chờ ghi nhận {cartons.length - accepted - damaged - missing.length}</p>
     {editable && <>
       <p>Quét thùng đã đến. Chọn cách ly cho thùng hỏng đã quét hoặc xác nhận thiếu cho thùng chưa đến. Các thùng còn chờ có thể được ghi nhận sau.</p>
-      <PalletCamera target="thùng" disabled={busy} onScan={scan} />
+      <CartonCamera target="thùng" disabled={busy} onScan={scan} />
       <form className="row-wrap" style={{ gap: 12, margin: '14px 0' }} onSubmit={e => {
         e.preventDefault();
         if (code.trim()) void scan(code.trim()).then(() => setCode(''));
@@ -136,7 +136,7 @@ function ReceiveLateCarton({ busy, missing, post }: {
 
   return <section aria-label="Nhận bổ sung thùng điều chuyển">
     <h4>Nhận bổ sung thùng đã báo thiếu</h4>
-    <PalletCamera target="thùng" disabled={busy} onScan={async value => setCode(value.trim())} />
+    <CartonCamera target="thùng" disabled={busy} onScan={async value => setCode(value.trim())} />
     <form className="row-wrap" style={{ gap: 12, margin: '14px 0' }} onSubmit={event => {
       event.preventDefault();
       if (canPost && !busy) void post({

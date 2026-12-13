@@ -14,7 +14,7 @@ import { useInventoryLockReasonOptions, useLockReasonLabel } from '@/shared/hook
 import { useCreateInventoryLock, useReleaseInventoryLock } from '../hooks';
 import type { BatchInventoryItem, InventoryLockItem } from '../types';
 
-export interface InventoryLockTarget { kind: 'carton' | 'pallet' | 'batch'; code: string }
+export interface InventoryLockTarget { kind: 'carton' | 'batch'; code: string }
 
 /* -------------------------------------------------------------------------- */
 /*                       Khóa hàng hỏng / hết hạn                             */
@@ -54,7 +54,7 @@ export function LockBatchDialog({
   }, [open, batchId, target?.kind, target?.code]);
 
   if (!batch || !target) return null;
-  const targetName = target.kind === 'batch' ? 'cả lô' : target.kind === 'pallet' ? 'pallet' : 'thùng';
+  const targetName = target.kind === 'batch' ? 'cả lô' : 'thùng';
   const remaining = Math.max(0, batch.onHandQuantity - batch.lockedQuantity);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -80,7 +80,7 @@ export function LockBatchDialog({
       await createLock.mutateAsync({
         batchId: batch.batchId,
         ...(target.kind === 'batch' ? { wholeBatch: true, quantity: remaining }
-          : target.kind === 'pallet' ? { palletCode: target.code } : { cartonCode: target.code }),
+          : { cartonCode: target.code }),
         reason: selectedReason.code,
         note: fullNote,
       });
@@ -106,7 +106,6 @@ export function LockBatchDialog({
           <Callout tone="danger">{generalError}</Callout>
         )}
 
-        {target.kind === 'pallet' && <p>Khóa pallet áp dụng cho toàn bộ thùng đang lưu trên pallet.</p>}
         {target.kind === 'batch' && <p>Sẽ khóa toàn bộ phần tồn chưa khóa của lô ({remaining.toLocaleString('vi-VN')} thùng).</p>}
 
         <div
@@ -236,7 +235,7 @@ export function ReleaseBatchLockDialog({
       onClose={onClose}
       title={`Mở khóa hàng · ${lock.batchCode}`}
       subtitle={lock.targetCode
-        ? lock.palletId ? `Mở khóa toàn bộ pallet ${lock.targetCode}` : `Mở khóa thùng ${lock.targetCode}`
+        ? lock.palletId ? `Mở khóa nhóm lịch sử ${lock.targetCode}` : `Mở khóa thùng ${lock.targetCode}`
         : `Mở khóa ${lock.lockedQuantity} thùng - SKU: ${lock.sku}`}
       width={520}
     >
