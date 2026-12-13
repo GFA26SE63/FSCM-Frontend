@@ -4,12 +4,22 @@ const id = '11111111-1111-4111-8111-111111111111';
 async function session(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   await page.addInitScript(() => sessionStorage.setItem('fscm.portal.session.v1', JSON.stringify({
     id: 'preparation-test', remember: false, accessToken: 'fixture-token', accessTokenExpiresAt: '2099-01-01',
     refreshToken: 'fixture-refresh', refreshTokenExpiresAt: '2099-01-01',
   })));
   await page.route('**/graphql', route => {
     const { query } = route.request().postDataJSON();
+    if (query.includes('transitTableHistory')) return route.fulfill({ json: { data: { transitTableHistory: [] } } });
+    if (query.includes('currentTransitTable')) return route.fulfill({ json: { data: { currentTransitTable: {
+      id: 'transit', version: 1, maxServingDistanceMeters: 20000, bands: [], effectiveFrom: '2026-12-01T00:00:00Z', isActive: true,
+    } } } });
+    if (query.includes('deliverySchedule')) return route.fulfill({ json: { data: { deliverySchedule: {
+      businessDate: '2026-12-13', timeZone: 'Asia/Ho_Chi_Minh', scheduleVersion: 1,
+      preparationMinutes: 60, bufferMinutes: 30, dispatchSlotsLocalTime: ['09:00'], milestones: [],
+    } } } });
+    if (query.includes('retailerCreditTermDays')) return route.fulfill({ json: { data: { retailerCreditTermDays: [0, 30] } } });
     if (query.includes('query Viewer')) return route.fulfill({ json: { data: { viewer: {
       id: 'viewer', email: 'fixture@example.test', fullName: 'Fixture', role: 'Admin', permissions: ['orders', 'allocation', 'config'],
     } } } });
