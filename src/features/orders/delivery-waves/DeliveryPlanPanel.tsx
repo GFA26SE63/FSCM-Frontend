@@ -39,6 +39,8 @@ export function DeliveryPlanPanel({ orderId }: { orderId: string }) {
       client.setQueryData(key, data);
       setEdits(null);
       void client.invalidateQueries({ queryKey: ['orders'] });
+      void client.invalidateQueries({ queryKey: ['delivery-plan'] });
+      void client.invalidateQueries({ queryKey: ['delivery-planning-batches'] });
     },
     onError: () => { void query.refetch(); },
   });
@@ -58,6 +60,8 @@ export function DeliveryPlanPanel({ orderId }: { orderId: string }) {
         {plan.note && <p className="muted">{plan.note}</p>}
         {mutation.error && <Callout tone="danger">{errorMessage(mutation.error)}</Callout>}
         {!edits && <div className="row-wrap">
+          {user?.role === 'Admin' && plan.planId && plan.status === 'Queued' &&
+            <Button disabled={mutation.isPending} onClick={() => run(() => deliveryPlanApi.act(orderId, 'allocate-now', plan.version))}>Phân bổ ngay</Button>}
           {staff && plan.planId && !['Completed', 'Queued', 'Withdrawn', 'Cancelled'].includes(plan.status) && <>
             <Button disabled={mutation.isPending} onClick={() => run(() => deliveryPlanApi.act(orderId, 'propose', plan.version))}>Đề xuất lại</Button>
             <Button disabled={mutation.isPending || !plan.waves.some(w => !w.executionOrderId && w.status !== 'Preparing')}
@@ -78,6 +82,7 @@ export function DeliveryPlanPanel({ orderId }: { orderId: string }) {
             });
           }}>Rút SO tổng</Button>}
         </div>}
+        {user?.role === 'Admin' && plan.planId && plan.status === 'Queued' && <p className="muted">Phân bổ ngay sẽ xử lý cả các SO đang chờ đến trước đơn này, theo tồn kho và lịch sản xuất. Phương án vẫn cần duyệt trước khi gửi retailer xác nhận.</p>}
         {edits && <form onSubmit={event => { event.preventDefault(); run(() => deliveryPlanApi.update(orderId, plan.version, edits, note)); }}>
           <p>Điều chỉnh sẽ cần Admin/Operator duyệt và retailer xác nhận lại. Số lượng từng SKU phải giữ bằng nhu cầu còn lại.</p>
           {edits.map((wave, i) => <fieldset key={i} className="delivery-plan-wave">
