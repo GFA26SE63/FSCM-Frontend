@@ -9,6 +9,7 @@ import { WeightsEditor } from '../components/WeightsEditor';
 import { TransitTableSection } from '../components/TransitTableSection';
 import { DeliverySettingsForm } from '../components/DeliverySettingsForm';
 import { PaymentSettingsForm } from '../components/PaymentSettingsForm';
+import { DeliveryPreparationSettingsSection } from '../components/DeliveryPreparationSettingsSection';
 import { useBackgroundJobs, useRunSchedule, useSaveConfig, useSettings, useTransitTable } from '../hooks';
 import type { SystemSettings } from '../types';
 import { validAllocationCutoffs, validAllocationWeights } from '../validation';
@@ -75,6 +76,7 @@ export function ConfigPage() {
     ]} value={tab} onChange={setTab} />
     <div role="tabpanel" aria-label="Phân bổ đơn hàng" hidden={tab !== 'allocation'} className="config-panel">
       <QueryState query={settings}>{s => <SettingsForm key={JSON.stringify([s.allocation, s.allocationCutoffTimes, s.demoFastScanEnabled])} settings={s} />}</QueryState>
+      <DeliveryPreparationSettingsSection />
     </div>
     <div role="tabpanel" aria-label="Vận chuyển & Giao hàng" hidden={tab !== 'delivery'} className="config-panel">
       <div className="config-subtabs">

@@ -2,7 +2,11 @@ import { http, post, put } from '@/shared/api/http';
 import type { DeliveryPlan, DeliveryWaveEdit, SaveDeliveryOptions } from './types';
 
 const path = (id: string) => `/orders/${id}/delivery-plan`;
+export interface PreparationBatch { prepared: number; failed: number; results: {
+  salesOrderId: string; waveId: string; executionOrderId: string | null; prepared: boolean; error: string | null;
+}[] }
 export const deliveryPlanApi = {
+  prepareReady: (id: string) => http.post<PreparationBatch>(`${path(id)}/prepare-ready`, {}, { timeout: 120_000 }).then(r => r.data),
   get: (id: string) => http.get<DeliveryPlan>(path(id)).then(response => response.data),
   act: (id: string, action: 'propose' | 'approve' | 'confirm', expectedVersion: number,
     options: { termsAcknowledgement?: string; warningOverrideReason?: string } = {}) =>
