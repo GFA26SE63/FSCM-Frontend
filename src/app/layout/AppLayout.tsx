@@ -14,11 +14,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
     'warehouse-outbound', 'warehouse-inbound', 'warehouse-transfers', 'warehouse-factory-requests',
     'warehouse-receipts', 'warehouse-issues', 'warehouse-trace',
   ].includes(pathname.split('/')[1]);
+  const warehousePage = reportPage && pathname.split('/')[1].startsWith('warehouse-') && !pathname.startsWith('/warehouse-report');
   const location = pathname + search;
   const menuOpen = reportPage && openMenuAt === location;
 
   return (
-    <div className={`app-shell${reportPage ? ' app-shell-report' : ''}${menuOpen ? ' report-menu-open' : ''}`}
+    <div className={`app-shell${reportPage ? ' app-shell-report' : ''}${warehousePage ? ' app-shell-warehouse' : ''}${menuOpen ? ' report-menu-open' : ''}`}
       onKeyDown={menuOpen ? (event) => { if (event.key === 'Escape') setOpenMenuAt(''); } : undefined}>
       <Sidebar onNavigate={() => setOpenMenuAt('')} />
       <main className="app-main">
