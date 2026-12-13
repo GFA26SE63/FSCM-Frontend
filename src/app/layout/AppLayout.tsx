@@ -9,7 +9,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const pageRef = useListContextRestoration();
   const { pathname, search } = useLocation();
   const [openMenuAt, setOpenMenuAt] = useState('');
-  const reportPage = ['dashboard', 'reports', 'warehouse-report', 'kpi', 'allocation-comparison', 'allocation', 'orders'].includes(pathname.split('/')[1]);
+  const reportPage = [
+    'dashboard', 'reports', 'warehouse-report', 'kpi', 'allocation-comparison', 'allocation', 'orders',
+    'warehouse-outbound', 'warehouse-inbound', 'warehouse-transfers', 'warehouse-factory-requests',
+    'warehouse-receipts', 'warehouse-issues', 'warehouse-trace',
+  ].includes(pathname.split('/')[1]);
   const location = pathname + search;
   const menuOpen = reportPage && openMenuAt === location;
 
