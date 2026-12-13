@@ -11,12 +11,14 @@ export const deliveryExecutionLabels: Record<string, string> = {
 };
 export function deliveryWaveStatus(plan: DeliveryPlan, wave: DeliveryWave): string {
   if (wave.status === 'Cancelled') return 'Đợt đã hủy';
+  if (wave.preparationError) return 'Cần kiểm tra chuẩn bị DO';
+  if (wave.executionStatus === 'Quoted' && wave.status !== 'Quoted') return 'Chờ duyệt lô và giá';
   if (wave.executionStatus) return deliveryExecutionLabels[wave.executionStatus] ?? wave.executionStatus;
   if (!wave.warehouseId) return 'Chưa có lịch';
   if (plan.holdStatus === 'Expired' || plan.holdStatus === 'Released') return 'Cần giữ lại nguồn';
   if (plan.status === 'AwaitingApproval') return 'Chờ duyệt nội bộ';
   if (plan.status === 'Approved') return 'Chờ retailer xác nhận';
-  if (plan.status === 'Confirmed') return wave.lines.some(l => l.sourceKind === 'Production') ? 'Chờ sản xuất nhập kho' : 'Sẵn sàng chuẩn bị DO';
+  if (plan.status === 'Confirmed') return wave.preparationBlockReason ?? (wave.lines.some(l => l.sourceKind === 'Production') ? 'Chờ sản xuất nhập kho' : 'Chờ tự động chuẩn bị DO');
   return 'Đợt dự kiến';
 }
 export function deliverySourceLabel(wave: Pick<DeliveryWave, 'lines'>): string {

@@ -50,13 +50,18 @@ export function DeliveryWaveDetails({ plan, wave, orderId, staff, busy, onClose,
       {wave.officialAmount != null ? <p>Giá chính thức DO: <strong>{formatMoney(wave.officialAmount)}</strong></p>
         : <Callout tone="info">Chưa chốt giá HSD. Lô và giá chính thức được duyệt tại DO khi có hàng thực tế.</Callout>}
       {wave.lines.some(l => l.sourceKind === 'Production') && !wave.executionOrderId && <p className="muted">Chờ sản xuất nhập kho và đối soát thành tồn kho thực tế trước khi chuẩn bị DO.</p>}
+      {staff && wave.preparationOpensAt && (!wave.executionOrderId || wave.preparationError) &&
+        <p>Thời điểm bắt đầu chuẩn bị: {formatShortDateTime(wave.preparationOpensAt)} (giờ Việt Nam).</p>}
+      {staff && wave.preparationBlockReason && (!wave.executionOrderId || wave.preparationError) && <Callout tone="info">{wave.preparationBlockReason}</Callout>}
+      {staff && wave.preparationError && <Callout tone="warn">{wave.preparationError}
+        {wave.nextPreparationAttemptAt && <> Lần kiểm tra lại từ {formatShortDateTime(wave.nextPreparationAttemptAt)} (giờ Việt Nam).</>}</Callout>}
       {plan.issues?.filter(i => !i.waveId || i.waveId === wave.id).map(issue => <Callout key={issue.code} tone="warn">{issue.message}</Callout>)}
       <div className="row-wrap">
         {wave.executionOrderId && <Link to={`/orders/${wave.executionOrderId}`}>{wave.documentCode ?? 'Xem DO'} · Lô, giá và tiến trình</Link>}
         {staff && !locked && eligibleState && <Button disabled={busy || !canPrepareWave(wave)}
-          onClick={() => perform(() => deliveryPlanApi.wave(orderId, wave.id, 'prepare', wave.version))}>Chuẩn bị DO từ lô thực tế</Button>}
+          onClick={() => perform(() => deliveryPlanApi.wave(orderId, wave.id, 'prepare', wave.version))}>{wave.preparationError ? 'Thử lại' : 'Chuẩn bị DO từ lô thực tế'}</Button>}
         {staff && wave.executionOrderId && ['Allocating', 'OutOfStock', 'AllocationFailed', 'AllocationConflict'].includes(wave.executionStatus ?? '') &&
-          <Button disabled={busy || !canPrepareWave(wave)} onClick={() => perform(() => deliveryPlanApi.wave(orderId, wave.id, 'prepare', wave.version))}>Thử chuẩn bị lại DO</Button>}
+          <Button disabled={busy || !canPrepareWave(wave)} onClick={() => perform(() => deliveryPlanApi.wave(orderId, wave.id, 'prepare', wave.version))}>Thử lại</Button>}
         {staff && wave.executionOrderId && ['OutOfStock', 'AllocationFailed', 'AllocationConflict'].includes(wave.executionStatus ?? '') &&
           <Button disabled={busy} onClick={() => perform(async () => {
             const current = await orderApi.get(wave.executionOrderId!);
