@@ -68,3 +68,48 @@
   .plan-stack .page-hd > .spacer { flex: 1 1 180px; }
   .plan-stack .pager .pages { margin-left: 0; }
 }
+
+.btn.plan-order-count {
+  min-width: 48px;
+  color: var(--c-primary);
+  background: var(--c-primary-soft);
+  border-color: transparent;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn.plan-order-count:hover:not(:disabled) { background: var(--c-primary); color: white; }
+.plan-orders { width: min(990px, calc(100% - 24px)); }
+.plan-orders .modal-hd { overflow-wrap: anywhere; }
+.plan-orders .tbl { font-variant-numeric: tabular-nums; }
+.plan-orders .tbl th:nth-child(3) { width: 26%; }
+.plan-orders .tbl th:last-child { width: 12%; }
+.plan-orders .tbl-wrap { max-height: max(220px, calc(100dvh - 330px)); }
+.plan-orders .pager { padding: 0; }
+.plan-order-search { display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; }
+.plan-order-search [role=status]:empty { display: none; }
+.plan-order-search .inp { min-width: 0; flex: 1 1 360px; }
+.plan-mobile-unit { display: none; }
+
+@media (max-width: 700px) {
+  .plan-orders .modal-hd,
+  .plan-orders .modal-bd { padding: 12px; }
+  .plan-orders .tbl-wrap { max-height: none; }
+  .plan-orders table.tbl,
+  .plan-orders .tbl tbody { display: block; width: 100%; }
+  .plan-orders .tbl colgroup { display: none; }
+  .plan-orders .tbl thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .plan-orders .tbl tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+    padding: 10px 0;
+    border-top: 1px solid var(--c-border-soft);
+  }
+  .plan-orders .tbl.compact td { grid-column: 1 / -1; border: 0; padding: 0; }
+  .plan-orders .tbl td:first-child { grid-column: 1; }
+  .plan-orders .tbl td:last-child { grid-column: 2; grid-row: 1; color: var(--c-primary); }
+  .plan-orders .tbl td:nth-child(2),
+  .plan-orders .tbl td:nth-child(4) { font-size: 12px; color: var(--c-muted); }
+  .plan-orders .pager .pages { margin-left: 0; }
+  .plan-mobile-unit { display: inline; }
+}
