@@ -35,12 +35,13 @@ export const groupLabels = {
 export function pairTotals(lines: PlanLine[]) {
   type Pair = Pick<PlanLine, 'productId' | 'sku' | 'productName' | 'warehouseId' | 'warehouseCode' |
     'warehouseName' | 'orderCount' | 'orderedCartons' | 'suggestedCartons' | 'plannedCartons'>;
-  const pairs = new Map<string, Pair>();
+  const pairs = new Map<string, Pair & { months: PlanLine[] }>();
   for (const line of lines) {
     const key = line.productId + '/' + line.warehouseId;
     const pair = pairs.get(key);
-    if (!pair) pairs.set(key, { ...line });
+    if (!pair) pairs.set(key, { ...line, months: [line] });
     else {
+      pair.months.push(line);
       pair.orderCount += line.orderCount;
       pair.orderedCartons += line.orderedCartons;
       pair.suggestedCartons += line.suggestedCartons;

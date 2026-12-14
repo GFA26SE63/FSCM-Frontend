@@ -49,12 +49,29 @@ export interface PlanDetail {
   lines: PlanLine[];
 }
 
+export interface PlanOrder {
+  orderId: string;
+  orderCode: string;
+  acceptedAt: string;
+  retailerCode: string | null;
+  retailerName: string | null;
+  region: string | null;
+  cartons: number;
+}
+
+export interface PlanOrders {
+  reconstructed: boolean;
+  orders: PlanOrder[];
+}
+
 const base = '/production-plans';
 const route = (id: string) => base + '/' + encodeURIComponent(id);
 
 export const productionPlans = {
   list: async () => (await http.get<PlanRun[]>(base)).data,
   get: async (id: string) => (await http.get<PlanDetail>(route(id))).data,
+  orders: async (id: string, params: { productId: string; warehouseId: string; month?: string }, signal: AbortSignal) =>
+    (await http.get<PlanOrders>(route(id) + '/orders', { params, signal })).data,
   generate: ({ period, startDate, historyStart }: PlanDates) =>
     http.post<PlanDetail>(base, { period, startDate, historyStart }, { timeout: 90_000 }).then(r => r.data),
   adjust: (id: string, changes: PlanChange[], reason: string) =>

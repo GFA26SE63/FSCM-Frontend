@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { formatCases, formatNumber } from '@/shared/lib/format';
 import { Button, Card, Checkbox, FormField, Input, Select, SimpleTable, type SimpleColumn } from '@/shared/ui';
 import type { PlanDetail, PlanLine } from './api';
+import { OrderCount } from './OrderCount';
 import type { PlanAction } from './PlanDialog';
 import { groupLabels, lineKey, maxCartons, monthLabel, pairTotals, totals, validCartons, type GroupBy } from './planning';
 
@@ -12,21 +13,25 @@ const views = [
 ];
 const annualViews = [{ value: 'pairs', label: 'Tổng theo SKU và kho' }, ...views];
 
-type Pair = ReturnType<typeof pairTotals>[number];
+type Pair = Omit<ReturnType<typeof pairTotals>[number], 'months'>;
 const identities: SimpleColumn<Pair>[] = [
   { header: 'SKU', cell: l => <><strong>{l.sku}</strong><div className="small muted">{l.productName}</div></> },
   { header: 'Kho', cell: l => <>{l.warehouseCode}<div className="small muted">{l.warehouseName}</div></> },
 ];
 const history: SimpleColumn<Pair>[] = [
-  { header: 'Số đơn', align: 'right', cell: l => formatNumber(l.orderCount) },
   { header: 'Thùng đã đặt', align: 'right', cell: l => formatNumber(l.orderedCartons, 3) },
   { header: 'Đề xuất (thùng)', align: 'right', cell: l => formatNumber(l.suggestedCartons) },
 ];
 
-function PairTable({ lines, onInspect }: { lines: PlanLine[]; onInspect: (product: string, warehouse: string) => void }) {
+function PairTable({ lines, run, onInspect }: {
+  lines: PlanLine[]; run: PlanDetail['run']; onInspect: (product: string, warehouse: string) => void;
+}) {
   const rows = useMemo(() => pairTotals(lines), [lines]);
-  return <div className="plan-wide"><SimpleTable rows={rows} compact columns={[
-    ...identities, ...history,
+  return <div className="plan-wide"><SimpleTable<typeof rows[number]> rows={rows} compact columns={[
+    ...identities,
+    { header: 'Số đơn', align: 'right', cell: l =>
+      <OrderCount run={run} line={l} months={l.months} /> },
+    ...history,
     { header: 'Kế hoạch (thùng)', align: 'right', cell: l => <strong className="text-primary">{formatNumber(l.plannedCartons)}</strong> },
     { header: 'Chi tiết', align: 'right', cell: l => <Button size="sm" onClick={() => onInspect(l.productId, l.warehouseId)}
       aria-label={'Xem tháng của ' + l.sku + ' tại ' + l.warehouseCode}>Xem tháng</Button> },
@@ -95,6 +100,8 @@ export function RunBreakdown({ detail, editableMonths, onSubmit, draft, setDraft
   const columns: SimpleColumn<PlanLine>[] = [
     ...identities,
     { header: 'Tháng đối chiếu → sản xuất', cell: l => <>{monthLabel(l.historyMonth)} → {monthLabel(l.month)}</> },
+    { header: 'Số đơn', align: 'right', cell: l =>
+      <OrderCount run={run} line={l} months={[l]} /> },
     ...history,
     { header: 'Kế hoạch (thùng)', align: 'right', cell: line => {
       if (draft && editableMonths.has(line.month)) {
@@ -146,7 +153,7 @@ export function RunBreakdown({ detail, editableMonths, onSubmit, draft, setDraft
         Khi xem lại, mọi thay đổi ở các trang và bộ lọc đều được giữ.</div>}
       {invalid.length > 0 && <div role="alert" className="text-danger">Kiểm tra lại {invalid.length} dòng.
         {' '}Dòng đầu tiên · {invalid[0].line.sku} · {invalid[0].line.warehouseCode} · {monthLabel(invalid[0].line.month)}</div>}
-      {view === 'pairs' ? <PairTable key={filterKey} lines={filtered} onInspect={(sku, wh) => {
+      {view === 'pairs' ? <PairTable key={filterKey} lines={filtered} run={run} onInspect={(sku, wh) => {
         setProduct(sku); setWarehouse(wh); setView('lines');
       }} /> : view === 'lines' ? <div className="plan-wide">
         <SimpleTable rows={filtered} resetPageKey={filterKey} columns={columns} compact />

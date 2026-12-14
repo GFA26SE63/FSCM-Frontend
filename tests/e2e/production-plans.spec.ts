@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import type { PlanDetail, PlanRun, PlanLine } from '../../src/features/production-plans/api';
+import type { PlanDetail, PlanRun, PlanLine, PlanOrder } from '../../src/features/production-plans/api';
 
 test.use({ video: 'off', locale: 'vi-VN' });
 
@@ -28,7 +28,7 @@ const fixture = (): PlanDetail => {
   }] };
 };
 
-async function setup(page: Page, role: 'Admin' | 'Operator', plan = fixture()) {
+async function setup(page: Page, role: 'Admin' | 'Operator', plan = fixture(), grants = ['api:ProductionPlans.Orders', 'orders']) {
   await page.clock.setFixedTime(new Date('2026-12-14T12:00:00+07:00'));
   await page.addInitScript(() => sessionStorage.setItem('fscm.portal.session.v1', JSON.stringify({
     id: 'plans', remember: false, accessToken: 'test', accessTokenExpiresAt: '2099-01-01',
@@ -36,7 +36,7 @@ async function setup(page: Page, role: 'Admin' | 'Operator', plan = fixture()) {
   })));
   await page.route('**/graphql', route => route.fulfill({ json: { data: { viewer: {
     id: 'test', email: 'test@test.local', fullName: 'Nguyễn An', role,
-    permissions: ['production-plans', 'api:ProductionPlans.Generate', 'api:ProductionPlans.Adjust'],
+    permissions: ['production-plans', 'api:ProductionPlans.Generate', 'api:ProductionPlans.Adjust', ...grants],
   } } } }));
   const actions: { path: string; body: unknown }[] = [];
   await page.route('**/api/v1/**', route => {
@@ -67,7 +67,7 @@ test('operator inspects actual monthly figures and proposes a change without pub
   await page.getByRole('link', { name: /Tháng 01\/2027/ }).click();
   const row = page.getByRole('row', { name: /WH-HCM/ });
   await expect(row).toContainText('30,5');
-  await expect(row.getByRole('cell', { name: '7', exact: true })).toBeVisible();
+  await expect(row.getByRole('button', { name: /Xem 7 đơn/ })).toBeVisible();
   await page.getByText('Cách tính sản lượng và số đơn').click();
   await expect(page.getByText(/làm tròn lên/)).toBeVisible();
   await expect(page.getByText(/đơn bán hàng gốc .* giờ Việt Nam/)).toBeVisible();
@@ -148,7 +148,7 @@ test('annual breakdown keeps order counts separate by warehouse and locks overri
   await setup(page, 'Admin', plan);
   await page.goto('/production-plans/r1');
   const pair = page.getByRole('row', { name: /WH-HCM/ });
-  await expect(pair.getByRole('cell', { name: '84', exact: true })).toBeVisible();
+  await expect(pair.getByRole('button', { name: /Xem 84 đơn/ })).toBeVisible();
   await expect(pair).toContainText('365');
   await preview(page, 'year');
   await page.getByRole('button', { name: /Xem tháng của SKU001 tại WH-HCM/ }).click();
@@ -224,3 +224,128 @@ for (const role of ['Admin', 'Operator'] as const) {
     expect(writes[0]).not.toContainEqual(config[2]);
   });
 }
+
+function orderFixture(i: number): PlanOrder {
+  return {
+    orderId: 'root-' + i, orderCode: 'SO-202611-' + String(i).padStart(4, '0'),
+    acceptedAt: '2026-10-31T17:30:00Z', retailerCode: 'RT-' + i,
+    retailerName: i === 82 ? 'Cửa hàng Bình An' : 'Cửa hàng ' + i,
+    region: i === 82 ? 'Đồng Nai' : 'Bình Tân', cartons: i === 82 ? 43 : 3,
+  };
+}
+
+test('monthly order count opens matching original SOs with local dates, filtering, pagination and order links', async ({ page }) => {
+  const plan = fixture();
+  Object.assign(plan.lines[0], { orderCount: 83, orderedCartons: 289 });
+  Object.assign(plan.lines[1], { orderCount: 0, orderedCartons: 0 });
+  const actions = await setup(page, 'Operator', plan);
+  const requests: URL[] = [];
+  await page.route('**/production-plans/r1/orders?*', route => {
+    requests.push(new URL(route.request().url()));
+    return route.fulfill({ json: { reconstructed: true, orders: Array.from({ length: 83 }, (_, i) => orderFixture(i)) } });
+  });
+  await page.goto('/production-plans/r1');
+  const count = page.getByRole('button', { name: /Xem 83 đơn.*WH-HCM/ });
+  await expect(count).toBeVisible();
+  await expect(page.getByRole('row', { name: /WH-HN/ }).getByRole('button')).toHaveCount(0);
+  expect(requests).toHaveLength(0);
+  await count.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: /Đơn hàng đối chiếu.*11\/2026/ });
+  await expect(dialog).toContainText('83 đơn · 289 thùng');
+  await expect(dialog).toContainText('tổng số liệu vẫn khớp');
+  await expect(dialog).toContainText('01/11/2026 00:30');
+  await expect(dialog).toContainText('Hiển thị 1–10 / 83');
+  expect(Object.fromEntries(requests[0].searchParams)).toEqual({ month: '2027-01-01', productId: 'p1', warehouseId: 'wh1' });
+  await preview(page, 'orders');
+  await dialog.getByRole('button', { name: 'Trang sau' }).click();
+  await expect(dialog).toContainText('Hiển thị 11–20 / 83');
+  const search = dialog.getByRole('searchbox');
+  await search.fill('dong nai');
+  await expect(dialog).toContainText('Hiển thị 1–1 / 1');
+  await expect(dialog).toContainText('1 đơn · 43 thùng');
+  await expect(dialog).toContainText('Cửa hàng Bình An');
+  await expect(dialog).toContainText('RT-82');
+  await expect(dialog.getByRole('link', { name: 'SO-202611-0082' })).toHaveAttribute('href', '/orders/root-82');
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 710 });
+    if (width <= 390) expect(await dialog.locator('tbody tr').first().evaluate(el => el.offsetWidth)).toBeGreaterThan(width - 100);
+    if (width === 390 && process.env.E2E_CAPTURE_PLANS === '1') await page.screenshot({ path: 'test-results/production-orders-phone.png' });
+    expect(await dialog.evaluate(el => [el, ...el.querySelectorAll('.modal-bd, .tbl-wrap')].every(x => x.scrollWidth <= x.clientWidth + 1))).toBeTruthy();
+  }
+  await search.fill('Không có đơn này');
+  await expect(dialog).toContainText('Không tìm thấy đơn phù hợp');
+  await search.fill('binh an');
+  await expect(dialog).toContainText('43 thùng');
+  // Chromium clears an active search on the first Escape.
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(count).toBeFocused();
+  expect(requests).toHaveLength(1);
+  expect(actions).toHaveLength(0);
+});
+
+test('history request failure can be retried, reconstructed differences are identified and order links respect access', async ({ page }) => {
+  await setup(page, 'Operator', fixture(), ['api:ProductionPlans.Orders']);
+  let attempt = 0;
+  await page.route('**/production-plans/r1/orders?*', route => {
+    if (++attempt === 1) return route.fulfill({ status: 503, json: { message: 'Unavailable' } });
+    return route.fulfill({ json: { reconstructed: true, orders: [orderFixture(0)] } });
+  });
+  await page.goto('/production-plans/r1');
+  await page.getByRole('button', { name: /Xem 7 đơn/ }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Không tải được đơn hàng');
+  await dialog.getByRole('button', { name: 'Thử lại' }).click();
+  await expect(dialog).toContainText('7 đơn · 30,5 thùng');
+  await expect(dialog).toContainText('Danh sách hiện có 1 đơn · 3 thùng');
+  await expect(dialog).toContainText('SO-202611-0000');
+  await expect(dialog.getByRole('link')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Đóng' }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test('without a source order grant the count remains text', async ({ page }) => {
+  await setup(page, 'Operator', fixture(), ['orders']);
+  await page.goto('/production-plans/r1');
+  const row = page.getByRole('row', { name: /WH-HCM/ });
+  await expect(row.getByRole('cell', { name: '7', exact: true })).toBeVisible();
+  await expect(row.getByRole('button')).toHaveCount(0);
+});
+
+test('annual pair omits month, filters the changed subset, and sends the production month when selected', async ({ page }) => {
+  const plan = fixture();
+  Object.assign(plan.run, { period: 'year', historyStart: '2025-01-01', historyEnd: '2025-12-31', endDate: '2027-12-31' });
+  plan.lines = Array.from({ length: 12 }, (_, i) => {
+    const m = String(i + 1).padStart(2, '0');
+    return { ...plan.lines[0], month: '2027-' + m + '-01', historyMonth: '2025-' + m + '-01',
+      previousCartons: i === 4 || i === 7 ? 0 : null, orderCount: 1, orderedCartons: 3 };
+  });
+  const orders = plan.lines.map((l, i) => ({ ...orderFixture(i), acceptedAt: l.historyMonth + 'T08:00:00+07:00' }));
+  await setup(page, 'Admin', plan);
+  const params: URLSearchParams[] = [];
+  await page.route('**/production-plans/r1/orders?*', route => {
+    const q = new URL(route.request().url()).searchParams;
+    params.push(q);
+    return route.fulfill({ json: { reconstructed: false, orders: q.has('month') ? [orders[4]] : orders } });
+  });
+  await page.goto('/production-plans/r1');
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: /Xem 12 đơn/ }).click();
+  await expect(dialog).toContainText('Hiển thị 1–10 / 12');
+  expect(params[0].has('month')).toBe(false);
+  await page.keyboard.press('Escape');
+  await page.getByLabel(/Chỉ xem dòng đã điều chỉnh/).check();
+  await page.getByRole('button', { name: /Xem 2 đơn/ }).click();
+  await expect(dialog).toContainText('Hiển thị 1–2 / 2');
+  await expect(dialog).toContainText('01/05/2025');
+  await expect(dialog).toContainText('01/08/2025');
+  await expect(dialog).not.toContainText('Danh sách hiện có');
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Tháng sản xuất').selectOption('2027-05-01');
+  await page.getByRole('button', { name: /Xem 1 đơn/ }).click();
+  await expect(dialog).toContainText('Hiển thị 1–1 / 1');
+  expect(params.at(-1)?.get('month')).toBe('2027-05-01');
+});
