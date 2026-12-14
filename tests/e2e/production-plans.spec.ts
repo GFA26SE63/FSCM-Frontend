@@ -1,0 +1,226 @@
+import { test, expect, type Page } from '@playwright/test';
+import type { PlanDetail, PlanRun, PlanLine } from '../../src/features/production-plans/api';
+
+test.use({ video: 'off', locale: 'vi-VN' });
+
+async function preview(page: Page, name: string) {
+  if (process.env.E2E_CAPTURE_PLANS !== '1') return;
+  await page.setViewportSize({ width: 1440, height: name === 'week' ? 1140 : name === 'config' ? 1320 : 930 });
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: 'test-results/production-' + name + '.png' });
+}
+
+const fixture = (): PlanDetail => {
+  const run: PlanRun = {
+    id: 'r1', status: 'Published', period: 'month', revision: 1, createdBy: 'Hệ thống', createdAt: '2026-12-01T01:00:00Z',
+    historyStart: '2026-11-01', historyEnd: '2026-11-30', startDate: '2027-01-01', endDate: '2027-01-31',
+    skuCount: 1, warehouseCount: 2, plannedCartons: 93, activeMonths: ['2027-01-01'], reviewedAt: null, reviewedBy: null,
+    reason: null, rejectionReason: null,
+  };
+  const line: PlanLine = {
+    month: run.startDate, historyMonth: run.historyStart, productId: 'p1', sku: 'SKU001', productName: 'Sữa tươi',
+    warehouseId: 'wh1', warehouseCode: 'WH-HCM', warehouseName: 'Kho Hồ Chí Minh', orderCount: 7, orderedCartons: 30.5,
+    plannedCartons: 31, suggestedCartons: 31, dailyCartons: Array(31).fill(1), previousCartons: null,
+  };
+  return { run, lines: [line, {
+    ...line, warehouseId: 'wh2', warehouseCode: 'WH-HN', warehouseName: 'Kho Hà Nội', orderCount: 4,
+    plannedCartons: 62, suggestedCartons: 62, orderedCartons: 62, dailyCartons: Array(31).fill(2),
+  }] };
+};
+
+async function setup(page: Page, role: 'Admin' | 'Operator', plan = fixture()) {
+  await page.clock.setFixedTime(new Date('2026-12-14T12:00:00+07:00'));
+  await page.addInitScript(() => sessionStorage.setItem('fscm.portal.session.v1', JSON.stringify({
+    id: 'plans', remember: false, accessToken: 'test', accessTokenExpiresAt: '2099-01-01',
+    refreshToken: 'test', refreshTokenExpiresAt: '2099-01-01',
+  })));
+  await page.route('**/graphql', route => route.fulfill({ json: { data: { viewer: {
+    id: 'test', email: 'test@test.local', fullName: 'Nguyễn An', role,
+    permissions: ['production-plans', 'api:ProductionPlans.Generate', 'api:ProductionPlans.Adjust'],
+  } } } }));
+  const actions: { path: string; body: unknown }[] = [];
+  await page.route('**/api/v1/**', route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (!path.includes('/production-plans')) return route.fulfill({ json: [] });
+    if (request.method() === 'GET') return route.fulfill({ json: path.endsWith('/production-plans') ? [plan.run] : plan });
+    actions.push({ path, body: request.postDataJSON() });
+    if (path.endsWith('/adjust')) {
+      plan.run = { ...plan.run, id: 'r2', revision: 2, status: 'Pending', reason: 'Tăng đơn',
+        plannedCartons: 124, activeMonths: [], createdBy: 'Nguyễn An' };
+      plan.lines[0] = { ...plan.lines[0], previousCartons: 31, plannedCartons: 62, dailyCartons: Array(31).fill(2) };
+    }
+    if (path.endsWith('/approve')) plan.run = { ...plan.run, status: 'Published', activeMonths: [plan.run.startDate] };
+    if (path.endsWith('/reject')) plan.run = { ...plan.run, status: 'Rejected', rejectionReason: request.postDataJSON().reason };
+    return route.fulfill({ json: plan });
+  });
+  return actions;
+}
+
+test('operator inspects actual monthly figures and proposes a change without publishing it', async ({ page }) => {
+  const actions = await setup(page, 'Operator');
+  await page.goto('/production-plans');
+  await expect(page.getByRole('link', { name: 'Kế hoạch sản xuất' }).first()).toBeVisible();
+  await expect(page.getByLabel('Tháng sản xuất')).toHaveValue('2027-01');
+  await expect(page.getByLabel('Tháng tham chiếu')).toHaveValue('2026-11');
+  await preview(page, 'history');
+  await page.getByRole('link', { name: /Tháng 01\/2027/ }).click();
+  const row = page.getByRole('row', { name: /WH-HCM/ });
+  await expect(row).toContainText('30,5');
+  await expect(row.getByRole('cell', { name: '7', exact: true })).toBeVisible();
+  await page.getByText('Cách tính sản lượng và số đơn').click();
+  await expect(page.getByText(/làm tròn lên/)).toBeVisible();
+  await expect(page.getByText(/đơn bán hàng gốc .* giờ Việt Nam/)).toBeVisible();
+  await expect(page.getByText(/đếm mỗi SO một lần .* đơn giao hàng/)).toBeVisible();
+  await expect(page.getByText(/xuất hàng ngay trong ngày sản xuất.*ngày hôm sau/)).toBeVisible();
+  for (const width of [320, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 860 });
+    expect(await page.locator('.page').evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+  }
+  await page.getByLabel('Xem theo').selectOption('week');
+  await expect(page.getByRole('row').nth(1)).toContainText('9 thùng');
+  await preview(page, 'week');
+  await page.getByRole('combobox', { name: 'Kho', exact: true }).selectOption('wh1');
+  for (const [unit, cartons] of [['day', 1], ['week', 3], ['month', 31], ['year', 31], ['sku', 31]] as const) {
+    await page.getByLabel('Xem theo').selectOption(unit);
+    await expect(page.getByRole('row').nth(1)).toContainText(cartons + ' thùng');
+  }
+  await page.getByRole('button', { name: 'Điều chỉnh' }).click();
+  const cartons = page.getByRole('spinbutton', { name: /WH-HCM/ });
+  await cartons.fill('-1');
+  await expect(page.getByRole('button', { name: /Xem lại/ })).toBeDisabled();
+  await cartons.fill('62');
+  await page.getByRole('button', { name: /Xem lại/ }).click();
+  const submit = page.getByRole('button', { name: 'Gửi duyệt' });
+  await expect(submit).toBeDisabled();
+  await page.getByLabel(/Lý do điều chỉnh/).fill('Tăng đơn');
+  await submit.click();
+  await expect(page).toHaveURL(/\/production-plans\/r2$/);
+  await expect(page.getByText('Chờ duyệt', { exact: true })).toBeVisible();
+  await preview(page, 'proposal');
+  await expect(page.getByRole('button', { name: 'Duyệt kế hoạch' })).toHaveCount(0);
+  expect(actions).toEqual([{ path: '/api/v1/production-plans/r1/adjust',
+    body: { changes: [{ month: '2027-01-01', productId: 'p1', warehouseId: 'wh1', plannedCartons: 62 }], reason: 'Tăng đơn' } }]);
+});
+
+test('admin confirms generation of next year with a completed reference year', async ({ page }) => {
+  const actions = await setup(page, 'Admin');
+  await page.goto('/production-plans');
+  await page.getByLabel('Kỳ sản xuất').selectOption('year');
+  await page.getByRole('button', { name: 'Chạy lập kế hoạch' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Năm 2027');
+  expect(actions).toHaveLength(0);
+  await page.getByRole('button', { name: 'Công bố cho nhà máy' }).click();
+  await expect.poll(() => actions.length).toBe(1);
+  expect(actions[0]).toEqual({ path: '/api/v1/production-plans',
+    body: { period: 'year', startDate: '2027-01-01', historyStart: '2025-01-01' } });
+});
+
+test('admin sees review actions only on a pending run', async ({ page }) => {
+  const plan = fixture();
+  plan.run.status = 'Pending';
+  plan.run.activeMonths = [];
+  const actions = await setup(page, 'Admin', plan);
+  await page.goto('/production-plans/r1');
+  await page.getByRole('button', { name: 'Từ chối' }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Từ chối' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Duyệt kế hoạch' }).click();
+  await page.getByRole('button', { name: 'Công bố cho nhà máy' }).click();
+  await expect(page.getByText('Đã công bố', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Duyệt kế hoạch' })).toHaveCount(0);
+  expect(actions).toEqual([{ path: '/api/v1/production-plans/r1/approve', body: {} }]);
+});
+
+test('annual breakdown keeps order counts separate by warehouse and locks overridden months', async ({ page }) => {
+  const plan = fixture();
+  const months = Array.from({ length: 12 }, (_, i) => '2027-' + String(i + 1).padStart(2, '0') + '-01');
+  plan.run = {
+    ...plan.run, period: 'year', historyStart: '2025-01-01', historyEnd: '2025-12-31',
+    endDate: '2027-12-31', plannedCartons: 1095, activeMonths: months.slice(1),
+  };
+  plan.lines = months.flatMap((month, index) => plan.lines.map((line, wh) => {
+    const days = new Date(2027, index + 1, 0).getDate();
+    const cartons = days * (wh + 1);
+    return { ...line, month, historyMonth: month.replace('2027', '2025'), dailyCartons: Array(days).fill(wh + 1),
+      orderedCartons: cartons, suggestedCartons: cartons, plannedCartons: cartons };
+  }));
+  await setup(page, 'Admin', plan);
+  await page.goto('/production-plans/r1');
+  const pair = page.getByRole('row', { name: /WH-HCM/ });
+  await expect(pair.getByRole('cell', { name: '84', exact: true })).toBeVisible();
+  await expect(pair).toContainText('365');
+  await preview(page, 'year');
+  await page.getByRole('button', { name: /Xem tháng của SKU001 tại WH-HCM/ }).click();
+  await expect(page.getByText('01/2025 → 01/2027')).toBeVisible();
+  await page.getByRole('button', { name: 'Điều chỉnh' }).click();
+  await expect(page.getByRole('spinbutton', { name: /01\/2027/ })).toHaveCount(0);
+  await expect(page.getByRole('spinbutton', { name: /02\/2027/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Hủy chỉnh sửa' }).click();
+  await page.getByLabel('Xem theo').selectOption('week');
+  await expect(page.getByRole('row', { name: /01\/02\/2027 – 07\/02\/2027/ })).toContainText('7 thùng');
+  await page.getByLabel('Xem theo').selectOption('year');
+  await expect(page.getByRole('row').nth(1)).toContainText('365 thùng');
+});
+
+test('admin can reject with a reason and rerun the same period and reference dates', async ({ page }) => {
+  const plan = fixture();
+  plan.run.status = 'Pending';
+  plan.run.activeMonths = [];
+  const actions = await setup(page, 'Admin', plan);
+  await page.goto('/production-plans/r1');
+  await page.getByRole('button', { name: 'Từ chối' }).click();
+  await page.getByLabel(/Lý do từ chối/).fill('Cần cập nhật dữ liệu');
+  await page.getByRole('dialog').getByRole('button', { name: 'Từ chối' }).click();
+  await expect(page.getByText('Bị từ chối', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Điều chỉnh' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Chạy lại' }).click();
+  await page.getByRole('button', { name: 'Công bố cho nhà máy' }).click();
+  await expect.poll(() => actions.length).toBe(2);
+  expect(actions).toEqual([
+    { path: '/api/v1/production-plans/r1/reject', body: { reason: 'Cần cập nhật dữ liệu' } },
+    { path: '/api/v1/production-plans', body: { period: 'month', startDate: '2027-01-01', historyStart: '2026-11-01' } },
+  ]);
+});
+
+for (const role of ['Admin', 'Operator'] as const) {
+  test(role + ' saves only permitted background job settings', async ({ page }) => {
+    await setup(page, role);
+    const config = [
+      { key: 'jobs.date_tracker', value: { enabled: true, timeZone: 'Asia/Ho_Chi_Minh', runAtLocalTime: '08:00' } },
+      { key: 'jobs.inventory_outbox', value: { enabled: true, pollIntervalSeconds: 15, batchSize: 4 } },
+      { key: 'jobs.order_deadline', value: { enabled: true, pollIntervalMinutes: 2, prepaidPaymentWindowDays: 3 } },
+      { key: 'jobs.allocation_recovery', value: { enabled: true } },
+      { key: 'jobs.production_planning', value: { enabled: true, period: 'month' } },
+    ];
+    await page.route('**/graphql', route => route.fulfill({ json: { data: {
+      viewer: { id: 'user', fullName: 'Nguyễn An', role, email: 'plan@test.local', permissions: ['config'] },
+      businessConfigurations: config, deliverySchedule: { dispatchSlotsLocalTime: [], preparationMinutes: 1, bufferMinutes: 1 },
+      currentTransitTable: { bands: [] }, transitTableHistory: [],
+    } } }));
+    const writes: { key: string; value: unknown }[][] = [];
+    await page.route('**/api/v1/configurations/batch', route => {
+      writes.push(route.request().postDataJSON().entries);
+      return route.fulfill({ status: 204 });
+    });
+    await page.goto('/config');
+    await page.getByRole('tab', { name: 'Lô hàng & sản xuất' }).click();
+    const toggle = page.getByRole('switch', { name: /Tự động lập/ });
+    if (role === 'Admin') {
+      await expect(toggle).toBeChecked();
+      const period = page.getByLabel('Kỳ lập kế hoạch tự động');
+      await expect(period).toHaveValue('month');
+      await period.selectOption('year');
+      await expect(page.getByText(/FSCM lập kế hoạch năm tới/)).toBeVisible();
+      await preview(page, 'config');
+      await toggle.click();
+      await expect(period).toBeDisabled();
+    } else await expect(toggle).toHaveCount(0);
+    await page.getByRole('button', { name: 'Lưu cấu hình tác vụ nền' }).click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0].filter(s => s.key === 'jobs.production_planning')).toEqual(role === 'Admin'
+      ? [{ key: 'jobs.production_planning', value: { enabled: false, period: 'year' } }] : []);
+    expect(writes[0]).toContainEqual(config[0]);
+    expect(writes[0]).not.toContainEqual(config[2]);
+  });
+}

@@ -74,6 +74,8 @@ export const backgroundJobsApi = {
       inventoryOutbox: read<BackgroundJobs['inventoryOutbox']>('jobs.inventory_outbox'),
       orderDeadline: read<BackgroundJobs['orderDeadline']>('jobs.order_deadline'),
       allocationRecovery: read<BackgroundJobs['allocationRecovery']>('jobs.allocation_recovery'),
+      // A missing production migration must not block the other jobs or payment settings.
+      productionPlanning: values.get('jobs.production_planning') as BackgroundJobs['productionPlanning'],
     };
   },
   save: (settings: Partial<BackgroundJobs>) => put('/configurations/batch', { entries: [
@@ -81,6 +83,7 @@ export const backgroundJobsApi = {
     { key: 'jobs.inventory_outbox', value: settings.inventoryOutbox },
     { key: 'jobs.order_deadline', value: settings.orderDeadline },
     { key: 'jobs.allocation_recovery', value: settings.allocationRecovery },
+    { key: 'jobs.production_planning', value: settings.productionPlanning },
   ].filter(entry => entry.value !== undefined) }),
 };
 

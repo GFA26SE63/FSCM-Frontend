@@ -16,6 +16,31 @@ function load(file, mocks = {}) {
 const dates = load('shared/lib/dates.ts');
 const validation = load('features/config/validation.ts');
 
+test('production planning preserves explicit off/year values and does not leak into unrelated job updates', async () => {
+  const writes = [];
+  const businessConfigurations = [
+    { key: 'jobs.date_tracker', value: { enabled: true, timeZone: 'Asia/Ho_Chi_Minh', runAtLocalTime: '08:00' } },
+    { key: 'jobs.inventory_outbox', value: { enabled: true, pollIntervalSeconds: 15, batchSize: 4 } },
+    { key: 'jobs.order_deadline', value: { enabled: true, pollIntervalMinutes: 2, prepaidPaymentWindowDays: 3 } },
+    { key: 'jobs.allocation_recovery', value: { enabled: true } },
+    { key: 'jobs.production_planning', value: { enabled: false, period: 'year' } },
+  ];
+  const { backgroundJobsApi } = load('features/config/api.ts', {
+    '@/shared/api/graphql': { graphql: async () => ({ businessConfigurations }) },
+    '@/shared/api/http': { put: (path, body) => writes.push({ path, ...body }) },
+  });
+  const current = await backgroundJobsApi.current();
+  assert.deepEqual(current.productionPlanning, { enabled: false, period: 'year' });
+  await backgroundJobsApi.save({ productionPlanning: { enabled: true, period: 'month' } });
+  await backgroundJobsApi.save({ allocationRecovery: current.allocationRecovery });
+  assert.deepEqual(writes, [
+    { path: '/configurations/batch', entries: [{ key: 'jobs.production_planning', value: { enabled: true, period: 'month' } }] },
+    { path: '/configurations/batch', entries: [{ key: 'jobs.allocation_recovery', value: { enabled: true } }] },
+  ]);
+  businessConfigurations.pop();
+  assert.deepEqual((await backgroundJobsApi.current()).orderDeadline, current.orderDeadline);
+});
+
 test('effective-date minimum changes at Vietnam midnight, including year boundaries', () => {
   assert.equal(dates.minimumVersionDate(undefined, new Date('2026-12-31T16:59:59Z')), '2027-01-01');
   assert.equal(dates.minimumVersionDate(undefined, new Date('2026-12-31T17:00:00Z')), '2027-01-02');

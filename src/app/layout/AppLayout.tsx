@@ -10,7 +10,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const { pathname, search } = useLocation();
   const [openMenuAt, setOpenMenuAt] = useState('');
   const reportPage = [
-    'dashboard', 'reports', 'warehouse-report', 'kpi', 'allocation-comparison', 'allocation', 'orders',
+    'dashboard', 'reports', 'warehouse-report', 'kpi', 'allocation-comparison', 'production-plans', 'allocation', 'orders',
     'warehouse-outbound', 'warehouse-inbound', 'warehouse-transfers', 'warehouse-factory-requests',
     'warehouse-receipts', 'warehouse-issues', 'warehouse-trace',
   ].includes(pathname.split('/')[1]);
