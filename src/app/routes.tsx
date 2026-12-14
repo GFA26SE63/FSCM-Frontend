@@ -34,6 +34,7 @@ const SM: PortalRole = 'SalesManager';
 
 const orders = () => import('@/features/orders');
 const allocation = () => import('@/features/allocation');
+const productionPlans = () => import('@/features/production-plans/ProductionPlansPage');
 const debts = () => import('@/features/debts');
 const refunds = () => import('@/features/refunds');
 const runpicking = () => import('@/features/runpicking');
@@ -94,6 +95,7 @@ export const APP_ROUTES: AppRoute[] = [
   { key: 'warehouse-report', label: 'Báo cáo kho vận', roles: [A, OP, WK], list: page(warehouseReport, 'WarehouseReportPage') },
   { key: 'orders', label: 'Đơn hàng', roles: [A, OP], badge: 'orders', list: page(orders, 'OrdersPage'), sub: [{ path: ':orderId', element: page(orders, 'OrderDetailPage') }] },
   { key: 'allocation', label: 'Phân bổ đơn hàng', roles: [A, OP], list: page(allocation, 'AllocationRunPage') },
+  { key: 'production-plans', label: 'Kế hoạch sản xuất', roles: [A, OP], list: page(productionPlans, 'ProductionPlansPage'), sub: [{ path: ':planId', element: page(productionPlans, 'ProductionPlanDetailPage') }] },
   { key: 'debts', label: 'Công nợ', roles: [A, OP], badge: 'debts', list: page(debts, 'DebtsPage') },
   { key: 'refunds', label: 'Hoàn tiền', roles: [A, OP], list: page(refunds, 'RefundsPage'), sub: [{ path: ':id', element: page(refunds, 'RefundDetailPage') }] },
   { key: 'runpicking', label: 'Phiếu soạn hàng', roles: [A, OP, WK], hidden: true, list: page(runpicking, 'RunPickingPage') },

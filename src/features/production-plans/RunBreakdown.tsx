@@ -1,0 +1,156 @@
+import { useMemo, useState } from 'react';
+import { formatCases, formatNumber } from '@/shared/lib/format';
+import { Button, Card, Checkbox, FormField, Input, Select, SimpleTable, type SimpleColumn } from '@/shared/ui';
+import type { PlanDetail, PlanLine } from './api';
+import type { PlanAction } from './PlanDialog';
+import { groupLabels, lineKey, maxCartons, monthLabel, pairTotals, totals, validCartons, type GroupBy } from './planning';
+
+type View = 'lines' | 'pairs' | GroupBy;
+const views = [
+  { value: 'lines', label: 'SKU và kho theo tháng' },
+  ...Object.entries(groupLabels).map(([value, label]) => ({ value, label: 'Tổng theo ' + (value === 'sku' ? label : label.toLowerCase()) })),
+];
+const annualViews = [{ value: 'pairs', label: 'Tổng theo SKU và kho' }, ...views];
+
+type Pair = ReturnType<typeof pairTotals>[number];
+const identities: SimpleColumn<Pair>[] = [
+  { header: 'SKU', cell: l => <><strong>{l.sku}</strong><div className="small muted">{l.productName}</div></> },
+  { header: 'Kho', cell: l => <>{l.warehouseCode}<div className="small muted">{l.warehouseName}</div></> },
+];
+const history: SimpleColumn<Pair>[] = [
+  { header: 'Số đơn', align: 'right', cell: l => formatNumber(l.orderCount) },
+  { header: 'Thùng đã đặt', align: 'right', cell: l => formatNumber(l.orderedCartons, 3) },
+  { header: 'Đề xuất (thùng)', align: 'right', cell: l => formatNumber(l.suggestedCartons) },
+];
+
+function PairTable({ lines, onInspect }: { lines: PlanLine[]; onInspect: (product: string, warehouse: string) => void }) {
+  const rows = useMemo(() => pairTotals(lines), [lines]);
+  return <div className="plan-wide"><SimpleTable rows={rows} compact columns={[
+    ...identities, ...history,
+    { header: 'Kế hoạch (thùng)', align: 'right', cell: l => <strong className="text-primary">{formatNumber(l.plannedCartons)}</strong> },
+    { header: 'Chi tiết', align: 'right', cell: l => <Button size="sm" onClick={() => onInspect(l.productId, l.warehouseId)}
+      aria-label={'Xem tháng của ' + l.sku + ' tại ' + l.warehouseCode}>Xem tháng</Button> },
+  ]} /></div>;
+}
+
+function TotalTable({ lines, by }: { lines: PlanLine[]; by: GroupBy }) {
+  const rows = useMemo(() => totals(lines, by), [lines, by]);
+  const peak = rows.reduce((max, row) => Math.max(max, row.cartons), 1);
+  return <div className="plan-totals">
+    {by === 'week' && <p className="plan-note">Tuần tính từ thứ Hai đến Chủ nhật. Chỉ cộng những ngày trong kỳ đang xem.</p>}
+    <SimpleTable rows={rows} columns={[
+      { header: groupLabels[by], cell: row => row.name },
+      { header: 'So với mức cao nhất', cell: row =>
+        <progress aria-hidden="true" value={row.cartons} max={peak} /> },
+      { header: 'Sản lượng', align: 'right', cell: row => <strong>{formatCases(row.cartons)}</strong> },
+    ]} />
+  </div>;
+}
+
+function changed(line: PlanLine) {
+  return line.previousCartons !== null && line.plannedCartons !== line.previousCartons;
+}
+
+export function RunBreakdown({ detail, editableMonths, onSubmit, draft, setDraft }: {
+  detail: PlanDetail; editableMonths: Set<string>; onSubmit: (action: PlanAction) => void;
+  draft: Record<string, string> | null; setDraft: (value: Record<string, string> | null) => void;
+}) {
+  const { run, lines } = detail;
+  const [view, setView] = useState<View>(run.period === 'year' ? 'pairs' : 'lines');
+  const [product, setProduct] = useState('');
+  const [warehouse, setWarehouse] = useState('');
+  const [month, setMonth] = useState('');
+  const [changesOnly, setChangesOnly] = useState(false);
+
+  const { products, warehouses, months, changeCount } = useMemo(() => {
+    const skus = new Map<string, string>();
+    const locations = new Map<string, string>();
+    const dates = new Set<string>();
+    let changeCount = 0;
+    for (const line of lines) {
+      skus.set(line.productId, line.sku + ' · ' + line.productName);
+      locations.set(line.warehouseId, line.warehouseCode + ' · ' + line.warehouseName);
+      dates.add(line.month);
+      if (changed(line)) changeCount++;
+    }
+    const options = (map: Map<string, string>) => [...map].map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'vi'));
+    return {
+      products: options(skus), warehouses: options(locations),
+      months: [...dates].sort().map(value => ({ value, label: monthLabel(value) })), changeCount,
+    };
+  }, [lines]);
+  const filtered = useMemo(() => lines.filter(line =>
+    (!product || line.productId === product) && (!warehouse || line.warehouseId === warehouse) &&
+    (!month || line.month === month) && (!changesOnly || changed(line))),
+  [lines, product, warehouse, month, changesOnly]);
+  const displayedTotal = filtered.reduce((sum, line) => sum + line.plannedCartons, 0);
+  // Keep edits across all pages and filters, including a temporary empty input while retyping.
+  const edits = draft ? lines.flatMap(line => {
+    const value = draft[lineKey(line)];
+    if (value === undefined || (validCartons(line, value) && Number(value) === line.plannedCartons)) return [];
+    return [{ line, cartons: Number(value), valid: validCartons(line, value) }];
+  }) : [];
+  const invalid = edits.filter(edit => !edit.valid);
+  const columns: SimpleColumn<PlanLine>[] = [
+    ...identities,
+    { header: 'Tháng đối chiếu → sản xuất', cell: l => <>{monthLabel(l.historyMonth)} → {monthLabel(l.month)}</> },
+    ...history,
+    { header: 'Kế hoạch (thùng)', align: 'right', cell: line => {
+      if (draft && editableMonths.has(line.month)) {
+        const key = lineKey(line);
+        const value = draft[key] ?? String(line.plannedCartons);
+        const invalid = !validCartons(line, value);
+        return <>
+          <Input type="number" min={0} max={maxCartons(line)} step={1} value={value} required
+            invalid={invalid} aria-invalid={invalid} aria-label={line.sku + ' · ' + line.warehouseCode + ' · ' + monthLabel(line.month)}
+            onChange={e => setDraft({ ...draft, [key]: e.target.value })} />
+          {invalid ? <div className="field-err">Nhập số nguyên từ 0 đến {formatNumber(maxCartons(line))}</div> :
+            <div className="small muted">Gốc {formatNumber(line.plannedCartons)}</div>}
+        </>;
+      }
+      return <><strong className="text-primary">{formatNumber(line.plannedCartons)}</strong>
+        {changed(line) && <div className="small muted">Trước {formatNumber(line.previousCartons)}</div>}</>;
+    } },
+  ];
+  const filterKey = [product, warehouse, month, changesOnly, view].join('/');
+  return <Card title="Sản lượng" actions={editableMonths.size > 0 && (draft ?
+    <div className="plan-actions">
+      <Button onClick={() => setDraft(null)}>Hủy chỉnh sửa</Button>
+      <Button variant="primary" disabled={!edits.length || !!invalid.length} onClick={() => onSubmit({ type: 'adjust', run, edits })}>
+        Xem lại ({edits.length})</Button>
+    </div> :
+    <Button onClick={() => { setView('lines'); setDraft({}); }}>Điều chỉnh</Button>)}>
+    <div className="plan-stack">
+      <div className="plan-fields">
+        <FormField label="Xem theo">
+          <Select value={view} options={run.period === 'year' ? annualViews : views} disabled={!!draft}
+            onChange={e => setView(e.target.value as View)} />
+        </FormField>
+        <FormField label="SKU">
+          <Select value={product} options={products} placeholder="Tất cả SKU" onChange={e => setProduct(e.target.value)} />
+        </FormField>
+        <FormField label="Kho">
+          <Select value={warehouse} options={warehouses} placeholder="Tất cả kho" onChange={e => setWarehouse(e.target.value)} />
+        </FormField>
+        {run.period === 'year' && <FormField label="Tháng sản xuất">
+          <Select value={month} options={months} placeholder="Cả năm" onChange={e => setMonth(e.target.value)} />
+        </FormField>}
+      </div>
+      <div className="plan-actions">
+        <strong className="spacer" aria-live="polite">{draft ? 'Tổng gốc' : 'Tổng'} theo bộ lọc · {formatCases(displayedTotal)}</strong>
+        {changeCount > 0 && <Checkbox label={'Chỉ xem dòng đã điều chỉnh (' + changeCount + ')'}
+          checked={changesOnly} onChange={setChangesOnly} />}
+      </div>
+      {draft && <div className="muted">Chỉ sửa được các tháng chưa bắt đầu và chưa bị thay thế.
+        Khi xem lại, mọi thay đổi ở các trang và bộ lọc đều được giữ.</div>}
+      {invalid.length > 0 && <div role="alert" className="text-danger">Kiểm tra lại {invalid.length} dòng.
+        {' '}Dòng đầu tiên · {invalid[0].line.sku} · {invalid[0].line.warehouseCode} · {monthLabel(invalid[0].line.month)}</div>}
+      {view === 'pairs' ? <PairTable key={filterKey} lines={filtered} onInspect={(sku, wh) => {
+        setProduct(sku); setWarehouse(wh); setView('lines');
+      }} /> : view === 'lines' ? <div className="plan-wide">
+        <SimpleTable rows={filtered} resetPageKey={filterKey} columns={columns} compact />
+      </div> : <TotalTable key={filterKey} lines={filtered} by={view} />}
+    </div>
+  </Card>;
+}

@@ -71,7 +71,7 @@ export function ConfigPage() {
     <Tabs items={[
       { key: 'allocation', label: 'Phân bổ đơn hàng' },
       { key: 'delivery', label: 'Vận chuyển & Giao hàng' },
-      { key: 'batches', label: 'Quản lý lô hàng' },
+      { key: 'batches', label: 'Lô hàng & sản xuất' },
       { key: 'inventory-reasons', label: 'Xử lý hàng' },
       { key: 'retailers', label: 'Nhà bán lẻ' },
       { key: 'payment', label: 'Báo giá & Thanh toán' },
@@ -103,8 +103,8 @@ export function ConfigPage() {
         </Card>
       </div>
     </div>
-    <div role="tabpanel" aria-label="Quản lý lô hàng" hidden={tab !== 'batches'} className="config-panel">
-      <QueryState query={jobs}>{s => <BackgroundJobsSection key={JSON.stringify([s.dateTracker, s.inventoryOutbox, s.allocationRecovery])} current={s} />}</QueryState>
+    <div role="tabpanel" aria-label="Lô hàng & sản xuất" hidden={tab !== 'batches'} className="config-panel">
+      <QueryState query={jobs}>{s => <BackgroundJobsSection key={JSON.stringify([s.dateTracker, s.inventoryOutbox, s.allocationRecovery, s.productionPlanning])} current={s} />}</QueryState>
     </div>
     <div role="tabpanel" aria-label="Xác thực" hidden={tab !== 'authentication'} className="config-panel">
       {tab === 'authentication' && <AuthenticationSettingsSection />}

@@ -1,0 +1,90 @@
+import { useState } from 'react';
+import { useAuth } from '@/shared/auth/AuthContext';
+import { hasOperation } from '@/shared/auth/permissions';
+import { formatDateTime, vietnamDate } from '@/shared/lib/dates';
+import { formatCases, formatNumber } from '@/shared/lib/format';
+import { Link } from '@/shared/router/compat';
+import { Button, Callout, Card, PageHeader, StatusChip } from '@/shared/ui';
+import type { PlanDetail, PlanRun } from './api';
+import { PlanDialog, type PlanAction } from './PlanDialog';
+import { RunBreakdown } from './RunBreakdown';
+import { monthLabel, periodLabel, statusLabels } from './planning';
+
+function RunSummary({ run }: { run: PlanRun }) {
+  const overridden = run.status === 'Published' && run.period === 'year'
+    ? Array.from({ length: 12 }, (_, i) => run.startDate.slice(0, 5) + String(i + 1).padStart(2, '0') + '-01')
+      .filter(month => !run.activeMonths.includes(month)) : [];
+  return <Card>
+    <dl className="plan-metrics">
+      <div><dt>Sản lượng cả kỳ</dt><dd className="text-primary">{formatCases(run.plannedCartons)}</dd></div>
+      <div><dt>Phạm vi</dt><dd>{formatNumber(run.skuCount)} SKU · {formatNumber(run.warehouseCount)} kho</dd></div>
+      <div><dt>Đơn hàng tham chiếu</dt><dd>{periodLabel(run.period, run.historyStart)}</dd></div>
+      <div><dt>Người lập</dt><dd>{run.createdBy}</dd><dd className="muted small">{formatDateTime(run.createdAt)}</dd></div>
+      {run.reviewedBy && <div><dt>Người xét duyệt</dt><dd>{run.reviewedBy}</dd>
+        <dd className="muted small">{formatDateTime(run.reviewedAt)}</dd></div>}
+    </dl>
+    {run.reason && <p><strong>Lý do điều chỉnh</strong> · {run.reason}</p>}
+    {run.rejectionReason && <p className="text-danger"><strong>Lý do từ chối</strong> · {run.rejectionReason}</p>}
+    {overridden.length > 0 && <Callout tone="warn">Tổng trên trang này là số liệu của bản năm.
+      Nhà máy dùng kế hoạch tháng riêng cho {overridden.length === 12 ? 'cả 12 tháng' : overridden.map(monthLabel).join(', ')}.</Callout>}
+    {run.status === 'Pending' && <Callout>Nhà máy vẫn xem lịch đã công bố cho đến khi quản trị viên duyệt bản này.</Callout>}
+    <details className="plan-method">
+      <summary>Cách tính sản lượng và số đơn</summary>
+      <ul>
+        <li>FSCM xác định tháng tham chiếu theo ngày khách đặt đơn bán hàng gốc (SO), tính theo giờ Việt Nam. Chỉ tính SKU đang phát hành,
+          kho đang hoạt động và số thùng đã phân bổ cho kho mà chưa bị hủy hoặc giải phóng.</li>
+        <li>Với từng SKU tại mỗi kho, FSCM chỉ đếm mỗi SO một lần dù đơn được tách thành nhiều đơn giao hàng (DO) hợp lệ hoặc lấy hàng từ nhiều lô.
+          Một SO có thể liên quan đến nhiều kho hoặc SKU nên không cộng số đơn giữa các dòng.</li>
+        <li>Đề xuất bằng số thùng của từng SKU tại từng kho trong tháng tham chiếu, làm tròn lên.
+          {run.period === 'year' && ' Kế hoạch năm dùng tháng tương ứng của năm tham chiếu. Tháng không có nhu cầu được tính bằng 0.'}</li>
+        <li>FSCM chia đều số thùng theo ngày, kể cả cuối tuần. Nếu phép chia có dư, hệ thống rải số thùng dư
+          vào các ngày khác nhau để mức chênh lệch tối đa là một thùng trên mỗi dòng. Khi điều chỉnh, FSCM chia lại số thùng của dòng đó.</li>
+        <li>Nhà máy dự kiến xuất hàng ngay trong ngày sản xuất. Hàng dự kiến sẵn sàng tại kho từ ngày hôm sau.</li>
+      </ul>
+    </details>
+  </Card>;
+}
+
+export function RunDetail({ detail, runs }: { detail: PlanDetail; runs: PlanRun[] }) {
+  const { user } = useAuth();
+  const { run, lines } = detail;
+  const [action, setAction] = useState<PlanAction | null>(null);
+  const [draft, setDraft] = useState<Record<string, string> | null>(null);
+  const today = vietnamDate();
+  const samePeriod = runs.filter(r => r.period === run.period && r.startDate === run.startDate);
+  const pending = samePeriod.find(r => r.status === 'Pending' && r.revision > run.revision);
+  const overrides = new Set(runs.filter(r => run.period === 'year' && r.period === 'month' &&
+    r.status === 'Published').map(r => r.startDate));
+  const reviewable = run.status === 'Pending' && run.endDate > today &&
+    (run.startDate > today || (run.reason !== null &&
+      samePeriod.some(r => r.status === 'Published' && r.historyStart === run.historyStart))) &&
+    !lines.some(l => l.previousCartons !== null && (overrides.has(l.month) ||
+      (l.month <= today && l.previousCartons !== l.plannedCartons)));
+  const editableMonths = new Set<string>();
+  if (!pending && hasOperation(user, 'api:ProductionPlans.Adjust')) {
+    for (const line of lines) {
+      if (line.month > today && !overrides.has(line.month) &&
+        (reviewable || (run.status === 'Published' && run.activeMonths.includes(line.month)))) editableMonths.add(line.month);
+    }
+  }
+  const mayRerun = !pending && run.startDate > today && hasOperation(user, 'api:ProductionPlans.Generate');
+  const mayDecide = run.status === 'Pending' && user?.role === 'Admin';
+  return <div className="plan-stack">
+    <PageHeader back="/production-plans" title={<h1>{periodLabel(run.period, run.startDate)} · Bản {run.revision}</h1>}
+      chips={<StatusChip value={statusLabels[run.status]} />} actions={!draft && <div className="plan-actions">
+        {mayRerun && <Button onClick={() => setAction({ type: 'generate', dates: run, rerun: true })}>Chạy lại</Button>}
+        {mayDecide && <>
+          <Button variant="danger" onClick={() => setAction({ type: 'reject', run })}>Từ chối</Button>
+          {reviewable && <Button variant="primary" onClick={() => setAction({ type: 'approve', run })}>Duyệt kế hoạch</Button>}
+        </>}
+      </div>} />
+    {pending && <Callout tone="warn">Có bản mới hơn đang chờ duyệt. <Link to={'/production-plans/' + pending.id}>
+      Xem bản {pending.revision}</Link></Callout>}
+    {run.status === 'Pending' && !reviewable && <Callout tone="warn">
+      Kỳ cần thay đổi đã bắt đầu hoặc đã có kế hoạch tháng riêng. Không thể duyệt bản này.</Callout>}
+    <RunSummary run={run} />
+    <RunBreakdown detail={detail} editableMonths={editableMonths} onSubmit={setAction}
+      draft={draft} setDraft={setDraft} />
+    {action && <PlanDialog action={action} onClose={() => setAction(null)} />}
+  </div>;
+}

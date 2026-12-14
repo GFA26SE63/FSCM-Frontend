@@ -1,0 +1,97 @@
+import { addDays, formatDate, parseIso, toIsoDate } from '@/shared/lib/dates';
+import type { PlanDates, PlanLine } from './api';
+
+export const statusLabels = {
+  Published: 'Đã công bố',
+  Pending: 'Chờ duyệt',
+  Rejected: 'Bị từ chối',
+  Superseded: 'Đã thay thế',
+};
+
+export function defaultDates(period: PlanDates['period'], today: string): PlanDates {
+  const [year, month] = today.split('-').map(Number);
+  const shift = (offset: number) => toIsoDate(period === 'month'
+    ? new Date(year, month - 1 + offset, 1)
+    : new Date(year + offset, 0, 1));
+  return { period, startDate: shift(1), historyStart: shift(-1) };
+}
+
+export const monthLabel = (first: string) => formatDate(first).slice(3);
+export const periodLabel = (period: PlanDates['period'], first: string) =>
+  period === 'month' ? 'Tháng ' + monthLabel(first) : 'Năm ' + first.slice(0, 4);
+
+export const lineKey = (line: PlanLine) => [line.month, line.productId, line.warehouseId].join('/');
+export const maxCartons = (line: PlanLine) => line.dailyCartons.length * 9999;
+export const validCartons = (line: PlanLine, value: string) =>
+  /^\d+$/.test(value) && Number(value) <= maxCartons(line);
+
+export type GroupBy = 'sku' | 'warehouse' | 'day' | 'week' | 'month' | 'year';
+
+export const groupLabels = {
+  sku: 'SKU', warehouse: 'Kho', day: 'Ngày', week: 'Tuần', month: 'Tháng', year: 'Năm',
+};
+
+/** An order has one acceptance month. Only sum distinct counts within a single SKU × warehouse pair. */
+export function pairTotals(lines: PlanLine[]) {
+  type Pair = Pick<PlanLine, 'productId' | 'sku' | 'productName' | 'warehouseId' | 'warehouseCode' |
+    'warehouseName' | 'orderCount' | 'orderedCartons' | 'suggestedCartons' | 'plannedCartons'>;
+  const pairs = new Map<string, Pair>();
+  for (const line of lines) {
+    const key = line.productId + '/' + line.warehouseId;
+    const pair = pairs.get(key);
+    if (!pair) pairs.set(key, { ...line });
+    else {
+      pair.orderCount += line.orderCount;
+      pair.orderedCartons += line.orderedCartons;
+      pair.suggestedCartons += line.suggestedCartons;
+      pair.plannedCartons += line.plannedCartons;
+    }
+  }
+  return [...pairs.values()];
+}
+
+interface Total {
+  key: string;
+  name: string;
+  cartons: number;
+}
+
+/** Bucket the immutable daily schedule returned by FSCM, including zero-production days. */
+export function totals(lines: PlanLine[], by: GroupBy): Total[] {
+  const groups = new Map<string, Total>();
+  function add(key: string, name: string, cartons: number) {
+    const total = groups.get(key);
+    if (total) total.cartons += cartons;
+    else groups.set(key, { key, name, cartons });
+  }
+  if (by === 'sku' || by === 'warehouse') {
+    for (const line of lines) {
+      if (by === 'sku') add(line.productId, line.sku + ' · ' + line.productName, line.plannedCartons);
+      else add(line.warehouseId, line.warehouseCode + ' · ' + line.warehouseName, line.plannedCartons);
+    }
+    return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  }
+
+  // Fold by month before calendar work so this scales with the days in the plan.
+  const months = new Map<string, number[]>();
+  for (const line of lines) {
+    const days = months.get(line.month);
+    if (!days) months.set(line.month, [...line.dailyCartons]);
+    else line.dailyCartons.forEach((n, index) => { days[index] += n; });
+  }
+  for (const [month, days] of [...months].sort(([a], [b]) => a.localeCompare(b))) {
+    days.forEach((n, index) => {
+      if (by === 'year') add(month.slice(0, 4), month.slice(0, 4), n);
+      else if (by === 'month') add(month, monthLabel(month), n);
+      else {
+        const date = addDays(month, index);
+        if (by === 'day') add(date, formatDate(date), n);
+        else {
+          const monday = addDays(date, -((parseIso(date).getDay() + 6) % 7));
+          add(monday, formatDate(monday) + ' – ' + formatDate(addDays(monday, 6)), n);
+        }
+      }
+    });
+  }
+  return [...groups.values()];
+}

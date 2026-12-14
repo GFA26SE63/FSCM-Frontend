@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAuth } from '@/shared/auth/AuthContext';
 import { Button, Callout, Card, FormField, Input, Select, ToggleSwitch } from '@/shared/ui';
 import { useSaveBackgroundJobs } from '../hooks';
 import type { BackgroundJobs } from '../types';
@@ -22,7 +23,10 @@ const timeZones = [
 ];
 
 export function BackgroundJobsSection({ current }: { current: BackgroundJobs }) {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'Admin';
   const [draft, setDraft] = useState(current);
+  const planning = draft.productionPlanning;
   const [pollSeconds, setPollSeconds] = useState(String(current.inventoryOutbox.pollIntervalSeconds));
   const [batchSize, setBatchSize] = useState(String(current.inventoryOutbox.batchSize));
   const save = useSaveBackgroundJobs();
@@ -35,6 +39,26 @@ export function BackgroundJobsSection({ current }: { current: BackgroundJobs }) 
     && /^([01]\d|2[0-3]):[0-5]\d$/.test(draft.dateTracker.runAtLocalTime)
     && integerInRange(pollSeconds, 1, 300) && integerInRange(batchSize, 1, 500);
   return <div className="config-sections">
+    {isAdmin && <Card title="Lập kế hoạch sản xuất tự động">
+      {planning ? <div className="config-section-body">
+        <ToggleSwitch label="Tự động lập và công bố kế hoạch cho nhà máy" checked={planning.enabled}
+          onChange={enabled => setDraft({ ...draft, productionPlanning: { ...planning, enabled } })} />
+        <div className="config-fields config-fields--two">
+          <FormField label="Kỳ lập kế hoạch tự động">
+            <Select options={[{ value: 'month', label: 'Tháng tới' }, { value: 'year', label: 'Năm tới' }]}
+              value={planning.period} disabled={!planning.enabled}
+              onChange={e => setDraft({ ...draft, productionPlanning: { ...planning,
+                period: e.target.value === 'year' ? 'year' : 'month' } })} />
+          </FormField>
+        </div>
+        <p className="muted small">
+          {planning.period === 'year' ?
+            'FSCM lập kế hoạch năm tới từ đơn hàng từng tháng của năm gần nhất đã kết thúc.' :
+            'FSCM lập kế hoạch tháng tới từ đơn hàng của tháng gần nhất đã kết thúc.'}
+          {' '}Hệ thống bỏ qua kỳ đã có kế hoạch công bố hoặc đang chờ duyệt. Tắt tác vụ vẫn giữ nguyên lịch đã công bố.
+        </p>
+      </div> : <Callout tone="warn">Chưa có cấu hình lập kế hoạch sản xuất trên máy chủ.</Callout>}
+    </Card>}
     <Card title="Kiểm tra hạn sử dụng lô hàng">
       <div className="config-section-body">
         <ToggleSwitch label="Bật kiểm tra hạn sử dụng lô hàng" checked={draft.dateTracker.enabled} onChange={enabled => setDraft({ ...draft, dateTracker: { ...draft.dateTracker, enabled } })} />
@@ -69,9 +93,10 @@ export function BackgroundJobsSection({ current }: { current: BackgroundJobs }) 
         if (!valid || save.isPending) return;
         save.mutate({
           dateTracker: draft.dateTracker, allocationRecovery: draft.allocationRecovery,
+          ...(isAdmin && planning && planning !== current.productionPlanning ? { productionPlanning: planning } : {}),
           inventoryOutbox: { ...draft.inventoryOutbox, pollIntervalSeconds: Number(pollSeconds), batchSize: Number(batchSize) },
         });
-      }}>Lưu cấu hình quản lý lô hàng</Button>
+      }}>Lưu cấu hình tác vụ nền</Button>
     </div>
   </div>;
 }

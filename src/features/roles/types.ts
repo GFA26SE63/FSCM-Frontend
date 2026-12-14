@@ -45,7 +45,7 @@ export interface ScreenGroup {
 }
 
 // ----------------------------------------------------
-// 1. CỔNG WEB (WEB PORTAL - 33 màn hình)
+// 1. CỔNG WEB
 // ----------------------------------------------------
 export const WEB_SCREEN_GROUPS: ScreenGroup[] = [
   {
@@ -76,6 +76,7 @@ export const WEB_SCREEN_GROUPS: ScreenGroup[] = [
     label: 'Kho vận & Hàng hóa',
     platform: 'web',
     screens: [
+      { key: 'production-plans', name: 'Kế hoạch sản xuất', description: 'Lập kế hoạch theo lịch sử đơn hàng và đề xuất điều chỉnh sản lượng theo SKU, kho' },
       { key: 'warehouse-inbound', name: 'Nhập kho (PNK)', description: 'Lập và kiểm duyệt chứng từ nhập hàng vào kho' },
       { key: 'warehouse-factory-requests', name: 'Yêu cầu nhận hàng từ nhà máy', description: 'Tiếp nhận phiếu xuất xưởng của nhà máy và mở phiếu kiểm đếm khi hàng đến kho' },
       { key: 'warehouse-outbound', name: 'Xuất kho (PXK)', description: 'Lập và kiểm duyệt chứng từ xuất hàng ra khỏi kho' },
@@ -218,6 +219,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
     'warehouse-report',
     'orders',
     'allocation',
+    'production-plans',
     'debts',
     'refunds',
     'complaints',

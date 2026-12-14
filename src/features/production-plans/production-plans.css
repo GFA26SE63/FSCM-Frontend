@@ -1,0 +1,70 @@
+.plan-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+
+.plan-stack h1 {
+  font-size: inherit;
+}
+
+.plan-actions,
+.plan-stack .card-hd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.plan-fields,
+.plan-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 184px), 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.plan-fields { align-items: end; }
+.plan-fields .lbl,
+.plan-fields .inp { min-width: 0; }
+.plan-metrics { margin-bottom: 12px; }
+.plan-metrics dt { color: var(--c-muted); }
+.plan-metrics dd { margin: 4px 0 0; }
+.plan-metrics dd:first-of-type { font-size: 17px; font-weight: 700; }
+.plan-stack .plan-status { width: auto; max-width: 100%; }
+.plan-note { margin: 12px 0 0; color: var(--c-muted); }
+.plan-method { margin-top: 12px; }
+.plan-method summary { color: var(--c-primary); font-weight: 600; cursor: pointer; }
+.plan-method li + li { margin-top: 6px; }
+.plan-method ul { padding-inline-start: 18px; margin-bottom: 0; }
+
+.plan-wide .tbl { min-width: 800px; }
+.plan-revision { white-space: nowrap; }
+.plan-wide .tbl td,
+.plan-totals .tbl td { font-variant-numeric: tabular-nums; }
+.plan-totals progress { width: 100%; height: 14px; accent-color: var(--c-primary); }
+.plan-totals .plan-note { margin: 0 0 10px; }
+.plan-wide .tbl .inp { text-align: right; }
+.plan-wide .tbl .inp[aria-invalid="true"] { border-color: var(--c-danger); }
+.plan-loading { background: var(--c-surface-2); padding: 16px; min-height: 96px; color: var(--c-muted); }
+
+.plan-dialog {
+  width: min(540px, calc(100% - 24px));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--c-text);
+  box-shadow: var(--shadow-lg);
+}
+
+.plan-dialog::backdrop { background: rgb(20 24 22 / 45%); }
+.plan-dialog .modal { width: 100%; box-shadow: none; }
+.plan-dialog .modal-bd > * { flex-shrink: 0; overflow-wrap: anywhere; }
+.plan-dialog .modal-ft { flex-wrap: wrap; }
+
+@media (max-width: 740px) {
+  .plan-totals .tbl { min-width: 400px; }
+  .plan-stack .page-hd > .spacer { flex: 1 1 180px; }
+  .plan-stack .pager .pages { margin-left: 0; }
+}

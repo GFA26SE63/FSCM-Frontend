@@ -85,6 +85,7 @@ export interface BackgroundJobs {
   inventoryOutbox: { enabled: boolean; pollIntervalSeconds: number; batchSize: number };
   orderDeadline: { enabled: boolean; pollIntervalMinutes: number; prepaidPaymentWindowDays: number };
   allocationRecovery: { enabled: boolean };
+  productionPlanning?: { enabled: boolean; period: 'month' | 'year' };
 }
 
 export interface EmailTemplate { subject: string; body: string }
