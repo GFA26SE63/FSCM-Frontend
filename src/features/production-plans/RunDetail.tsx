@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { hasOperation } from '@/shared/auth/permissions';
-import { formatDateTime, vietnamDate } from '@/shared/lib/dates';
+import { formatDate, formatDateTime, vietnamDate } from '@/shared/lib/dates';
 import { formatCases, formatNumber } from '@/shared/lib/format';
 import { Link } from '@/shared/router/compat';
 import { Button, Callout, Card, PageHeader, StatusChip } from '@/shared/ui';
@@ -13,6 +13,7 @@ import { factorySchedule, monthLabel, periodLabel, statusLabels } from './planni
 function RunSummary({ detail, runs }: { detail: PlanDetail; runs: PlanRun[] }) {
   const { run } = detail;
   const schedule = factorySchedule(detail, runs);
+  const v2 = run.algorithmVersion === 2;
   return <Card>
     <dl className="plan-metrics">
       <div><dt>{schedule ? 'Bản năm' : 'Sản lượng cả kỳ'}</dt><dd className="text-primary">{formatCases(run.plannedCartons)}</dd>
@@ -21,10 +22,20 @@ function RunSummary({ detail, runs }: { detail: PlanDetail; runs: PlanRun[] }) {
         {schedule.total === null ? 'Chưa xác định' : formatCases(schedule.total)}</dd></div>}
       <div><dt>Phạm vi</dt><dd>{formatNumber(run.skuCount)} SKU · {formatNumber(run.warehouseCount)} kho</dd></div>
       <div><dt>Đơn hàng tham chiếu</dt><dd>{periodLabel(run.period, run.historyStart)}</dd></div>
+      {v2 && <div><dt>Master Plan V2</dt><dd>{run.forecastAsOf ? 'Chốt ' + formatDate(run.forecastAsOf) : 'Dự báo nhu cầu'}</dd></div>}
       <div><dt>Người lập</dt><dd>{run.createdBy}</dd><dd className="muted small">{formatDateTime(run.createdAt)}</dd></div>
       {run.reviewedBy && <div><dt>Người xét duyệt</dt><dd>{run.reviewedBy}</dd>
         <dd className="muted small">{formatDateTime(run.reviewedAt)}</dd></div>}
     </dl>
+    {run.blocked && <Callout tone="danger"><strong>Chưa thể công bố.</strong> Cần điều chỉnh sản lượng hoặc cập nhật quy chuẩn và chạy lại kế hoạch.</Callout>}
+    {!!run.warnings?.length && <Callout tone="warn">
+      <strong>Lưu ý khi xếp lịch</strong>
+      <div>{run.warnings[0]}</div>
+      {run.warnings.length > 1 && <details className="plan-method">
+        <summary>Xem thêm {run.warnings.length - 1} lưu ý</summary>
+        <ul>{run.warnings.slice(1).map((warning, i) => <li key={i}>{warning}</li>)}</ul>
+      </details>}
+    </Callout>}
     {run.reason && <p><strong>Lý do điều chỉnh</strong> · {run.reason}</p>}
     {run.rejectionReason && <p className="text-danger"><strong>Lý do từ chối</strong> · {run.rejectionReason}</p>}
     {schedule?.total === null && <Callout tone="warn">Chưa đối chiếu đủ các tháng đã công bố. Tải lại trang để cập nhật lịch nhà máy.</Callout>}
@@ -42,11 +53,20 @@ function RunSummary({ detail, runs }: { detail: PlanDetail; runs: PlanRun[] }) {
           kho đang hoạt động và số thùng đã phân bổ cho kho mà chưa bị hủy hoặc giải phóng.</li>
         <li>Với từng SKU tại mỗi kho, FSCM chỉ đếm mỗi SO một lần dù đơn được tách thành nhiều đơn giao hàng (DO) hợp lệ hoặc lấy hàng từ nhiều lô.
           Một SO có thể liên quan đến nhiều kho hoặc SKU nên không cộng số đơn giữa các dòng.</li>
-        <li>Đề xuất bằng số thùng của từng SKU tại từng kho trong tháng tham chiếu, làm tròn lên.
-          {run.period === 'year' && ' Kế hoạch năm dùng tháng tương ứng của năm tham chiếu. Tháng không có nhu cầu được tính bằng 0.'}</li>
-        <li>FSCM chia đều số thùng theo ngày, kể cả cuối tuần. Nếu phép chia có dư, hệ thống rải số thùng dư
-          vào các ngày khác nhau để mức chênh lệch tối đa là một thùng trên mỗi dòng. Khi điều chỉnh, FSCM chia lại số thùng của dòng đó.</li>
-        <li>Nhà máy dự kiến xuất hàng ngay trong ngày sản xuất. Hàng dự kiến sẵn sàng tại kho từ ngày hôm sau.</li>
+        {v2 ? <>
+          <li>FSCM so sánh các phương pháp dự báo trên tối đa 24 tháng trọn vẹn. Kỳ tham chiếu dùng để hiển thị số đơn, số thùng đã đặt và tra đơn gốc.</li>
+          <li>Khi lập riêng một tháng, FSCM tính tồn từ đầu năm sản xuất hoặc từ tháng tới nếu lập cho năm nay.
+            Tồn cuối tháng chuyển sang tháng sau. FSCM ưu tiên sản lượng đã công bố của từng tháng nếu có.</li>
+          <li>Đề xuất sản xuất bằng nhu cầu dự báo cộng tồn an toàn, trừ tồn dùng được kể cả hàng sắp về đủ điều kiện.
+            FSCM làm tròn lên đến thùng nguyên và không đề xuất số âm.</li>
+          <li>Lịch theo ngày tính đến ngày làm việc, giới hạn dây chuyền và thời gian vận chuyển đã cấu hình.</li>
+        </> : <>
+          <li>Đề xuất bằng số thùng của từng SKU tại từng kho trong tháng tham chiếu, làm tròn lên.
+            {run.period === 'year' && ' Kế hoạch năm dùng tháng tương ứng của năm tham chiếu. Tháng không có nhu cầu được tính bằng 0.'}</li>
+          <li>FSCM chia đều số thùng theo ngày, kể cả cuối tuần. Nếu phép chia có dư, hệ thống rải số thùng dư
+            vào các ngày khác nhau để mức chênh lệch tối đa là một thùng trên mỗi dòng. Khi điều chỉnh, FSCM chia lại số thùng của dòng đó.</li>
+          <li>Nhà máy dự kiến xuất hàng ngay trong ngày sản xuất. Hàng dự kiến sẵn sàng tại kho từ ngày hôm sau.</li>
+        </>}
       </ul>
     </details>
   </Card>;
@@ -82,7 +102,7 @@ export function RunDetail({ detail, runs }: { detail: PlanDetail; runs: PlanRun[
         {mayRerun && <Button onClick={() => setAction({ type: 'generate', dates: run, rerun: true })}>Chạy lại</Button>}
         {mayDecide && <>
           <Button variant="danger" onClick={() => setAction({ type: 'reject', run })}>Từ chối</Button>
-          {reviewable && <Button variant="primary" onClick={() => setAction({ type: 'approve', run })}>Duyệt kế hoạch</Button>}
+          {reviewable && !run.blocked && <Button variant="primary" onClick={() => setAction({ type: 'approve', run })}>Duyệt kế hoạch</Button>}
         </>}
       </div>} />
     {pending && <Callout tone="warn">Có bản mới hơn đang chờ duyệt. <Link to={'/production-plans/' + pending.id}>

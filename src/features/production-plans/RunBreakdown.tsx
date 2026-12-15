@@ -1,7 +1,11 @@
 import { useMemo, useState } from 'react';
+import { ChartNoAxesCombined } from 'lucide-react';
+import { useAuth } from '@/shared/auth/AuthContext';
+import { hasOperation } from '@/shared/auth/permissions';
 import { formatCases, formatNumber } from '@/shared/lib/format';
 import { Button, Card, Checkbox, ConfirmDialog, FormField, Input, SearchSelect, Select, SimpleTable, type SimpleColumn } from '@/shared/ui';
 import type { PlanDetail, PlanLine } from './api';
+import { SkuDialog, type AnalysisScope } from './SkuDialog';
 import { OrderCount } from './OrderCount';
 import type { PlanAction } from './PlanDialog';
 import { groupLabels, lineKey, maxCartons, monthLabel, pairTotals, totals, validCartons, type GroupBy } from './planning';
@@ -14,21 +18,35 @@ const views = [
 const annualViews = [{ value: 'pairs', label: 'Tổng theo SKU và kho' }, ...views];
 
 type Pair = Omit<ReturnType<typeof pairTotals>[number], 'months'>;
-const identities: SimpleColumn<Pair>[] = [
-  { header: 'SKU', cell: l => <><strong>{l.sku}</strong><div className="small muted">{l.productName}</div></> },
-  { header: 'Kho', cell: l => <>{l.warehouseCode}<div className="small muted">{l.warehouseName}</div></> },
-];
+type Inspect = ((scope: AnalysisScope) => void) | undefined;
+
+function SkuLink({ name, scope, inspect }: { name: string; scope: AnalysisScope; inspect: Inspect }) {
+  return inspect ? <button type="button" className="plan-sku-link" onClick={() => inspect(scope)}
+    aria-haspopup="dialog" aria-label={['Xem xu hướng và cách tính', scope.sku, scope.warehouseCode,
+      !('months' in scope) && scope.month && monthLabel(scope.month)].filter(Boolean).join(' · ')}>
+    <ChartNoAxesCombined size={16} aria-hidden="true" />{name}
+  </button> : <strong>{name}</strong>;
+}
+
+function identities(inspect: Inspect): SimpleColumn<Pair>[] {
+  return [
+    { header: 'SKU', cell: l => <><SkuLink name={l.sku} scope={l} inspect={inspect} />
+      <div className="small muted">{l.productName}</div></> },
+    { header: 'Kho', cell: l => <>{l.warehouseCode}<div className="small muted">{l.warehouseName}</div></> },
+  ];
+}
 const history: SimpleColumn<Pair>[] = [
   { header: 'Thùng đã đặt', align: 'right', cell: l => formatNumber(l.orderedCartons, 3) },
   { header: 'Đề xuất (thùng)', align: 'right', cell: l => formatNumber(l.suggestedCartons) },
 ];
 
-function PairTable({ lines, run, onInspect }: {
+function PairTable({ lines, run, onInspect, inspect }: {
+  inspect: Inspect;
   lines: PlanLine[]; run: PlanDetail['run']; onInspect: (product: string, warehouse: string) => void;
 }) {
   const rows = useMemo(() => pairTotals(lines), [lines]);
   return <div className="plan-wide"><SimpleTable<typeof rows[number]> rows={rows} compact columns={[
-    ...identities,
+    ...identities(inspect),
     { header: 'Số đơn', align: 'right', cell: l =>
       <OrderCount run={run} line={l} months={l.months} /> },
     ...history,
@@ -38,13 +56,15 @@ function PairTable({ lines, run, onInspect }: {
   ]} /></div>;
 }
 
-function TotalTable({ lines, by }: { lines: PlanLine[]; by: GroupBy }) {
+function TotalTable({ lines, by, inspect }: { lines: PlanLine[]; by: GroupBy; inspect: Inspect }) {
   const rows = useMemo(() => totals(lines, by), [lines, by]);
   const peak = rows.reduce((max, row) => Math.max(max, row.cartons), 1);
   return <div className="plan-totals">
     {by === 'week' && <p className="plan-note">Tuần tính từ thứ Hai đến Chủ nhật. Chỉ cộng những ngày trong kỳ đang xem.</p>}
     <SimpleTable rows={rows} columns={[
-      { header: groupLabels[by], cell: row => row.name },
+      { header: groupLabels[by], cell: row => by === 'sku' && inspect
+        ? <SkuLink name={row.name} scope={{ productId: row.key, sku: row.name }} inspect={inspect} />
+        : row.name },
       { header: 'So với mức cao nhất', cell: row =>
         <progress aria-hidden="true" value={row.cartons} max={peak} /> },
       { header: 'Sản lượng', align: 'right', cell: row => <strong>{formatCases(row.cartons)}</strong> },
@@ -61,12 +81,17 @@ export function RunBreakdown({ detail, editableMonths, onSubmit, draft, setDraft
   draft: Record<string, string> | null; setDraft: (value: Record<string, string> | null) => void;
 }) {
   const { run, lines } = detail;
+  const { user } = useAuth();
+  const [analysis, setAnalysis] = useState<AnalysisScope | null>(null);
   const [view, setView] = useState<View>(run.period === 'year' ? 'pairs' : 'lines');
   const [product, setProduct] = useState('');
   const [warehouse, setWarehouse] = useState('');
   const [month, setMonth] = useState('');
   const [changesOnly, setChangesOnly] = useState(false);
   const [discard, setDiscard] = useState(false);
+  const inspect: Inspect = run.algorithmVersion === 2 && hasOperation(user, 'api:ProductionPlans.Analysis')
+    ? scope => setAnalysis({ ...scope, month: month || (view === 'lines' ? scope.month : undefined), warehouseId: warehouse || scope.warehouseId })
+    : undefined;
 
   const { products, warehouses, months, changeCount } = useMemo(() => {
     const skus = new Map<string, string>();
@@ -99,7 +124,7 @@ export function RunBreakdown({ detail, editableMonths, onSubmit, draft, setDraft
   }) : [];
   const invalid = edits.filter(edit => !edit.valid);
   const columns: SimpleColumn<PlanLine>[] = [
-    ...identities,
+    ...identities(inspect),
     { header: 'Tháng đối chiếu → sản xuất', cell: l => <>{monthLabel(l.historyMonth)} → {monthLabel(l.month)}</> },
     { header: 'Số đơn', align: 'right', cell: l =>
       <OrderCount run={run} line={l} months={[l]} /> },
@@ -155,16 +180,19 @@ export function RunBreakdown({ detail, editableMonths, onSubmit, draft, setDraft
         {changeCount > 0 && <Checkbox label={'Chỉ xem dòng đã điều chỉnh (' + changeCount + ')'}
           checked={changesOnly} onChange={setChangesOnly} />}
       </div>
+      {inspect && (view === 'sku' || view === 'pairs' || view === 'lines') && <div className="muted">Chọn mã SKU để xem xu hướng mua theo kho, nhà bán lẻ và cách tính sản lượng.
+        {draft && ' Phân tích dùng số liệu đã lưu, chưa tính các thay đổi đang nhập.'}</div>}
       {draft && <div className="muted">Chỉ sửa được các tháng chưa bắt đầu và chưa bị thay thế.
         Khi xem lại, mọi thay đổi ở các trang và bộ lọc đều được giữ.</div>}
       {invalid.length > 0 && <div role="alert" className="text-danger">Kiểm tra lại {invalid.length} dòng.
         {' '}Dòng đầu tiên · {invalid[0].line.sku} · {invalid[0].line.warehouseCode} · {monthLabel(invalid[0].line.month)}</div>}
-      {view === 'pairs' ? <PairTable key={filterKey} lines={filtered} run={run} onInspect={(sku, wh) => {
+      {view === 'pairs' ? <PairTable key={filterKey} lines={filtered} run={run} inspect={inspect} onInspect={(sku, wh) => {
         setProduct(sku); setWarehouse(wh); setView('lines');
       }} /> : view === 'lines' ? <div className="plan-wide">
         <SimpleTable rows={filtered} resetPageKey={filterKey} columns={columns} compact />
-      </div> : <TotalTable key={filterKey} lines={filtered} by={view} />}
+      </div> : <TotalTable key={filterKey} lines={filtered} by={view} inspect={inspect} />}
     </div>
+    {inspect && analysis && <SkuDialog scope={analysis} detail={detail} onClose={() => setAnalysis(null)} />}
     {discard && <ConfirmDialog open danger title="Bỏ chỉnh sửa sản lượng?"
       message={`Bạn sẽ mất thay đổi chưa lưu trên ${edits.length} dòng, kể cả những dòng đang ẩn theo bộ lọc.`}
       confirmLabel="Bỏ thay đổi" onClose={() => setDiscard(false)} onConfirm={() => { setDiscard(false); setDraft(null); }} />}
