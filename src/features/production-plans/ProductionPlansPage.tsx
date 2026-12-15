@@ -68,8 +68,10 @@ function RunHistory({ runs }: { runs: PlanRun[] }) {
           { header: 'Kỳ tham chiếu', cell: r => periodLabel(r.period, r.historyStart) },
           { header: 'Người lập', cell: r => <>{r.createdBy}<div className="small muted">{formatDateTime(r.createdAt)}</div></> },
           { header: 'Quy mô', cell: r => <>{r.skuCount} SKU · {r.warehouseCount} kho</> },
-          { header: 'Sản lượng', align: 'right', cell: r => <strong>{formatCases(r.plannedCartons)}</strong> },
-          { header: 'Trạng thái', cell: r => <StatusChip value={statusLabels[r.status]} /> },
+          { header: 'Sản lượng từng bản', align: 'right', cell: r => <strong>{formatCases(r.plannedCartons)}</strong> },
+          { header: 'Trạng thái', cell: r => <><StatusChip value={statusLabels[r.status]} />
+            {r.period === 'year' && r.status === 'Published' &&
+              <div className="small">Đang áp dụng {r.activeMonths.length}/12 tháng</div>}</> },
         ]} /></div>}
   </Card>;
 }

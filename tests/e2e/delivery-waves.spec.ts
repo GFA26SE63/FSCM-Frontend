@@ -53,9 +53,15 @@ test('staff adjusts and approves forecast waves without promising a price', asyn
   await expect(page.getByText('SKU-FORECAST: 10 thùng',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Thêm đợt giao',exact:true}).click();
   const editor = page.getByRole('dialog',{name:'Chỉnh đợt giao',exact:true});
-  await editor.getByLabel('Kho xuất').selectOption('wh');
+  await editor.getByLabel('Kho xuất').fill('WH1');
+  await editor.getByRole('option', { name: 'WH1 · Kho 1' }).click();
   await editor.getByLabel('Ngày giao dự kiến').fill('2026-12-20');
   await editor.getByLabel('SKU-FORECAST · Forecast product').fill('10');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Bỏ thay đổi đợt giao?' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(editor.getByLabel('SKU-FORECAST · Forecast product')).toHaveValue('10');
+  await expect(editor.getByLabel('Kho xuất')).toHaveValue('WH1 · Kho 1');
   await editor.getByRole('button',{name:'Áp dụng vào bản nháp',exact:true}).click();
   await expect(page.getByText('Đã bố trí hết nhu cầu còn lại.',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Lưu phương án và giữ nguồn',exact:true}).click();

@@ -29,11 +29,12 @@ export function ConfirmDialog({
     <Modal
       open={open}
       title={title}
+      busy={busy}
       onClose={onClose}
       width={460}
       footer={
         <>
-          <Button onClick={onClose}>Hủy</Button>
+          <Button disabled={busy} onClick={onClose}>Hủy</Button>
           <Button
             variant={variant}
             loading={busy}

@@ -1,7 +1,6 @@
-import { useState } from 'react';
-import { Button, Callout, Drawer } from '@/shared/ui';
+import { useId, useState } from 'react';
+import { Button, Callout, ConfirmDialog, Modal, SearchSelect } from '@/shared/ui';
 import type { DeliveryPlan, DeliveryWaveEdit } from './types';
-import { useDeliveryDialogFocus } from './useDeliveryDialogFocus';
 
 function localInput(value?: string | null) {
   return value ? new Date(new Date(value).getTime() + 7 * 3600000).toISOString().slice(0, 16) : '';
@@ -13,22 +12,29 @@ export function DeliveryDraftEditor({ wave, plan, onSave, onClose }: {
 }) {
   const [value, setValue] = useState(() => structuredClone(wave));
   const [error, setError] = useState('');
-  const content = useDeliveryDialogFocus('Chỉnh đợt giao');
+  const formId = useId();
+  const [discard, setDiscard] = useState(false);
+  const requestClose = () => JSON.stringify(value) === JSON.stringify(wave) ? onClose() : setDiscard(true);
   const products = plan.demandLines ?? [...new Map(plan.waves.flatMap(w => w.lines).map(l => [l.productId,
     { productId: l.productId, sku: l.sku, productName: l.sku }])).values()];
   const booking = value.booking ?? { status: plan.terms?.bookingRequired ? 'Pending' : 'NotRequired' };
   const changeBooking = (patch: Partial<typeof booking>) => setValue({ ...value, booking: { ...booking, ...patch } });
-  return <Drawer open title="Chỉnh đợt giao" subtitle="Bản nháp; chỉ lưu vào hệ thống khi Lưu phương án" onClose={onClose} width={760}>
-    <div ref={content}><form className="delivery-draft-editor" onSubmit={e => {
+  return <>
+    <Modal open title="Chỉnh đợt giao" subtitle="Chỉ lưu vào hệ thống khi bạn chọn Lưu phương án và giữ nguồn" onClose={requestClose} width={760}
+      footer={<>
+        <Button onClick={requestClose}>Bỏ thay đổi đợt</Button>
+        <Button type="submit" form={formId} variant="primary">Áp dụng vào bản nháp</Button>
+      </>}>
+    <form id={formId} className="delivery-draft-editor" onSubmit={e => {
       e.preventDefault();
       const lines = value.lines.filter(l => l.quantity > 0);
       if (!value.warehouseId || !value.deliveryDate || !lines.length) { setError('Chọn kho, ngày và ít nhất một SKU có số thùng dương.'); return; }
       onSave({ ...value, lines });
     }}>
       {error && <Callout tone="danger">{error}</Callout>}
-      <label>Kho xuất<select autoFocus required value={value.warehouseId ?? ''} onChange={e => setValue({ ...value, warehouseId: e.target.value || null })}>
-        <option value="">Chọn kho</option>{plan.warehouses?.map(w => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}
-      </select></label>
+      <div>Kho xuất<SearchSelect ariaLabel="Kho xuất" placeholder="Tìm theo mã hoặc tên kho…" value={value.warehouseId ?? ''}
+        options={(plan.warehouses ?? []).map(w => ({ value: w.id, label: w.code + ' · ' + w.name }))}
+        retainSelection onChange={warehouseId => setValue({ ...value, warehouseId })} /></div>
       <label>Ngày giao dự kiến<input required type="date" value={value.deliveryDate ?? ''}
         onChange={e => setValue({ ...value, deliveryDate: e.target.value || null })} /></label>
       <fieldset><legend>Số thùng từng SKU (0 để bỏ khỏi đợt)</legend>{products.map(product => <label key={product.productId}>
@@ -49,7 +55,10 @@ export function DeliveryDraftEditor({ wave, plan, onSave, onClose }: {
         </>}
       </fieldset>
       <Callout tone="info">Hệ thống kiểm tra lại nguồn khi lưu phương án: tồn kho theo FEFO/MLOR, lịch sản xuất và lượng đã giữ cho các SO khác.</Callout>
-      <div className="row-wrap"><Button type="submit" variant="primary">Áp dụng vào bản nháp</Button><Button type="button" onClick={onClose}>Bỏ thay đổi đợt</Button></div>
-    </form></div>
-  </Drawer>;
+    </form>
+    </Modal>
+    {discard && <ConfirmDialog open danger title="Bỏ thay đổi đợt giao?"
+      message="Các chỉnh sửa trong cửa sổ này chưa được áp dụng vào bản nháp."
+      confirmLabel="Bỏ thay đổi" onClose={() => setDiscard(false)} onConfirm={onClose} />}
+  </>;
 }

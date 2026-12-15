@@ -89,11 +89,86 @@ test('stock alone can prepare while production waits and server withdrawal denia
     return route.fulfill({ json: [] });
   });
   await page.goto(`/orders/${id}`);
-  await expect(page.getByRole('button', { name: 'Chuẩn bị DO từ lô thực tế' })).toHaveCount(1);
-  await expect(page.getByText(/Chờ sản xuất nhập kho và đối soát/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Rút SO tổng', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Chi tiết đợt 2' }).click();
+  await expect(page.getByText(/Chờ sản xuất nhập kho và đối soát/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Chuẩn bị DO từ lô thực tế' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Chi tiết đợt 1' }).click();
   await page.getByRole('button', { name: 'Chuẩn bị DO từ lô thực tế' }).click();
   await expect.poll(() => prepared).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('release requires a reason and dismissing the modal preserves the hold', async ({ page }) => {
+  const errors = await session(page);
+  const plan = { ...basePlan(), holdStatus: 'Active' };
+  const releases: unknown[] = [];
+  await page.route('**/api/v1/**', route => {
+    if (route.request().url().endsWith('/holds/release')) {
+      releases.push(route.request().postDataJSON());
+      plan.holdStatus = 'Released';
+    }
+    return route.fulfill({ json: route.request().url().includes('/delivery-plan') ? plan : [] });
+  });
+  await page.goto(`/orders/${id}`);
+  const release = page.getByRole('button', { name: 'Nhả giữ hàng', exact: true });
+  await release.click();
+  const dialog = page.getByRole('dialog', { name: /SO-COORDINATION/ });
+  await expect(dialog.getByRole('button', { name: 'Nhả giữ hàng' })).toBeDisabled();
+  await dialog.getByLabel('Lý do nhả giữ hàng').fill('Thay đổi');
+  await page.keyboard.press('Escape');
+  expect(releases).toHaveLength(0);
+  await release.click();
+  await expect(dialog.getByLabel('Lý do nhả giữ hàng')).toHaveValue('');
+  await dialog.getByLabel('Lý do nhả giữ hàng').fill('  Đổi lịch nhận  ');
+  await dialog.getByRole('button', { name: 'Nhả giữ hàng' }).click();
+  await expect.poll(() => releases).toEqual([{ expectedVersion: 3, reason: 'Đổi lịch nhận' }]);
+  expect(errors).toEqual([]);
+});
+
+test('replanning a failed DO confirms withdrawal once and retries only the proposal', async ({ page }) => {
+  const errors = await session(page);
+  const plan = basePlan();
+  Object.assign(plan.waves[0], { executionOrderId: 'do1', documentCode: 'DO-001', executionStatus: 'AllocationFailed' });
+  let withdrawals = 0, proposals = 0;
+  await page.route('**/graphql', route => {
+    if (route.request().postDataJSON().variables?.id !== 'do1') return route.fallback();
+    return route.fulfill({ json: { data: { entities: { orderRead: {
+      id: 'do1', orderCode: 'DO-001', version: 10, status: 'AllocationFailed',
+    } } } } });
+  });
+  await page.route('**/api/v1/**', route => {
+    const url = route.request().url();
+    if (url.endsWith('/orders/do1/cancel')) {
+      expect(route.request().postDataJSON().expectedVersion).toBe(10);
+      withdrawals++;
+      plan.version++;
+      plan.waves = [];
+      return route.fulfill({ json: {} });
+    }
+    if (url.endsWith('/delivery-plan/propose')) {
+      expect(route.request().postDataJSON().expectedVersion).toBe(4);
+      if (++proposals === 1) return route.fulfill({ status: 409, json: { title: 'Xung đột lịch giao' } });
+    }
+    return route.fulfill({ json: url.includes('/delivery-plan') ? plan : [] });
+  });
+  await page.goto(`/orders/${id}`);
+  await page.getByRole('button', { name: 'Chi tiết đợt 1' }).click();
+  const withdraw = page.getByRole('button', { name: 'Hủy DO để lập lại lịch' });
+  await withdraw.click();
+  await expect(page.getByRole('dialog', { name: 'Hủy DO DO-001?' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(withdraw).toBeFocused();
+  expect(withdrawals).toBe(0);
+  await withdraw.click();
+  await page.getByRole('button', { name: 'Hủy DO và lập lại lịch' }).click();
+  const failure = page.getByText(/Đã hủy DO DO-001/);
+  await expect(failure).toBeVisible();
+  await page.getByRole('button', { name: 'Đề xuất lại', exact: true }).click();
+  await expect.poll(() => proposals).toBe(2);
+  await expect(failure).toHaveCount(0);
+  expect(withdrawals).toBe(1);
   expect(errors).toEqual([]);
 });
 
@@ -142,8 +217,12 @@ test('parent withdrawal uses a freshly fetched order version and refreshes termi
     return route.fulfill({ json: [] });
   });
   await page.goto(`/orders/${id}`);
-  page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Rút SO tổng', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Rút SO tổng SO-COORDINATION?' });
+  await confirm.getByRole('button', { name: 'Hủy', exact: true }).click();
+  expect(withdrawn).toBe(false);
+  await page.getByRole('button', { name: 'Rút SO tổng', exact: true }).click();
+  await confirm.getByRole('button', { name: 'Rút SO tổng', exact: true }).click();
   await expect.poll(() => withdrawn).toBe(true);
   await expect(page.getByText('SO đã rút', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Rút SO tổng', exact: true })).toHaveCount(0);

@@ -80,7 +80,15 @@ test('operator inspects actual monthly figures and proposes a change without pub
   await page.getByLabel('Xem theo').selectOption('week');
   await expect(page.getByRole('row').nth(1)).toContainText('9 thùng');
   await preview(page, 'week');
-  await page.getByRole('combobox', { name: 'Kho', exact: true }).selectOption('wh1');
+  await page.getByRole('combobox', { name: 'SKU', exact: true }).fill('sua tuoi');
+  await page.getByRole('option', { name: /SKU001/ }).click();
+  await page.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).click();
+  const warehouse = page.getByRole('combobox', { name: 'Kho', exact: true });
+  await warehouse.fill('ho chi minh');
+  await page.getByRole('option', { name: /WH-HCM/ }).click();
+  await warehouse.fill('ha noi');
+  await page.keyboard.press('Escape');
+  await expect(warehouse).toHaveValue('WH-HCM · Kho Hồ Chí Minh');
   for (const [unit, cartons] of [['day', 1], ['week', 3], ['month', 31], ['year', 31], ['sku', 31]] as const) {
     await page.getByLabel('Xem theo').selectOption(unit);
     await expect(page.getByRole('row').nth(1)).toContainText(cartons + ' thùng');
@@ -130,6 +138,26 @@ test('admin sees review actions only on a pending run', async ({ page }) => {
   await expect(page.getByText('Đã công bố', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Duyệt kế hoạch' })).toHaveCount(0);
   expect(actions).toEqual([{ path: '/api/v1/production-plans/r1/approve', body: {} }]);
+});
+
+test('annual totals replace January once using the published month only', async ({ page }) => {
+  const plan = fixture();
+  const january = { ...plan.run, id: 'jan', plannedCartons: 258 };
+  const activeMonths = Array.from({ length: 11 }, (_, i) => '2027-' + String(i + 2).padStart(2, '0') + '-01');
+  plan.run = { ...plan.run, period: 'year', endDate: '2027-12-31', plannedCartons: 3227, activeMonths };
+  plan.lines = [{ ...plan.lines[0], plannedCartons: 100 }, { ...plan.lines[1], plannedCartons: 178 },
+    { ...plan.lines[0], month: '2027-02-01', plannedCartons: 2949 }];
+  await setup(page, 'Admin', plan);
+  await page.route('**/api/v1/production-plans', route => route.fulfill({ json: [plan.run, january,
+    { ...january, id: 'pending', status: 'Pending', plannedCartons: 999, revision: 3 },
+    { ...january, id: 'old', status: 'Superseded', plannedCartons: 300 },
+    { ...january, id: 'other', startDate: '2028-01-01', plannedCartons: 800 }] }));
+  await page.goto('/production-plans');
+  await expect(page.getByRole('row', { name: /Năm 2027/ })).toContainText('Đang áp dụng 11/12 tháng');
+  await page.getByRole('link', { name: /Năm 2027/ }).click();
+  await expect(page.getByText('Bản năm', { exact: true }).locator('..')).toContainText('3.227 thùng');
+  await expect(page.getByText('Lịch nhà máy', { exact: true }).locator('..')).toContainText('3.207 thùng');
+  await expect(page.getByRole('link', { name: 'Tháng 01/2027 dùng 258 thùng thay 278 thùng' })).toHaveAttribute('href', '/production-plans/jan');
 });
 
 test('annual breakdown keeps order counts separate by warehouse and locks overridden months', async ({ page }) => {

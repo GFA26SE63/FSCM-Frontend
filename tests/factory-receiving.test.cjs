@@ -64,7 +64,7 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
     '@/shared/auth/AuthContext': { useAuth: () => ({ user: { role, permissions: role === 'WarehouseKeeper' ? ['api:WarehouseDocuments.Post', 'warehouse-inbound', 'warehouse-outbound', 'warehouse-transfers', 'warehouse-factory-requests'] : [], scope: { warehouseIds: scope } } }) },
     '@/shared/api/http': { get() {}, http: { post } },
     '@/shared/api/errors': { errorMessage: e => e.message },
-    '@/shared/ui': { Button: 'button', Card: 'section', ConfirmDialog: 'confirm-dialog', PageHeader: 'header', QueryState: 'query', SimpleTable: 'table', SearchSelect: 'search-select' },
+    '@/shared/ui': { Button: 'button', Card: 'section', Modal: 'modal', ConfirmDialog: 'confirm-dialog', PageHeader: 'header', QueryState: 'query', SimpleTable: 'table', SearchSelect: 'search-select' },
     '@/shared/lib/excel': { downloadExcel: async () => {} },
     '@/features/receipts/api': { receiptApi: {} }, '@/features/runpicking/pickingGraphql': { fetchPickingListPage: async () => ({ rows: [], totalCount: 0, pageInfo: {} }), PAGE_SIZES: [10, 20, 50] },
     '@/features/factory-traceability': { TraceLookup: 'trace' },
@@ -566,7 +566,7 @@ test('transfer receipts route to inbound and transfer picking/issues route to ou
 });
 
 
-test('transfer arrivals only offer posted issues for the receiving warehouse and open a receipt', async () => {
+test('transfer arrivals only offer posted issues for the receiving warehouse and create a receipt only on explicit start', async () => {
   const values = states(); values[13] = 'Transfer';
   const docs = [
     { document: { id: 'incoming', code: 'PXK-1', createdAt: '2026-01-01', kind: 'Issue', reason: 'Transfer', status: 'Posted', warehouseId: 'source', destinationWarehouseId: 'warehouse' }, transportStatus: 'InTransit', lines: [], cartons: [] },
@@ -579,6 +579,14 @@ test('transfer arrivals only offer posted issues for the receiving warehouse and
   const arrivals = arrivalsQuery.props.children();
   assert.deepEqual(arrivals.props.rows.map(w => w.issue.document.id), ['incoming']);
   arrivals.props.onRowClick(arrivals.props.rows[0]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(writes.length, 0);
+  assert.equal(paths.length, 0);
+  const preview = all(page(values, docs, undefined, { search: '' }), n => n.type === 'modal' && n.props.title.includes('PXK-1'))[0];
+  assert.ok(preview);
+  preview.props.onClose();
+  const start = arrivals.props.columns.find(c => c.header === 'Thao tác').cell(arrivals.props.rows[0]);
+  start.props.onClick({ stopPropagation() {} });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(writes[0][0], '/warehouse-documents/incoming/create-document');
   assert.equal(paths[0], '/warehouse-inbound/pnk');

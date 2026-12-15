@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Callout, Drawer } from '@/shared/ui';
+import { Button, Callout, ConfirmDialog, Modal } from '@/shared/ui';
 import { formatDate, formatMoney, formatShortDateTime } from '@/shared/lib';
 import { orderApi } from '../api';
 import { deliveryPlanApi } from './api';
@@ -10,31 +10,19 @@ import type { DeliveryPlan, DeliveryWave } from './types';
 
 export type DeliveryOperation = (operation: () => Promise<DeliveryPlan>) => void;
 
-export function DeliveryWaveDetails({ plan, wave, orderId, staff, busy, onClose, perform }: {
+export function DeliveryWaveDetails({ plan, wave, orderId, staff, busy, onClose, perform, onWithdrawn }: {
   plan: DeliveryPlan; wave: DeliveryWave; orderId: string; staff: boolean; busy: boolean;
-  onClose: () => void; perform: DeliveryOperation;
+  onClose: () => void; perform: DeliveryOperation; onWithdrawn: (code: string | null) => void;
 }) {
-  const content = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    const dialog = content.current?.closest<HTMLElement>('[role="dialog"]');
-    if (!dialog) return;
-    dialog.setAttribute('aria-label', `Chi tiết đợt giao ${wave.sequence}`);
-    const focusable = () => [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]')];
-    focusable()[0]?.focus();
-    const trap = (event: KeyboardEvent) => {
-      if (event.key !== 'Tab') return;
-      const nodes = focusable(); if (!nodes.length) return;
-      if (event.shiftKey && document.activeElement === nodes[0]) { event.preventDefault(); nodes[nodes.length - 1]?.focus(); }
-      if (!event.shiftKey && document.activeElement === nodes[nodes.length - 1]) { event.preventDefault(); nodes[0].focus(); }
-    };
-    dialog.addEventListener('keydown', trap);
-    return () => { dialog.removeEventListener('keydown', trap); if (previous?.isConnected) previous.focus(); };
-  }, [wave.sequence]);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const target = staff && wave.executionOrderId && wave.status !== 'Cancelled' &&
+    ['OutOfStock', 'AllocationFailed', 'AllocationConflict'].includes(wave.executionStatus ?? '')
+    ? wave.executionOrderId : null;
   const locked = Boolean(wave.executionOrderId) || wave.status === 'Cancelled';
   const eligibleState = plan.status === 'Confirmed' || Boolean(wave.executionOrderId && ['Allocating', 'OutOfStock', 'AllocationFailed', 'AllocationConflict'].includes(wave.executionStatus ?? ''));
-  return <Drawer open title={`Chi tiết đợt ${wave.sequence}`} subtitle={deliveryWaveStatus(plan, wave)} onClose={onClose} width={820}>
-    <div ref={content} className="delivery-wave-details stack">
+  return <>
+    <Modal open title={`Chi tiết đợt giao ${wave.sequence}`} subtitle={deliveryWaveStatus(plan, wave)} onClose={onClose} width={820}>
+    <div className="delivery-wave-details stack">
       <p><strong>{wave.deliveryDate ? formatDate(wave.deliveryDate) : 'Chưa có lịch'}</strong> · {wave.warehouseCode ?? 'Chưa xác định kho'}</p>
       {locked && <Callout tone="info">{wave.status === 'Cancelled' ? wave.cancellationReason ?? 'Đợt đã hủy, giữ lại để tra cứu lịch sử.' : 'Đợt đã tạo DO. Các xử lý tiếp theo thực hiện tại DO liên quan.'}</Callout>}
       <div className="tbl-wrap" tabIndex={0} role="region" aria-label="SKU trong đợt giao"><table className="tbl">
@@ -62,15 +50,28 @@ export function DeliveryWaveDetails({ plan, wave, orderId, staff, busy, onClose,
           onClick={() => perform(() => deliveryPlanApi.wave(orderId, wave.id, 'prepare', wave.version))}>{wave.preparationError ? 'Thử lại' : 'Chuẩn bị DO từ lô thực tế'}</Button>}
         {staff && wave.executionOrderId && ['Allocating', 'OutOfStock', 'AllocationFailed', 'AllocationConflict'].includes(wave.executionStatus ?? '') &&
           <Button disabled={busy || !canPrepareWave(wave)} onClick={() => perform(() => deliveryPlanApi.wave(orderId, wave.id, 'prepare', wave.version))}>Thử lại</Button>}
-        {staff && wave.executionOrderId && ['OutOfStock', 'AllocationFailed', 'AllocationConflict'].includes(wave.executionStatus ?? '') &&
-          <Button disabled={busy} onClick={() => perform(async () => {
-            const current = await orderApi.get(wave.executionOrderId!);
-            await orderApi.withdraw({ orderId: current.id, expectedVersion: current.version, reason: 'Hủy DO chưa chốt lô để lập lại lịch giao.' });
-            return deliveryPlanApi.act(orderId, 'propose', plan.version);
-          })}>Hủy DO để lập lại lịch</Button>}
+        {target && <Button variant="danger" disabled={busy} onClick={() => setConfirming(target)}>Hủy DO để lập lại lịch</Button>}
         {staff && wave.executionOrderId && wave.executionStatus === 'Quoted' && wave.status !== 'Quoted' &&
           <Button disabled={busy} onClick={() => perform(() => deliveryPlanApi.wave(orderId, wave.id, 'approve-quote', wave.version))}>Duyệt lô và giá, gửi retailer</Button>}
       </div>
     </div>
-  </Drawer>;
+    </Modal>
+    {target && confirming === target && <ConfirmDialog open danger title={`Hủy DO ${wave.documentCode ?? target}?`}
+      message={`Đơn giao hàng của đợt ${wave.sequence} sẽ bị hủy. Hệ thống sẽ đề xuất lại lịch giao cho SO tổng. Nếu lập lịch thất bại, DO vẫn bị hủy.`}
+      confirmLabel="Hủy DO và lập lại lịch" onClose={() => setConfirming(null)}
+      onConfirm={() => {
+        if (busy) return;
+        onClose();
+        perform(async () => {
+          const current = await orderApi.get(target);
+          if (current.status !== wave.executionStatus) throw new Error('Trạng thái DO đã thay đổi. Vui lòng kiểm tra lại đợt giao.');
+          await orderApi.withdraw({ orderId: current.id, expectedVersion: current.version, reason: 'Hủy DO chưa chốt lô để lập lại lịch giao.' });
+          onWithdrawn(current.orderCode);
+          const latest = await deliveryPlanApi.get(orderId);
+          const updated = await deliveryPlanApi.act(orderId, 'propose', latest.version);
+          onWithdrawn(null);
+          return updated;
+        });
+      }} />}
+  </>;
 }
