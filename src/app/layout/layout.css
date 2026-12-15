@@ -291,6 +291,9 @@
   padding: 0 24px;
   gap: 12px;
 }
+.topbar-breadcrumbs, .breadcrumb-item:last-child {
+  min-width: 0;
+}
 .breadcrumbs {
   display: flex;
   align-items: center;
@@ -572,7 +575,7 @@
 .report-menu-toggle.btn {
   display: none;
 }
-@media (max-width: 740px) {
+@media (max-width: 800px) {
   .app-shell-report {
     position: relative;
   }
@@ -592,9 +595,6 @@
   .app-shell-report .topbar {
     padding-inline: 12px;
     gap: 8px;
-  }
-  .app-shell-report .topbar-breadcrumbs {
-    min-width: 0;
   }
   .app-shell-report .breadcrumbs {
     flex-wrap: wrap;
