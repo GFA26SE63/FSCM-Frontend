@@ -237,7 +237,7 @@ export function WarehousesPage() {
         title="Quản lý kho"
         subtitle="Mô hình Vùng hoạt động → Kho thuộc vùng · Quản lý cơ sở hạ tầng lưu trữ và phân phối"
         actions={
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
             <Button onClick={() => openMapWithSelection('all', 'all')}>
               Bản đồ mạng lưới kho
             </Button>
