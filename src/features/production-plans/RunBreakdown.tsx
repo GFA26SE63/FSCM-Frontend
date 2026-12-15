@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { formatCases, formatNumber } from '@/shared/lib/format';
-import { Button, Card, Checkbox, FormField, Input, Select, SimpleTable, type SimpleColumn } from '@/shared/ui';
+import { Button, Card, Checkbox, ConfirmDialog, FormField, Input, SearchSelect, Select, SimpleTable, type SimpleColumn } from '@/shared/ui';
 import type { PlanDetail, PlanLine } from './api';
 import { OrderCount } from './OrderCount';
 import type { PlanAction } from './PlanDialog';
@@ -66,6 +66,7 @@ export function RunBreakdown({ detail, editableMonths, onSubmit, draft, setDraft
   const [warehouse, setWarehouse] = useState('');
   const [month, setMonth] = useState('');
   const [changesOnly, setChangesOnly] = useState(false);
+  const [discard, setDiscard] = useState(false);
 
   const { products, warehouses, months, changeCount } = useMemo(() => {
     const skus = new Map<string, string>();
@@ -121,9 +122,9 @@ export function RunBreakdown({ detail, editableMonths, onSubmit, draft, setDraft
     } },
   ];
   const filterKey = [product, warehouse, month, changesOnly, view].join('/');
-  return <Card title="Sản lượng" actions={editableMonths.size > 0 && (draft ?
+  return <Card title={run.period === 'year' ? 'Sản lượng bản năm' : 'Sản lượng'} actions={editableMonths.size > 0 && (draft ?
     <div className="plan-actions">
-      <Button onClick={() => setDraft(null)}>Hủy chỉnh sửa</Button>
+      <Button onClick={() => edits.length ? setDiscard(true) : setDraft(null)}>Hủy chỉnh sửa</Button>
       <Button variant="primary" disabled={!edits.length || !!invalid.length} onClick={() => onSubmit({ type: 'adjust', run, edits })}>
         Xem lại ({edits.length})</Button>
     </div> :
@@ -135,10 +136,12 @@ export function RunBreakdown({ detail, editableMonths, onSubmit, draft, setDraft
             onChange={e => setView(e.target.value as View)} />
         </FormField>
         <FormField label="SKU">
-          <Select value={product} options={products} placeholder="Tất cả SKU" onChange={e => setProduct(e.target.value)} />
+          <SearchSelect ariaLabel="SKU" value={product} options={[{ value: '', label: 'Tất cả SKU' }, ...products]}
+            placeholder="Tìm mã hoặc tên sản phẩm…" retainSelection onChange={setProduct} />
         </FormField>
         <FormField label="Kho">
-          <Select value={warehouse} options={warehouses} placeholder="Tất cả kho" onChange={e => setWarehouse(e.target.value)} />
+          <SearchSelect ariaLabel="Kho" value={warehouse} options={[{ value: '', label: 'Tất cả kho' }, ...warehouses]}
+            placeholder="Tìm mã hoặc tên kho…" retainSelection onChange={setWarehouse} />
         </FormField>
         {run.period === 'year' && <FormField label="Tháng sản xuất">
           <Select value={month} options={months} placeholder="Cả năm" onChange={e => setMonth(e.target.value)} />
@@ -146,6 +149,9 @@ export function RunBreakdown({ detail, editableMonths, onSubmit, draft, setDraft
       </div>
       <div className="plan-actions">
         <strong className="spacer" aria-live="polite">{draft ? 'Tổng gốc' : 'Tổng'} theo bộ lọc · {formatCases(displayedTotal)}</strong>
+        {(product || warehouse || month || changesOnly) && <Button size="sm" onClick={() => {
+          setProduct(''); setWarehouse(''); setMonth(''); setChangesOnly(false);
+        }}>Xóa bộ lọc</Button>}
         {changeCount > 0 && <Checkbox label={'Chỉ xem dòng đã điều chỉnh (' + changeCount + ')'}
           checked={changesOnly} onChange={setChangesOnly} />}
       </div>
@@ -159,5 +165,8 @@ export function RunBreakdown({ detail, editableMonths, onSubmit, draft, setDraft
         <SimpleTable rows={filtered} resetPageKey={filterKey} columns={columns} compact />
       </div> : <TotalTable key={filterKey} lines={filtered} by={view} />}
     </div>
+    {discard && <ConfirmDialog open danger title="Bỏ chỉnh sửa sản lượng?"
+      message={`Bạn sẽ mất thay đổi chưa lưu trên ${edits.length} dòng, kể cả những dòng đang ẩn theo bộ lọc.`}
+      confirmLabel="Bỏ thay đổi" onClose={() => setDiscard(false)} onConfirm={() => { setDiscard(false); setDraft(null); }} />}
   </Card>;
 }

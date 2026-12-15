@@ -207,3 +207,46 @@ test('an Operator explicitly delegated pallet permissions can select any warehou
   await expect(page.getByLabel('Quét pallet nguồn', { exact: true })).toBeVisible();
   await expect(warehouse).toHaveValue('W2');
 });
+
+for (const screen of ['warehouse-trace', 'inventory']) {
+  test(`${screen}: carton history stays visible and keyboard focus stays in the shared popup`, async ({ page }) => {
+    await setup(page, 'Order', 'Issue', [...grants, 'inventory'], screen === 'inventory' ? 'Admin' : 'WarehouseKeeper');
+    const carton = {
+      cartonCode: 'CID-01', productionBatchCode: 'BID-01', stockBatchId: 'S1', stockBatchCode: 'KHO-01',
+      warehouseId: 'W1', warehouseCode: 'WH1', warehouseName: 'Kho được giao',
+      sku: 'SKU01', productName: 'Sản phẩm', unitsPerCarton: 12, status: 'Available', syncAttempts: 1,
+      productionDate: '2026-12-01', expirationDate: '2027-01-01', receivedAt: '2026-12-01T00:00:00Z',
+    };
+    await page.route('**/graphql', async route => {
+      const query = route.request().postDataJSON().query as string;
+      if (query.includes('factoryQrInventory')) return route.fulfill({ json: { data: {
+        factoryQrInventory: { items: [carton], page: 1, pageSize: 10, totalCount: 1 },
+      } } });
+      if (query.includes('qrLabelRead')) return route.fulfill({ json: { data: {
+        qrLabelRead: { label: carton, events: [{ eventType: 'Received', warehouseCode: 'WH1', fromStatus: 'InTransit',
+          toStatus: 'Available', occurredAt: carton.receivedAt, referenceCode: 'PNK-01' }] },
+      } } });
+      if (query.includes('factoryTrace(')) return route.fulfill({ json: { data: {
+        factoryTrace: { sku: carton.sku, batch: { ...carton, code: 'BID-01' }, carton: { code: 'CID-01' },
+          units: [], history: [], currentStock: [{ warehouseId: 'W1', cartonId: 'CID-01', status: 'Available' }] },
+      } } });
+      return route.fallback();
+    });
+    await page.setViewportSize({ width: 390, height: 680 });
+    await page.goto('/' + screen);
+    const trigger = screen === 'inventory' ? page.locator('.inventory-code') : page.locator('tr.clickable').filter({ hasText: 'CID-01' });
+    await trigger.press('Enter');
+    const popup = page.getByRole('dialog', { name: /Chi tiết thùng · CID-01/ });
+    await expect(popup).toBeVisible();
+    await expect(popup.getByRole('button', { name: 'Đóng', exact: true })).toHaveCount(1);
+    await expect(popup.getByText('WH1 · Nhập kho', { exact: true })).toBeVisible();
+    await expect(popup.getByRole('cell', { name: 'WH1 · Kho được giao', exact: true })).toBeVisible();
+    expect(await popup.locator('.tbl-wrap').first().evaluate(el => el.clientHeight)).toBeGreaterThan(30);
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(popup.getByRole('button', { name: 'Đóng', exact: true })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(popup).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  });
+}

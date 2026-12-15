@@ -1,5 +1,5 @@
 import { addDays, formatDate, parseIso, toIsoDate } from '@/shared/lib/dates';
-import type { PlanDates, PlanLine } from './api';
+import type { PlanDates, PlanDetail, PlanLine, PlanRun } from './api';
 
 export const statusLabels = {
   Published: 'Đã công bố',
@@ -24,6 +24,29 @@ export const lineKey = (line: PlanLine) => [line.month, line.productId, line.war
 export const maxCartons = (line: PlanLine) => line.dailyCartons.length * 9999;
 export const validCartons = (line: PlanLine, value: string) =>
   /^\d+$/.test(value) && Number(value) <= maxCartons(line);
+
+/** A published month replaces the entire month's annual allocation, including months with no lines. */
+export function factorySchedule({ run, lines }: PlanDetail, runs: PlanRun[]) {
+  if (run.period !== 'year' || run.status !== 'Published') return null;
+  const active = new Set(run.activeMonths);
+  const published = new Map<string, PlanRun>();
+  for (const candidate of runs) {
+    if (candidate.period !== 'month' || candidate.status !== 'Published' ||
+        candidate.startDate.slice(0, 4) !== run.startDate.slice(0, 4)) continue;
+    const current = published.get(candidate.startDate);
+    if (!current || candidate.revision > current.revision) published.set(candidate.startDate, candidate);
+  }
+  // A concurrent publish can leave the two query results out of sync. Avoid showing a false total.
+  if (published.size + active.size !== 12 || [...published.keys()].some(month => active.has(month))) {
+    return { total: null, substitutions: [] };
+  }
+  const original = new Map<string, number>();
+  for (const line of lines) original.set(line.month, (original.get(line.month) ?? 0) + line.plannedCartons);
+  const substitutions = [...published.values()].sort((a, b) => a.startDate.localeCompare(b.startDate))
+    .map(month => ({ month, replaced: original.get(month.startDate) ?? 0 }));
+  const total = substitutions.reduce((sum, { month, replaced }) => sum - replaced + month.plannedCartons, run.plannedCartons);
+  return { total, substitutions };
+}
 
 export type GroupBy = 'sku' | 'warehouse' | 'day' | 'week' | 'month' | 'year';
 

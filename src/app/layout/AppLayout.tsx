@@ -9,23 +9,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const pageRef = useListContextRestoration();
   const { pathname, search } = useLocation();
   const [openMenuAt, setOpenMenuAt] = useState('');
-  const reportPage = [
-    'dashboard', 'reports', 'warehouse-report', 'kpi', 'allocation-comparison', 'production-plans', 'allocation', 'orders',
-    'warehouse-outbound', 'warehouse-inbound', 'warehouse-transfers', 'warehouse-factory-requests',
-    'warehouse-receipts', 'warehouse-issues', 'warehouse-trace',
-  ].includes(pathname.split('/')[1]);
-  const warehousePage = reportPage && pathname.split('/')[1].startsWith('warehouse-') && !pathname.startsWith('/warehouse-report');
+  const warehousePage = pathname.split('/')[1].startsWith('warehouse-') && !pathname.startsWith('/warehouse-report');
   const location = pathname + search;
-  const menuOpen = reportPage && openMenuAt === location;
+  const menuOpen = openMenuAt === location;
 
   return (
-    <div className={`app-shell${reportPage ? ' app-shell-report' : ''}${warehousePage ? ' app-shell-warehouse' : ''}${menuOpen ? ' report-menu-open' : ''}`}
+    <div className={`app-shell app-shell-report${warehousePage ? ' app-shell-warehouse' : ''}${menuOpen ? ' report-menu-open' : ''}`}
       onKeyDown={menuOpen ? (event) => { if (event.key === 'Escape') setOpenMenuAt(''); } : undefined}>
       <Sidebar onNavigate={() => setOpenMenuAt('')} />
       <main className="app-main">
-        <Topbar reportMenu={reportPage ? {
+        <Topbar reportMenu={{
           open: menuOpen, toggle: () => setOpenMenuAt(menuOpen ? '' : location),
-        } : undefined} />
+        }} />
         <div className="page" ref={pageRef}>
           {children}
         </div>

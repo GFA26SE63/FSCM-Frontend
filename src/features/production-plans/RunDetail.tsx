@@ -8,15 +8,17 @@ import { Button, Callout, Card, PageHeader, StatusChip } from '@/shared/ui';
 import type { PlanDetail, PlanRun } from './api';
 import { PlanDialog, type PlanAction } from './PlanDialog';
 import { RunBreakdown } from './RunBreakdown';
-import { monthLabel, periodLabel, statusLabels } from './planning';
+import { factorySchedule, monthLabel, periodLabel, statusLabels } from './planning';
 
-function RunSummary({ run }: { run: PlanRun }) {
-  const overridden = run.status === 'Published' && run.period === 'year'
-    ? Array.from({ length: 12 }, (_, i) => run.startDate.slice(0, 5) + String(i + 1).padStart(2, '0') + '-01')
-      .filter(month => !run.activeMonths.includes(month)) : [];
+function RunSummary({ detail, runs }: { detail: PlanDetail; runs: PlanRun[] }) {
+  const { run } = detail;
+  const schedule = factorySchedule(detail, runs);
   return <Card>
     <dl className="plan-metrics">
-      <div><dt>Sản lượng cả kỳ</dt><dd className="text-primary">{formatCases(run.plannedCartons)}</dd></div>
+      <div><dt>{schedule ? 'Bản năm' : 'Sản lượng cả kỳ'}</dt><dd className="text-primary">{formatCases(run.plannedCartons)}</dd>
+        {schedule && <dd className="small muted">Đang áp dụng {run.activeMonths.length}/12 tháng</dd>}</div>
+      {schedule && <div><dt>Lịch nhà máy</dt><dd className="text-primary">
+        {schedule.total === null ? 'Chưa xác định' : formatCases(schedule.total)}</dd></div>}
       <div><dt>Phạm vi</dt><dd>{formatNumber(run.skuCount)} SKU · {formatNumber(run.warehouseCount)} kho</dd></div>
       <div><dt>Đơn hàng tham chiếu</dt><dd>{periodLabel(run.period, run.historyStart)}</dd></div>
       <div><dt>Người lập</dt><dd>{run.createdBy}</dd><dd className="muted small">{formatDateTime(run.createdAt)}</dd></div>
@@ -25,8 +27,13 @@ function RunSummary({ run }: { run: PlanRun }) {
     </dl>
     {run.reason && <p><strong>Lý do điều chỉnh</strong> · {run.reason}</p>}
     {run.rejectionReason && <p className="text-danger"><strong>Lý do từ chối</strong> · {run.rejectionReason}</p>}
-    {overridden.length > 0 && <Callout tone="warn">Tổng trên trang này là số liệu của bản năm.
-      Nhà máy dùng kế hoạch tháng riêng cho {overridden.length === 12 ? 'cả 12 tháng' : overridden.map(monthLabel).join(', ')}.</Callout>}
+    {schedule?.total === null && <Callout tone="warn">Chưa đối chiếu đủ các tháng đã công bố. Tải lại trang để cập nhật lịch nhà máy.</Callout>}
+    {schedule && schedule.substitutions.length > 0 && <Callout tone="info">
+      Nhà máy dùng kế hoạch tháng riêng thay cho phần tương ứng của bản năm.
+      {schedule.substitutions.map(({ month, replaced }) => <div key={month.id}>
+        <Link to={'/production-plans/' + month.id}>Tháng {monthLabel(month.startDate)} dùng {formatCases(month.plannedCartons)} thay {formatCases(replaced)}</Link>
+      </div>)}
+    </Callout>}
     {run.status === 'Pending' && <Callout>Nhà máy vẫn xem lịch đã công bố cho đến khi quản trị viên duyệt bản này.</Callout>}
     <details className="plan-method">
       <summary>Cách tính sản lượng và số đơn</summary>
@@ -82,7 +89,7 @@ export function RunDetail({ detail, runs }: { detail: PlanDetail; runs: PlanRun[
       Xem bản {pending.revision}</Link></Callout>}
     {run.status === 'Pending' && !reviewable && <Callout tone="warn">
       Kỳ cần thay đổi đã bắt đầu hoặc đã có kế hoạch tháng riêng. Không thể duyệt bản này.</Callout>}
-    <RunSummary run={run} />
+    <RunSummary detail={detail} runs={runs} />
     <RunBreakdown detail={detail} editableMonths={editableMonths} onSubmit={setAction}
       draft={draft} setDraft={setDraft} />
     {action && <PlanDialog action={action} onClose={() => setAction(null)} />}

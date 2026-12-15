@@ -5,7 +5,7 @@ export { SimpleTable, type SimpleColumn } from './SimpleTable';
 export { StatusChip, Chip, toneOf, type Tone } from './StatusChip';
 export { PageHeader } from './PageHeader';
 export { Tabs, type TabItem } from './Tabs';
-export { Modal, Drawer } from './Modal';
+export { Modal } from './Modal';
 export { FormField, Input, Select, TextArea, Checkbox, type SelectOption } from './FormField';
 export { DateInput, isoToVnDate, vnToIsoDate } from './DateInput';
 export { DateTimeInput } from './DateTimeInput';

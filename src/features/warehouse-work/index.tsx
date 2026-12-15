@@ -1,5 +1,4 @@
 import { WarehouseRegionFilters, type WarehouseFilterOption } from '@/features/warehouses/components/WarehouseRegionFilters';
-import { qrLabelApi } from '@/features/qr-labels/api';
 import { loadBatchInventory, loadQrInventory, type QrStock } from '@/features/inventory/inventoryGraphql';
 import { useRegions, useWarehouses } from '@/features/warehouses/hooks';
 import { hasOperation, hasScreen } from '@/shared/auth/permissions';
@@ -24,7 +23,7 @@ import { receiptApi } from '@/features/receipts/api';
 import { fetchPickingListPage, PAGE_SIZES, type PageSize } from '@/features/runpicking/pickingGraphql';
 import type { BatchInventoryItem } from '@/features/batches/types';
 import { Link, Redirect, useHistory, useLocation, useParams } from 'react-router-dom';
-import { TraceLookup } from '@/features/factory-traceability';
+import { CartonDetailsDialog, TraceLookup } from '@/features/factory-traceability';
 import { ProductionRecallsPanel } from './ProductionRecallsPanel';
 import { formatDate, formatInstantDateTime } from '@/shared/lib/dates';
 import { belongsToWorkflow, warehouseDocumentPath, warehouseScreens, type WarehouseWorkflow } from './workflow';
@@ -103,7 +102,6 @@ const qrStatusLabels: Record<string, string> = {
 function WarehouseTraceCenter({ warehouses }: { warehouses: WarehouseFilterOption[] }) {
   const [filters, setFilters] = useState({ warehouseId: '', regionId: '', status: '', syncStatus: '', search: '', page: 1, pageSize: 10 });
   const [search, setSearch] = useState('');
-  const [selectedCode, setSelectedCode] = useState('');
   const [selectedRow, setSelectedRow] = useState<QrStock | null>(null);
   const { user } = useAuth();
   const traceWarehouses = warehouses
@@ -113,17 +111,11 @@ function WarehouseTraceCenter({ warehouses }: { warehouses: WarehouseFilterOptio
     queryFn: () => loadQrInventory(filters),
     refetchInterval: 15000,
   });
-  const detail = useQuery({
-    queryKey: ['qr-inventory', 'detail', selectedCode],
-    queryFn: () => qrLabelApi.detail(selectedCode),
-    enabled: !!selectedCode,
-  });
   const changeFilter = (name: 'warehouseId' | 'regionId' | 'status' | 'syncStatus', value: string) =>
     setFilters(current => ({ ...current, [name]: value, page: 1 }));
-  const openCarton = (row: QrStock) => { setSelectedRow(row); setSelectedCode(row.cartonCode); };
 
   return <div className="warehouse-trace-center stack">
-    <TraceLookup title="Tra cứu nguồn gốc theo mã bất kỳ (BID / PID / CID / UID)" />
+    <TraceLookup warehouses={traceWarehouses} title="Tra cứu nguồn gốc theo mã bất kỳ (BID / PID / CID / UID)" />
     <AdvancedFilterCard as="form" onSubmit={e => { e.preventDefault(); setFilters(current => ({ ...current, search: search.trim(), page: 1 })); }}>
       <label className="lbl warehouse-trace-search">Tìm CID / PID / BID / SKU <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Quét hoặc nhập mã để tra cứu" /></label>
       <WarehouseRegionFilters warehouses={traceWarehouses}
@@ -133,14 +125,14 @@ function WarehouseTraceCenter({ warehouses }: { warehouses: WarehouseFilterOptio
       <label className="lbl">Xác nhận về nhà máy <Select value={filters.syncStatus} onChange={e => changeFilter('syncStatus', e.target.value)} options={[{ value: '', label: 'Tất cả' }, { value: 'Pending', label: 'Chờ gửi / đang thử lại' }, { value: 'Attention', label: 'Cần kiểm tra sau nhiều lần lỗi' }, { value: 'Synced', label: 'Đã xác nhận' }, { value: 'Legacy', label: 'Dữ liệu cũ chưa có xác nhận' }]} /></label>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
         <button className="btn btn-primary" type="submit">Tìm kiếm</button>
-        <button className="btn" type="button" disabled={inventory.isFetching} onClick={() => { void inventory.refetch(); if (selectedCode) void detail.refetch(); }}>Làm mới</button>
+        <button className="btn" type="button" disabled={inventory.isFetching} onClick={() => { void inventory.refetch(); }}>Làm mới</button>
       </div>
     </AdvancedFilterCard>
     <Card title="Danh sách thùng carton trong kho">
       <p className="muted">Tra cứu toàn diện từng thùng carton đã nhận vào hệ thống FSCM. Tìm kiếm nhanh theo mã Thùng (CID), mã Lô sản xuất (BID), SKU hoặc HSD.</p>
 
       <QueryState query={inventory}>{data => <>
-        <SimpleTable paginate={false} rows={data.items} onRowClick={openCarton} columns={[
+        <SimpleTable paginate={false} rows={data.items} onRowClick={row => setSelectedRow(row)} columns={[
           { header: 'Thùng carton (CID)', width: '220px', cell: r => <div><b className="warehouse-pallet-code">{r.cartonCode}</b><div className="muted">{r.receivedAt ? `Nhận ${formatInstantDateTime(r.receivedAt)}` : 'Chưa có thời điểm nhận'}</div></div> },
           { header: 'SKU & Sản phẩm', width: '220px', cell: r => <>{r.sku} · {r.productName}<div className="muted">{r.unitsPerCarton} sản phẩm/thùng</div></> },
           { header: 'Hạn sử dụng', cell: r => formatDate(r.expirationDate) },
@@ -158,29 +150,7 @@ function WarehouseTraceCenter({ warehouses }: { warehouses: WarehouseFilterOptio
       </>}</QueryState>
     </Card>
 
-    {selectedCode && <Modal open width={980} title={`Chi tiết thùng · ${selectedCode}`} onClose={() => setSelectedCode('')}>
-      {selectedRow && <Fields cols={2} items={[
-        { label: 'Lô sản xuất nhà máy (BID)', value: selectedRow.productionBatchCode },
-        { label: 'Lô kho', value: <Link to={`/batches/${encodeURIComponent(selectedRow.stockBatchId)}`}>{selectedRow.stockBatchCode}</Link> },
-        { label: 'Ngày sản xuất', value: formatDate(selectedRow.productionDate) },
-        { label: 'Phiếu nhập', value: selectedRow.receiptCode ? <Link to={`/warehouse-inbound/${encodeURIComponent(selectedRow.receiptCode)}`}>{selectedRow.receiptCode}</Link> : 'Dữ liệu cũ' },
-        { label: 'Xác nhận về nhà máy', value: selectedRow.syncedAt ? formatInstantDateTime(selectedRow.syncedAt) : selectedRow.hasAcknowledgement ? 'Chờ gửi xác nhận' : 'Chưa có xác nhận' },
-        { label: 'Số lần gửi xác nhận', value: selectedRow.syncAttempts },
-        { label: 'Lỗi đồng bộ gần nhất', value: selectedRow.syncError || '—' },
-      ]} />}
-      <div style={{ marginBottom: 12, marginTop: 16 }}>
-        <strong>Lịch sử & Vòng đời QR</strong>
-      </div>
-      <QueryState query={detail}>{data => <>
-        <SimpleTable rows={data.events} columns={[
-          { header: 'Thời gian', cell: e => formatInstantDateTime(e.occurredAt) },
-          { header: 'Kho / sự kiện', cell: e => `${e.warehouseCode} · ${e.eventType}` },
-          { header: 'Trạng thái', cell: e => `${qrStatusLabels[e.fromStatus] ?? e.fromStatus} → ${qrStatusLabels[e.toStatus] ?? e.toStatus}` },
-          { header: 'Chứng từ', cell: e => e.referenceCode ? (e.referenceCode.startsWith('PNK-') || e.referenceCode.startsWith('WH-REC-') ? <Link to={`/warehouse-inbound/${encodeURIComponent(e.referenceCode)}`}>{e.referenceCode}</Link> : e.referenceCode) : '—' },
-        ]} />
-      </>}</QueryState>
-      <TraceLookup key={selectedCode} initialCode={selectedCode} />
-    </Modal>}
+    {selectedRow && <CartonDetailsDialog row={selectedRow} warehouses={traceWarehouses} onClose={() => setSelectedRow(null)} />}
   </div>;
 }
 
@@ -289,6 +259,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
   const canCreate = hasWorkflowPerm && (workflow === 'outbound' && operationReason === 'Order' || workflow === 'transfer');
   // Pending picking lists are paged on the server (GraphQL cursor); the cursor stack resets when the warehouse or page size changes.
   const [pickPaging, setPickPaging] = useState<{ wh: string; size: PageSize; cursors: (string | null)[] }>({ wh: '', size: 10, cursors: [null] });
+  const [previewIssueId, setPreviewIssueId] = useState('');
   const pickCursors = pickPaging.wh === wh ? pickPaging.cursors : [null];
   const pickAfter = pickCursors[pickCursors.length - 1];
   const setPickCursors = (cursors: (string | null)[], size = pickPaging.size) => setPickPaging({ wh, size, cursors });
@@ -363,6 +334,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
   const transferArrivals = (docs.data ?? []).filter(w => w.document.reason === 'Transfer' && w.document.kind === 'Issue' && w.document.status === 'Posted' && w.transportStatus === 'InTransit'
     && (admin || user?.scope?.warehouseIds.includes(w.document.destinationWarehouseId ?? ''))
     && !docs.data?.some(r => r.document.kind === 'Receipt' && r.document.sourceDocumentId === w.document.id));
+  const preview = transferArrivals.find(issue => issue.document.id === previewIssueId);
   const documentWarehouseIds = new Set(workflowRows.flatMap(({ document }) =>
     workflow === 'transfer' ? [document.warehouseId, document.destinationWarehouseId] : [document.warehouseId]));
   if (isInbound) for (const { document } of transferArrivals) documentWarehouseIds.add(document.destinationWarehouseId);
@@ -576,7 +548,21 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           }
         }} />}</QueryState>}
       {operationReason === 'Transfer' && <Card title="Hàng luân chuyển chờ nhận">
-        <p>Mỗi dòng là một phiếu xuất luân chuyển. Mở phiếu để kiểm đếm từng thùng; hoàn tất phiếu nhập để ghi tăng tồn kho.</p>
+        <p>Chọn một dòng để xem phiếu xuất. {admin ? 'Thủ kho tại kho nhận sẽ thực hiện kiểm đếm.' : 'Chỉ khi bấm “Bắt đầu kiểm đếm” hệ thống mới tạo phiếu nhập.'}</p>
+        {preview && <Modal open width={840} title={`Phiếu xuất luân chuyển · ${preview.document.code}`} onClose={() => setPreviewIssueId('')}>
+          <Fields cols={2} items={[
+            { label: 'Kho xuất', value: whName(preview.document.warehouseId) },
+            { label: 'Kho nhận', value: whName(preview.document.destinationWarehouseId) },
+            { label: 'Số thùng cần nhận', value: preview.lines.reduce((sum, line) => sum + line.quantity, 0) },
+            { label: 'Phiếu nhập', value: 'Chưa tạo' },
+          ]} />
+          <SimpleTable rows={preview.lines} columns={[
+            { header: 'SKU / Sản phẩm', cell: line => `${line.sku} · ${line.productName}` },
+            { header: 'Lô hàng', cell: line => line.batchCode ?? line.sourceLotCode ?? '—' },
+            { header: 'Hạn sử dụng', cell: line => formatDate(line.expirationDate) },
+            { header: 'Số thùng', cell: line => line.quantity },
+          ]} />
+        </Modal>}
         {transportDetails.isError && <p role="alert">Không tải được thông tin tài xế và xe: {errorMessage(transportDetails.error)}</p>}
         <QueryState query={docs}>{() => <SimpleTable paginate resetPageKey={filterPageKey} rows={[
           ...transferArrivals.map(issue => ({ issue, receipt: null as Work | null })),
@@ -587,7 +573,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           return matchesWarehouse(receipt?.document.warehouseId ?? issue.document.destinationWarehouseId, warehouseFilter, regionFilter)
             && [issue.document.code, receipt?.document.code, info?.driverNameSnapshot, info?.plateNumberSnapshot, ...issue.lines.flatMap(line => [line.sku, line.batchCode, line.productName])].join(' ').toLocaleLowerCase('vi').includes(term);
         }).sort((a, b) => compareCreated(a.receipt?.document.createdAt ?? a.issue.document.createdAt, b.receipt?.document.createdAt ?? b.issue.document.createdAt))}
-          onRowClick={row => { if (row.receipt) setSelected(row.receipt.document.id); else if (!admin) void act(`${base}/${row.issue.document.id}/create-document`, undefined, true); }} columns={[
+          onRowClick={row => { if (row.receipt) setSelected(row.receipt.document.id); else setPreviewIssueId(row.issue.document.id); }} columns={[
             { header: 'Phiếu xuất / ngày xuất', width: '260px', cell: row => <><b className="warehouse-pallet-code">{row.issue.document.code}</b><div className="muted">{formatInstantDateTime(transportDetails.data?.find(t => t.sourceIssueDocumentId === row.issue.document.id)?.dispatchedAt ?? null)}</div></> },
             { header: 'Xe / tài xế', width: '180px', cell: row => { const t = transportDetails.data?.find(x => x.sourceIssueDocumentId === row.issue.document.id); return [t?.plateNumberSnapshot, t?.driverNameSnapshot].filter(Boolean).join(' · ') || (transportDetails.isLoading ? 'Đang tải...' : '—'); } },
             { header: 'Hàng cần nhận', width: '300px', cell: row => <><b>{row.issue.lines.reduce((sum, line) => sum + line.quantity, 0)} thùng</b>{row.issue.lines.map(line => <div key={line.id} className="muted">{line.sku} · {line.productName} · HSD {formatDate(line.expirationDate)}</div>)}</> },

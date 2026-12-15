@@ -296,7 +296,7 @@ function OrderBody({
 
   if (order.isDemandOrder) return <>
     <PageHeader back="/orders" title={order.orderCode} subtitle={`${order.retailerName} · Nhu cầu giao nhiều đợt`} />
-    <DeliveryPlanPanel orderId={order.id} />
+    <DeliveryPlanPanel key={order.id} orderId={order.id} orderCode={order.orderCode} />
     <Card title="Nhu cầu đặt hàng"><SimpleTable rows={order.lines} columns={[
       { header: 'SKU', cell: line => line.sku }, { header: 'Sản phẩm', cell: line => line.productName },
       { header: 'Số thùng', align: 'right', cell: line => line.quantity },
@@ -354,7 +354,7 @@ function OrderBody({
             }
           />
 
-          <DeliveryPlanPanel orderId={order.id} />
+          <DeliveryPlanPanel key={order.id} orderId={order.id} orderCode={order.orderCode} />
           {order.rejectionReason && (
             <Callout tone="danger">
               <b>

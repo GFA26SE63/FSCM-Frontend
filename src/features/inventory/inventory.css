@@ -1,5 +1,5 @@
 .carton-inventory { min-width: 0; }
-.carton-inventory .tbl td, .carton-inventory .drawer { overflow-wrap: anywhere; }
+.carton-inventory .tbl td { overflow-wrap: anywhere; }
 .carton-inventory .tbl th { white-space: normal; }
 .inventory-code {
   max-width: 100%;

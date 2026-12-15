@@ -98,7 +98,7 @@ interface DataTableProps<T> {
    * (vd. theo tab) để trạng thái từng bảng không lẫn nhau.
    */
   stateKey?: string;
-  /** false: giữ trạng thái cục bộ, không ghi lên URL (bảng trong form). Bảng trong Modal/Drawer tự động là false. */
+  /** false: giữ trạng thái cục bộ, không ghi lên URL (bảng trong form). Bảng trong Modal tự động là false. */
   urlState?: boolean;
   /** Enables a consistent Excel export of the currently filtered table rows. */
   /** Pass null to hide the "Xuất Excel" button (e.g. when only the current page could be exported). */
@@ -473,15 +473,14 @@ export function DataTable<T>({
                       key={c.key}
                       style={{ textAlign: c.align ?? 'left', cursor: 'pointer', userSelect: 'none' }}
                       title={`${c.header} (Nhấp để sắp xếp)`}
-                      onClick={handleSortToggle}
                       aria-sort={direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : 'none'}
                     >
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <button type="button" className="sort-toggle" onClick={handleSortToggle}>
                         {c.header}
-                        <span style={{ fontSize: '11px', color: direction ? '#14655B' : '#999' }}>
+                        <span aria-hidden="true" style={{ fontSize: '11px', color: direction ? '#14655B' : '#999' }}>
                           {direction === 'asc' ? '▲' : direction === 'desc' ? '▼' : '⇅'}
                         </span>
-                      </span>
+                      </button>
                     </th>
                   );
                 }
@@ -502,7 +501,16 @@ export function DataTable<T>({
                 <tr
                   key={k}
                   className={[onRowClick && 'clickable', selectedKey === k && 'selected'].filter(Boolean).join(' ')}
-                  onClick={onRowClick ? () => onRowClick(r) : undefined}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  onKeyDown={onRowClick ? event => {
+                    if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+                    event.preventDefault();
+                    onRowClick(r);
+                  } : undefined}
+                  onClick={onRowClick ? event => {
+                    if (event.target instanceof Element && event.target.closest('a,button,input,select,textarea,label,[role="button"]')) return;
+                    onRowClick(r);
+                  } : undefined}
                 >
                   {listColumns.map((c) => (
                     <td key={c.key} style={{ textAlign: c.align ?? 'left' }}>

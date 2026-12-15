@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/permissions';
 import { errorMessage } from '@/shared/api/errors';
-import { Button, Callout, Card, QueryState } from '@/shared/ui';
+import { Button, Callout, Card, ConfirmDialog, QueryState } from '@/shared/ui';
 import { formatShortDateTime } from '@/shared/lib';
 import { deliveryPlanApi } from './api';
 import { deliveryPlanningApi } from '@/features/allocation/deliveryPlanningApi';
@@ -20,13 +20,15 @@ const planLabels: Record<string, string> = {
   Approved: 'Chờ retailer xác nhận lịch', Confirmed: 'Retailer đã xác nhận lịch',
   Completed: 'SO đã hoàn tất', Withdrawn: 'SO đã rút', Cancelled: 'SO đã hủy',
 };
-export function DeliveryPlanPanel({ orderId }: { orderId: string }) {
+export function DeliveryPlanPanel({ orderId, orderCode }: { orderId: string; orderCode: string }) {
   const { user } = useAuth();
   const client = useQueryClient();
   const key = ['delivery-plan', orderId] as const;
   const query = useQuery({ queryKey: key, queryFn: () => deliveryPlanApi.get(orderId),
     refetchInterval: query => query.state.data?.status === 'Confirmed' ? 15_000 : false });
   const [acknowledged, setAcknowledged] = useState<number | null>(null);
+  const [withdrawVersion, setWithdrawVersion] = useState<number | null>(null);
+  const [withdrawnDO, setWithdrawnDO] = useState<string | null>(null);
   const [preparationResult, setPreparationResult] = useState('');
   const staff = user?.role === 'Admin' || user?.role === 'Operator';
   const mutation = useMutation({
@@ -80,8 +82,14 @@ export function DeliveryPlanPanel({ orderId }: { orderId: string }) {
               return deliveryPlanApi.get(orderId);
             })}>Phân bổ tất cả đơn chờ</Button>}
           {staff && plan.planId && !['Completed', 'Queued', 'Withdrawn', 'Cancelled'].includes(plan.status) && <>
-            <Button disabled={mutation.isPending} onClick={() => run(() => deliveryPlanApi.act(orderId, 'propose', plan.version))}>Đề xuất lại</Button>
-            <DeliveryPlanApproval plan={plan} orderId={orderId} busy={mutation.isPending} perform={run} />
+            {withdrawnDO && !mutation.isPending && <Callout tone="warn">Đã hủy DO {withdrawnDO}. Chưa lập lại được lịch giao. Chọn Đề xuất lại để tiếp tục.</Callout>}
+            <Button disabled={mutation.isPending} onClick={() => run(async () => {
+              const current = withdrawnDO ? await deliveryPlanApi.get(orderId) : plan;
+              const updated = await deliveryPlanApi.act(orderId, 'propose', current.version);
+              setWithdrawnDO(null);
+              return updated;
+            })}>Đề xuất lại</Button>
+            <DeliveryPlanApproval key={plan.version} plan={plan} orderId={orderId} orderCode={orderCode} busy={mutation.isPending} perform={run} />
           </>}
           {user?.role === 'Retailer' && plan.status === 'Approved' && <>
             {plan.termsAcknowledgement && <label className="delivery-check"><input type="checkbox" checked={acknowledged === plan.version}
@@ -90,17 +98,22 @@ export function DeliveryPlanPanel({ orderId }: { orderId: string }) {
               onClick={() => run(() => deliveryPlanApi.act(orderId, 'confirm', plan.version, { termsAcknowledgement: plan.termsAcknowledgement ?? undefined }))}>
               {plan.requiresReconfirmation ? 'Xác nhận lại lịch giao' : 'Đồng ý lịch giao dự kiến'}</Button>
           </>}
-          {can(user, 'orders.withdraw') && canWithdrawDemandPlan(plan) && <Button disabled={mutation.isPending} onClick={() => {
-            if (!window.confirm('Rút SO tổng và hủy các đợt chưa thực hiện?')) return;
-            run(async () => {
-              const current = await orderApi.get(orderId);
-              await orderApi.withdraw({ orderId, expectedVersion: current.version, reason: 'Rút SO tổng trước khi có DO đang thực hiện.' });
-              return deliveryPlanApi.get(orderId);
-            });
-          }}>Rút SO tổng</Button>}
+          {can(user, 'orders.withdraw') && canWithdrawDemandPlan(plan) && <>
+            <Button variant="danger" disabled={mutation.isPending} onClick={() => setWithdrawVersion(plan.version)}>Rút SO tổng</Button>
+            {withdrawVersion === plan.version && <ConfirmDialog open danger title={`Rút SO tổng ${orderCode}?`}
+              message="Các đợt giao chưa thực hiện của đơn này sẽ bị hủy." confirmLabel="Rút SO tổng"
+              onClose={() => setWithdrawVersion(null)} onConfirm={() => {
+                setWithdrawVersion(null);
+                run(async () => {
+                  const current = await orderApi.get(orderId);
+                  await orderApi.withdraw({ orderId, expectedVersion: current.version, reason: 'Rút SO tổng trước khi có DO đang thực hiện.' });
+                  return deliveryPlanApi.get(orderId);
+                });
+              }} />}
+          </>}
         </div>}
         {user?.role === 'Admin' && plan.planId && plan.status === 'Queued' && <p className="muted">Chạy toàn bộ SO đang chờ trên hệ thống, kể cả các đơn đến sau đơn này, theo tồn kho và lịch sản xuất. Đơn đến trước được ưu tiên; lô hàng chọn theo FEFO. Phương án vẫn cần duyệt trước khi gửi retailer xác nhận.</p>}
-        <DeliveryWaveWorkspace plan={plan} orderId={orderId} staff={staff} busy={mutation.isPending} perform={run} />
+        <DeliveryWaveWorkspace plan={plan} orderId={orderId} staff={staff} busy={mutation.isPending} perform={run} onWithdrawn={setWithdrawnDO} />
         {staff && plan.status === 'Confirmed' && <p className="muted">Hệ thống tự tạo DO và phân bổ khi đến thời điểm chuẩn bị, có hàng thực tế và đủ booking. Nút chuẩn bị xử lý các đợt đủ điều kiện trong SO này; lô và giá vẫn cần nhân viên duyệt.</p>}
         {!plan.waves.length && <p className="muted">{['Withdrawn', 'Cancelled'].includes(plan.status) ? 'SO đã rút; các đợt chưa thực hiện đã hủy.' : plan.status === 'Queued' ? user?.role === 'Admin' ? 'Có thể phân bổ ngay hoặc chờ đến giờ chốt.' : 'Phương án giao được lập khi đến giờ chốt.' : plan.status === 'AwaitingApproval' ? 'Đang chờ phương án được duyệt.' : 'Chưa có đợt giao. Đề xuất lại sau khi cập nhật nguồn hàng.'}</p>}
       </div>

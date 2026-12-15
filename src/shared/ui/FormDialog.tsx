@@ -121,11 +121,12 @@ export function FormDialog({ open, title, subtitle, fields, initial, submitLabel
       open={open}
       title={title}
       subtitle={subtitle}
+      busy={busy}
       onClose={onClose}
       width={width}
       footer={
         <>
-          <Button onClick={onClose}>Hủy</Button>
+          <Button disabled={busy} onClick={onClose}>Hủy</Button>
           <Button variant={danger ? 'danger-solid' : 'primary'} loading={busy} onClick={submit}>
             {submitLabel}
           </Button>
@@ -134,7 +135,7 @@ export function FormDialog({ open, title, subtitle, fields, initial, submitLabel
     >
       {tried && errCount > 0 && <div className="callout callout-danger">Còn {errCount} trường chưa hợp lệ – kiểm tra các ô báo đỏ bên dưới.</div>}
       {generalError && <div className="callout callout-danger">{generalError}</div>}
-      <div className={`form-grid${columns === 2 ? ' cols-2' : ''}`} style={columns === 1 ? { gridTemplateColumns: '1fr' } : undefined}>
+      <div className={`form-grid cols-${columns}`} style={columns === 1 ? { gridTemplateColumns: '1fr' } : undefined}>
         {visibleFields.map((f) => {
           const err = (tried || serverErrors[f.key] ? errors[f.key] : undefined) ?? serverErrors[f.key];
           const span = Math.min(f.span ?? 1, columns) as 1 | 2 | 3;
@@ -144,7 +145,6 @@ export function FormDialog({ open, title, subtitle, fields, initial, submitLabel
               <div
                 key={f.key}
                 className={span > 1 ? `span-${span}` : undefined}
-                style={span > 1 ? { gridColumn: `span ${span}` } : undefined}
               >
                 {f.render ? f.render(values, set, err) : null}
               </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Callout } from '@/shared/ui';
+import { Button, Callout, ConfirmDialog } from '@/shared/ui';
 import { formatDate } from '@/shared/lib';
 import { deliveryPlanApi } from './api';
 import { DeliveryWaveTable } from './DeliveryWaveTable';
@@ -9,13 +9,15 @@ import { defaultDeliveryTerms, DeliveryTermsFields } from './DeliveryTermsFields
 import { editableDeliveryWaves, mergeDraftDeliveries, splitDraftDelivery, unassignedDeliveryLines } from './planEditing';
 import type { DeliveryCancellation, DeliveryPlan, DeliveryTerms, DeliveryWaveEdit } from './types';
 
-interface Draft { base: DeliveryPlan; waves: DeliveryWaveEdit[]; note: string; terms: DeliveryTerms;
+interface Draft { base: DeliveryPlan; waves: DeliveryWaveEdit[]; note: string; terms: DeliveryTerms; dirty?: boolean;
   cancellations: DeliveryCancellation[]; disposition: string; reason: string }
 
-export function DeliveryWaveWorkspace({ plan, orderId, staff, busy, perform }: {
+export function DeliveryWaveWorkspace({ plan, orderId, staff, busy, perform, onWithdrawn }: {
   plan: DeliveryPlan; orderId: string; staff: boolean; busy: boolean; perform: DeliveryOperation;
+  onWithdrawn: (code: string | null) => void;
 }) {
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [discard, setDiscard] = useState(false);
   const [editor, setEditor] = useState<number | null>(null);
   const [details, setDetails] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -31,10 +33,11 @@ export function DeliveryWaveWorkspace({ plan, orderId, staff, busy, perform }: {
     <DeliveryWaveTable plan={{ ...plan, waves: plan.waves.filter(w => w.status !== 'Cancelled') }} onDetails={w => setDetails(w.id)} />
     {plan.waves.some(w => w.status === 'Cancelled') && <details><summary>Lịch sử đợt đã hủy ({plan.waves.filter(w => w.status === 'Cancelled').length})</summary>
       <DeliveryWaveTable plan={{ ...plan, waves: plan.waves.filter(w => w.status === 'Cancelled') }} onDetails={w => setDetails(w.id)} /></details>}
-    {selected && <DeliveryWaveDetails plan={plan} wave={selected} orderId={orderId} staff={staff} busy={busy} perform={perform} onClose={() => setDetails(null)} />}
+    {selected && <DeliveryWaveDetails plan={plan} wave={selected} orderId={orderId} staff={staff} busy={busy}
+      perform={perform} onWithdrawn={onWithdrawn} onClose={() => setDetails(null)} />}
   </>;
   const pool = unassignedDeliveryLines(draft.base, draft.waves, draft.cancellations);
-  const update = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
+  const update = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch, dirty: true });
   const editorWave = editor === null ? null : draft.waves[editor] ?? { warehouseId: null, deliveryDate: null, lines: [],
     booking: { status: draft.terms.bookingRequired ? 'Pending' as const : 'NotRequired' as const } };
   return <div className="delivery-draft-workspace">
@@ -80,8 +83,11 @@ export function DeliveryWaveWorkspace({ plan, orderId, staff, busy, perform }: {
       </fieldset>
       <label>Lý do điều chỉnh<textarea maxLength={1000} value={draft.note} onChange={e => update({ note: e.target.value })} /></label>
       <div className="row-wrap"><Button type="submit" variant="primary" disabled={busy || pool.some(l => l.quantity < 0) || draft.base.version !== plan.version}>Lưu phương án và giữ nguồn</Button>
-        <Button type="button" disabled={busy} onClick={() => { setDraft(null); setEditor(null); }}>Hủy chỉnh sửa</Button></div>
+        <Button type="button" disabled={busy} onClick={() => draft.dirty ? setDiscard(true) : setDraft(null)}>Hủy chỉnh sửa</Button></div>
     </form>
+    {discard && <ConfirmDialog open danger title="Bỏ bản nháp lịch giao?"
+      message="Tất cả thay đổi chưa lưu trong phương án giao hàng này sẽ mất." confirmLabel="Bỏ bản nháp"
+      onClose={() => setDiscard(false)} onConfirm={() => { setDiscard(false); setDraft(null); }} />}
     {editorWave && editor !== null && <DeliveryDraftEditor key={editor} wave={editorWave} plan={{ ...draft.base, terms: draft.terms }} onClose={() => setEditor(null)}
       onSave={wave => { update({ waves: editor === draft.waves.length ? [...draft.waves, wave] : draft.waves.map((w, i) => i === editor ? wave : w) }); setEditor(null); }} />}
   </div>;

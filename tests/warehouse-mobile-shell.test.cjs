@@ -7,7 +7,7 @@ const code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/app/la
   compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX},
 }).outputText;
 
-for(const route of ['warehouse-outbound','warehouse-inbound','warehouse-transfers','warehouse-factory-requests','warehouse-receipts','warehouse-issues','warehouse-trace']){
+for(const route of ['inventory','users','retailers','products','warehouse-outbound','warehouse-inbound','warehouse-transfers','warehouse-factory-requests','warehouse-receipts','warehouse-issues','warehouse-trace']){
   test(`${route} keeps the phone menu available and closes it after navigation or Escape`,()=>{
     let open='';
     const mocks={
