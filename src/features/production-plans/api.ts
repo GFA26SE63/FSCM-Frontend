@@ -22,6 +22,10 @@ export interface PlanRun extends PlanDates {
   warehouseCount: number;
   plannedCartons: number;
   activeMonths: string[];
+  algorithmVersion?: number;
+  blocked?: boolean;
+  forecastAsOf?: string | null;
+  warnings?: string[] | null;
 }
 
 export interface PlanChange {
@@ -64,12 +68,106 @@ export interface PlanOrders {
   orders: PlanOrder[];
 }
 
+interface AnalysisWarehouse {
+  warehouseId: string;
+  warehouseCode: string;
+  warehouseName: string;
+  month: string;
+}
+
+export interface DemandMonth extends AnalysisWarehouse {
+  orderedCartons: number;
+  orderCount: number;
+  orders: PlanOrder[] | null;
+}
+
+interface ForecastCandidate {
+  method: string;
+  forecast: number;
+  wapePercent: number | null;
+}
+
+export interface Forecast extends ForecastCandidate {
+  formula: string;
+  explanation: string;
+  historyMonths: number;
+  activeMonths: number;
+  horizonMonths: number;
+  average6: number;
+  average12: number;
+  average24: number;
+  trendPercent: number | null;
+  lastClosedCartons?: number | null;
+  seasonalMonth: string | null;
+  seasonalCartons: number | null;
+  season: string | null;
+  validationMonths: number;
+  confidence: 'low' | 'medium' | 'high';
+  candidates: ForecastCandidate[];
+}
+
+export interface Supply {
+  suggestedCartons: number;
+  forecast: number;
+  safetyCartons: number;
+  safetyDays: number;
+  transitDays: number;
+  openingStock: number;
+  inboundCartons: number;
+  expiredCartons: number;
+  deferredCartons: number;
+  minimumRemainingDays: number;
+  shelfLifeDays: number | null;
+  priorConsumption: number;
+  usableStock: number;
+  netRequirement: number;
+  closingStock: number;
+  fixedProduction: number | null;
+  warnings: string[];
+}
+
+export interface AnalysisLine extends AnalysisWarehouse {
+  coveredByMonthlyPlan: boolean;
+  stockAsOf: string;
+  comparison?: {
+    period: PlanDates['period'];
+    revision: number;
+    previousSuggestedCartons: number;
+    previousPlannedCartons: number;
+    reasons: string[];
+  } | null;
+  suggestedCartons: number;
+  plannedCartons: number;
+  forecast: Forecast;
+  supply: Supply;
+  schedule: {
+    workingDays: number;
+    unassignedCartons?: number;
+    blocked?: boolean;
+    transitDays: number;
+    lines: { code: string; cartons: number; dailyCartons: number[]; capacityPerDay: number | null }[];
+    warnings: string[];
+  };
+}
+
+export interface SkuAnalysis {
+  productId: string;
+  sku: string;
+  productName: string;
+  historyStart: string;
+  historyEnd: string;
+  history: DemandMonth[];
+  lines: AnalysisLine[];
+}
+
 const base = '/production-plans';
 const route = (id: string) => base + '/' + encodeURIComponent(id);
 
 export const productionPlans = {
   list: async () => (await http.get<PlanRun[]>(base)).data,
   get: async (id: string) => (await http.get<PlanDetail>(route(id))).data,
+  analysis: async (id: string, productId: string, signal: AbortSignal) =>
+    (await http.get<SkuAnalysis>(route(id) + '/analysis', { params: { productId }, signal })).data,
   orders: async (id: string, params: { productId: string; warehouseId: string; month?: string }, signal: AbortSignal) =>
     (await http.get<PlanOrders>(route(id) + '/orders', { params, signal })).data,
   generate: ({ period, startDate, historyStart }: PlanDates) =>

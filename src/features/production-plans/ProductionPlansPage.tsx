@@ -3,7 +3,7 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { errorMessage } from '@/shared/api/errors';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { hasOperation } from '@/shared/auth/permissions';
-import { formatDateTime, vietnamDate } from '@/shared/lib/dates';
+import { formatDate, formatDateTime, vietnamDate } from '@/shared/lib/dates';
 import { formatCases } from '@/shared/lib/format';
 import { Link, useParams } from '@/shared/router/compat';
 import { useStringParam } from '@/shared/router/listState';
@@ -48,8 +48,8 @@ function GenerateForm() {
       </FormField>
       <Button type="submit" variant="primary">Chạy lập kế hoạch</Button>
     </form>
-    <p className="plan-note">Mặc định dùng {isYear ? 'năm' : 'tháng'} gần nhất đã kết thúc.
-      FSCM tính số thùng cho từng SKU tại mỗi kho từ lịch sử đơn hàng rồi phân bổ theo ngày.</p>
+    <p className="plan-note"><strong>Master Plan V2</strong> dùng tối đa 24 tháng đã kết thúc để dự báo cho từng SKU và kho.
+      {' '}{isYear ? 'Năm' : 'Tháng'} tham chiếu chỉ dùng để đối chiếu số lượng và tra đơn. Đổi kỳ tham chiếu không làm thay đổi dự báo.</p>
     {confirming && <PlanDialog action={{ type: 'generate', dates }} onClose={() => setConfirming(false)} />}
   </Card>;
 }
@@ -65,11 +65,19 @@ function RunHistory({ runs }: { runs: PlanRun[] }) {
         columns={[
           { header: 'Kỳ sản xuất', cell: r => <Link to={'/production-plans/' + r.id} className="bold">
             {periodLabel(r.period, r.startDate)} · <span className="plan-revision">Bản {r.revision}</span></Link> },
-          { header: 'Kỳ tham chiếu', cell: r => periodLabel(r.period, r.historyStart) },
+          {
+            header: 'Kỳ tham chiếu',
+            cell: r => <>{periodLabel(r.period, r.historyStart)}
+              {r.algorithmVersion === 2 && <div className="small muted">V2{r.forecastAsOf && ' · Chốt ' + formatDate(r.forecastAsOf)}</div>}
+            </>,
+          },
           { header: 'Người lập', cell: r => <>{r.createdBy}<div className="small muted">{formatDateTime(r.createdAt)}</div></> },
           { header: 'Quy mô', cell: r => <>{r.skuCount} SKU · {r.warehouseCount} kho</> },
           { header: 'Sản lượng từng bản', align: 'right', cell: r => <strong>{formatCases(r.plannedCartons)}</strong> },
           { header: 'Trạng thái', cell: r => <><StatusChip value={statusLabels[r.status]} />
+            {r.status === 'Pending' && (r.blocked
+              ? <div className="small text-danger">Chưa thể công bố</div>
+              : !!r.warnings?.length && <div className="small">{r.warnings.length} lưu ý cần xác nhận</div>)}
             {r.period === 'year' && r.status === 'Published' &&
               <div className="small">Đang áp dụng {r.activeMonths.length}/12 tháng</div>}</> },
         ]} /></div>}
