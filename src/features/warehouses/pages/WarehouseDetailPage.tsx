@@ -2,6 +2,7 @@ import { can, hasOperation } from '@/shared/auth/permissions';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from '@/shared/router/compat';
 import { useAuth } from '@/shared/auth/AuthContext';
+import { useOpenUserProfile } from '@/features/users/useOpenUserProfile';
 import { formatMoney } from '@/shared/lib';
 import {
   Button,
@@ -31,6 +32,7 @@ export function WarehouseDetailPage() {
   const { user } = useAuth();
   const isAdmin = can(user, 'warehouses.manage');
   const canViewInventory = hasOperation(user, 'api:Inventory.List');
+  const openUserProfile = useOpenUserProfile();
 
   const query = useWarehouse(code, canViewInventory);
   const wh = query.data;
@@ -190,12 +192,6 @@ export function WarehouseDetailPage() {
                   value: whData.lat && whData.lng ? `${whData.lat}, ${whData.lng}` : '[lat, lng]',
                 },
                 {
-                  label: 'Thủ kho',
-                  value: whData.keeperNames?.length
-                    ? whData.keeperNames.join(', ')
-                    : whData.keeperName || '— Chưa gán',
-                },
-                {
                   label: 'Tồn tối thiểu',
                   value: `${whData.minStock ?? 30} thùng / SKU – cảnh báo khi có thể cấp thấp hơn`,
                 },
@@ -213,6 +209,19 @@ export function WarehouseDetailPage() {
                 </Callout>
               </div>
             )}
+          </Card>
+
+          <Card title={`Thủ kho (${whData.keepers.length})`}>
+            <SimpleTable
+              rows={whData.keepers}
+              columns={[
+                { header: 'Họ và tên', cell: (keeper) => <strong>{keeper.name}</strong> },
+                { header: 'Email', cell: (keeper) => keeper.email || '—' },
+              ]}
+              onRowClick={whData.keepers.some((keeper) => keeper.userId) ? openUserProfile : undefined}
+              resetPageKey={whData.id}
+              empty="Chưa gán thủ kho cho kho này."
+            />
           </Card>
 
           <Card title={`Bản đồ vị trí kho · vòng tròn bán kính phục vụ ${dmax} km`} flush>

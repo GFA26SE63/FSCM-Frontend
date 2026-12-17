@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from '@/shared/router/compat';
+import { useLocation, useNavigate, useParams } from '@/shared/router/compat';
 import {
   Button,
   Card,
@@ -21,6 +21,7 @@ import type { ScopeKind } from '../types';
 
 export function UserDetailPage() {
   const { id = '' } = useParams();
+  const { state } = useLocation<{ fromStaffTable?: boolean }>();
   const navigate = useNavigate();
   const auth = useAuth();
   const now = useCurrentTime();
@@ -64,7 +65,7 @@ export function UserDetailPage() {
         return (
           <>
             <PageHeader
-              back="/users"
+              back={state?.fromStaffTable ? true : '/users'}
               title={user.fullName}
               subtitle={user.email}
               actions={

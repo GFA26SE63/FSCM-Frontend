@@ -28,8 +28,10 @@ test('FE-15: detail requests GraphQL keepers and shows all names; batch count wi
   const api = read('features/warehouses/api.ts');
   assert.match(api, /keepers \{ userId fullName email \}/);
   const page = read('features/warehouses/pages/WarehouseDetailPage.tsx');
-  assert.match(page, /keeperNames\.join\(', '\)/);
-  assert.match(page, /— Chưa gán/);
+  assert.match(page, /rows=\{whData\.keepers\}/);
+  assert.match(page, /keeper\.name/);
+  assert.match(page, /keeper\.email/);
+  assert.match(page, /Chưa gán thủ kho/);
   assert.ok(!page.includes('palletCount'));
   assert.ok(!/capacityPallets/.test(page));
 });
