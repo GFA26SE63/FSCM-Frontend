@@ -228,6 +228,8 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; table-lay
 .orders-filter-card .filter-grid { grid-template-columns: minmax(300px, 1.45fr) repeat(5, minmax(0, 1fr)) auto; }
 /* Batch management has five filter fields plus reset; keep them in one desktop row. */
 .batches-filter-card .filter-grid { grid-template-columns: minmax(280px, 1.35fr) repeat(4, minmax(170px, 1fr)) auto; }
+.batches-filter-card .toggle-switch { grid-column: 1 / -2; }
+.batches-filter-card .toggle-switch-state { display: none; }
 .warehouse-list-filter-card .filter-grid { grid-template-columns: minmax(235px, 1.55fr) repeat(4, minmax(0, 1fr)); }
 
 /* page */
@@ -339,6 +341,7 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; table-lay
   .filter-grid, .grid-2, .grid-3, .grid-4, .form-grid.cols-2, .form-grid.cols-3 { grid-template-columns: 1fr; }
   .orders-filter-card .filter-grid { grid-template-columns: 1fr; }
   .batches-filter-card .filter-grid { grid-template-columns: 1fr; }
+  .batches-filter-card .toggle-switch { grid-column: 1 / -1; }
   .warehouse-list-filter-card .filter-grid { grid-template-columns: 1fr; }
   .tabs { flex-wrap: wrap; }
   .row { flex-wrap: wrap; }

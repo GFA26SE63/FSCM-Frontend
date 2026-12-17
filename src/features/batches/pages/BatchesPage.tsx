@@ -7,6 +7,7 @@ import {
   ActionDropdown,
   DataTable,
   SearchSelect,
+  ToggleSwitch,
   type ActionDropdownItem,
   type Column,
 } from '@/shared/ui';
@@ -67,6 +68,7 @@ export function BatchesPage() {
   const [warehouseId, setWarehouseId] = useStringParam('wh', { resets: PAGE_RESETS });
   const [regionId, setRegionId] = useStringParam('region', { resets: PAGE_RESETS });
   const [productId, setProductId] = useStringParam('sku', { resets: PAGE_RESETS });
+  const [issuable, setIssuable] = useStringParam('issuable', { resets: PAGE_RESETS });
   const [statusFilter, setStatusFilter] = useEnumParam<BatchStatusFilter>(
     'status', BATCH_STATUS_OPTIONS, '', { resets: PAGE_RESETS },
   );
@@ -80,7 +82,7 @@ export function BatchesPage() {
   const activeSearch = params.get('q') ?? '';
 
   const clearFilters = () => {
-    setParams({ status: null, wh: null, region: null, sku: null, [PAGINATION_PARAM_NAMES.SORT]: null, after: null, before: null, page: null });
+    setParams({ status: null, wh: null, region: null, sku: null, issuable: null, [PAGINATION_PARAM_NAMES.SORT]: null, after: null, before: null, page: null });
   };
 
   // Reference data — unchanged from before migration: warehouses stays REST
@@ -120,6 +122,7 @@ export function BatchesPage() {
     warehouseId: warehouseId || undefined,
     regionWarehouseIds: getWarehouseIdsInRegion(filterWarehouses, regionId),
     productId: productId || undefined,
+    issuableOnly: issuable === '1',
     search: activeSearch || undefined,
     searchProductIds: activeSearch ? searchProductIds : undefined,
     searchWarehouseIds: activeSearch ? searchWarehouseIds : undefined,
@@ -444,6 +447,7 @@ export function BatchesPage() {
         }
         onClear={clearFilters}
         sortSlot={
+          <>
           <label className="lbl">Sắp xếp
             <SearchSelect searchable={false} ariaLabel="Sắp xếp hạn sử dụng"
               value={activeSort?.direction === 'asc' ? 'asc' : 'desc'}
@@ -454,6 +458,12 @@ export function BatchesPage() {
               ]}
             />
           </label>
+          <ToggleSwitch
+            label="Hiển thị hàng tồn có thể cấp"
+            checked={issuable === '1'}
+            onChange={checked => setIssuable(checked ? '1' : '')}
+          />
+          </>
         }
         serverSort={{ ...sortProps, sortableFields: ['expiry'] }}
         onRowClick={(b) => navigate(`/batches/${b.batchId || b.batchCode}`)}
