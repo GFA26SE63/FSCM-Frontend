@@ -32,6 +32,7 @@ export interface BatchesPageQuery {
   regionWarehouseIds?: string[];
   productId?: string;
   status?: BatchManagementStatus;
+  issuableOnly?: boolean;
   search?: string;
   /** Product IDs matching `search` against the product catalog — resolved client-side, no extra round trip. */
   searchProductIds?: string[];
@@ -190,7 +191,7 @@ export function buildBatchesPageQuery(q: BatchesPageQuery): {
 
   const query = `query BatchesPage${decl} {
   entities {
-    page: managedBatches(${[paging, whereOf(conditions), order].filter(Boolean).join(', ')}) {
+    page: managedBatches(${[paging, q.issuableOnly && 'issuableOnly: true', whereOf(conditions), order].filter(Boolean).join(', ')}) {
       totalCount
       pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
       nodes {
