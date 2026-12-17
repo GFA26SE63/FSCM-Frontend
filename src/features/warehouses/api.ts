@@ -663,6 +663,11 @@ export const warehouseApi = {
 
     return {
       ...base,
+      keepers: rawDetail.keepers?.map((keeper) => ({
+        userId: keeper.userId,
+        name: (keeper.userFullName ?? keeper.fullName)?.trim() || '—',
+        email: keeper.email ?? keeper.userEmail,
+      })) ?? (base.keeperName ? [{ userId: base.keeperId, name: base.keeperName }] : []),
       batchCount,
       inventory,
       retailerDistances,

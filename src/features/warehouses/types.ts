@@ -73,6 +73,7 @@ export interface WarehouseInventoryItem {
 }
 
 export interface WarehouseDetail extends Warehouse {
+  keepers: { userId?: string | null; name: string; email?: string }[];
   retailerDistances: RetailerDistance[];
   inventory: WarehouseInventoryItem[];
   transitTableVersion?: number;

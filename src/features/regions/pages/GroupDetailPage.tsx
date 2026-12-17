@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from '@/shared/router/compat';
 import { useEnumParam, useReturnToList } from '@/shared/router/listState';
 import { useAuth } from '@/shared/auth/AuthContext';
+import { useOpenUserProfile } from '@/features/users/useOpenUserProfile';
 import { can, hasOperation } from '@/shared/auth/permissions';
 import {
   Button,
@@ -36,6 +37,7 @@ export function GroupDetailPage() {
   const returnToList = useReturnToList();
   const toast = useToast();
   const { user } = useAuth();
+  const openUserProfile = useOpenUserProfile();
 
   const query = useGroup(code);
   const areasQuery = useAreas();
@@ -223,6 +225,7 @@ export function GroupDetailPage() {
 
           <DataTable stateKey="group-members" excelFileName={null} title={'Thành viên & Doanh số tháng (' + members.length + ' nhân viên)'}
             rows={memberRows} rowKey={memberKey} searchPlaceholder="Tên hoặc email thành viên…"
+            onRowClick={memberRows.some(member => member.userId) ? openUserProfile : undefined}
             filters={[{ label: 'Thành viên', searchable: true, value: memberKey,
               options: memberRows.map(member => ({ value: memberKey(member), label: member.name })) }]}
             sortSlot={<label className="lbl">Sắp xếp
