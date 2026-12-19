@@ -47,7 +47,7 @@ test('screen totals exclude API permissions, duplicates and unknown screen keys'
     ...Array.from({ length: 200 }, (_, index) => `api:Controller.Action${index}`),
     'mobile-unknown', 'unknown-web-screen',
   ]);
-  assert.equal(grants.web.length, 35);
+  assert.equal(grants.web.length, 36);
   assert.equal(grants.mobile.length, 23);
   assert.deepEqual(types.roleScreenGrants(['api:PickingLists.Scan']), { web: [], mobile: [] });
 });
@@ -55,10 +55,10 @@ test('screen totals exclude API permissions, duplicates and unknown screen keys'
 test('RoleDialog UI layout guarantees flexShrink: 0 and accordion toggle on screen groups with dedicated Mobile tab', () => {
   const roleTypes = source('features/roles/types.ts');
   assert.equal(roleTypes.WEB_SCREEN_GROUPS.length, 6, 'Should have 6 web screen groups');
-  assert.equal(roleTypes.ALL_WEB_SCREEN_KEYS.length, 35, 'Should have 35 web screens');
+  assert.equal(roleTypes.ALL_WEB_SCREEN_KEYS.length, 36, 'Should have 36 web screens');
   assert.equal(roleTypes.MOBILE_SCREEN_GROUPS.length, 3, 'Should have 3 mobile screen groups');
   assert.equal(roleTypes.ALL_MOBILE_SCREEN_KEYS.length, 23, 'Should have 23 mobile screens');
-  assert.equal(roleTypes.ALL_SCREEN_KEYS.length, 58, 'Should have 58 total screens');
+  assert.equal(roleTypes.ALL_SCREEN_KEYS.length, 59, 'Should have 59 total screens');
   assert.ok(roleTypes.DEFAULT_ROLE_PERMISSIONS.Operator.includes('production-plans'));
   assert.ok(roleTypes.DEFAULT_ROLE_PERMISSIONS.Admin.includes('production-plans'));
   assert.ok(!roleTypes.DEFAULT_ROLE_PERMISSIONS.WarehouseKeeper.includes('production-plans'));
