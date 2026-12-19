@@ -1,5 +1,4 @@
-import { http, post } from '@/shared/api/http';
-import type { PreparationBatch } from '@/features/orders/delivery-waves/api';
+import { http } from '@/shared/api/http';
 
 export const deliveryPlanningApi = {
   //prepareReady: () => http.post<PreparationBatch>('/delivery-planning/prepare-ready', {}, { timeout: 120_000 }).then(r => r.data),
