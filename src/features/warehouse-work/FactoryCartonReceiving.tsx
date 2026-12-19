@@ -10,6 +10,8 @@ import { Button, Callout, Input, QueryState, SimpleTable, TextArea } from '@/sha
 import { formatDate } from '@/shared/lib/dates';
 import { FactoryCartonScanner } from './FactoryCartonScanner';
 import { ScannedCartonList } from './ScannedCartonList';
+import { ReasonSelect } from './ReasonSelect';
+import { useReceivingReasonOptions } from '@/shared/hooks/useInventoryReasonOptions';
 import { useCartonScanDraft } from './useCartonScanDraft';
 
 interface ExpectedLine {
@@ -140,6 +142,7 @@ function CartonCountForm({ documentId, row, busy, onCancel, onSubmit }: {
   const [count, setCount] = useState('');
   const draft = useCartonScanDraft(documentId + ':' + row.palletId);
   const [review, setReview] = useState(false);
+  const options = useReceivingReasonOptions().data;
   const scanned = draft.rows.map(item => item.code);
   const [missing, setMissing] = useState('');
   const [damaged, setDamaged] = useState('');
@@ -178,10 +181,10 @@ function CartonCountForm({ documentId, row, busy, onCancel, onSubmit }: {
       disabled={busy} required onChange={event => setMissing(event.target.value)} /></label>}
     {!scanMode && receivedCount > 0 && <label>Mã thùng hỏng, nếu có <TextArea rows={2} value={damaged}
       disabled={busy} onChange={event => setDamaged(event.target.value)} /></label>}
-    {damagedCodes.length > 0 && <label>Vị trí cách ly <Input maxLength={100} required value={location}
-      disabled={busy} onChange={event => setLocation(event.target.value)} /></label>}
-    {discrepancy && (!scanMode || review) && <label>Lý do chênh lệch <Input maxLength={300} required value={reason}
-      disabled={busy} onChange={event => setReason(event.target.value)} /></label>}
+    {damagedCodes.length > 0 && <label>Vị trí cách ly <ReasonSelect required placeholder="Chọn vị trí cách ly" items={options?.quarantineLocations}
+      value={location} disabled={busy} onChange={setLocation} /></label>}
+    {discrepancy && (!scanMode || review) && <label>Lý do chênh lệch <ReasonSelect required placeholder="Chọn lý do chênh lệch" items={options?.discrepancyReasons}
+      value={reason} disabled={busy} onChange={setReason} /></label>}
     <div className="row-wrap">
       <Button variant="primary" type="submit" loading={busy}>Xác nhận số thùng</Button>
       <Button type="button" disabled={busy} onClick={onCancel}>Hủy</Button>

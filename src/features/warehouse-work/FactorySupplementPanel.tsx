@@ -10,6 +10,8 @@ import { useApiMutation } from '@/shared/hooks/useApiMutation';
 import { Button, Callout, Input, Modal, Select, TextArea } from '@/shared/ui';
 import { FactoryCartonScanner } from './FactoryCartonScanner';
 import { ScannedCartonList } from './ScannedCartonList';
+import { ReasonSelect } from './ReasonSelect';
+import { useReceivingReasonOptions } from '@/shared/hooks/useInventoryReasonOptions';
 import { useCartonScanDraft } from './useCartonScanDraft';
 
 const isFactoryCartonLine = (code: string) => code.startsWith('CDL-');
@@ -73,6 +75,7 @@ export function FactorySupplementAction({ id, version, countTarget }: {
   const pallet = countTarget?.replacement ?? selectedPallet;
   const [cartons, setCartons] = useState('');
   const [reason, setReason] = useState('');
+  const reasonItems = useReceivingReasonOptions().data?.discrepancyReasons;
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [review, setReview] = useState(false);
   const target = dispatches.data?.find(row => row.palletCode === original);
@@ -133,8 +136,8 @@ export function FactorySupplementAction({ id, version, countTarget }: {
         readOnly={scanned.length > 0} onChange={event => setCount(event.target.value)} required disabled={receive.isPending} /></label>
       {!scanned.length && Number(count) > 0 && Number(count) < line.cartonCount && <label>Mã thùng thực nhận đạt
         <TextArea rows={2} value={cartons} onChange={event => setCartons(event.target.value)} required disabled={receive.isPending} /></label>}
-      {(!scanned.length || review) && <label>Lý do đối chiếu <Input value={reason} onChange={event => setReason(event.target.value)}
-        maxLength={300} placeholder="Nhận bổ sung từ nhà máy" disabled={receive.isPending} /></label>}
+      {(!scanned.length || review) && <label>Lý do đối chiếu <ReasonSelect value={reason} onChange={setReason} items={reasonItems}
+        placeholder="Nhận bổ sung từ nhà máy" disabled={receive.isPending} /></label>}
       <div className="row-wrap">
         <Button type="submit" variant="primary" loading={receive.isPending}>Ghi sổ phiếu nhập bổ sung</Button>
         <Button type="button" disabled={receive.isPending} onClick={() => navigate(receiptPath)}>Hủy</Button>
@@ -207,7 +210,8 @@ export function FactorySupplementAction({ id, version, countTarget }: {
             {pallet.trim() && <FactoryCartonScanner key={pallet.trim()} documentId={id} lineCode={pallet.trim()}
               originalLineCode={original} disabled={receive.isPending} onCode={draft.add} />}
             <ScannedCartonList draft={draft} disabled={receive.isPending} />
-            {!scanned.length && <label>Lý do nhận bổ sung <Input value={reason} maxLength={300} onChange={event => setReason(event.target.value)} required /></label>}
+            {!scanned.length && <label>Lý do nhận bổ sung <ReasonSelect required value={reason} onChange={setReason} items={reasonItems}
+              placeholder="Chọn lý do" /></label>}
             {pallet === original && <details><summary>Tem thùng còn thiếu của dòng gốc</summary><ul>{selected.missingCartonCodes?.map(code => <li key={code}>{code}</li>)}</ul></details>}
             <Button type="submit" variant="primary" loading={receive.isPending}>Ghi sổ phiếu nhập bổ sung</Button>
           </>}

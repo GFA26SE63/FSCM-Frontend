@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { Button, Checkbox, Input } from '@/shared/ui';
+import { Button, Checkbox } from '@/shared/ui';
+import { useReceivingReasonOptions } from '@/shared/hooks/useInventoryReasonOptions';
+import { ReasonSelect } from './ReasonSelect';
 import type { ScannedCarton, useCartonScanDraft } from './useCartonScanDraft';
 import './carton-scan.css';
 
 export function ScannedCartonList({ draft, disabled }: { draft: ReturnType<typeof useCartonScanDraft>; disabled: boolean }) {
   const [saved, setSaved] = useState<ScannedCarton[]>();
   const [saveError, setSaveError] = useState(false);
+  const options = useReceivingReasonOptions().data;
   if (!draft.rows.length) return null;
   const damaged = draft.rows.filter(row => row.damaged).length;
   return <div className="stack">
@@ -16,12 +19,12 @@ export function ScannedCartonList({ draft, disabled }: { draft: ReturnType<typeo
         <Checkbox label="Cách ly" ariaLabel={'Cách ly thùng ' + row.code} disabled={disabled} checked={row.damaged}
           onChange={damaged => { draft.mark(row.code, { damaged }); setSaved(undefined); }} />
         {row.damaged && <>
-          <Input aria-label={'Lý do cách ly ' + row.code} placeholder="Lý do cách ly" maxLength={300}
+          <ReasonSelect ariaLabel={'Lý do cách ly ' + row.code} placeholder="Lý do cách ly" items={options?.quarantineReasons}
             value={row.reason ?? ''} disabled={disabled} required
-            onChange={event => { draft.mark(row.code, { reason: event.target.value }); setSaved(undefined); }} />
-          <Input aria-label={'Vị trí cách ly ' + row.code} placeholder="Vị trí cách ly" maxLength={100}
+            onChange={reason => { draft.mark(row.code, { reason }); setSaved(undefined); }} />
+          <ReasonSelect ariaLabel={'Vị trí cách ly ' + row.code} placeholder="Vị trí cách ly" items={options?.quarantineLocations}
             value={row.location ?? ''} disabled={disabled} required
-            onChange={event => { draft.mark(row.code, { location: event.target.value }); setSaved(undefined); }} />
+            onChange={location => { draft.mark(row.code, { location }); setSaved(undefined); }} />
         </>}
         <Button className="carton-scan-remove" size="sm" variant="danger" disabled={disabled}
           onClick={() => { draft.remove(row.code); setSaved(undefined); }}>Bỏ thùng</Button>

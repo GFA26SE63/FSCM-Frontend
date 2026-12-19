@@ -110,9 +110,9 @@ export function DeliveryPlanPanel({ orderId, orderCode, waveId }: { orderId: str
                 : plan.requiresReconfirmation ? 'Xác nhận lại lịch giao' : 'Đồng ý lịch giao dự kiến'}</Button>
           </>}
           {can(user, 'orders.withdraw') && canWithdrawDemandPlan(plan) && <>
-            <Button variant="danger" disabled={mutation.isPending} onClick={() => setWithdrawVersion(plan.version)}>Rút SO tổng</Button>
-            {withdrawVersion === plan.version && <ConfirmDialog open danger title={`Rút SO tổng ${orderCode}?`}
-              message="Các đợt giao chưa thực hiện của đơn này sẽ bị hủy." confirmLabel="Rút SO tổng"
+            <Button variant="danger" disabled={mutation.isPending} onClick={() => setWithdrawVersion(plan.version)}>Hủy yêu cầu</Button>
+            {withdrawVersion === plan.version && <ConfirmDialog open danger title={`Hủy yêu cầu ${orderCode}?`}
+              message="Các đợt giao chưa thực hiện của đơn này sẽ bị hủy." confirmLabel="Hủy yêu cầu"
               onClose={() => setWithdrawVersion(null)} onConfirm={() => {
                 setWithdrawVersion(null);
                 run(async () => {

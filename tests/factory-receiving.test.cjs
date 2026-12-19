@@ -203,6 +203,8 @@ test('the supplement form opens in a dialog and loads replacement dispatches on 
     './FactoryCartonScanner': { FactoryCartonScanner: 'carton-scanner' },
     '@/shared/router/compat': { Link: 'a', useNavigate: () => () => {} },
     './ScannedCartonList': { ScannedCartonList: 'carton-list' },
+    './ReasonSelect': { ReasonSelect: 'reason-select' },
+    '@/shared/hooks/useInventoryReasonOptions': { useReceivingReasonOptions: () => ({ data: undefined }) },
     './useCartonScanDraft': {
       useCartonScanDraft: () => {
         const i = index++;
