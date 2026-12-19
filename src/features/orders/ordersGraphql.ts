@@ -16,6 +16,14 @@ const ORDER_STATUS_FILTERS: Record<OrderDisplayStatus, OrderStatus> = {
   Completed: 'Completed',
 };
 
+export const FULFILLMENT_STATUSES = [
+  'Planning', 'Scheduled', 'Processing', 'Delivering', 'PartiallyDelivered',
+  'Delivered', 'ShortClosed', 'Completed', 'Cancelled',
+] as const;
+type FulfillmentStatus = (typeof FULFILLMENT_STATUSES)[number];
+export const isFulfillmentStatus = (value: string): value is FulfillmentStatus =>
+  FULFILLMENT_STATUSES.some(status => status === value);
+
 /**
  * Sales Orders via GraphQL `entities.salesOrders` (Backend cursor pagination).
  *
@@ -65,7 +73,6 @@ export type OrderPageSize = (typeof ORDER_PAGE_SIZES)[number];
 export const ORDER_SORT_MAP = {
   createdAt: 'createdAt',
   orderCode: 'orderCode',
-  amount: 'finalAmount',
 } as const;
 export type OrderSortField = keyof typeof ORDER_SORT_MAP;
 export const ORDER_SORTABLE_FIELDS = Object.keys(ORDER_SORT_MAP) as readonly OrderSortField[];
@@ -74,7 +81,7 @@ export interface OrdersPageQuery {
   size: OrderPageSize;
   after?: string;
   before?: string;
-  status?: OrderDisplayStatus;
+  status?: OrderDisplayStatus | FulfillmentStatus;
   source?: string;
   search?: string;
   /** Vietnam local date yyyy-MM-dd, inclusive. */
@@ -182,11 +189,13 @@ function buildFilter(q: OrdersPageQuery) {
   const declarations: string[] = [];
   const variables: Record<string, unknown> = {};
 
-  const businessStatus = q.status ? ORDER_STATUS_FILTERS[q.status] : undefined;
-  if (businessStatus) {
+  if (q.status && isFulfillmentStatus(q.status)) {
+    declarations.push('$fulfillmentStatus: String');
+    variables.fulfillmentStatus = q.status;
+  } else if (q.status && ORDER_STATUS_FILTERS[q.status]) {
     conditions.push('{ status: { eq: $st } }');
     declarations.push('$st: String!');
-    variables.st = businessStatus;
+    variables.st = ORDER_STATUS_FILTERS[q.status];
   }
   if (q.from) {
     // createdAt is DateTimeOffset on the domain entity; HotChocolate maps it to DateTime scalar.
@@ -235,13 +244,14 @@ export function buildOrdersPageQuery(q: OrdersPageQuery): { query: string; varia
   }
 
   const order = buildOrderClause(q.sort);
+  const fulfillment = variables.fulfillmentStatus ? 'fulfillmentStatus: $fulfillmentStatus' : '';
   const decl = declarations.length ? `(${declarations.join(', ')})` : '';
 
   // Only request fields confirmed on FSCM.Domain.Entities.SalesOrder.
   // Computed REST fields (indicativeAmount, officialAmount, allocation*, counts) are absent.
   const query = `query OrdersPage${decl} {
   entities {
-    page: salesOrders(${[paging, q.search?.trim() ? 'search: $search' : '', whereOf(conditions), order].filter(Boolean).join(', ')}) {
+    page: salesOrders(${[paging, q.search?.trim() ? 'search: $search' : '', fulfillment, whereOf(conditions), order].filter(Boolean).join(', ')}) {
       totalCount
       pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
       nodes {

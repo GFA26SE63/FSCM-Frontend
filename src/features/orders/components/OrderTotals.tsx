@@ -33,7 +33,7 @@ export function OrderTotals({ order }: { order: OrderDetail }) {
       <span>Tổng dự kiến</span>
       <span>{formatMoney(order.indicativeAmount)}</span>
 
-      <span>Tổng chính thức</span>
+      <span>{order.parentSalesOrderId ? 'Tổng khi phân bổ DO' : 'Tổng chính thức'}</span>
       <b>{order.officialAmount == null ? 'Chưa có kết quả phân bổ' : formatMoney(order.officialAmount)}</b>
 
       {order.cancelledByAllocationRecovery ? (
@@ -67,7 +67,7 @@ export function OrderTotals({ order }: { order: OrderDetail }) {
 
           {other > 0 && (
             <>
-              <span>{settled.length || recoveryReduction > 0 ? 'Giảm trừ khác' : 'Giảm trừ khiếu nại'}</span>
+              <span>{order.parentSalesOrderId || settled.length || recoveryReduction > 0 ? 'Giảm trừ khác' : 'Giảm trừ khiếu nại'}</span>
               <span className="order-totals-deduct">−{formatMoney(other)}</span>
             </>
           )}

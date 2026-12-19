@@ -77,7 +77,7 @@ export async function loadReceivablesReport(query: {
         invoices {
           page pageSize totalCount
           items {
-            paymentId orderId orderCode retailerId retailerCode retailerName regionName salesGroupCode
+            paymentId orderId orderCode hasDeliveryInvoice invoiceCode retailerId retailerCode retailerName regionName salesGroupCode
             salesGroupName salesUserName orderCreatedAt deliveredDate dueDate daysOverdue agingBucket
             adjustedAmount confirmedAmount outstandingAmount paymentStatus payOsLinkStatus creditLimit note
           }

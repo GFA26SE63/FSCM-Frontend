@@ -11,7 +11,8 @@ export function DeliveryPlanApproval({ plan, orderId, orderCode, busy, perform }
   const [reason, setReason] = useState('');
   const release = open === 'release';
   const close = () => { setOpen(null); setReason(''); };
-  const label = plan.customerConfirmationValid ? 'Duyệt thay đổi nội bộ' : 'Duyệt và gửi lịch cho retailer';
+  const label = plan.customerConfirmationValid ? 'Duyệt thay đổi nội bộ'
+    : plan.billing ? 'Duyệt và gửi lịch kèm báo giá' : 'Duyệt và gửi lịch cho retailer';
   return <>
     {plan.status === 'AwaitingApproval' && <Button disabled={busy || plan.issues?.some(i => i.blocksWithoutCorrection)} onClick={() => {
       if (plan.issues?.some(i => i.code === 'minimum_delivery')) { setOpen('approve'); return; }
