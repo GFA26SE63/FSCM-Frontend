@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@/shared/router/compat';
 import { useDateParam, useEnumParam, useQueryParams, useStringParam } from '@/shared/router/listState';
 import { useCursorPagination } from '@/shared/pagination';
 import { decodeSort, PAGINATION_PARAM_NAMES, PAGINATION_RESETS, parsePageSize } from '@/shared/pagination/urlSync';
 import {
   Button,
+  Callout,
   DataTable,
   DateInput,
   PageHeader,
@@ -20,12 +22,15 @@ import {
   statusLabel,
 } from '@/shared/lib';
 import { useOrdersPage } from '../hooks';
-import { ORDER_PAGE_SIZES, ORDER_SORT_MAP, ORDER_SORTABLE_FIELDS, type OrderPageSize, type OrderSortField } from '../ordersGraphql';
+import { deliveryPlanApi } from '../delivery-waves/api';
+import { billingPaymentLabel, fulfillmentLabel } from '../delivery-waves/billing';
+import { FULFILLMENT_STATUSES, isFulfillmentStatus, ORDER_PAGE_SIZES, ORDER_SORT_MAP, ORDER_SORTABLE_FIELDS, type OrderPageSize, type OrderSortField } from '../ordersGraphql';
 import type { OrderSummary } from '../types';
 import { useOrderSales } from '../orderSales';
 import { ORDER_DISPLAY_STATUSES, ORDER_DISPLAY_STATUS_LABELS } from '../orderDisplayStatus';
 
-const STATUS_VALUES = ['', ...ORDER_DISPLAY_STATUSES] as const;
+const LEGACY_STATUSES = ORDER_DISPLAY_STATUSES.filter(status => !isFulfillmentStatus(status));
+const STATUS_VALUES = ['', ...FULFILLMENT_STATUSES, ...LEGACY_STATUSES] as const;
 type StatusFilterValue = (typeof STATUS_VALUES)[number];
 
 const PAGE_RESETS = PAGINATION_RESETS;
@@ -38,7 +43,8 @@ const sourceFilterOptions = [
 
 const statusFilterOptions = [
   { label: 'Tất cả', value: '' },
-  ...ORDER_DISPLAY_STATUSES.map(value => ({ label: ORDER_DISPLAY_STATUS_LABELS[value], value })),
+  ...FULFILLMENT_STATUSES.map(value => ({ label: fulfillmentLabel(value), value })),
+  ...LEGACY_STATUSES.map(value => ({ label: `Đơn gốc · ${ORDER_DISPLAY_STATUS_LABELS[value]}`, value })),
 ];
 
 export function OrdersPage() {
@@ -109,13 +115,37 @@ export function OrdersPage() {
   );
   const { salesNameOf, salesSearchTextOf } = useOrderSales(creatorIds);
 
+  // Cursor pages contain at most 50 SOs. Resolve their commercial state in a single scoped read.
+  const orderIds = visibleRows.map(row => row.id);
+  const billing = useQuery({
+    queryKey: ['orders', 'billing-statuses', orderIds],
+    queryFn: () => deliveryPlanApi.statuses(orderIds),
+    enabled: orderIds.length > 0 && !query.isPlaceholderData,
+    retry: false,
+    staleTime: 15_000,
+    select: rows => new Map(rows.map(row => [row.id, row])),
+  });
+  const billingFor = (order: OrderSummary) => billing.data?.get(order.id);
+  const paymentText = (order: OrderSummary) => {
+    const status = billingFor(order)?.paymentStatus;
+    return status ? billingPaymentLabel(status) : paymentLabel(order.paymentMethod);
+  };
+  const statusText = (order: OrderSummary) => {
+    const status = billingFor(order)?.fulfillmentStatus;
+    if (status) return fulfillmentLabel(status);
+    return order.displayStatus ? ORDER_DISPLAY_STATUS_LABELS[order.displayStatus] : statusLabel('order', order.status);
+  };
+
   const columns: Column<OrderSummary>[] = [
     {
       key: 'orderCode',
       header: 'Mã đơn',
       width: '104px',
       sortable: true,
-      render: (order) => <span className="bold">{order.orderCode}</span>,
+      render: (order) => <>
+        <span className="bold">{order.orderCode}</span>
+        {billingFor(order)?.purchaseOrderCode && <div className="muted small">{billingFor(order)?.purchaseOrderCode}</div>}
+      </>,
     },
     {
       key: 'retailer',
@@ -173,34 +203,40 @@ export function OrdersPage() {
       key: 'payment',
       header: 'Thanh toán',
       width: '105px',
-      text: (order) => paymentLabel(order.paymentMethod),
+      text: paymentText,
+      render: (order) => billingFor(order)?.paymentStatus ? <StatusChip value={paymentText(order)} /> : paymentText(order),
     },
     {
       key: 'amount',
       header: 'Giá trị',
       width: '115px',
       align: 'right',
-      sortable: true,
-      render: (order) => (
-        <>
+      render: (order) => {
+        const summary = billingFor(order);
+        if (billing.isLoading) return '…';
+        if (summary) {
+          const draft = summary.quoteStatus === 'Draft';
+          return <>
+            {draft ? '—' : formatMoney(summary.quotedAmount)}
+            <div className="muted small">{draft ? 'Chưa báo giá' : summary.quoteStatus === 'Accepted' ? 'Báo giá đã chốt' : 'Báo giá'}</div>
+          </>;
+        }
+        return <>
           {formatMoney(order.officialAmount ?? order.indicativeAmount)}
-          <br />
-          <span className="muted small">
-            {order.officialAmount == null ? 'dự kiến' : 'chính thức'}
-          </span>
-        </>
-      ),
+          <div className="muted small">{order.officialAmount == null ? 'dự kiến' : 'chính thức'}</div>
+        </>;
+      },
     },
     {
       key: 'status',
       header: 'Trạng thái',
       width: '150px',
-      text: (order) => order.displayStatus ? ORDER_DISPLAY_STATUS_LABELS[order.displayStatus] : statusLabel('order', order.status),
+      text: statusText,
       render: (order) => (
         <div className="order-status-cell">
-          {order.displayStatus
-            ? <StatusChip value={ORDER_DISPLAY_STATUS_LABELS[order.displayStatus]} />
-            : <span title="Thông tin nghiệp vụ riêng">{statusLabel('order', order.status)}</span>}
+          {billingFor(order)?.fulfillmentStatus || order.displayStatus
+            ? <StatusChip value={statusText(order)} />
+            : <span title="Thông tin nghiệp vụ riêng">{statusText(order)}</span>}
         </div>
       ),
     },
@@ -223,14 +259,18 @@ export function OrdersPage() {
     <>
       <PageHeader
         title="Đơn hàng"
-        subtitle="Theo dõi đơn bán hàng, phân bổ theo thời gian thực, báo giá, đơn thực hiện và tiến độ giao hàng."
+        subtitle="Mở đơn để xem báo giá, lịch giao từng đợt, hóa đơn theo thực nhận và số tiền còn phải thu."
         actions={
-          <Button loading={query.isFetching} onClick={() => void query.refetch()}>
+          <Button loading={query.isFetching || billing.isFetching} onClick={() => {
+            void query.refetch();
+            if (orderIds.length) void billing.refetch();
+          }}>
             Tải lại dữ liệu
           </Button>
         }
       />
 
+      {billing.isError && <Callout tone="warn">Chưa tải được trạng thái giao hàng và thanh toán. Bảng đang hiển thị thông tin đơn gốc.</Callout>}
       <DataTable
         title="Danh sách đơn hàng"
         rows={visibleRows}
@@ -238,7 +278,7 @@ export function OrdersPage() {
         error={query.isPlaceholderData ? undefined : query.error}
         rowKey={(order) => order.id}
         columns={columns}
-        summaryColumns={['orderCode', 'retailer', 'sales', 'createdAt', 'amount', 'status']}
+        summaryColumns={['orderCode', 'retailer', 'sales', 'createdAt', 'amount', 'status', 'payment']}
         searchPlaceholder="Mã đơn, mã hoặc tên nhà bán lẻ…"
         filterClassName="orders-filter-card"
         onClear={() => {
@@ -271,7 +311,7 @@ export function OrdersPage() {
               <SearchSelect searchable={false} value={source ?? ''} options={sourceFilterOptions} onChange={setSource} />
             </label>
             <label className="lbl">
-              Trạng thái
+              Trạng thái thực hiện
               <SearchSelect searchable={false}
                 value={statusFilter}
                 options={statusFilterOptions}

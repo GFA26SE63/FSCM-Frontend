@@ -10,6 +10,9 @@ import { formatInstantDateTime } from '@/shared/lib/dates';
 import { downloadExcel } from '@/shared/lib/excel';
 import { defaultDashboardDates } from '@/features/dashboard/dashboardModel';
 import { useAuth } from '@/shared/auth/AuthContext';
+import { hasScreen } from '@/shared/auth/permissions';
+import { ReportInvoiceLookup } from '@/features/orders/delivery-waves/ReceiptInvoices';
+import '@/features/orders/delivery-waves/deliveryPlan.css';
 import { loadAllReportRows } from './reportExport';
 import { labelOf, rangeError, REPORT_TITLES, summaryColumns } from './reportLayout';
 import { ExportErrorCallout, ReportNotes, useDebounced } from './reportShared';
@@ -298,7 +301,7 @@ export function FinancialReportView() {
         </QueryState>
       )}
 
-      <Modal open={!!selectedOrder} width={820} title={selectedOrder ? `Chi tiết tài chính đơn ${selectedOrder.orderCode}` : ''} onClose={() => setSelectedOrder(null)} footer={<Button onClick={() => setSelectedOrder(null)}>Đóng</Button>}>
+      <Modal open={!!selectedOrder} width={1060} title={selectedOrder ? `Chi tiết tài chính đơn ${selectedOrder.orderCode}` : ''} onClose={() => setSelectedOrder(null)} footer={<Button onClick={() => setSelectedOrder(null)}>Đóng</Button>}>
         {selectedOrder && (
           <Fields cols={3} items={[
             { label: 'Mã đơn hàng', value: selectedOrder.orderCode },
@@ -315,6 +318,7 @@ export function FinancialReportView() {
             { label: 'Còn phải thu', value: formatMoney(selectedOrder.remainingAmount) },
           ]} />
         )}
+        {selectedOrder && hasScreen(user, 'orders') && <ReportInvoiceLookup orderId={selectedOrder.orderId} orderCode={selectedOrder.orderCode} />}
       </Modal>
 
       <Modal open={!!selectedRefund} width={760} title={selectedRefund ? `Chi tiết hoàn tiền ${selectedRefund.refundCode}` : ''} onClose={() => setSelectedRefund(null)} footer={<Button onClick={() => setSelectedRefund(null)}>Đóng</Button>}>

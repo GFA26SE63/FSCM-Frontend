@@ -125,6 +125,8 @@ export interface ReceivablesAgingBucket {
 }
 
 export interface ReceivableInvoiceItem {
+  hasDeliveryInvoice: boolean;
+  invoiceCode: string | null;
   paymentId: string;
   orderId: string;
   orderCode: string;

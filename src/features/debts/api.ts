@@ -19,7 +19,7 @@ interface ReceivablesPage {
   totals: { unpaidAmount: number; overdueAmount: number; overdueCount: number; paidCount: number };
 }
 
-const fields = 'id orderId orderCode orderStatus orderPaymentMethod retailerId retailerCode retailerName salesUserId status amount adjustedAmount confirmedAmount outstandingAmount pendingRefundAmount refundedAmount refundDueAmount creditTermDays deliveredDate dueDate paidDate collectionMethod confirmedByUserId version';
+const fields = 'id orderId orderCode hasDeliveryInvoice invoiceCode orderStatus orderPaymentMethod retailerId retailerCode retailerName salesUserId status amount adjustedAmount confirmedAmount outstandingAmount pendingRefundAmount refundedAmount refundDueAmount creditTermDays deliveredDate dueDate paidDate collectionMethod confirmedByUserId version';
 
 export const debtApi = {
   page: async (query: ReceivablesPageQuery): Promise<ReceivablesPage> => {
@@ -42,13 +42,13 @@ export const debtApi = {
     `);
     return data.receivables;
   },
-  /** Single full collection – no partial payments (SPEC §4 Finance). */
+  /** Partial bank transfers apply only to issued delivery invoices. */
   collect: (v: { orderId: string; collectionMethod: 'BankTransfer'; expectedVersion: number; operationKey: string; reference: string; receivedAmount: number }) =>
     http.post<Receivable>(`/payments/orders/${v.orderId}/collect`, {
       collectionMethod: v.collectionMethod,
       reference: v.reference,
       receivedAmount: v.receivedAmount,
       expectedVersion: v.expectedVersion,
-      note: 'Portal xác nhận đã đối soát thu đủ công nợ',
+      note: 'Đã đối soát giao dịch chuyển khoản trên cổng quản trị',
     }, { headers: { 'Idempotency-Key': v.operationKey } }).then((r) => r.data),
 };

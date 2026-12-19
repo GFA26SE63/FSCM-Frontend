@@ -12,6 +12,8 @@ import { orderApi } from '../api';
 import { canWithdrawDemandPlan } from './planEditing';
 import { DeliveryWaveWorkspace } from './DeliveryWaveWorkspace';
 import { DeliveryPlanApproval } from './DeliveryPlanApproval';
+import { DeliveryBillingPanel } from './DeliveryBillingPanel';
+import { hasInvalidShelfLife } from './billing';
 import type { DeliveryPlan } from './types';
 import './deliveryPlan.css';
 
@@ -20,7 +22,7 @@ const planLabels: Record<string, string> = {
   Approved: 'Chờ retailer xác nhận lịch', Confirmed: 'Retailer đã xác nhận lịch',
   Completed: 'SO đã hoàn tất', Withdrawn: 'SO đã rút', Cancelled: 'SO đã hủy',
 };
-export function DeliveryPlanPanel({ orderId, orderCode }: { orderId: string; orderCode: string }) {
+export function DeliveryPlanPanel({ orderId, orderCode, waveId }: { orderId: string; orderCode: string; waveId?: string | null }) {
   const { user } = useAuth();
   const client = useQueryClient();
   const key = ['delivery-plan', orderId] as const;
@@ -45,13 +47,19 @@ export function DeliveryPlanPanel({ orderId, orderCode }: { orderId: string; ord
   const run = (operation: () => Promise<DeliveryPlan>) => mutation.mutate(operation);
   return <QueryState query={query}>{plan => {
     if (!plan.isDemandOrder) return plan.parentSalesOrderId
-      ? <Callout tone="info"><Link to={`/orders/${plan.parentSalesOrderId}`}>Về SO tổng</Link> · Đây là một DO. Thanh toán trọn khoản phải thu của DO.</Callout>
+      ? plan.billing ? <Card title="Đối chiếu giao nhận và thanh toán">
+          <div className="delivery-plan">
+            <Link to={`/orders/${plan.parentSalesOrderId}`}>Về SO tổng</Link>
+            <DeliveryBillingPanel billing={plan.billing} plan={plan} executionOrderId={orderId} waveId={waveId} />
+          </div>
+        </Card> : <Callout tone="info"><Link to={`/orders/${plan.parentSalesOrderId}`}>Về SO tổng</Link> · Đây là một DO. Thanh toán trọn khoản phải thu của DO.</Callout>
       : null;
     return <Card title="Kế hoạch giao nhiều đợt">
       <div className="delivery-plan">
         <p><strong>{planLabels[plan.status] ?? plan.status}</strong> · Phiên bản {plan.version}</p>
         <p>Đặt {plan.orderedQuantity} thùng · Đã nhận {plan.receivedQuantity} · Còn {plan.remainingQuantity}.</p>
-        <Callout tone="info">Lịch sản xuất là dự kiến. Giá HSD chỉ được chốt khi có lô thực tế, được duyệt và retailer xác nhận từng DO. Mỗi DO thanh toán trọn khoản phải thu.</Callout>
+        {plan.billing ? <DeliveryBillingPanel billing={plan.billing} plan={plan} />
+          : <Callout tone="info">Lịch sản xuất là dự kiến. Giá HSD chỉ được chốt khi có lô thực tế, được duyệt và retailer xác nhận từng DO. Mỗi DO thanh toán trọn khoản phải thu.</Callout>}
         {plan.plannedAt && <p className="muted">Lập lịch lúc {formatShortDateTime(plan.plannedAt)} (giờ Việt Nam).</p>}
         {plan.status === 'Queued' && <Callout tone="info">Đơn đang chờ giờ chốt{plan.cutoffAt ? ` ${formatShortDateTime(plan.cutoffAt)} (giờ Việt Nam)` : ' tiếp theo'}. Chưa phân bổ tồn kho hoặc cam kết lịch giao.</Callout>}
         {plan.impactReason && <Callout tone="warn">Kế hoạch nguồn hàng thay đổi: {plan.impactReason}. {plan.status === 'AwaitingApproval' ? plan.customerConfirmationValid ? 'Chỉ cần duyệt nội bộ; xác nhận của retailer vẫn còn hiệu lực.' : 'Chờ nhân viên duyệt trước khi gửi retailer xác nhận.' : plan.requiresReconfirmation ? 'Retailer cần xác nhận lại lịch giao sau khi được duyệt.' : 'Vui lòng kiểm tra lịch giao hiện tại.'} Các DO và giá đã chốt được giữ nguyên.</Callout>}
@@ -92,11 +100,14 @@ export function DeliveryPlanPanel({ orderId, orderCode }: { orderId: string; ord
             <DeliveryPlanApproval key={plan.version} plan={plan} orderId={orderId} orderCode={orderCode} busy={mutation.isPending} perform={run} />
           </>}
           {user?.role === 'Retailer' && plan.status === 'Approved' && <>
-            {plan.termsAcknowledgement && <label className="delivery-check"><input type="checkbox" checked={acknowledged === plan.version}
-              onChange={e => setAcknowledged(e.target.checked ? plan.version : null)} />Tôi đã xem lịch, điều kiện giao và phần đề xuất hủy dưới đây.</label>}
-            <Button disabled={mutation.isPending || Boolean(plan.termsAcknowledgement && acknowledged !== plan.version)}
+            {(plan.termsAcknowledgement || plan.billing) && <label className="delivery-check"><input type="checkbox" checked={acknowledged === plan.version}
+              onChange={e => setAcknowledged(e.target.checked ? plan.version : null)} />
+              {plan.billing ? 'Tôi đã xem lịch giao, điều kiện, phần đề xuất hủy và đồng ý cách tính giá theo trần PO và HSD khi nhận hàng.'
+                : 'Tôi đã xem lịch, điều kiện giao và phần đề xuất hủy dưới đây.'}</label>}
+            <Button disabled={mutation.isPending || hasInvalidShelfLife(plan.billing) || Boolean((plan.termsAcknowledgement || plan.billing) && acknowledged !== plan.version)}
               onClick={() => run(() => deliveryPlanApi.act(orderId, 'confirm', plan.version, { termsAcknowledgement: plan.termsAcknowledgement ?? undefined }))}>
-              {plan.requiresReconfirmation ? 'Xác nhận lại lịch giao' : 'Đồng ý lịch giao dự kiến'}</Button>
+              {plan.billing ? plan.billing.purchaseOrderCode ? 'Xác nhận lại lịch giao và báo giá' : 'Xác nhận lịch giao và báo giá'
+                : plan.requiresReconfirmation ? 'Xác nhận lại lịch giao' : 'Đồng ý lịch giao dự kiến'}</Button>
           </>}
           {can(user, 'orders.withdraw') && canWithdrawDemandPlan(plan) && <>
             <Button variant="danger" disabled={mutation.isPending} onClick={() => setWithdrawVersion(plan.version)}>Rút SO tổng</Button>
