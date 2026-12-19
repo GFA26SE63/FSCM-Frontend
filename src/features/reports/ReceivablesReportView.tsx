@@ -8,6 +8,9 @@ import { Button, Callout, Card, Chip, DateInput, Fields, Modal, PageHeader, Pagi
 import { formatDate, formatMoney, formatNumber } from '@/shared/lib';
 import { downloadExcel } from '@/shared/lib/excel';
 import { useAuth } from '@/shared/auth/AuthContext';
+import { hasScreen } from '@/shared/auth/permissions';
+import { ReportInvoiceLookup } from '@/features/orders/delivery-waves/ReceiptInvoices';
+import '@/features/orders/delivery-waves/deliveryPlan.css';
 import { loadAllReportRows } from './reportExport';
 import { labelOf, REPORT_TITLES } from './reportLayout';
 import { ExportErrorCallout, ReportNotes, useDebounced } from './reportShared';
@@ -98,14 +101,15 @@ export function ReceivablesReportView() {
           info,
           blocks: [{
             columns: [
-              { header: 'Đơn hàng', width: 16 }, { header: 'Mã NBL', width: 14 }, { header: 'Nhà bán lẻ', width: 26 },
+              { header: 'Đơn hàng', width: 16 }, { header: 'Hóa đơn nội bộ', width: 22 },
+              { header: 'Mã NBL', width: 14 }, { header: 'Nhà bán lẻ', width: 26 },
               { header: 'Nhóm Sales', width: 18 }, { header: 'Sales phụ trách', width: 20 },
               { header: 'Ngày giao', width: 14 }, { header: 'Hạn thanh toán', width: 14 }, { header: 'Số ngày quá hạn', numeric: true },
               { header: 'Nhóm tuổi nợ', width: 18 }, { header: 'Phải thu (đ)', numeric: true, width: 16 },
               { header: 'Đã thu (đ)', numeric: true, width: 16 }, { header: 'Còn nợ (đ)', numeric: true, width: 16 },
             ],
             rows: invoices.map(i => [
-              i.orderCode, i.retailerCode, i.retailerName, i.salesGroupCode, i.salesUserName,
+              i.orderCode, i.invoiceCode ?? '—', i.retailerCode, i.retailerName, i.salesGroupCode, i.salesUserName,
               i.deliveredDate ? formatDate(i.deliveredDate) : '—', i.dueDate ? formatDate(i.dueDate) : '—',
               i.daysOverdue, labelOf(i.agingBucket), i.adjustedAmount, i.confirmedAmount, i.outstandingAmount,
             ]),
@@ -197,7 +201,7 @@ export function ReceivablesReportView() {
                         rows={data.invoices.items}
                         onRowClick={setSelectedInvoice}
                         columns={[
-                          { header: 'Đơn hàng', cell: i => <b>{i.orderCode}</b> },
+                          { header: 'Đơn / hóa đơn', cell: i => <><b>{i.orderCode}</b>{i.invoiceCode && <div className="muted small">{i.invoiceCode}</div>}</> },
                           { header: 'Nhà bán lẻ', cell: i => `${i.retailerCode} · ${i.retailerName}` },
                           { header: 'Sales phụ trách', cell: i => `${i.salesUserName || '—'} (${i.salesGroupCode})` },
                           { header: 'Ngày giao', cell: i => (i.deliveredDate ? formatDate(i.deliveredDate) : '—') },
@@ -255,10 +259,11 @@ export function ReceivablesReportView() {
         </QueryState>
       )}
 
-      <Modal open={!!selectedInvoice} width={780} title={selectedInvoice ? `Chi tiết công nợ · ${selectedInvoice.orderCode}` : ''} onClose={() => setSelectedInvoice(null)} footer={<Button onClick={() => setSelectedInvoice(null)}>Đóng</Button>}>
+      <Modal open={!!selectedInvoice} width={1060} title={selectedInvoice ? `Chi tiết công nợ · ${selectedInvoice.orderCode}` : ''} onClose={() => setSelectedInvoice(null)} footer={<Button onClick={() => setSelectedInvoice(null)}>Đóng</Button>}>
         {selectedInvoice && (
           <Fields cols={3} items={[
             { label: 'Đơn hàng', value: selectedInvoice.orderCode },
+            { label: 'Hóa đơn nội bộ', value: selectedInvoice.invoiceCode ?? '—' },
             { label: 'Nhà bán lẻ', value: `${selectedInvoice.retailerCode} · ${selectedInvoice.retailerName}` },
             { label: 'Sales phụ trách', value: `${selectedInvoice.salesUserName || '—'} · ${selectedInvoice.salesGroupName}` },
             { label: 'Ngày giao hàng', value: selectedInvoice.deliveredDate ? formatDate(selectedInvoice.deliveredDate) : '—' },
@@ -272,6 +277,7 @@ export function ReceivablesReportView() {
             { label: 'Ghi chú', value: selectedInvoice.note ?? '—' },
           ]} />
         )}
+        {selectedInvoice?.hasDeliveryInvoice && hasScreen(user, 'orders') && <ReportInvoiceLookup orderId={selectedInvoice.orderId} orderCode={selectedInvoice.orderCode} />}
       </Modal>
     </>
   );

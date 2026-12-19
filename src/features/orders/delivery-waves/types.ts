@@ -1,3 +1,5 @@
+import type { DeliveryBilling } from './billingTypes';
+
 export interface DeliveryWaveLine {
   productId: string;
   sku: string;
@@ -35,6 +37,7 @@ export interface DeliveryWaveEdit {
   booking?: DeliveryBooking;
 }
 export interface DeliveryPlan {
+  billing?: DeliveryBilling | null;
   salesOrderId: string;
   isDemandOrder: boolean;
   parentSalesOrderId: string | null;

@@ -76,10 +76,23 @@ describe('Orders sort', () => {
     assert.ok(q.includes('order: [{ orderCode: DESC }, { id: DESC }]'), `Got: ${q}`);
   });
 
-  test('amount column maps to finalAmount field', () => {
+  test('stale amount sort cannot sort billing quotes by the root finalAmount', () => {
     const q = orderOf({ size: 20, sort: { field: 'amount', direction: 'asc' } });
-    assert.ok(q.includes('order: [{ finalAmount: ASC }, { id: DESC }]'), `Got: ${q}`);
+    assert.ok(q.includes('order: [{ createdAt: DESC }, { id: DESC }]'), `Got: ${q}`);
     assert.ok(!q.includes('amount:'), `Column key "amount" must not leak into query. Got: ${q}`);
+  });
+
+  test('fulfillment status applies on the server before cursor pagination and never combines with raw order status', () => {
+    const statuses = ['Planning', 'Scheduled', 'Processing', 'Delivering', 'PartiallyDelivered', 'Delivered', 'ShortClosed', 'Completed', 'Cancelled'];
+    for (const status of statuses) {
+      const { query, variables } = orders.buildOrdersPageQuery({ size: 10, after: 'cursor', status, search: 'milk' });
+      assert.match(query, /fulfillmentStatus: \$fulfillmentStatus/);
+      assert.doesNotMatch(query, /status: \{ eq:/);
+      assert.deepEqual(variables, { fulfillmentStatus: status, after: 'cursor', search: 'milk' });
+    }
+    const legacy = orders.buildOrdersPageQuery({ size: 20, status: 'Picking' });
+    assert.equal(legacy.variables.st, 'Picking');
+    assert.doesNotMatch(legacy.query, /fulfillmentStatus/);
   });
 
   test('createdAt ASC sort', () => {
@@ -113,7 +126,7 @@ describe('Orders sort', () => {
 
   test('ORDER_SORT_MAP exported keys match allowed columns', () => {
     const keys = Object.keys(orders.ORDER_SORT_MAP);
-    assert.deepEqual(keys.sort(), ['amount', 'createdAt', 'orderCode'].sort());
+    assert.deepEqual(keys.sort(), ['createdAt', 'orderCode'].sort());
   });
 
   test('ORDER_SORTABLE_FIELDS matches ORDER_SORT_MAP keys', () => {

@@ -24,6 +24,13 @@ import { PayOsReconciliationTable } from '../components/PayOsReconciliationTable
 const RECEIVABLE_STATUSES = ['', 'Unpaid', 'PartiallyPaid', 'Paid', 'Overdue', 'Cancelled'] as const;
 type ReceivableStatusFilter = (typeof RECEIVABLE_STATUSES)[number];
 
+function canRecordTransfer(row: Receivable) {
+  if (row.orderStatus !== 'Delivered' || !row.deliveredDate || row.status === 'Cancelled') return false;
+  if (row.orderPaymentMethod === 'Credit') return row.outstandingAmount > 0 || row.confirmedAmount > 0;
+  return row.orderPaymentMethod === 'Prepaid' && row.hasDeliveryInvoice && row.outstandingAmount > 0 &&
+    (row.status === 'PartiallyPaid' || row.status === 'Overdue');
+}
+
 /** Staff monitoring and alternate confirmed-collection workflow. Retailer PayOS settlement lives on Mobile. */
 export function DebtsPage() {
   const { user } = useAuth();
@@ -51,6 +58,7 @@ export function DebtsPage() {
   const collect = useCollectReceivable();
   const [target, setTarget] = useState<Receivable | null>(null);
   const expectedAmount = target?.status === 'Paid' ? target.confirmedAmount : target?.outstandingAmount ?? 0;
+  const allowPartial = target?.hasDeliveryInvoice && target.status !== 'Paid' && target.outstandingAmount > 0;
 
   const pageRows = query.data?.items ?? [];
   const totals = query.data?.totals;
@@ -60,7 +68,10 @@ export function DebtsPage() {
   const pagingProps = { ...basePagingProps, page: query.data?.page ?? page, total: totalCount, totalPages };
 
   const columns: Column<Receivable>[] = [
-    { key: 'orderCode', header: 'Mã đơn', width: '104px', render: (r) => <span className="bold">{r.orderCode}</span> },
+    { key: 'orderCode', header: 'Mã đơn / hóa đơn', width: '128px', render: (r) => <>
+      <span className="bold">{r.orderCode}</span>
+      {r.invoiceCode && <div className="muted small">{r.invoiceCode}</div>}
+    </> },
     { key: 'retailer', header: 'Nhà bán lẻ', text: (r) => `${r.retailerName} ${r.retailerCode}`, render: (r) => (<><div className="strong">{r.retailerName}</div><div className="muted small">{r.retailerCode}</div></>) },
     { key: 'sales', header: 'Nhân viên bán hàng', width: '160px', text: (r) => salesSearchTextOf(r.salesUserId), render: (r) => <span className="strong">{salesNameOf(r.salesUserId)}</span> },
     { key: 'term', header: 'Kỳ hạn', width: '80px', text: (r) => `${r.creditTermDays} ngày` },
@@ -74,7 +85,7 @@ export function DebtsPage() {
 
   return (
     <>
-      <PageHeader title="Công nợ" subtitle="Theo dõi số dư từng đơn sau các lần cấn tự động. nhà bán lẻ thanh toán một hoặc nhiều khoản qua PayOS trên Mobile." />
+      <PageHeader title="Công nợ" subtitle="Theo dõi số dư sau đối trừ. Mở từng đơn để đối chiếu hóa đơn theo lô thực nhận. Nhà bán lẻ thanh toán qua PayOS trên ứng dụng." />
       <div className="grid-3">
         <Stat label="Chưa thu (trong hạn)" value={formatMoney(totals?.unpaidAmount ?? 0)} />
         <Stat label="Quá hạn" value={formatMoney(totals?.overdueAmount ?? 0)} color="var(--c-danger)" note={`${totals?.overdueCount ?? 0} đơn`} />
@@ -111,8 +122,7 @@ export function DebtsPage() {
         server={pagingProps}
         onRowClick={(r) => navigate(`/orders/${r.orderId}`)}
         rowActionsWidth="150px"
-        rowActions={(r) => mayCollect && r.orderPaymentMethod === 'Credit' && r.orderStatus === 'Delivered' &&
-          r.deliveredDate && r.status !== 'Cancelled' && (r.outstandingAmount > 0 || r.confirmedAmount > 0) ? (
+        rowActions={(r) => mayCollect && canRecordTransfer(r) ? (
           <Button size="sm" variant="primary" onClick={() => setTarget(r)}>
             {r.status === 'Paid' ? 'Kiểm tra hoàn tất' : 'Ghi nhận đã thu'}
           </Button>
@@ -123,8 +133,8 @@ export function DebtsPage() {
         open={mayCollect && !!target}
         width={540}
         columns={1}
-        title={`Ghi nhận thu tiền · ${target?.orderCode ?? ''}`}
-        submitLabel="Xác nhận đã thu đủ"
+        title={`Ghi nhận thu tiền · ${target?.invoiceCode ?? target?.orderCode ?? ''}`}
+        submitLabel={allowPartial ? 'Xác nhận số tiền đã thu' : 'Xác nhận đã thu đủ'}
         initial={{ reference: '', receivedAmount: '' }}
         fields={[
           { key: 'info', type: 'info', label: 'Nhà bán lẻ / số tiền cần đối soát', info: () => `${target?.retailerName} · ${formatMoney(expectedAmount)}` },
@@ -132,7 +142,18 @@ export function DebtsPage() {
           { key: 'reference', label: 'Mã giao dịch ngân hàng', required: true,
             validate: value => String(value ?? '').trim().length > 100 ? 'Mã giao dịch tối đa 100 ký tự.' : undefined },
           { key: 'receivedAmount', type: 'number', label: 'Số tiền trên giao dịch', required: true,
-            validate: value => Number(value) !== expectedAmount ? 'Số tiền phải khớp khoản cần đối soát.' : undefined },
+            hint: target?.orderPaymentMethod === 'Prepaid'
+              ? 'Thu phần chênh lệch còn thiếu sau khi đối chiếu tiền trả trước với hóa đơn thực nhận.'
+              : allowPartial ? 'Có thể thu một phần bằng chuyển khoản. PayOS thanh toán toàn bộ dư nợ hiện tại.' : undefined,
+            validate: value => {
+              const amount = Number(value);
+              if (allowPartial) return !Number.isFinite(amount) || amount <= 0 || amount > expectedAmount
+                ? 'Số tiền phải lớn hơn 0 và không vượt dư nợ của hóa đơn.' : undefined;
+              return amount !== expectedAmount ? 'Số tiền phải khớp khoản cần đối soát.' : undefined;
+            } },
+          { key: 'balance', type: 'info', label: 'Còn phải thu sau giao dịch',
+            visible: values => Boolean(allowPartial && Number(values.receivedAmount) > 0 && Number(values.receivedAmount) <= expectedAmount),
+            info: values => formatMoney(expectedAmount - Number(values.receivedAmount)) },
         ]}
         note="Chỉ xác nhận sau khi đã đối chiếu mã và số tiền giao dịch với sao kê ngân hàng."
         onClose={() => setTarget(null)}

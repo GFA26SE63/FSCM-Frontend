@@ -18,6 +18,24 @@
 .delivery-waves-table { min-width: 860px; }
 .delivery-wave-cancelled { opacity: .75; }
 .delivery-wave-details { display: grid; gap: 16px; }
+.delivery-plan > *, .delivery-wave-details > * { min-width: 0; }
+.billing-list { display: grid; gap: 12px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.billing-list p { margin: 0; }
+.billing-detail { min-width: 0; border: 1px solid var(--c-border); border-radius: 8px; overflow-wrap: anywhere; }
+.billing-detail summary { padding: 12px; cursor: pointer; }
+.billing-detail summary:hover, .billing-detail[open] summary { background: var(--c-bg-subtle, #f3f7f6); }
+.billing-row { display: inline-grid; width: calc(100% - 24px); vertical-align: middle; gap: 12px;
+  align-items: center; grid-template-columns: minmax(0, 1fr) auto auto; font-variant-numeric: tabular-nums; }
+.billing-detail .fields { padding: 12px; }
+.billing-detail .tbl-wrap { overflow-x: auto; }
+.billing-detail .tbl { min-width: 830px; }
+.billing-detail .tbl :is(th, td):nth-last-child(-n + 4) { text-align: right; }
+.billing-detail .tbl td:nth-last-child(-n + 4) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.billing-detail :is(summary, .tbl-wrap):focus-visible { outline: 3px solid #0f766e; outline-offset: -3px; }
+@media (max-width: 640px) {
+  .billing-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .billing-row > :first-child { grid-column: 1 / -1; }
+}
 .delivery-plan :is(input, select, textarea, button, a):focus-visible,
 .delivery-draft-editor :is(input, select, textarea, button):focus-visible { outline: 3px solid #0f766e; outline-offset: 2px; }
 @media (max-width: 640px) { .delivery-terms-fields { grid-template-columns: 1fr; } .delivery-plan { padding: 12px; } }

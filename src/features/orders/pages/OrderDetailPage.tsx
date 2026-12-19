@@ -226,7 +226,7 @@ function PriceBreakdown({
             ),
           },
           {
-            header: 'Giá cuối',
+            header: 'Đơn giá phân bổ',
             align: 'right',
             cell: (item) => (
               <>
@@ -293,6 +293,11 @@ function OrderBody({
     hasReconciledOfficialTotal(
       order,
     );
+  const orderStatus = (status: string) => {
+    if (order.parentSalesOrderId && status === 'Quoted') return 'Chờ xác nhận DO và cách thanh toán';
+    if (order.parentSalesOrderId && status === 'ConvertedToPo') return 'Đã xác nhận DO';
+    return statusLabel('order', status);
+  };
 
   if (order.isDemandOrder) return <>
     <PageHeader back="/orders" title={order.orderCode} subtitle={`${order.retailerName} · Nhu cầu giao nhiều đợt`} />
@@ -313,18 +318,13 @@ function OrderBody({
           <PageHeader
             back="/orders"
             title={
-              `Đơn ${order.orderCode}`
+              `${order.parentSalesOrderId ? 'Phiếu giao hàng' : 'Đơn'} ${order.orderCode}`
             }
             subtitle={
               `${order.retailerName} · ${order.retailerCode} · tạo ${formatDateTime(order.createdAt)}`
             }
             chips={
-              <StatusChip
-                domain="order"
-                value={
-                  order.status
-                }
-              />
+              <StatusChip value={order.parentSalesOrderId && order.awaitingStaffReview ? 'Chờ duyệt lô và giá' : orderStatus(order.status)} />
             }
             actions={
               <div className="row-wrap">
@@ -354,7 +354,7 @@ function OrderBody({
             }
           />
 
-          <DeliveryPlanPanel key={order.id} orderId={order.id} orderCode={order.orderCode} />
+          <DeliveryPlanPanel key={order.id} orderId={order.id} orderCode={order.orderCode} waveId={order.deliveryWaveId} />
           {order.rejectionReason && (
             <Callout tone="danger">
               <b>
@@ -445,7 +445,7 @@ function OrderBody({
                       ? (order.payment?.dueDate
                           ? formatDate(order.payment.dueDate)
                           : (order.creditTermDays != null
-                              ? `Sau khi nhận đủ + ${order.creditTermDays} ngày`
+                              ? `${order.parentSalesOrderId ? 'Từ ngày xác nhận POD' : 'Sau khi nhận đủ'} + ${order.creditTermDays} ngày`
                               : '—'))
                       : '—',
                 },
@@ -474,7 +474,7 @@ function OrderBody({
           </Card>
 
           <Card
-            title="Giá dự kiến và giá chính thức"
+            title={order.parentSalesOrderId ? 'Giá trị dự kiến và phân bổ trước giao hàng' : 'Giá dự kiến và giá chính thức'}
             flush
           >
             <SimpleTable
@@ -547,7 +547,7 @@ function OrderBody({
                 },
                 {
                   header:
-                    'Giá chính thức',
+                    order.parentSalesOrderId ? 'Giá trị phân bổ' : 'Giá chính thức',
                   align: 'right',
                   cell: (line) =>
                     line.officialNetAmount ==
@@ -607,7 +607,7 @@ function OrderBody({
           </Card>
 
           <Card
-            title="Chi tiết giá theo SKU / lô hàng"
+            title={order.parentSalesOrderId ? 'Giá theo SKU và lô khi phân bổ DO' : 'Chi tiết giá theo SKU / lô hàng'}
             flush
           >
             {order.lines.map(
@@ -721,7 +721,7 @@ function OrderBody({
                       <span>
                         {['AllocationReplaced', 'AllocationCancelled', 'AllocationNeedsHandling'].includes(event.toStatus)
                           ? event.reason
-                          : <>{statusLabel('order', event.toStatus)}{event.reason ? ` · ${event.reason}` : ''}</>}
+                          : <>{orderStatus(event.toStatus)}{event.reason ? ` · ${event.reason}` : ''}</>}
                       </span>
                     </div>
                   ),

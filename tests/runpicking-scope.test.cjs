@@ -113,10 +113,10 @@ describe('PickingList predicate — warehouse OR order scope', () => {
     );
   });
 
-  test('PickingList predicate also scopes via PurchaseOrder → SalesOrder (orderIds)', () => {
+  test('PickingList scope uses the execution order and falls back to the PO sales order for legacy rows', () => {
     assert.ok(
-      entityQueryService.includes('dbContext.PurchaseOrderRecords.Any(po => po.Id == x.PurchaseOrderId && orderIds.Contains(po.SalesOrderId))'),
-      'PickingList predicate must also include purchase order scope (order path)',
+      entityQueryService.includes('dbContext.PurchaseOrderRecords.Any(po => po.Id == x.PurchaseOrderId && orderIds.Contains(x.ExecutionOrderId ?? po.SalesOrderId))'),
+      'PickingList must scope a DO by its own execution order before falling back to the legacy PO owner',
     );
   });
 

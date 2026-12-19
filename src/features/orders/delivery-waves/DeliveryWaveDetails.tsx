@@ -6,6 +6,8 @@ import { orderApi } from '../api';
 import { deliveryPlanApi } from './api';
 import { canPrepareWave } from './planEditing';
 import { deliveryWaveStatus } from './DeliveryWaveTable';
+import { QuoteBreakdown } from './QuoteBreakdown';
+import { ReceiptInvoices } from './ReceiptInvoices';
 import type { DeliveryPlan, DeliveryWave } from './types';
 
 export type DeliveryOperation = (operation: () => Promise<DeliveryPlan>) => void;
@@ -19,23 +21,28 @@ export function DeliveryWaveDetails({ plan, wave, orderId, staff, busy, onClose,
     ['OutOfStock', 'AllocationFailed', 'AllocationConflict'].includes(wave.executionStatus ?? '')
     ? wave.executionOrderId : null;
   const locked = Boolean(wave.executionOrderId) || wave.status === 'Cancelled';
+  const prices = plan.billing?.lines.filter(line => line.waveId === wave.id);
+  const invoices = plan.billing?.invoices.filter(i => i.executionOrderId === wave.executionOrderId);
   const eligibleState = plan.status === 'Confirmed' || Boolean(wave.executionOrderId && ['Allocating', 'OutOfStock', 'AllocationFailed', 'AllocationConflict'].includes(wave.executionStatus ?? ''));
   return <>
-    <Modal open title={`Chi tiết đợt giao ${wave.sequence}`} subtitle={deliveryWaveStatus(plan, wave)} onClose={onClose} width={820}>
+    <Modal open title={`Chi tiết đợt giao ${wave.sequence}`} subtitle={deliveryWaveStatus(plan, wave)} onClose={onClose} width={plan.billing ? 1120 : 820}>
     <div className="delivery-wave-details stack">
       <p><strong>{wave.deliveryDate ? formatDate(wave.deliveryDate) : 'Chưa có lịch'}</strong> · {wave.warehouseCode ?? 'Chưa xác định kho'}</p>
       {locked && <Callout tone="info">{wave.status === 'Cancelled' ? wave.cancellationReason ?? 'Đợt đã hủy, giữ lại để tra cứu lịch sử.' : 'Đợt đã tạo DO. Các xử lý tiếp theo thực hiện tại DO liên quan.'}</Callout>}
+      {prices?.length ? <QuoteBreakdown lines={prices} plan={plan} /> :
       <div className="tbl-wrap" tabIndex={0} role="region" aria-label="SKU trong đợt giao"><table className="tbl">
         <thead><tr><th scope="col">SKU</th><th scope="col">Sản phẩm</th><th scope="col">Số thùng</th><th scope="col">Nguồn</th></tr></thead>
         <tbody>{wave.lines.map((line, i) => <tr key={`${line.productId}-${line.sourceKey}-${i}`}><td>{line.sku}</td>
           <td>{plan.demandLines?.find(l => l.productId === line.productId)?.productName ?? '—'}</td><td>{line.quantity}</td>
           <td>{line.sourceKind === 'Inventory' ? 'Lô tồn kho đã giữ' : line.sourceKind === 'Production' ? 'Kế hoạch sản xuất dự kiến' : 'Chưa có nguồn'}</td></tr>)}</tbody>
-      </table></div>
+      </table></div>}
       <section className="delivery-terms-summary" aria-label="Booking đợt giao"><strong>Booking / slot nhận</strong>
         <p>{wave.booking?.status === 'Confirmed' ? `Đã xác nhận · ${wave.booking.reference}` : plan.terms?.bookingRequired ? 'Bắt buộc; đang chờ xác nhận' : 'Không yêu cầu'}</p>
         {wave.booking?.slotStart && <p>{formatShortDateTime(wave.booking.slotStart)} – {wave.booking.slotEnd ? formatShortDateTime(wave.booking.slotEnd) : '—'} (giờ Việt Nam)</p>}
       </section>
-      {wave.officialAmount != null ? <p>Giá chính thức DO: <strong>{formatMoney(wave.officialAmount)}</strong></p>
+      {invoices?.length ? <ReceiptInvoices invoices={invoices} />
+        : plan.billing ? wave.officialAmount != null && <p>Giá trị phân bổ DO · <strong>{formatMoney(wave.officialAmount)}</strong> · Chốt hóa đơn khi xác nhận thực nhận.</p>
+        : wave.officialAmount != null ? <p>Giá chính thức DO: <strong>{formatMoney(wave.officialAmount)}</strong></p>
         : <Callout tone="info">Chưa chốt giá HSD. Lô và giá chính thức được duyệt tại DO khi có hàng thực tế.</Callout>}
       {wave.lines.some(l => l.sourceKind === 'Production') && !wave.executionOrderId && <p className="muted">Chờ sản xuất nhập kho và đối soát thành tồn kho thực tế trước khi chuẩn bị DO.</p>}
       {staff && wave.preparationOpensAt && (!wave.executionOrderId || wave.preparationError) &&
@@ -52,7 +59,8 @@ export function DeliveryWaveDetails({ plan, wave, orderId, staff, busy, onClose,
           <Button disabled={busy || !canPrepareWave(wave)} onClick={() => perform(() => deliveryPlanApi.wave(orderId, wave.id, 'prepare', wave.version))}>Thử lại</Button>}
         {target && <Button variant="danger" disabled={busy} onClick={() => setConfirming(target)}>Hủy DO để lập lại lịch</Button>}
         {staff && wave.executionOrderId && wave.executionStatus === 'Quoted' && wave.status !== 'Quoted' &&
-          <Button disabled={busy} onClick={() => perform(() => deliveryPlanApi.wave(orderId, wave.id, 'approve-quote', wave.version))}>Duyệt lô và giá, gửi retailer</Button>}
+          <Button disabled={busy} onClick={() => perform(() => deliveryPlanApi.wave(orderId, wave.id, 'approve-quote', wave.version))}>
+            {plan.billing ? 'Duyệt lô và gửi DO để nhà bán lẻ xác nhận thanh toán' : 'Duyệt lô và giá, gửi retailer'}</Button>}
       </div>
     </div>
     </Modal>
