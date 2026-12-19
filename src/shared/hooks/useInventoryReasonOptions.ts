@@ -6,12 +6,19 @@ export interface StockLockReasonOption {
   code: InventoryLockReason;
   label: string;
   enabled: boolean;
+  /** Lý do đã xóa khỏi danh sách cấu hình; chỉ giữ để lịch sử khóa hiện đúng tên. */
+  archived?: boolean;
+}
+
+export interface ReasonSetting {
+  label: string;
+  enabled: boolean;
 }
 
 export const useInventoryLockReasonOptions = (enabled = true) => useQuery({
   queryKey: ['inventory-reasons', 'lock'],
   queryFn: async () => (await graphql<{ inventoryLockReasonOptions: StockLockReasonOption[] }>(
-    'query { inventoryLockReasonOptions { code label enabled } }',
+    'query { inventoryLockReasonOptions { code label enabled archived } }',
   )).inventoryLockReasonOptions,
   enabled,
 });
@@ -29,3 +36,40 @@ export function useLockReasonLabel() {
   const { data } = useInventoryLockReasonOptions();
   return (code?: string | null) => data?.find(option => option.code === code)?.label ?? formatLockReason(code);
 }
+
+export const useDisposalReasonSettings = () => useQuery({
+  queryKey: ['inventory-reasons', 'disposal-settings'],
+  queryFn: async () => (await graphql<{ disposalReasonSettings: ReasonSetting[] }>(
+    'query { disposalReasonSettings { label enabled } }',
+  )).disposalReasonSettings,
+});
+
+export const useReplenishmentReasonSettings = () => useQuery({
+  queryKey: ['inventory-reasons', 'replenishment-settings'],
+  queryFn: async () => (await graphql<{ replenishmentReasonSettings: ReasonSetting[] }>(
+    'query { replenishmentReasonSettings { label enabled } }',
+  )).replenishmentReasonSettings,
+});
+
+export interface ReceivingReasonLists {
+  quarantineReasons: ReasonSetting[];
+  quarantineLocations: ReasonSetting[];
+  discrepancyReasons: ReasonSetting[];
+}
+const receivingFields = 'quarantineReasons { label enabled } quarantineLocations { label enabled } discrepancyReasons { label enabled }';
+
+/** Mục đang dùng, cho form nhận hàng từ nhà máy. */
+export const useReceivingReasonOptions = () => useQuery({
+  queryKey: ['inventory-reasons', 'receiving-options'],
+  queryFn: async () => (await graphql<{ receivingReasonOptions: ReceivingReasonLists }>(
+    `query { receivingReasonOptions { ${receivingFields} } }`,
+  )).receivingReasonOptions,
+});
+
+/** Toàn bộ mục kèm công tắc, cho trang cấu hình. */
+export const useReceivingReasonSettings = () => useQuery({
+  queryKey: ['inventory-reasons', 'receiving-settings'],
+  queryFn: async () => (await graphql<{ receivingReasonSettingsRead: ReceivingReasonLists }>(
+    `query { receivingReasonSettingsRead { ${receivingFields} } }`,
+  )).receivingReasonSettingsRead,
+});
