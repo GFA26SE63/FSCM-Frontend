@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { replenishmentApi } from '@/features/warehouse-work/replenishment';
 import { Button, Callout, Card, Input, QueryState, SimpleTable, Tabs, ToggleSwitch } from '@/shared/ui';
 import { useDisposalReasonOptions, useInventoryLockReasonOptions, type StockLockReasonOption } from '@/shared/hooks/useInventoryReasonOptions';
 import { useSaveConfigurationEntries } from '../hooks';
@@ -58,23 +60,23 @@ function LockReasonsForm({ initial }: { initial: StockLockReasonOption[] }) {
   </Card>;
 }
 
-function DisposalReasonsForm({ initial }: { initial: string[] }) {
+function SimpleReasonsForm({ initial, title, configKey, noun }: { initial: string[]; title: string; configKey: string; noun: string }) {
   const [rows, setRows] = useState(() => initial.map(value => ({ id: nextId(), value })));
   const save = useSaveConfigurationEntries();
   const reasons = rows.map(row => row.value.trim()).filter(Boolean);
   const names = new Set(reasons.map(reason => reason.toLowerCase()));
-  const error = reasons.length > 50 ? 'Nhập tối đa 50 lý do hủy hàng.'
+  const error = reasons.length > 50 ? `Nhập tối đa 50 lý do ${noun}.`
     : reasons.some(reason => reason.length > 100 || /\p{Cc}/u.test(reason))
-      ? 'Mỗi lý do hủy được nhập tối đa 100 ký tự và chỉ dùng ký tự hiển thị.'
+      ? 'Mỗi lý do được nhập tối đa 100 ký tự và chỉ dùng ký tự hiển thị.'
       : names.size !== reasons.length || names.has('khác') || names.has('other')
         ? 'Tên lý do phải khác nhau. Mục Khác đã có sẵn.'
         : undefined;
-  return <Card title="Lý do hủy hàng">
+  return <Card title={title}>
     <div className="config-section-body">
       <p className="muted small">{reasonListHint}</p>
       <SimpleTable paginate={false} rows={rows} empty="Chưa có lý do nào." columns={[
         { header: '#', width: '48px', cell: (_row, index) => index + 1 },
-        { header: 'Lý do', cell: row => <Input aria-label="Lý do hủy hàng" value={row.value} disabled={save.isPending}
+        { header: 'Lý do', cell: row => <Input aria-label={title} value={row.value} disabled={save.isPending}
           invalid={Boolean(error)} onChange={event => setRows(cur => cur.map(item => item.id === row.id ? { ...item, value: event.target.value } : item))} /> },
         { header: '', width: '80px', cell: row => <Button size="sm" disabled={save.isPending}
           onClick={() => setRows(cur => cur.filter(item => item.id !== row.id))}>Xóa</Button> },
@@ -87,9 +89,9 @@ function DisposalReasonsForm({ initial }: { initial: string[] }) {
       <div className="config-actions">
         <Button variant="primary" loading={save.isPending} disabled={Boolean(error)}
           onClick={() => {
-            if (!error) save.mutate([{ key: 'inventory.disposal_reasons', value: reasons }]);
+            if (!error) save.mutate([{ key: configKey, value: reasons }]);
           }}>
-          Lưu lý do hủy hàng
+          Lưu {title.toLowerCase()}
         </Button>
       </div>
     </div>
@@ -97,7 +99,8 @@ function DisposalReasonsForm({ initial }: { initial: string[] }) {
 }
 
 export function InventoryReasonSettingsSection() {
-  const [tab, setTab] = useState<'lock' | 'disposal'>('lock');
+  const [tab, setTab] = useState<'lock' | 'disposal' | 'replenishment'>('lock');
+  const replenishment = useQuery({ queryKey: ['replenishment-options'], queryFn: replenishmentApi.options });
   const locks = useInventoryLockReasonOptions();
   const disposal = useDisposalReasonOptions();
   return <>
@@ -105,13 +108,18 @@ export function InventoryReasonSettingsSection() {
       <Tabs variant="pills" items={[
         { key: 'lock', label: 'Lý do khóa hàng' },
         { key: 'disposal', label: 'Lý do hủy hàng' },
+        { key: 'replenishment', label: 'Lý do sản xuất bù' },
       ]} value={tab} onChange={setTab} />
     </div>
     <div role="tabpanel" aria-label="Lý do khóa hàng" hidden={tab !== 'lock'} className="config-subpanel">
       <QueryState query={locks}>{reasons => <LockReasonsForm key={JSON.stringify(reasons)} initial={reasons} />}</QueryState>
     </div>
     <div role="tabpanel" aria-label="Lý do hủy hàng" hidden={tab !== 'disposal'} className="config-subpanel">
-      <QueryState query={disposal}>{reasons => <DisposalReasonsForm key={JSON.stringify(reasons)} initial={reasons} />}</QueryState>
+      <QueryState query={disposal}>{reasons => <SimpleReasonsForm key={JSON.stringify(reasons)} initial={reasons} title="Lý do hủy hàng" configKey="inventory.disposal_reasons" noun="hủy hàng" />}</QueryState>
+    </div>
+    <div role="tabpanel" aria-label="Lý do sản xuất bù" hidden={tab !== 'replenishment'} className="config-subpanel">
+      <QueryState query={replenishment}>{data => <SimpleReasonsForm key={JSON.stringify(data.reasons)}
+        initial={data.reasons.filter(reason => reason !== 'Khác')} title="Lý do sản xuất bù" configKey="replenishment.reasons" noun="sản xuất bù" />}</QueryState>
     </div>
   </>;
 }

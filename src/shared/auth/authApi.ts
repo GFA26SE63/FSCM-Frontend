@@ -90,7 +90,7 @@ export interface PasswordResetRequestResult {
 // Không gắn interceptor refresh vào các request này.
 const identityHttp = axios.create({
   baseURL: `${env.apiBaseUrl}/api/v1/auth`,
-  timeout: 20_000,
+  timeout: 120_000,
   headers: {
     Accept: 'application/json',
     'Content-Type': 'application/json',
