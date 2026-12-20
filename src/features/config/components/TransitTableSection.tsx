@@ -1,3 +1,4 @@
+import { useBulkDelete } from '../useBulkDelete';
 import { ExpandableRecord } from '@/shared/ui/ExpandableRecord';
 import { useCurrentTime } from '@/shared/hooks';
 import { useState } from 'react';
@@ -80,6 +81,7 @@ export function TransitTableSection({ current }: { current: TransitTable }) {
   const [addDraft, setAddDraft] = useState<BandDraft | null>(null);
   const publish = usePublishTransitTable();
   const history = useTransitHistory();
+  const bulk = useBulkDelete(draft, indexes => setDraft(current => current.filter((_, index) => !indexes.has(index))), { pending: publish.isPending });
 
   const errors = validateTransitTable(draft, servingKm, effectiveFrom, current.effectiveFrom);
   const draftErrors = validateTransitTable(draft, servingKm, minimumVersionDate(current.effectiveFrom), current.effectiveFrom);
@@ -127,6 +129,7 @@ export function TransitTableSection({ current }: { current: TransitTable }) {
       <SimpleTable
         rows={draft}
         columns={[
+          bulk.column,
           {
             header: 'Từ (km)', width: '110px',
             cell: (_, i) => <Input className="inp-sm" inputMode="decimal" aria-label={`Từ km dòng ${i + 1}`} value={draft[i].minKm} onChange={(e) => set(i, { minKm: e.target.value })} />,
@@ -150,7 +153,7 @@ export function TransitTableSection({ current }: { current: TransitTable }) {
           {
             header: '', width: '60px',
             cell: (_, i) => (
-              <Button size="sm" variant="ghost" onClick={() => setDraft(draft.filter((__, j) => j !== i))}>Xoá</Button>
+              <Button size="sm" variant="danger" disabled={publish.isPending} onClick={() => bulk.remove([i])}>Xoá</Button>
             ),
           },
         ]}
@@ -162,6 +165,7 @@ export function TransitTableSection({ current }: { current: TransitTable }) {
         <ul>{draftErrors.map(error => <li key={error}>{error}</li>)}</ul>
       </Callout>}
       <div className="config-actions">
+        {bulk.actions}
         <Button variant="primary" disabled={draft.length === 0 || publish.isPending} onClick={() => setPublishOpen(true)}>
           Phát hành phiên bản mới
         </Button>

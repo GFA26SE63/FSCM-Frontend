@@ -1,3 +1,4 @@
+import { useSaveValidation } from '../useSaveValidation';
 import { useState } from 'react';
 import { Button, Callout, Card, FormField, Input } from '@/shared/ui';
 import { useSaveConfigurationEntries } from '../hooks';
@@ -20,8 +21,9 @@ export function DeliverySettingsForm({ settings, schedule }: { settings: SystemS
     && Number(conditions.mlor) > 0 && Number(conditions.mlor) < 100 && integerInRange(conditions.graceDays, 0, 365);
   const validTiming = validMinutes(timing.preparationMinutes) && validMinutes(timing.bufferMinutes) && validDispatchSlots(timing.dispatchSlots);
   const valid = validConditions && validTiming;
+  const { showErrors, validate } = useSaveValidation(valid, conditions, timing);
   const submit = () => {
-    if (!valid || save.isPending) return;
+    if (save.isPending || !validate()) return;
     save.mutate([
       { key: 'allocation.service_radius_meters', value: Math.round(Number(conditions.radius) * 1000) },
       { key: 'order.order_step_cartons', value: Number(conditions.step) },
@@ -46,18 +48,18 @@ export function DeliverySettingsForm({ settings, schedule }: { settings: SystemS
           Số ngày chờ vừa là hạn nhà bán lẻ gửi khiếu nại từ lúc xác nhận nhận hàng, vừa là thời gian trước khi hoàn tất đơn và cộng điểm.
           {Number(conditions.graceDays) === 0 && ' 0 ngày = nhà bán lẻ không thể gửi yêu cầu.'}
         </Callout>
-        {!validConditions && <Callout tone="danger">Bán kính và bước thùng phải dương; HSD tối thiểu nằm giữa 0 và 100%; số ngày chờ từ 0 đến 365.</Callout>}
+        {showErrors && !validConditions && <Callout tone="danger">Bán kính và bước thùng phải dương; HSD tối thiểu nằm giữa 0 và 100%; số ngày chờ từ 0 đến 365.</Callout>}
       </div>
     </Card>
     <Card title="Thời gian nhận dự kiến sau phân bổ">
       <div className="config-section-body">
         <ScheduleFields value={timing} onChange={setTiming} />
         <Callout tone="info">ETA gồm thời gian soạn, xử lý kho, chờ chuyến xuất, vận chuyển và thời gian đệm. Phân bổ và tính giá vẫn chạy theo thời gian thực.</Callout>
-        {!validTiming && <Callout tone="danger">Thời gian soạn và đệm phải là số phút nguyên không âm; cần ít nhất một giờ xuất kho HH:mm, không trùng nhau.</Callout>}
+        {showErrors && !validTiming && <Callout tone="danger">Thời gian soạn và đệm phải là số phút nguyên không âm; cần ít nhất một giờ xuất kho HH:mm, không trùng nhau.</Callout>}
       </div>
     </Card>
     <div className="config-actions">
-      <Button variant="primary" disabled={!valid} loading={save.isPending} onClick={submit}>Lưu điều kiện và thời gian giao hàng</Button>
+      <Button variant="primary" loading={save.isPending} onClick={submit}>Lưu điều kiện và thời gian giao hàng</Button>
     </div>
   </div>;
 }

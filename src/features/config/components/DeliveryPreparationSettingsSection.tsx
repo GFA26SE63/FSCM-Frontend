@@ -1,3 +1,4 @@
+import { useSaveValidation } from '../useSaveValidation';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { graphql } from '@/shared/api/graphql';
@@ -12,6 +13,7 @@ function PreparationForm({ current }: { current: PreparationSettings }) {
   const [minutes, setMinutes] = useState(String(current.retryMinutes));
   const save = useSaveConfigurationEntries();
   const valid = integerInRange(hours, 0, 168) && integerInRange(minutes, 1, 1440);
+  const { showErrors, validate } = useSaveValidation(valid, hours, minutes);
   return <Card title="Tự động chuẩn bị DO">
     <div className="config-section-body">
       <ToggleSwitch label="Tự tạo DO và phân bổ các đợt đủ điều kiện" checked={enabled} onChange={setEnabled} />
@@ -23,11 +25,14 @@ function PreparationForm({ current }: { current: PreparationSettings }) {
       </div>
       <p className="muted">Kiểm tra mỗi 30 giây. Chỉ chuẩn bị lịch đã xác nhận, có lô thực tế, nguồn giữ và booking hợp lệ. Tắt tự động vẫn cho phép chuẩn bị thủ công trong khoảng thời gian này.</p>
       <p className="muted">Lô và giá vẫn chờ nhân viên duyệt; thời hạn phản hồi của retailer bắt đầu khi gửi báo giá.</p>
-      {!valid && <Callout tone="danger">Nhập số nguyên trong giới hạn cho phép.</Callout>}
+      {showErrors && <Callout tone="danger">Nhập số nguyên trong giới hạn cho phép.</Callout>}
       {save.error && <Callout tone="danger">Không lưu được cấu hình. Vui lòng thử lại.</Callout>}
-      <Button variant="primary" loading={save.isPending} disabled={!valid || save.isPending} onClick={() => save.mutate([
-        { key: 'delivery.preparation', value: { enabled, leadHours: Number(hours), retryMinutes: Number(minutes) } },
-      ])}>Lưu cấu hình chuẩn bị DO</Button>
+      <Button variant="primary" loading={save.isPending} onClick={() => {
+        if (!validate()) return;
+        save.mutate([
+          { key: 'delivery.preparation', value: { enabled, leadHours: Number(hours), retryMinutes: Number(minutes) } },
+        ]);
+      }}>Lưu cấu hình chuẩn bị DO</Button>
     </div>
   </Card>;
 }

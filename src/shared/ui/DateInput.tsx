@@ -33,6 +33,8 @@ interface DateInputProps {
   max?: string;
   required?: boolean;
   invalid?: boolean;
+  /** Let the form display validation feedback only after submission. */
+  deferValidation?: boolean;
   disabled?: boolean;
   'aria-label'?: string;
 }
@@ -42,7 +44,7 @@ interface DateInputProps {
  * the OS and shows mm/dd/yyyy on en-US machines). The value stays ISO for the API; the
  * calendar button opens the native picker.
  */
-export function DateInput({ value, onChange, min, max, required, invalid, disabled, ...rest }: DateInputProps) {
+export function DateInput({ value, onChange, min, max, required, invalid, deferValidation, disabled, ...rest }: DateInputProps) {
   const [text, setText] = useState(isoToVnDate(value));
   const picker = useRef<HTMLInputElement>(null);
   useEffect(() => { setText(isoToVnDate(value)); }, [value]);
@@ -51,7 +53,7 @@ export function DateInput({ value, onChange, min, max, required, invalid, disabl
   return (
     <div className="date-input">
       <input
-        className={['inp', (invalid || iso === null || outOfRange) && 'invalid'].filter(Boolean).join(' ')}
+        className={['inp', (invalid || (!deferValidation && (iso === null || outOfRange))) && 'invalid'].filter(Boolean).join(' ')}
         inputMode="numeric"
         placeholder="dd/mm/yyyy"
         value={text}
@@ -64,7 +66,14 @@ export function DateInput({ value, onChange, min, max, required, invalid, disabl
           const parsed = vnToIsoDate(next);
           if (parsed !== null && parsed !== value) onChange(parsed);
         }}
-        onBlur={() => setText(isoToVnDate(value))}
+        onBlur={() => {
+          if (deferValidation && iso === null) {
+            setText('');
+            onChange('');
+          } else {
+            setText(isoToVnDate(value));
+          }
+        }}
       />
       <button
         type="button"

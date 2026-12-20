@@ -39,7 +39,7 @@ export const http = axios.create({
     Accept: 'application/json',
     'Content-Type': 'application/json',
   },
-  timeout: 20_000,
+  timeout: 120_000,
 });
 
 // Không dùng shared http cho refresh/logout.

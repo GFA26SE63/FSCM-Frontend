@@ -1,3 +1,5 @@
+import { useBulkDelete } from '../useBulkDelete';
+import { useSaveValidation } from '../useSaveValidation';
 import { useState } from 'react';
 import { Button, Callout, Card, Input, QueryState, SimpleTable, Tabs, ToggleSwitch } from '@/shared/ui';
 import { useDisposalReasonSettings, useInventoryLockReasonOptions, useReceivingReasonSettings, useReplenishmentReasonSettings, type ReasonSetting, type StockLockReasonOption } from '@/shared/hooks/useInventoryReasonOptions';
@@ -27,31 +29,38 @@ function LockReasonsForm({ initial }: { initial: StockLockReasonOption[] }) {
     : labels.some(label => label.length > 100) ? 'Mỗi lý do được nhập tối đa 100 ký tự.'
     : names.size !== labels.length || names.has('khác') ? 'Tên lý do phải khác nhau. Mục Khác đã có sẵn.'
     : undefined;
+  const { showErrors, validate } = useSaveValidation(!error, rows);
+  const bulk = useBulkDelete(rows, indexes => {
+    const archivedRows = rows.filter((row, index) => row.saved && indexes.has(index));
+    setRemoved(current => [...current, ...archivedRows.map(row => ({
+      code: row.code, label: row.label.trim() || row.code, enabled: false, archived: true,
+    }))]);
+    setRows(current => current.filter((_, index) => !indexes.has(index)));
+  }, { pending: save.isPending });
   return <Card title="Lý do khóa hàng">
     <div className="config-section-body">
       <p className="muted small">{reasonListHint} Xóa hoặc tắt “Đang dùng” đều không làm mất tên lý do trên lịch sử khóa.</p>
       <SimpleTable paginate={false} rows={rows} empty="Chưa có lý do nào." columns={[
+        bulk.column,
         { header: '#', width: '48px', cell: (_row, index) => index + 1 },
         { header: 'Lý do', cell: row => <Input aria-label="Lý do khóa hàng" value={row.label} disabled={save.isPending}
-          invalid={Boolean(error)} onChange={event => patch(row.id, { label: event.target.value })} /> },
-        { header: 'Đang dùng', width: '120px', cell: row => <ToggleSwitch hideState label={row.enabled ? 'Đang dùng' : 'Đã tắt'} checked={row.enabled} disabled={save.isPending}
+          invalid={showErrors} onChange={event => patch(row.id, { label: event.target.value })} /> },
+        { header: 'Đang dùng', width: '120px', cell: row => <ToggleSwitch hideLabel hideState label={`Áp dụng lý do ${row.label.trim() || 'mới'}`} checked={row.enabled} disabled={save.isPending}
           onChange={enabled => patch(row.id, { enabled })} /> },
-        { header: '', width: '80px', cell: row => <Button size="sm" disabled={save.isPending}
-          onClick={() => {
-            if (row.saved) setRemoved(cur => [...cur, { code: row.code, label: row.label.trim() || row.code, enabled: false, archived: true }]);
-            setRows(cur => cur.filter(item => item.id !== row.id));
-          }}>Xóa</Button> },
+        { header: '', width: '80px', cell: (_, index) => <Button size="sm" variant="danger" disabled={save.isPending}
+          onClick={() => bulk.remove([index])}>Xóa</Button> },
       ]} />
       <div className="config-actions">
+        {bulk.actions}
         <Button disabled={save.isPending || rows.length + other.length + archived.length + removed.length >= 50}
           onClick={() => setRows(cur => [...cur, { id: nextId(), label: '', code: newCode(), enabled: true, saved: false }])}>Thêm lý do</Button>
       </div>
-      {error && <Callout tone="danger">{error}</Callout>}
+      {showErrors && <Callout tone="danger">{error}</Callout>}
       {save.error && <Callout tone="danger">{save.error.message}</Callout>}
       <div className="config-actions">
-        <Button variant="primary" loading={save.isPending} disabled={Boolean(error)}
+        <Button variant="primary" loading={save.isPending}
           onClick={() => {
-            if (error) return;
+            if (!validate()) return;
             save.mutate([{ key: 'inventory.lock_reasons', value: [
               ...rows.map(({ code, label, enabled }) => ({ code, label: label.trim(), enabled })),
               ...archived, ...removed,
@@ -72,35 +81,40 @@ function SimpleReasonsForm({ initial, title, configKey, noun, reserveOther = tru
   const save = useSaveConfigurationEntries();
   const patch = (id: number, change: Partial<{ value: string; enabled: boolean }>) =>
     setRows(cur => cur.map(item => item.id === id ? { ...item, ...change } : item));
-  const reasons = rows.map(row => ({ label: row.value.trim(), enabled: row.enabled })).filter(reason => reason.label);
+  const reasons = rows.map(row => ({ label: row.value.trim(), enabled: row.enabled }));
   const names = new Set(reasons.map(reason => reason.label.toLowerCase()));
   const error = reasons.length > 50 ? `Nhập tối đa 50 lý do ${noun}.`
+    : reasons.some(reason => !reason.label) ? 'Tên lý do không được để trống.'
     : reasons.some(reason => reason.label.length > 100 || /\p{Cc}/u.test(reason.label))
       ? 'Mỗi lý do được nhập tối đa 100 ký tự và chỉ dùng ký tự hiển thị.'
       : names.size !== reasons.length || (reserveOther && (names.has('khác') || names.has('other')))
         ? `Tên phải khác nhau.${reserveOther ? ' Mục Khác đã có sẵn.' : ''}`
         : undefined;
+  const { showErrors, validate } = useSaveValidation(!error, rows);
+  const bulk = useBulkDelete(rows, indexes => setRows(current => current.filter((_, index) => !indexes.has(index))), { pending: save.isPending });
   return <Card title={title}>
     <div className="config-section-body">
       <p className="muted small">{reserveOther ? reasonListHint : reasonListHint.replace(' Mục Khác đã có sẵn.', '')} Xóa không ảnh hưởng các phiếu đã tạo; tắt “Đang dùng” để tạm ngừng chọn.</p>
       <SimpleTable paginate={false} rows={rows} empty="Chưa có lý do nào." columns={[
+        bulk.column,
         { header: '#', width: '48px', cell: (_row, index) => index + 1 },
         { header: 'Lý do', cell: row => <Input aria-label={title} value={row.value} disabled={save.isPending}
-          invalid={Boolean(error)} onChange={event => patch(row.id, { value: event.target.value })} /> },
-        { header: 'Đang dùng', width: '120px', cell: row => <ToggleSwitch hideState label={row.enabled ? 'Đang dùng' : 'Đã tắt'} checked={row.enabled} disabled={save.isPending}
+          invalid={showErrors} onChange={event => patch(row.id, { value: event.target.value })} /> },
+        { header: 'Đang dùng', width: '120px', cell: row => <ToggleSwitch hideLabel hideState label={`Áp dụng lý do ${row.value.trim() || 'mới'}`} checked={row.enabled} disabled={save.isPending}
           onChange={enabled => patch(row.id, { enabled })} /> },
-        { header: '', width: '80px', cell: row => <Button size="sm" disabled={save.isPending}
-          onClick={() => setRows(cur => cur.filter(item => item.id !== row.id))}>Xóa</Button> },
+        { header: '', width: '80px', cell: (_, index) => <Button size="sm" variant="danger" disabled={save.isPending}
+          onClick={() => bulk.remove([index])}>Xóa</Button> },
       ]} />
       <div className="config-actions">
+        {bulk.actions}
         <Button disabled={save.isPending || rows.length >= 50} onClick={() => setRows(cur => [...cur, { id: nextId(), value: '', enabled: true }])}>Thêm lý do</Button>
       </div>
-      {error && <Callout tone="danger">{error}</Callout>}
+      {showErrors && <Callout tone="danger">{error}</Callout>}
       {save.error && <Callout tone="danger">{save.error.message}</Callout>}
       <div className="config-actions">
-        <Button variant="primary" loading={save.isPending} disabled={Boolean(error)}
+        <Button variant="primary" loading={save.isPending}
           onClick={() => {
-            if (!error) save.mutate([{ key: configKey, value: reasons }]);
+            if (validate()) save.mutate([{ key: configKey, value: reasons }]);
           }}>
           Lưu
         </Button>

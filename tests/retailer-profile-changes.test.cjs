@@ -60,7 +60,10 @@ test('unchanged submit shows information without calling mutation or closing; ch
     '@/shared/ui': { FormDialog() {}, Modal() {}, AddressLocationPicker() {}, useToast: () => ({ show: message => notices.push(message) }) },
     '@/shared/lib': { IdFormat: {} },
     '../profileForm': profile,
-    '../useCreditTermOptions': { useCreditTermOptions: () => ({ options: [0, 7, 14, 30].map(days => ({ value: String(days), label: String(days) })) }) },
+    '../useCreditTermOptions': {
+      useCreditTermOptions: () => ({ options: [0, 7, 14, 30].map(days => ({ value: String(days), label: String(days) })) }),
+      withCurrentCreditTerm: options => options,
+    },
     '@/shared/hooks/useRetailerModelTypes': { useRetailerModelTypes: () => ({ data: [{ code: 'GroceryStore', label: 'Tạp hóa', enabled: true }] }) },
     '../hooks': {
       useRetailerLookups: () => ({ areas: { data: [] }, groups: { data: [] } }),
