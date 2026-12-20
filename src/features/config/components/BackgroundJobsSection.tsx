@@ -1,3 +1,4 @@
+import { useSaveValidation } from '../useSaveValidation';
 import { useState } from 'react';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { Button, Callout, Card, FormField, Input, Select, ToggleSwitch } from '@/shared/ui';
@@ -38,6 +39,7 @@ export function BackgroundJobsSection({ current }: { current: BackgroundJobs }) 
   const valid = validZone && draft.dateTracker.timeZone.trim() !== ''
     && /^([01]\d|2[0-3]):[0-5]\d$/.test(draft.dateTracker.runAtLocalTime)
     && integerInRange(pollSeconds, 1, 300) && integerInRange(batchSize, 1, 500);
+  const { showErrors, validate } = useSaveValidation(valid, draft, pollSeconds, batchSize);
   return <div className="config-sections">
     {isAdmin && <Card title="Lập kế hoạch sản xuất tự động">
       {planning ? <div className="config-section-body">
@@ -87,10 +89,10 @@ export function BackgroundJobsSection({ current }: { current: BackgroundJobs }) 
         <p className="muted small">Tự thử lại các lần phân bổ bị gián đoạn, chu kỳ kiểm tra 1 phút.</p>
       </div>
     </Card>
-    {!valid && <Callout tone="danger">Kiểm tra múi giờ, giờ chạy và giới hạn số của từng trường.</Callout>}
+    {showErrors && <Callout tone="danger">Kiểm tra múi giờ, giờ chạy và giới hạn số của từng trường.</Callout>}
     <div className="config-actions">
-      <Button variant="primary" disabled={!valid} loading={save.isPending} onClick={() => {
-        if (!valid || save.isPending) return;
+      <Button variant="primary" loading={save.isPending} onClick={() => {
+        if (save.isPending || !validate()) return;
         save.mutate({
           dateTracker: draft.dateTracker, allocationRecovery: draft.allocationRecovery,
           ...(isAdmin && planning && planning !== current.productionPlanning ? { productionPlanning: planning } : {}),

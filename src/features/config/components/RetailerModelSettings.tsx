@@ -1,3 +1,4 @@
+import { useSaveValidation } from '../useSaveValidation';
 import { useState } from 'react';
 import { Button, Callout, Card, FormDialog, Input, QueryState, SimpleTable, ToggleSwitch } from '@/shared/ui';
 import { useRetailerModelTypes, type RetailerModelType } from '@/shared/hooks/useRetailerModelTypes';
@@ -9,6 +10,7 @@ function RetailerModelForm({ initial }: { initial: RetailerModelType[] }) {
   const save = useSaveConfigurationEntries();
   const labels = rows.map(row => row.label.trim().toLowerCase());
   const valid = rows.some(row => row.enabled) && labels.every(Boolean) && new Set(labels).size === labels.length;
+  const { showErrors, validate } = useSaveValidation(valid, rows);
   const dirty = rows.length !== initial.length || rows.some((row, index) =>
     row.label.trim() !== initial[index]?.label || row.enabled !== initial[index]?.enabled);
   const update = (code: string, patch: Partial<Pick<RetailerModelType, 'label' | 'enabled'>>) => {
@@ -23,15 +25,17 @@ function RetailerModelForm({ initial }: { initial: RetailerModelType[] }) {
           required maxLength={100} value={row.label} readOnly={save.isPending}
           onChange={e => update(row.code, { label: e.target.value })} /> },
         { header: 'Mã mô hình', cell: row => <code className="config-retailer-model-code">{row.code}</code> },
-        { header: 'Cho phép khai báo', cell: row => <ToggleSwitch label={`Cho phép khai báo ${row.label || row.code}`}
+        { header: 'Cho phép khai báo', cell: row => <ToggleSwitch hideLabel hideState label={`Cho phép khai báo ${row.label || row.code}`}
           checked={row.enabled} disabled={save.isPending} onChange={enabled => update(row.code, { enabled })} /> },
       ]} />
-      {!valid && <Callout tone="danger">Nhập tên khác nhau cho các mô hình và bật ít nhất một mô hình.</Callout>}
+      {showErrors && <Callout tone="danger">Nhập tên khác nhau cho các mô hình và bật ít nhất một mô hình.</Callout>}
       {save.error && <Callout tone="danger">{save.error.message}</Callout>}
       <div className="config-actions">
         {dirty && <span className="muted small" role="status">Có thay đổi chưa lưu</span>}
-        <Button variant="primary" disabled={!dirty || !valid} loading={save.isPending}
-          onClick={() => save.mutate([{ key: 'retailer.model_types', value: rows.map(row => ({ ...row, label: row.label.trim() })) }])}>
+        <Button variant="primary" disabled={!dirty} loading={save.isPending}
+          onClick={() => {
+            if (validate()) save.mutate([{ key: 'retailer.model_types', value: rows.map(row => ({ ...row, label: row.label.trim() })) }]);
+          }}>
           Lưu thay đổi
         </Button>
       </div>

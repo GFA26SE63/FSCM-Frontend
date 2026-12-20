@@ -41,19 +41,26 @@ test('security form blocks invalid submissions and preserves independent email s
     let index = 0;
     const writes = [];
     const Button = () => null;
+    let rejected = null;
+    const validationHook = load('features/config/useSaveValidation.ts', {
+      react: { useState: () => [rejected, value => { rejected = value; }] },
+    });
     const { PasswordSecurityPolicyForm } = load('features/config/components/PasswordSecurityPolicyForm.tsx', {
+      '../useSaveValidation': validationHook,
       react: { useState: () => [state[index++], () => {}] },
       '@/shared/ui': { Button, Callout: 'div', Card: 'section', FormField: 'label', Input: 'input', ToggleSwitch: 'input' },
       '../validation': load('features/config/validation.ts', {}),
       '../hooks': { useSaveConfigurationEntries: () => ({ mutate: entries => writes.push(entries), isPending: false }) },
     });
-    const tree = PasswordSecurityPolicyForm({ initial: { maxFailedAttempts: 5, lockoutMinutes: 15,
+    const render = () => PasswordSecurityPolicyForm({ initial: { maxFailedAttempts: 5, lockoutMinutes: 15,
       notifyFailedPassword: true, notifyAccountLocked: true } });
     const find = node => !node || typeof node !== 'object' ? undefined : node.type === Button ? node :
       [node.props?.children].flat(Infinity).map(find).find(Boolean);
-    const button = find(tree);
-    assert.equal(button.props.disabled, !valid);
+    const button = find(render());
+    assert.ok(!button.props.disabled);
+    assert.equal(rejected, null);
     button.props.onClick();
+    assert.equal(rejected !== null, !valid);
     assert.deepEqual(writes, valid ? [[{ key: 'auth.password_security', value: {
       maxFailedAttempts: 3, lockoutMinutes: 7, notifyFailedPassword: false, notifyAccountLocked: true,
     } }]] : []);

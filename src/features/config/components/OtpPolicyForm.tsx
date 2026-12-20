@@ -1,3 +1,4 @@
+import { useSaveValidation } from '../useSaveValidation';
 import { useState } from 'react';
 import { Button, Callout, Card, FormField, Input } from '@/shared/ui';
 import { useSaveConfigurationEntries } from '../hooks';
@@ -18,6 +19,7 @@ export function OtpPolicyForm({ initial }: { initial: RetailerOtpPolicy }) {
   const [draft, setDraft] = useState(() => Object.fromEntries(fields.map(field => [field.key, String(initial[field.key])])));
   const save = useSaveConfigurationEntries();
   const valid = fields.every(field => integerInRange(draft[field.key], field.min, field.max));
+  const { showErrors, validate } = useSaveValidation(valid, draft);
   return <Card title="Quy tắc xác thực OTP">
     <div className="config-section-body">
       <div className="config-fields config-fields--three">
@@ -25,10 +27,10 @@ export function OtpPolicyForm({ initial }: { initial: RetailerOtpPolicy }) {
           <Input inputMode="numeric" value={draft[field.key]} onChange={event => setDraft({ ...draft, [field.key]: event.target.value })} />
         </FormField>)}
       </div>
-      {!valid && <Callout tone="danger">Kiểm tra các giới hạn trước khi lưu.</Callout>}
+      {showErrors && <Callout tone="danger">Kiểm tra các giới hạn trước khi lưu.</Callout>}
       {save.error && <Callout tone="danger">{save.error.message}</Callout>}
-      <div className="config-actions"><Button variant="primary" disabled={!valid} loading={save.isPending} onClick={() => {
-        if (!valid || save.isPending) return;
+      <div className="config-actions"><Button variant="primary" loading={save.isPending} onClick={() => {
+        if (save.isPending || !validate()) return;
         save.mutate([{ key: 'auth.retailer_otp', value: Object.fromEntries(fields.map(field => [field.key, Number(draft[field.key])])) }]);
       }}>Lưu quy tắc OTP</Button></div>
     </div>

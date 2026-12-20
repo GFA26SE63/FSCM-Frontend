@@ -50,7 +50,8 @@ test('RBAC: retailers.review permission is granted strictly to Admin and Operato
 test('Credit grant is the authorized term-and-limit configuration, not Sales order eligibility', () => {
   const cardCode = fs.readFileSync(path.resolve(__dirname, '../src/features/retailers/components/CreditTermsCard.tsx'), 'utf8');
 
-  assert.match(cardCode, /\[7, 14, 30\]\.includes\(Number\(retailer\.creditTermDays\)\)/);
+  assert.match(cardCode, /Number\(retailer\.creditTermDays\) > 0/);
+  assert.match(cardCode, /withCurrentCreditTerm\(terms\.options, retailer\.creditTermDays\)/);
   assert.match(cardCode, /Number\(retailer\.creditLimit \?\? 0\) > 0/);
   assert.match(cardCode, /Đã được người có thẩm quyền cấp/);
   assert.doesNotMatch(cardCode, /useRetailerEligibility|Đủ điều kiện mua công nợ/);

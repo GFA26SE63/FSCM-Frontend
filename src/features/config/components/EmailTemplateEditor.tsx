@@ -1,3 +1,4 @@
+import { useSaveValidation } from '../useSaveValidation';
 import { useState } from 'react';
 import { Button, Callout, Card, FormField, Input, TextArea } from '@/shared/ui';
 import type { EmailTemplate } from '../types';
@@ -34,6 +35,7 @@ export function EmailTemplateEditor({ title, initial, variables, requiredVariabl
     (match, name: string) => variables[name as TemplateVariable] ?? match);
   const valid = value.subject.trim().length > 0 && value.subject.length <= 200 &&
     !Array.from(value.subject).some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127) && value.body.trim().length > 0 && value.body.length <= 10000;
+  const { showErrors, validate } = useSaveValidation(valid, value);
   return <Card title={title}>
     <div className="config-section-body">
       <FormField label="Tiêu đề email" required hint="Tối đa 200 ký tự.">
@@ -47,10 +49,10 @@ export function EmailTemplateEditor({ title, initial, variables, requiredVariabl
         <p><strong>{preview(value.subject)}</strong></p>
         <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{preview(value.body)}{footer && <p>{footer}</p>}</div>
       </details>
-      {!valid && <Callout tone="danger">Nhập tiêu đề và nội dung trong giới hạn cho phép.</Callout>}
+      {showErrors && <Callout tone="danger">Nhập tiêu đề và nội dung trong giới hạn cho phép.</Callout>}
       <div className="config-actions">
-        <Button variant="primary" disabled={!valid} loading={pending} onClick={() => {
-          if (valid && !pending) onSave(value);
+        <Button variant="primary" loading={pending} onClick={() => {
+          if (!pending && validate()) onSave(value);
         }}>Lưu mẫu email</Button>
       </div>
       <section className="config-template-notes" aria-label="Ghi chú">

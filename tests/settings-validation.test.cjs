@@ -16,6 +16,20 @@ function load(file, mocks = {}) {
 const dates = load('shared/lib/dates.ts');
 const validation = load('features/config/validation.ts');
 
+test('holiday ranges include both endpoints, leap days and only missing dates', () => {
+  const { mergeHolidayRange, parseHolidayDay } = load('features/config/holidayRange.ts', {
+    '@/shared/router/listState': {
+      isIsoDate: value => new Date(value).toISOString().slice(0, 10) === value,
+    },
+  });
+  const existing = ['01/03', '31/12'];
+  assert.deepEqual(mergeHolidayRange(existing, '28/02', '01/03'), ['28/02', '29/02', '01/03', '31/12']);
+  assert.deepEqual(mergeHolidayRange([], '31/12', '02/01'), ['01/01', '02/01', '31/12']);
+  assert.deepEqual(mergeHolidayRange([], '30/04', '30/04'), ['30/04']);
+  assert.equal(parseHolidayDay('30/02'), null);
+  assert.deepEqual(existing, ['01/03', '31/12']);
+});
+
 test('production planning preserves explicit off/year values and does not leak into unrelated job updates', async () => {
   const writes = [];
   const businessConfigurations = [
@@ -62,6 +76,7 @@ test('minutes reject blank, fractional, negative and overflowing input', () => {
 
 test('transit editor rejects today and fractional minutes before submitting to API', () => {
   const { validateTransitTable } = load('features/config/components/TransitTableSection.tsx', {
+    '../useBulkDelete': {},
     '@/shared/ui/ExpandableRecord': {},
     '@/shared/hooks': { useCurrentTime: () => Date.now() }, '@/shared/ui': {}, '@/shared/lib': dates, '../validation': validation, '../hooks': {},
   });
@@ -77,17 +92,24 @@ test('ETA handler blocks duplicate slots and blank minutes even when invoked dir
   for (const state of [['', '0', '06:00'], ['60', '0', '06:00, 06:00']]) {
     let i = 0, writes = 0;
     const Button = () => null;
+    let rejected = null;
+    const validationHook = load('features/config/useSaveValidation.ts', {
+      react: { useState: () => [rejected, value => { rejected = value; }] },
+    });
     const { RunScheduleSection } = load('features/config/components/RunScheduleSection.tsx', {
+      '../useSaveValidation': validationHook,
       react: { useState: () => [state[i++], () => {}], useEffect() {} },
       '@/shared/ui': { Button, Callout: 'div', FormField: 'label', Input: 'input' },
       '../validation': validation,
       '../hooks': { usePublishRunSchedule: () => ({ mutate: () => writes++ }) },
     });
-    const tree = RunScheduleSection({ current: { preparationMinutes: 60, bufferMinutes: 0, dispatchSlotsLocalTime: ['06:00'], timeZone: 'Asia/Ho_Chi_Minh' } });
+    const render = () => RunScheduleSection({ current: { preparationMinutes: 60, bufferMinutes: 0, dispatchSlotsLocalTime: ['06:00'], timeZone: 'Asia/Ho_Chi_Minh' } });
     const find = node => !node || typeof node !== 'object' ? undefined : node.type === Button ? node : [node.props?.children].flat(Infinity).map(find).find(Boolean);
-    const button = find(tree);
-    assert.equal(button.props.disabled, true);
+    const button = find(render());
+    assert.ok(!button.props.disabled);
+    assert.equal(rejected, null);
     button.props.onClick();
+    assert.equal(rejected !== null, true);
     assert.equal(writes, 0);
   }
 });

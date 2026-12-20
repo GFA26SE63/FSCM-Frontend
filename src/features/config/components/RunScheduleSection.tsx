@@ -1,3 +1,4 @@
+import { useSaveValidation } from '../useSaveValidation';
 import { useEffect, useState } from 'react';
 import { Button, Callout, FormField, Input } from '@/shared/ui';
 import { usePublishRunSchedule } from '../hooks';
@@ -38,9 +39,10 @@ export function RunScheduleSection({ current }: { current: RunSchedule }) {
   }
 
   if (new Set(slots).size !== slots.length) errors.push('Các giờ xuất kho không được trùng nhau.');
+  const { showErrors, validate } = useSaveValidation(errors.length === 0, preparationMinutes, bufferMinutes, dispatchSlots);
 
   const submit = () => {
-    if (errors.length || publish.isPending) return;
+    if (publish.isPending || !validate()) return;
     publish.mutate({
       timeZone: current.timeZone,
       preparationMinutes: Number(preparationMinutes),
@@ -61,14 +63,14 @@ export function RunScheduleSection({ current }: { current: RunSchedule }) {
         setPreparationMinutes(value.preparationMinutes); setBufferMinutes(value.bufferMinutes); setDispatchSlots(value.dispatchSlots);
       }} />
 
-      {errors.length > 0 && (
+      {showErrors && (
         <Callout tone="danger">
           {errors.map((error) => <div key={error}>{error}</div>)}
         </Callout>
       )}
 
       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-        <Button variant="primary" disabled={errors.length > 0} loading={publish.isPending} onClick={submit}>
+        <Button variant="primary" loading={publish.isPending} onClick={submit}>
           Lưu cấu hình thời gian nhận dự kiến
         </Button>
       </div>

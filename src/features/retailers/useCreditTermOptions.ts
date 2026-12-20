@@ -1,6 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { graphql } from '@/shared/api/graphql';
 
+export function withCurrentCreditTerm(options: { value: string; label: string }[], days?: number | null) {
+  if (days == null || options.some(option => option.value === String(days))) return options;
+  return [...options, { value: String(days), label: `${days} ngày (kỳ hạn hiện tại)` }];
+}
+
 export function useCreditTermOptions() {
   const query = useQuery({ queryKey: ['retailer-credit-term-days'], queryFn: async () =>
     (await graphql<{ retailerCreditTermDays: number[] }>('query { retailerCreditTermDays }')).retailerCreditTermDays });

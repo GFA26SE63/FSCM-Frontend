@@ -4,6 +4,7 @@ import { can } from '@/shared/auth/permissions';
 import { Button, Card, Chip, Fields, FormDialog } from '@/shared/ui';
 import { formatMoney } from '@/shared/lib';
 import { useUpdateCreditTerms } from '../hooks';
+import { useCreditTermOptions, withCurrentCreditTerm } from '../useCreditTermOptions';
 import type { Retailer, RetailerReceivable } from '../types';
 
 interface CreditTermsCardProps {
@@ -16,6 +17,7 @@ export function CreditTermsCard({ retailer, receivables }: CreditTermsCardProps)
   const mayReview = can(user, 'retailers.review');
   const [configOpen, setConfigOpen] = useState(false);
   const updateCredit = useUpdateCreditTerms();
+  const terms = useCreditTermOptions();
 
   // Outstanding used debt and overdue items
   const activeReceivables = receivables.filter((r) => r.status !== 'Paid' && r.status !== 'Cancelled');
@@ -33,7 +35,7 @@ export function CreditTermsCard({ retailer, receivables }: CreditTermsCardProps)
   // Credit permission is a decision made through the authorized credit-terms
   // configuration. Do not reuse /order-eligibility here: it evaluates the
   // current Sales user's territory and is unrelated to a retailer's credit grant.
-  const hasCreditPermission = [7, 14, 30].includes(Number(retailer.creditTermDays)) &&
+  const hasCreditPermission = Number(retailer.creditTermDays) > 0 &&
     Number(retailer.creditLimit ?? 0) > 0;
 
   return (
@@ -117,12 +119,7 @@ export function CreditTermsCard({ retailer, receivables }: CreditTermsCardProps)
               label: 'Kỳ hạn thanh toán công nợ',
               type: 'select',
               required: true,
-              options: [
-                { value: '0', label: 'Không cho phép / chỉ trả trước (0 ngày)' },
-                { value: '7', label: '7 ngày (tính từ khi nhận hàng đủ)' },
-                { value: '14', label: '14 ngày (tính từ khi nhận hàng đủ)' },
-                { value: '30', label: '30 ngày (tính từ khi nhận hàng đủ)' },
-              ],
+              options: withCurrentCreditTerm(terms.options, retailer.creditTermDays),
             },
             {
               key: 'creditLimit',
@@ -144,7 +141,7 @@ export function CreditTermsCard({ retailer, receivables }: CreditTermsCardProps)
           onSubmit={async (v) => {
             await updateCredit.mutateAsync({
               retailerId: retailer.id ?? retailer.code,
-              creditTermDays: Number(v.creditTermDays) as 0 | 7 | 14 | 30,
+              creditTermDays: Number(v.creditTermDays),
               creditLimit: Number(v.creditLimit),
               reason: v.reason || undefined,
             });

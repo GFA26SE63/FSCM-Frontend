@@ -1,4 +1,4 @@
-import { useCreditTermOptions } from '../useCreditTermOptions';
+import { useCreditTermOptions, withCurrentCreditTerm } from '../useCreditTermOptions';
 import { useRetailerModelTypes } from '@/shared/hooks/useRetailerModelTypes';
 import { AddressLocationPicker, FormDialog, Modal, useToast, type FormFieldDef } from '@/shared/ui';
 import { IdFormat } from '@/shared/lib';
@@ -184,7 +184,7 @@ export function RetailerFormDialog({
       type: 'select',
       // A new retailer gets its credit term when Admin approves it.
       visible: () => edit,
-      options: terms.options,
+      options: withCurrentCreditTerm(terms.options, retailer?.creditTermDays),
     },
     {
       key: 'creditLimit',
