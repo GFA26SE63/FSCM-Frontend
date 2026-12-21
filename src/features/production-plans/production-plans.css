@@ -41,6 +41,61 @@
 
 .plan-wide .tbl { min-width: 800px; }
 .plan-revision { white-space: nowrap; }
+:is(.plan-history, .plan-pairs, .plan-lines) { container: plan-table / inline-size; }
+:is(.plan-history, .plan-pairs, .plan-lines) .tbl { min-width: 940px; }
+.plan-lines .tbl th:nth-child(3) { text-wrap: balance; }
+:is(.plan-history, .plan-pairs, .plan-lines) .tbl :is(th, td) {
+  padding-inline: 8px;
+  overflow-wrap: break-word;
+}
+.plan-history .tbl col:nth-child(2) { width: 7%; }
+.plan-history .tbl col:nth-child(3) { width: 13%; }
+.plan-history .tbl col:last-child { width: 12%; }
+:is(.plan-pairs, .plan-lines) .tbl col:first-child { width: 16%; }
+.plan-lines .tbl col:nth-child(3) { width: 14%; }
+.plan-lines .tbl col:nth-child(4),
+.plan-pairs .tbl col:nth-child(3) { width: 7%; }
+.plan-pairs .tbl col:last-child { width: 10%; }
+.plan-change {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--c-warn-soft);
+  color: var(--c-warn);
+}
+.plan-month-changes { color: var(--c-warn); }
+.plan-wide tr:has(.plan-change, .plan-month-changes) td:first-child { box-shadow: inset 3px 0 var(--c-badge); }
+
+/* Keep publication, proposed quantity and editor in view with their SKU and warehouse. */
+@container plan-table (width < 940px) {
+  .plan-wide .tbl-wrap.table-fit > table.tbl, .plan-wide .tbl tbody { display: block; min-width: 0; }
+  .plan-wide .tbl colgroup { display: none; }
+  .plan-wide .tbl thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .plan-wide .tbl tbody tr {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    border-top: 1px solid var(--c-border);
+    padding-block: 8px;
+  }
+  .plan-wide .tbl tbody td { text-align: left !important; border: 0; padding-block: 5px; }
+  .plan-wide .tbl td::before {
+    content: attr(data-label) / "";
+    display: block;
+    color: var(--c-muted);
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+  .plan-wide .tbl tbody tr:has(.plan-change, .plan-month-changes) { box-shadow: inset 3px 0 var(--c-badge); }
+  .plan-wide .tbl tbody td:first-child { box-shadow: none; }
+}
+@container plan-table (width < 680px) {
+  .plan-wide .tbl tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .plan-wide .tbl td,
 .plan-totals .tbl td { font-variant-numeric: tabular-nums; }
 .plan-totals progress { width: 100%; height: 14px; accent-color: var(--c-primary); }

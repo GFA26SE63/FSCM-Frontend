@@ -8,6 +8,20 @@ export const statusLabels = {
   Superseded: 'Đã thay thế',
 };
 
+// A rejection also has a reviewer and timestamp. Only approvals and direct
+// publications belong in the publication columns (including older API responses).
+export function publicationDate(run: PlanRun) {
+  if (run.status === 'Pending' || run.status === 'Rejected') return null;
+  return run.publishedAt ?? run.reviewedAt ?? (run.status === 'Published' ? run.createdAt : null);
+}
+
+export function changeBaseline(line: PlanLine) {
+  if (line.publishedCartons != null && line.publishedCartons !== line.plannedCartons) return line.publishedCartons;
+  return line.previousCartons !== line.plannedCartons ? line.previousCartons : null;
+}
+
+export const changed = (line: PlanLine) => changeBaseline(line) != null;
+
 export function defaultDates(period: PlanDates['period'], today: string): PlanDates {
   const [year, month] = today.split('-').map(Number);
   const shift = (offset: number) => toIsoDate(period === 'month'
@@ -71,7 +85,20 @@ export function pairTotals(lines: PlanLine[]) {
       pair.plannedCartons += line.plannedCartons;
     }
   }
-  return [...pairs.values()];
+  return [...pairs.values()].map(pair => {
+    const { months } = pair;
+    const latest = months.reduce<PlanLine | undefined>((last, line) =>
+      line.modifiedAt && (!last?.modifiedAt || Date.parse(line.modifiedAt) > Date.parse(last.modifiedAt))
+        ? line : last, undefined);
+    // A partial publication is not a baseline for the whole year. Keep the
+    // number of changed months even if increases and decreases cancel out.
+    const publishedCartons = months.every(m => m.publishedCartons != null)
+      ? months.reduce((sum, m) => sum + m.publishedCartons!, 0) : null;
+    return {
+      ...pair, publishedCartons, modifiedAt: latest?.modifiedAt, modifiedBy: latest?.modifiedBy,
+      changedMonths: months.filter(changed).length,
+    };
+  });
 }
 
 interface Total {

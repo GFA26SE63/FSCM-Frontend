@@ -8,11 +8,12 @@ import { Button, Callout, Card, PageHeader, StatusChip } from '@/shared/ui';
 import type { PlanDetail, PlanRun } from './api';
 import { PlanDialog, type PlanAction } from './PlanDialog';
 import { RunBreakdown } from './RunBreakdown';
-import { factorySchedule, monthLabel, periodLabel, statusLabels } from './planning';
+import { changed, factorySchedule, monthLabel, periodLabel, publicationDate, statusLabels } from './planning';
 
 function RunSummary({ detail, runs }: { detail: PlanDetail; runs: PlanRun[] }) {
   const { run } = detail;
   const schedule = factorySchedule(detail, runs);
+  const publishedAt = publicationDate(run);
   const v2 = run.algorithmVersion === 2;
   return <Card>
     <dl className="plan-metrics">
@@ -23,8 +24,11 @@ function RunSummary({ detail, runs }: { detail: PlanDetail; runs: PlanRun[] }) {
       <div><dt>Phạm vi</dt><dd>{formatNumber(run.skuCount)} SKU · {formatNumber(run.warehouseCount)} kho</dd></div>
       <div><dt>Đơn hàng tham chiếu</dt><dd>{periodLabel(run.period, run.historyStart)}</dd></div>
       {v2 && <div><dt>Master Plan V2</dt><dd>{run.forecastAsOf ? 'Chốt ' + formatDate(run.forecastAsOf) : 'Dự báo nhu cầu'}</dd></div>}
-      <div><dt>Người lập</dt><dd>{run.createdBy}</dd><dd className="muted small">{formatDateTime(run.createdAt)}</dd></div>
-      {run.reviewedBy && <div><dt>Người xét duyệt</dt><dd>{run.reviewedBy}</dd>
+      <div><dt>{run.reason ? 'Người điều chỉnh' : 'Người lập'}{publishedAt && !run.reviewedAt && ' và công bố'}</dt><dd>{run.createdBy}</dd>
+        <dd className="muted small">{formatDateTime(run.createdAt)}</dd></div>
+      {publishedAt && run.reviewedAt && <div><dt>Người duyệt</dt>
+        <dd>{run.reviewedBy ?? '—'}</dd><dd className="muted small">Công bố {formatDateTime(publishedAt)}</dd></div>}
+      {run.status === 'Rejected' && <div><dt>Người từ chối</dt><dd>{run.reviewedBy ?? '—'}</dd>
         <dd className="muted small">{formatDateTime(run.reviewedAt)}</dd></div>}
     </dl>
     {run.blocked && <Callout tone="danger"><strong>Chưa thể công bố.</strong> Cần điều chỉnh sản lượng hoặc cập nhật quy chuẩn và chạy lại kế hoạch.</Callout>}
@@ -102,7 +106,8 @@ export function RunDetail({ detail, runs }: { detail: PlanDetail; runs: PlanRun[
         {mayRerun && <Button onClick={() => setAction({ type: 'generate', dates: run, rerun: true })}>Chạy lại</Button>}
         {mayDecide && <>
           <Button variant="danger" onClick={() => setAction({ type: 'reject', run })}>Từ chối</Button>
-          {reviewable && !run.blocked && <Button variant="primary" onClick={() => setAction({ type: 'approve', run })}>Duyệt kế hoạch</Button>}
+          {reviewable && !run.blocked && <Button variant="primary" onClick={() =>
+            setAction({ type: 'approve', run, changes: lines.filter(changed) })}>Duyệt kế hoạch</Button>}
         </>}
       </div>} />
     {pending && <Callout tone="warn">Có bản mới hơn đang chờ duyệt. <Link to={'/production-plans/' + pending.id}>

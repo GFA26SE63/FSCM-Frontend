@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import type { PlanDetail, PlanRun, PlanLine, PlanOrder, SkuAnalysis } from '../../src/features/production-plans/api';
 
 test.use({ video: 'off', locale: 'vi-VN' });
@@ -10,17 +10,28 @@ async function preview(page: Page, name: string) {
   await page.screenshot({ path: 'test-results/production-' + name + '.png' });
 }
 
+async function cellsByHeader(page: Page) {
+  const headers = page.getByRole('columnheader');
+  await expect(headers.first()).toBeVisible();
+  const names = await headers.allTextContents();
+  return (row: Locator, header: string) => {
+    expect(names).toContain(header);
+    return row.getByRole('cell').nth(names.indexOf(header));
+  };
+}
+
 const fixture = (): PlanDetail => {
   const run: PlanRun = {
     id: 'r1', status: 'Published', period: 'month', revision: 1, createdBy: 'Hệ thống', createdAt: '2026-12-01T01:00:00Z',
     historyStart: '2026-11-01', historyEnd: '2026-11-30', startDate: '2027-01-01', endDate: '2027-01-31',
     skuCount: 1, warehouseCount: 2, plannedCartons: 93, activeMonths: ['2027-01-01'], reviewedAt: null, reviewedBy: null,
-    reason: null, rejectionReason: null,
+    publishedAt: '2026-12-01T01:00:00Z', reason: null, rejectionReason: null,
   };
   const line: PlanLine = {
     month: run.startDate, historyMonth: run.historyStart, productId: 'p1', sku: 'SKU001', productName: 'Sữa tươi',
     warehouseId: 'wh1', warehouseCode: 'WH-HCM', warehouseName: 'Kho Hồ Chí Minh', orderCount: 7, orderedCartons: 30.5,
     plannedCartons: 31, suggestedCartons: 31, dailyCartons: Array(31).fill(1), previousCartons: null,
+    publishedCartons: null, modifiedAt: null, modifiedBy: null, recalculated: false,
   };
   return { run, lines: [line, {
     ...line, warehouseId: 'wh2', warehouseCode: 'WH-HN', warehouseName: 'Kho Hà Nội', orderCount: 4,
@@ -47,15 +58,128 @@ async function setup(page: Page, role: 'Admin' | 'Operator', plan = fixture(), g
     actions.push({ path, body: request.postDataJSON() });
     if (path.endsWith('/adjust')) {
       plan.run = { ...plan.run, id: 'r2', revision: 2, status: 'Pending', reason: 'Tăng đơn',
-        plannedCartons: 124, activeMonths: [], createdBy: 'Nguyễn An' };
-      plan.lines[0] = { ...plan.lines[0], previousCartons: 31, plannedCartons: 62, dailyCartons: Array(31).fill(2) };
+        plannedCartons: 124, activeMonths: [], createdBy: 'Nguyễn An', createdAt: '2026-12-14T05:00:00Z', publishedAt: null };
+      plan.lines[0] = { ...plan.lines[0], previousCartons: 31, publishedCartons: 31, plannedCartons: 62,
+        modifiedBy: plan.run.createdBy, modifiedAt: plan.run.createdAt, dailyCartons: Array(31).fill(2) };
+      plan.lines[1].publishedCartons = 62;
     }
-    if (path.endsWith('/approve')) plan.run = { ...plan.run, status: 'Published', activeMonths: [plan.run.startDate] };
-    if (path.endsWith('/reject')) plan.run = { ...plan.run, status: 'Rejected', rejectionReason: request.postDataJSON().reason };
+    if (path.endsWith('/approve')) plan.run = { ...plan.run, status: 'Published', activeMonths: [plan.run.startDate],
+      reviewedBy: 'Nguyễn An', reviewedAt: '2026-12-14T05:00:00Z', publishedAt: '2026-12-14T05:00:00Z' };
+    if (path.endsWith('/reject')) plan.run = { ...plan.run, status: 'Rejected', rejectionReason: request.postDataJSON().reason,
+      reviewedBy: 'Nguyễn An', reviewedAt: '2026-12-14T05:00:00Z', publishedAt: null };
     return route.fulfill({ json: plan });
   });
   return actions;
 }
+
+test('history separates plan revisions, edits, publications and approval decisions', async ({ page }) => {
+  const { run } = fixture();
+  const original = { ...run, algorithmVersion: 2, forecastAsOf: '2026-11-30' };
+  const pending = { ...original, activeMonths: [], reason: 'Bổ sung đơn hàng', createdBy: 'Trần Bình', publishedAt: null };
+  const history: PlanRun[] = [
+    { ...pending, id: 'r4', revision: 4, status: 'Pending', createdAt: '2026-12-13T03:15:00Z', plannedCartons: 124 },
+    { ...pending, id: 'r3', revision: 3, status: 'Rejected', createdAt: '2026-12-11T01:00:00Z',
+      reviewedAt: '2026-12-11T02:00:00Z', reviewedBy: 'Phạm Lan', rejectionReason: 'Kiểm tra lại năng lực kho' },
+    { ...original, id: 'r2', revision: 2, createdAt: '2026-12-09T01:00:00Z', createdBy: 'Trần Bình',
+      reviewedAt: '2026-12-09T17:30:00Z', publishedAt: '2026-12-09T17:30:00Z', reviewedBy: 'Lê Quân' },
+    { ...original, status: 'Superseded', activeMonths: [] },
+  ];
+  await setup(page, 'Admin');
+  await page.route('**/api/v1/production-plans', route => route.fulfill({ json: history }));
+  await page.goto('/production-plans');
+  const cell = await cellsByHeader(page);
+  const revision = (n: number) => page.getByRole('row').filter({ has: page.getByText('Bản ' + n, { exact: true }) });
+  await expect(cell(revision(4), 'Phiên bản')).toContainText('Bản 4');
+  await expect(cell(revision(4), 'Ngày chỉnh sửa')).toContainText(/13\/12\/2026\s*10:15/);
+  for (const n of [3, 4]) {
+    await expect(cell(revision(n), 'Ngày công bố')).toHaveText('—');
+    await expect(cell(revision(n), 'Người duyệt')).toHaveText('—');
+  }
+  await expect(cell(revision(3), 'Trạng thái')).toContainText('Phạm Lan từ chối');
+  await expect(cell(revision(2), 'Ngày công bố')).toContainText(/10\/12\/2026\s*00:30/);
+  await expect(cell(revision(2), 'Người duyệt')).toContainText('Lê Quân');
+  await expect(cell(revision(1), 'Ngày chỉnh sửa')).toHaveText('—');
+  await expect(cell(revision(1), 'Ngày công bố')).toContainText(/01\/12\/2026\s*08:00/);
+  await expect(cell(revision(1), 'Ngày công bố')).toContainText('Tự động');
+  await expect(cell(revision(1), 'Người duyệt')).toHaveText('—');
+  for (const width of [320, 768, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 860 });
+    expect(await page.locator('.page').evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+    expect(await page.locator('.plan-history .tbl-wrap').evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+  }
+  await preview(page, 'review-history');
+});
+
+test('reviewers compare each warehouse against published quantities and identify the last editor', async ({ page }) => {
+  const plan = fixture();
+  plan.run = { ...plan.run, revision: 3, status: 'Pending', activeMonths: [], publishedAt: null, algorithmVersion: 2,
+    skuCount: 2, plannedCartons: 124, reason: 'Giảm sản lượng tại Hà Nội', createdAt: '2026-12-13T03:15:00Z', createdBy: 'Phạm Lan' };
+  const [south, north] = plan.lines;
+  plan.lines = [
+    { ...south, publishedCartons: 0, previousCartons: 0, modifiedBy: 'Trần Bình', modifiedAt: '2026-12-11T17:30:00Z' },
+    { ...north, publishedCartons: 72, previousCartons: 72, modifiedBy: plan.run.createdBy, modifiedAt: plan.run.createdAt },
+    { ...south, productId: 'p2', sku: 'SKU002', productName: 'Sữa chua uống', publishedCartons: 31 },
+  ];
+  await setup(page, 'Admin', plan, ['api:ProductionPlans.Analysis', 'api:ProductionPlans.Orders']);
+  await page.goto('/production-plans/r1');
+  const cell = await cellsByHeader(page);
+  const hcm = page.getByRole('row', { name: /SKU001.*WH-HCM/ });
+  const hn = page.getByRole('row', { name: /WH-HN/ });
+  const untouched = page.getByRole('row', { name: /SKU002/ });
+  await expect(cell(hcm, 'Đã công bố (thùng)')).toHaveText('0');
+  await expect(cell(hcm, 'Kế hoạch (thùng)')).toContainText('+31');
+  await expect(cell(hcm, 'Người chỉnh sửa')).toContainText('Trần Bình');
+  await expect(cell(hcm, 'Ngày chỉnh sửa')).toContainText(/12\/12\/2026\s*00:30/);
+  await expect(cell(hn, 'Đã công bố (thùng)')).toHaveText('72');
+  await expect(cell(hn, 'Kế hoạch (thùng)')).toContainText(/[−-]10/);
+  await expect(cell(hn, 'Người chỉnh sửa')).toContainText('Phạm Lan');
+  await expect(cell(hn, 'Ngày chỉnh sửa')).toContainText(/13\/12\/2026\s*10:15/);
+  await expect(cell(untouched, 'Ngày chỉnh sửa')).toHaveText('—');
+  await expect(cell(untouched, 'Người chỉnh sửa')).toHaveText('—');
+  await preview(page, 'review-detail');
+  for (const width of [320, 768, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 860 });
+    if (width === 320 && process.env.E2E_CAPTURE_PLANS === '1') {
+      await hcm.evaluate(el => el.scrollIntoView({ block: 'start' }));
+      await page.screenshot({ path: 'test-results/production-review-mobile.png' });
+    }
+    expect(await page.locator('.plan-lines .tbl-wrap').evaluate(el => el.scrollWidth <= el.clientWidth), 'viewport ' + width).toBeTruthy();
+  }
+  await page.getByLabel('Chỉ xem dòng đã điều chỉnh (2)').check();
+  await expect(untouched).toHaveCount(0);
+  await expect(hcm).toBeVisible();
+  await expect(hn).toBeVisible();
+  await page.getByRole('combobox', { name: 'Kho', exact: true }).fill('WH-HN');
+  await page.getByRole('option', { name: /WH-HN/ }).click();
+  await expect(hcm).toHaveCount(0);
+  await page.getByRole('button', { name: 'Duyệt kế hoạch' }).click();
+  const confirmation = page.getByRole('dialog');
+  await expect(confirmation).toContainText('2 dòng thay đổi trong toàn bộ kế hoạch');
+  await expect(confirmation).toContainText('0 thùng → 31 thùng');
+  await expect(confirmation).toContainText('72 thùng → 62 thùng');
+  await expect(confirmation).not.toContainText('SKU002');
+  await preview(page, 'review-approval');
+  await page.getByRole('button', { name: 'Công bố cho nhà máy' }).click();
+  await expect(page.getByText('Đã công bố', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).click();
+  await expect(cell(hcm, 'Đã công bố (thùng)')).toHaveText('0');
+  await expect(cell(hcm, 'Người chỉnh sửa')).toContainText('Trần Bình');
+});
+
+test('editing a pending first plan does not invent a published quantity', async ({ page }) => {
+  const plan = fixture();
+  plan.run = { ...plan.run, revision: 2, status: 'Pending', activeMonths: [], publishedAt: null,
+    plannedCartons: 102, reason: 'Bổ sung đơn mới', createdBy: 'Trần Bình' };
+  plan.lines[0] = { ...plan.lines[0], previousCartons: 31, plannedCartons: 40, modifiedBy: plan.run.createdBy,
+    modifiedAt: plan.run.createdAt, dailyCartons: [10, ...Array(30).fill(1)] };
+  await setup(page, 'Admin', plan);
+  await page.goto('/production-plans/r1');
+  const cell = await cellsByHeader(page);
+  const row = page.getByRole('row', { name: /WH-HCM/ });
+  await expect(cell(row, 'Đã công bố (thùng)')).toHaveText('—');
+  await expect(row).toContainText('Trước 31');
+  await expect(row).toContainText('+9');
+});
 
 test('operator inspects actual monthly figures and proposes a change without publishing it', async ({ page }) => {
   const actions = await setup(page, 'Operator');
@@ -128,6 +252,7 @@ test('admin confirms generation of next year with a completed reference year', a
 test('admin sees review actions only on a pending run', async ({ page }) => {
   const plan = fixture();
   plan.run.status = 'Pending';
+  plan.run.publishedAt = null;
   plan.run.activeMonths = [];
   const actions = await setup(page, 'Admin', plan);
   await page.goto('/production-plans/r1');
@@ -150,7 +275,7 @@ test('annual totals replace January once using the published month only', async 
     { ...plan.lines[0], month: '2027-02-01', plannedCartons: 2949 }];
   await setup(page, 'Admin', plan);
   await page.route('**/api/v1/production-plans', route => route.fulfill({ json: [plan.run, january,
-    { ...january, id: 'pending', status: 'Pending', plannedCartons: 999, revision: 3 },
+    { ...january, id: 'pending', status: 'Pending', publishedAt: null, plannedCartons: 999, revision: 3 },
     { ...january, id: 'old', status: 'Superseded', plannedCartons: 300 },
     { ...january, id: 'other', startDate: '2028-01-01', plannedCartons: 800 }] }));
   await page.goto('/production-plans');
@@ -159,6 +284,34 @@ test('annual totals replace January once using the published month only', async 
   await expect(page.getByText('Bản năm', { exact: true }).locator('..')).toContainText('3.227 thùng');
   await expect(page.getByText('Lịch nhà máy', { exact: true }).locator('..')).toContainText('3.207 thùng');
   await expect(page.getByRole('link', { name: 'Tháng 01/2027 dùng 258 thùng thay 278 thùng' })).toHaveAttribute('href', '/production-plans/jan');
+});
+
+test('annual totals retain offsetting monthly edits and distinguish recalculated quantities', async ({ page }) => {
+  const plan = fixture();
+  plan.run = { ...plan.run, period: 'year', historyStart: '2025-01-01', historyEnd: '2025-12-31', endDate: '2027-12-31',
+    status: 'Pending', activeMonths: [], revision: 3, publishedAt: null, algorithmVersion: 2,
+    reason: 'Tính lại nhu cầu tháng sau', createdBy: 'Phạm Lan', createdAt: '2026-12-13T03:15:00Z',
+    plannedCartons: 59, warehouseCount: 1 };
+  const line = plan.lines[0];
+  plan.lines = [
+    { ...line, historyMonth: '2025-01-01', publishedCartons: 0, previousCartons: 0,
+      modifiedAt: '2026-12-11T17:30:00Z', modifiedBy: 'Trần Bình' },
+    { ...line, historyMonth: '2025-02-01', month: '2027-02-01', publishedCartons: 59, previousCartons: 59,
+      plannedCartons: 28, suggestedCartons: 28, dailyCartons: Array(28).fill(1),
+      modifiedAt: plan.run.createdAt, modifiedBy: plan.run.createdBy, recalculated: true },
+  ];
+  await setup(page, 'Admin', plan);
+  await page.goto('/production-plans/r1');
+  const cell = await cellsByHeader(page);
+  const pair = page.getByRole('row', { name: /WH-HCM/ });
+  await expect(cell(pair, 'Đã công bố (thùng)')).toHaveText('59');
+  await expect(cell(pair, 'Kế hoạch (thùng)')).toContainText('59');
+  await expect(cell(pair, 'Ngày chỉnh sửa')).toContainText(/13\/12\/2026\s*10:15/);
+  await page.getByRole('button', { name: /Xem tháng của SKU001 tại WH-HCM/ }).click();
+  await expect(page.getByRole('row', { name: /01\/2025/ })).toContainText('+31');
+  const february = page.getByRole('row', { name: /02\/2025/ });
+  await expect(february).toContainText(/[−-]31/);
+  await expect(february).toContainText('Tự tính lại');
 });
 
 test('annual breakdown keeps order counts separate by warehouse and locks overridden months', async ({ page }) => {
@@ -195,6 +348,7 @@ test('annual breakdown keeps order counts separate by warehouse and locks overri
 test('admin can reject with a reason and rerun the same period and reference dates', async ({ page }) => {
   const plan = fixture();
   plan.run.status = 'Pending';
+  plan.run.publishedAt = null;
   plan.run.activeMonths = [];
   const actions = await setup(page, 'Admin', plan);
   await page.goto('/production-plans/r1');
@@ -522,7 +676,7 @@ test('operator cannot view a V2 SKU analysis without the analysis grant', async 
 for (const blocked of [false, true]) {
   test('V2 review ' + (blocked ? 'blocks approval but permits rejection' : 'requires warning acknowledgement'), async ({ page }) => {
     const { plan } = v2Fixture();
-    Object.assign(plan.run, { status: 'Pending', activeMonths: [], blocked, warnings: ['Chưa xác nhận công suất'] });
+    Object.assign(plan.run, { status: 'Pending', publishedAt: null, activeMonths: [], blocked, warnings: ['Chưa xác nhận công suất'] });
     const actions = await setup(page, 'Admin', plan);
     await page.goto('/production-plans/r1');
     await expect(page.getByText('Chưa xác nhận công suất')).toBeVisible();

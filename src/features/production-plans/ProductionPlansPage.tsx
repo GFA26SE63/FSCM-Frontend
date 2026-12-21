@@ -11,7 +11,7 @@ import { Button, Card, EmptyState, FormField, Input, PageHeader, Select, SimpleT
 import { productionPlans, type PlanDates, type PlanRun } from './api';
 import { PlanDialog } from './PlanDialog';
 import { RunDetail } from './RunDetail';
-import { defaultDates, periodLabel, statusLabels } from './planning';
+import { defaultDates, periodLabel, publicationDate, statusLabels } from './planning';
 import './production-plans.css';
 
 function QueryNotice({ query }: { query: UseQueryResult<unknown> }) {
@@ -61,20 +61,30 @@ function RunHistory({ runs }: { runs: PlanRun[] }) {
   return <Card title="Lịch sử lập kế hoạch" actions={<Select className="plan-status" aria-label="Trạng thái"
     value={status} options={options} placeholder="Tất cả trạng thái" onChange={e => setStatus(e.target.value)} />}>
     {runs.length === 0 ? <EmptyState title="Chưa có kế hoạch sản xuất" /> :
-      <div className="plan-wide"><SimpleTable rows={rows} resetPageKey={status} empty="Không có bản nào ở trạng thái này."
+      <div className="plan-wide plan-history"><SimpleTable rows={rows} resetPageKey={status} empty="Không có bản nào ở trạng thái này."
         columns={[
-          { header: 'Kỳ sản xuất', cell: r => <Link to={'/production-plans/' + r.id} className="bold">
-            {periodLabel(r.period, r.startDate)} · <span className="plan-revision">Bản {r.revision}</span></Link> },
+          { header: 'Kỳ sản xuất', cell: r => <Link to={'/production-plans/' + r.id} className="bold"
+            aria-label={periodLabel(r.period, r.startDate) + ' · Bản ' + r.revision}>{periodLabel(r.period, r.startDate)}</Link> },
+          { header: 'Phiên bản', cell: r => <strong className="plan-revision">Bản {r.revision}</strong> },
           {
             header: 'Kỳ tham chiếu',
             cell: r => <>{periodLabel(r.period, r.historyStart)}
               {r.algorithmVersion === 2 && <div className="small muted">V2{r.forecastAsOf && ' · Chốt ' + formatDate(r.forecastAsOf)}</div>}
             </>,
           },
-          { header: 'Người lập', cell: r => <>{r.createdBy}<div className="small muted">{formatDateTime(r.createdAt)}</div></> },
+          { header: 'Người lập', cell: r => <>{r.createdBy}
+            {!r.reason && <div className="small muted">{formatDateTime(r.createdAt)}</div>}</> },
+          { header: 'Ngày chỉnh sửa', cell: r => r.reason ? formatDateTime(r.createdAt) : '—' },
+          { header: 'Ngày công bố', cell: r => {
+            const date = publicationDate(r);
+            return date ? <>{formatDateTime(date)}
+              {!r.reviewedAt && <div className="small muted">{r.createdBy === 'Hệ thống' ? 'Tự động' : 'Công bố trực tiếp'}</div>}</> : '—';
+          } },
+          { header: 'Người duyệt', cell: r => publicationDate(r) ? r.reviewedBy ?? '—' : '—' },
           { header: 'Quy mô', cell: r => <>{r.skuCount} SKU · {r.warehouseCount} kho</> },
           { header: 'Sản lượng từng bản', align: 'right', cell: r => <strong>{formatCases(r.plannedCartons)}</strong> },
           { header: 'Trạng thái', cell: r => <><StatusChip value={statusLabels[r.status]} />
+            {r.status === 'Rejected' && r.reviewedBy && <div className="small muted">{r.reviewedBy} từ chối</div>}
             {r.status === 'Pending' && (r.blocked
               ? <div className="small text-danger">Chưa thể công bố</div>
               : !!r.warnings?.length && <div className="small">{r.warnings.length} lưu ý cần xác nhận</div>)}

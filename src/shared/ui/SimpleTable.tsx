@@ -64,7 +64,7 @@ export function SimpleTable<T>({ columns, summaryColumns, rows, empty = 'Không 
               tabIndex={onRowClick ? 0 : undefined}
             >
               {listColumns.map(({ column: c, index: ci }) => (
-                <td key={ci} style={{ textAlign: c.align ?? 'left' }}>
+                <td key={ci} data-label={c.header} style={{ textAlign: c.align ?? 'left' }}>
                   {c.cell(r, ri + offset)}
                 </td>
               ))}
