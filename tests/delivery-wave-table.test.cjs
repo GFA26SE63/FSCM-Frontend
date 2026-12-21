@@ -19,7 +19,7 @@ function render(role = 'Admin') {
   const mocks = { '@tanstack/react-query': { useQuery: () => ({ data: plan }), useQueryClient: () => ({}), useMutation: () => ({}) },
     '@/shared/auth/AuthContext': { useAuth: () => ({ user: { role } }) }, '@/shared/auth/permissions': { can: () => false },
     '@/shared/ui': ui, '@/shared/lib': { formatDate: String, formatMoney: String, formatShortDateTime: String },
-    '@/shared/api/errors': {}, 'react-router-dom': { Link: ({ children }) => React.createElement('a', null, children) },
+    '@/shared/api/errors': {}, '@/shared/api/http': { http: {} }, 'react-router-dom': { Link: ({ children }) => React.createElement('a', null, children) },
     './api': { deliveryPlanApi: {} }, '@/features/allocation/deliveryPlanningApi': {}, '../api': {}, './deliveryPlan.css': {},
   };
   function load(file) {
