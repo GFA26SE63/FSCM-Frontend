@@ -16,6 +16,7 @@ export interface PlanRun extends PlanDates {
   createdBy: string;
   reviewedBy: string | null;
   reviewedAt: string | null;
+  publishedAt?: string | null;
   reason: string | null;
   rejectionReason: string | null;
   skuCount: number;
@@ -45,6 +46,10 @@ export interface PlanLine extends PlanChange {
   orderedCartons: number;
   suggestedCartons: number;
   previousCartons: number | null;
+  publishedCartons?: number | null;
+  modifiedAt?: string | null;
+  modifiedBy?: string | null;
+  recalculated?: boolean;
   dailyCartons: number[];
 }
 

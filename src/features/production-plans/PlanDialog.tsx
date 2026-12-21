@@ -6,12 +6,13 @@ import { formatCases } from '@/shared/lib/format';
 import { useNavigate } from '@/shared/router/compat';
 import { Button, Callout, Checkbox, FormField, TextArea, useToast } from '@/shared/ui';
 import { productionPlans, type PlanDates, type PlanLine, type PlanRun } from './api';
-import { lineKey, monthLabel, periodLabel, statusLabels } from './planning';
+import { changeBaseline, lineKey, monthLabel, periodLabel, statusLabels } from './planning';
 
 export type PlanAction =
   | { type: 'generate'; dates: PlanDates; rerun?: boolean }
   | { type: 'adjust'; run: PlanRun; edits: { line: PlanLine; cartons: number }[] }
-  | { type: 'approve' | 'reject'; run: PlanRun };
+  | { type: 'approve'; run: PlanRun; changes: PlanLine[] }
+  | { type: 'reject'; run: PlanRun };
 
 function execute(action: PlanAction, reason: string) {
   switch (action.type) {
@@ -83,6 +84,20 @@ export function PlanDialog({ action, onClose }: { action: PlanAction; onClose: (
             </li>)}</ul>
           Tổng mới {formatCases(action.run.plannedCartons + action.edits.reduce((sum, e) => sum + e.cartons - e.line.plannedCartons, 0))}
         </div>}
+        {action.type === 'approve' && action.changes.length > 0 && <details className="plan-method" open={action.changes.length <= 5}>
+          <summary>{action.changes.length} dòng thay đổi trong toàn bộ kế hoạch</summary>
+          <ul>{action.changes.map(line => {
+            const before = changeBaseline(line);
+            return <li key={lineKey(line)}>
+              <strong>{line.sku} · {line.warehouseCode} · {monthLabel(line.month)}</strong>
+              <div>{before === line.publishedCartons ? 'Đã công bố' : 'Trước điều chỉnh'}{' '}
+                {formatCases(before)} → {formatCases(line.plannedCartons)}</div>
+              {line.modifiedBy && <div className="small muted">
+                {line.recalculated ? 'Tự tính lại sau điều chỉnh của ' : 'Điều chỉnh bởi '}{line.modifiedBy}
+              </div>}
+            </li>;
+          })}</ul>
+        </details>}
         {action.type !== 'reject' && <Callout tone={isAdmin ? 'warn' : 'info'}>
           {isAdmin ? 'Bản này sẽ thay thế lịch cùng kỳ đã công bố cho nhà máy, nếu có. ' : 'Quản trị viên cần duyệt trước khi nhà máy thấy thay đổi. '}
           {dates.period === 'year' ? 'Kế hoạch tháng đã công bố vẫn được ưu tiên.' : 'Kế hoạch tháng được ưu tiên hơn kế hoạch năm.'}
