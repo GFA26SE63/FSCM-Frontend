@@ -29,7 +29,7 @@ export function ResolveDialog({ code, onClose }: { code: string | null; onClose:
   const claim = query.data;
   if (!code || !claim) return null;
   if (claim.status === 'Approved' && !mayDecide) return null;
-  const options = claim?.status === 'Approved' ? [{value:'approve',label:'Chốt tài chính cho yêu cầu đã duyệt'}] : [
+  const options = claim?.status === 'Approved' ? [{value:'approve',label:claim.origin === 'POD' ? 'Chốt xử lý POD đã duyệt' : 'Chốt tài chính cho yêu cầu đã duyệt'}] : [
     { value: 'requestEvidence', label: 'Yêu cầu nhà bán lẻ bổ sung bằng chứng' },
     ...(mayDecide
       ? [
@@ -39,11 +39,13 @@ export function ResolveDialog({ code, onClose }: { code: string | null; onClose:
       : []),
   ];
   // The server fixes compensation by payment method: prepaid is refunded, credit reduces debt.
-  const requiredSettlement = claim.orderPaymentMethod === 'Prepaid' ? 'CashRefund'
+  const fromPod = claim.origin === 'POD';
+  const requiredSettlement = fromPod ? 'None' : claim.orderPaymentMethod === 'Prepaid' ? 'CashRefund'
     : claim.orderPaymentMethod === 'Credit' ? 'DebtOffset' : undefined;
   const settlementOptions = claim.status === 'Approved' && claim.approvedSettlementMethod
     ? [{ value: claim.approvedSettlementMethod, label: settlementLabel(claim.approvedSettlementMethod) }]
-    : [{ value: 'DebtOffset', label: 'Cấn trừ công nợ' }, { value: 'CashRefund', label: 'Hoàn tiền' }]
+    : (fromPod ? [{ value: 'None', label: 'Chưa tính tiền, không bồi hoàn lần nữa' }]
+      : [{ value: 'DebtOffset', label: 'Cấn trừ công nợ' }, { value: 'CashRefund', label: 'Hoàn tiền' }])
         .filter(o => !requiredSettlement || o.value === requiredSettlement);
   return (
     <FormDialog
@@ -60,13 +62,15 @@ export function ResolveDialog({ code, onClose }: { code: string | null; onClose:
         { key: 'approvedQuantity', type: 'number', required: true, label: 'Số thùng được duyệt', visible: v => v.decision === 'approve',
           validate: value => !Number.isInteger(Number(value)) || Number(value) <= 0 || Number(value) > (claim.requestedQuantity ?? claim.expectedQuantity - claim.actualQuantity) ? 'Số nguyên dương, không vượt số yêu cầu.' : undefined },
         { key: 'resolutionType', type: 'select', label: 'Cách xử lý', required: true, visible: v => v.decision === 'approve' && claim.status === 'Open',
-          options: [{ value: 'FinancialAdjustment', label: 'Cấn trừ hoặc hoàn tiền' },
-            { value: 'Replacement', label: claim.issueType === 'Shortage' ? 'Giao bù hàng thiếu' : 'Đổi hàng' }] },
+          options: fromPod ? [{ value: 'FinancialAdjustment', label: 'Xử lý ngoại lệ POD, chưa tính tiền' }]
+            : [{ value: 'FinancialAdjustment', label: 'Cấn trừ hoặc hoàn tiền' },
+              { value: 'Replacement', label: claim.issueType === 'Shortage' ? 'Giao bù hàng thiếu' : 'Đổi hàng' }] },
         { key: 'settlementMethod', type: 'select', label: 'Phương án tài chính', required: true, visible: v => v.decision === 'approve' && v.resolutionType !== 'Replacement',
           options: settlementOptions },
         { key: 'policy', type: 'info', label: 'Đối soát', visible: v => v.decision === 'approve' && v.resolutionType !== 'Replacement',
-          info: () => 'Khoản chưa thu được cấn trừ. Phần đã thu thừa chuyển sang quy trình hoàn tiền. Yêu cầu trả hoặc thu hồi chờ kho xác nhận.' },
-        { key: 'waive', type: 'check', label: 'Miễn xử lý hàng thực tế và chốt tài chính ngay',
+          info: () => fromPod ? 'Phần hàng này đã bị loại khỏi hóa đơn. Không trừ tiền hoặc điểm lần hai. Nếu tiếp tục giao, mở đơn SO gốc để lập/duyệt lịch DO bù theo nhu cầu còn lại; DO bù tính tiền khi thực nhận. Hàng hỏng cần thu hồi hoặc có lý do miễn xử lý.'
+            : 'Khoản chưa thu được cấn trừ. Phần đã thu thừa chuyển sang quy trình hoàn tiền. Yêu cầu trả hoặc thu hồi chờ kho xác nhận.' },
+        { key: 'waive', type: 'check', label: fromPod ? 'Miễn xử lý hàng thực tế (bắt buộc có lý do)' : 'Miễn xử lý hàng thực tế và chốt tài chính ngay',
           visible: v => v.decision === 'approve' && (claim.requestType !== 'Complaint' || !!claim.requiresCollection || (v.resolutionType === 'Replacement' && claim.issueType === 'Damaged')) },
         { key: 'waiverReason', type: 'textarea', required: true, label: 'Lý do miễn xử lý hàng', visible: v => v.decision === 'approve' && !!v.waive },
         {
