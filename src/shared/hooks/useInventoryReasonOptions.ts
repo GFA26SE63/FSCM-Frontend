@@ -23,10 +23,10 @@ export const useInventoryLockReasonOptions = (enabled = true) => useQuery({
   enabled,
 });
 
-export const useDisposalReasonOptions = (enabled = true) => useQuery({
-  queryKey: ['inventory-reasons', 'disposal'],
+export const useDisposalReasonOptions = (enabled = true, forReturns = false) => useQuery({
+  queryKey: ['inventory-reasons', 'disposal', forReturns],
   queryFn: async () => (await graphql<{ disposalReasonOptions: string[] }>(
-    'query { disposalReasonOptions }',
+    `query { disposalReasonOptions: ${forReturns ? 'returnDisposalReasonOptions' : 'disposalReasonOptions'} }`,
   )).disposalReasonOptions,
   enabled,
 });
@@ -59,10 +59,10 @@ export interface ReceivingReasonLists {
 const receivingFields = 'quarantineReasons { label enabled } quarantineLocations { label enabled } discrepancyReasons { label enabled }';
 
 /** Mục đang dùng, cho form nhận hàng từ nhà máy. */
-export const useReceivingReasonOptions = () => useQuery({
-  queryKey: ['inventory-reasons', 'receiving-options'],
+export const useReceivingReasonOptions = (forReturns = false) => useQuery({
+  queryKey: ['inventory-reasons', 'receiving-options', forReturns],
   queryFn: async () => (await graphql<{ receivingReasonOptions: ReceivingReasonLists }>(
-    `query { receivingReasonOptions { ${receivingFields} } }`,
+    `query { receivingReasonOptions: ${forReturns ? 'returnReceivingReasonOptions' : 'receivingReasonOptions'} { ${receivingFields} } }`,
   )).receivingReasonOptions,
 });
 
