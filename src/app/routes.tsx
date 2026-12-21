@@ -94,7 +94,7 @@ export const APP_ROUTES: AppRoute[] = [
     ]
   },
   { key: 'warehouse-report', label: 'Báo cáo kho vận', roles: [A, OP, WK], list: page(warehouseReport, 'WarehouseReportPage') },
-  { key: 'orders', label: 'Đơn hàng', roles: [A, OP], badge: 'orders', list: page(orders, 'OrdersPage'), sub: [{ path: ':orderId', element: page(orders, 'OrderDetailPage') }] },
+  { key: 'orders', label: 'Đơn hàng', roles: [A, OP], badge: 'orders', list: page(orders, 'OrdersPage'), sub: [{ path: 'invoices', element: page(orders, 'InvoicesPage') }, { path: ':orderId', element: page(orders, 'OrderDetailPage') }] },
   { key: 'allocation', label: 'Phân bổ đơn hàng', roles: [A, OP], list: page(allocation, 'AllocationRunPage') },
   { key: 'production-plans', label: 'Kế hoạch sản xuất', roles: [A, OP], list: page(productionPlans, 'ProductionPlansPage'), sub: [{ path: ':planId', element: page(productionPlans, 'ProductionPlanDetailPage') }] },
   { key: 'debts', label: 'Công nợ', roles: [A, OP], badge: 'debts', list: page(debts, 'DebtsPage') },
