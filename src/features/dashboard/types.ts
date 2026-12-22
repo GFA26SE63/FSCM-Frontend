@@ -20,5 +20,5 @@ export interface DashboardResponse {
   /** All near-expiry / expired batches in scope; `expiryRisks` holds at most the first 200. */
   expiryRiskTotal?: number;
   debtAging?: { key: string; label: string; count: number; amount: number }[] | null;
-  stockCover?: { productId: string; sku: string; name: string; regionId: string; regionCode: string; available: number; soldLast30Days: number; daysOfSupply: number | null; shelfLifeDays: number; minimumStock: number; flag: 'BelowMinimum' | 'NoSales' | 'Overstock' }[] | null;
+  stockCover?: { productId: string; sku: string; name: string; regionId: string; regionCode: string; available: number; soldLast30Days: number; daysOfSupply: number | null; shelfLifeDays: number; flag: 'NoSales' | 'Overstock' }[] | null;
 }

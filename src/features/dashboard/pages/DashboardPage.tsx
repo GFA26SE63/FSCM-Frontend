@@ -67,8 +67,10 @@ export function DashboardContent({ data, tab, onTabChange }: {
   const sections = dashboardSections(data.role, allowed);
   const global = data.scope.isGlobal;
   const coverFlag = {
-    BelowMinimum: ['danger', 'Dưới ngưỡng tồn'], NoSales: ['warn', 'Không bán trong 30 ngày'], Overstock: ['warn', 'Dư so với hạn dùng'],
+    NoSales: ['warn', 'Không bán trong 30 ngày'], Overstock: ['warn', 'Dư so với hạn dùng'],
   } as const;
+  // Ignore retired flags from cached or older API responses.
+  const stockCover = (data.stockCover ?? []).filter(s => s.flag === 'NoSales' || s.flag === 'Overstock');
   return <>
     <div className="dashboard-scope">
       <Chip tone={data.scope.isGlobal ? 'info' : 'success'}>{dashboardText(data.scope.description)}</Chip>
@@ -123,11 +125,10 @@ export function DashboardContent({ data, tab, onTabChange }: {
         ]} />
       </Card>
       <Card title="SKU cần chú ý về tồn · theo khu vực, tốc độ bán 30 ngày và hạn dùng">
-        <SimpleTable rows={data.stockCover ?? []} empty="Không có SKU dưới ngưỡng, không bán hoặc tồn dư trong phạm vi đã chọn." columns={[
+        <SimpleTable rows={stockCover} empty="Không có SKU không bán hoặc tồn dư trong phạm vi đã chọn." columns={[
           { header: 'Khu vực', cell: s => s.regionCode },
           { header: 'SKU', cell: s => <>{s.sku}<br /><span className="muted small">{s.name}</span></> },
           { header: 'Khả dụng', align: 'right', cell: s => <strong>{formatNumber(s.available)}</strong> },
-          { header: 'Ngưỡng', align: 'right', cell: s => formatNumber(s.minimumStock) },
           { header: 'Bán 30 ngày', align: 'right', cell: s => formatNumber(s.soldLast30Days) },
           { header: 'Đủ bán', align: 'right', cell: s => s.daysOfSupply == null ? '—' : `${formatNumber(s.daysOfSupply)} ngày` },
           { header: 'Hạn dùng', align: 'right', cell: s => `${formatNumber(s.shelfLifeDays)} ngày` },

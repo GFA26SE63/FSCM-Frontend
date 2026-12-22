@@ -24,7 +24,7 @@ const CARD_KEYS = {
   ops: ['allocationIssues', 'quotesPending', 'prepaid', 'shipmentsReady', 'shipmentExceptions', 'shipmentsLate', 'complaintsOpen', 'redemptionOpen', 'pendingDeclarations'],
   stock: ['receiptPending', 'pickingPending', 'pickingActive', 'shipmentsReady', 'nearExpiry', 'expired'],
   keeperOverview: ['receiptPending', 'pickingPending', 'pickingActive', 'shipmentsReady', 'shipmentExceptions', 'transferArrivalPending'],
-  keeperStock: ['nearExpiry', 'expired', 'lowStock'],
+  keeperStock: ['nearExpiry', 'expired'],
   // Admin/Operator: "prepaid" belongs to "Việc cần xử lý" (a queue), so the overview leaves it out.
   overview: ['revenue', 'completed', 'collected', 'outstanding', 'overdue'],
   managerOverview: ['revenue', 'completed', 'collected', 'outstanding', 'overdue', 'prepaid'],
