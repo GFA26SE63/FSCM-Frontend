@@ -24,7 +24,12 @@ const layoutCode = ts.transpileModule(fs.readFileSync(layoutFile, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 const layout = { exports: {} };
+const status = { exports: {} };
+new Function('exports', ts.transpileModule(fs.readFileSync(path.resolve(__dirname, '../src/shared/lib/status.ts'), 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText)(status.exports);
 new Function('require', 'exports', layoutCode)(name => {
+  if (name === '@/shared/lib/status') return status.exports;
   assert.equal(name, '@/shared/auth/permissions');
   return { hasOperation: (user, operation) => user?.permissions.includes(operation) ?? false };
 }, layout.exports);

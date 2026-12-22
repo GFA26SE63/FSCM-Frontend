@@ -20,7 +20,7 @@ import './deliveryPlan.css';
 const planLabels: Record<string, string> = {
   Queued: 'Chờ giờ chốt tiếp theo', AwaitingPlanning: 'Chờ lập kế hoạch', AwaitingApproval: 'Chờ Admin/Operator duyệt lịch',
   Approved: 'Chờ retailer xác nhận lịch', Confirmed: 'Retailer đã xác nhận lịch',
-  Completed: 'SO đã hoàn tất', Withdrawn: 'SO đã rút', Cancelled: 'SO đã hủy',
+  Completed: 'Kế hoạch giao đã đóng', Withdrawn: 'SO đã rút', Cancelled: 'SO đã hủy',
 };
 export function DeliveryPlanPanel({ orderId, orderCode, waveId }: { orderId: string; orderCode: string; waveId?: string | null }) {
   const { user } = useAuth();

@@ -54,7 +54,7 @@ export const dashboardApi = {
             key label count amount
           }
           stockCover {
-            productId sku name regionId regionCode available soldLast30Days daysOfSupply shelfLifeDays minimumStock
+            productId sku name regionId regionCode available soldLast30Days daysOfSupply shelfLifeDays
             flag
           }
           expiryRiskTotal

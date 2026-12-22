@@ -8,7 +8,7 @@ export function workItemStatus(kind: string, status: string): string {
     case 'redemption': return statusLabel('gift', status);
     case 'complaint': return statusLabel('complaint', status);
     case 'shipment': return statusLabel('shipment', status);
-    case 'receipt': return statusLabel('receipt', status);
+    case 'receipt': return status === 'Open' ? 'Đang kiểm đếm' : statusLabel('receipt', status);
     case 'refund': return REFUND_STATUS_LABEL[status as RefundStatus] ?? status;
     case 'picking': return ({ Pending: 'Chờ soạn', InProgress: 'Đang soạn', Completed: 'Đã soạn xong', Exception: 'Cần xử lý phát sinh' } as Record<string, string>)[status] ?? status;
     case 'transfer': return status === 'Confirmed' ? 'Đã xuất · chờ nhập kho đích' : status;

@@ -1,5 +1,6 @@
 import type { CurrentUser } from '@/shared/auth/authApi';
 import { hasOperation } from '@/shared/auth/permissions';
+import { statusLabels } from '@/shared/lib/status';
 import type { ReportKind } from './types';
 
 export function summaryColumns(count: number, perRow = 6) {
@@ -56,6 +57,7 @@ export function canAccessReport(kind: ReportKind, user: CurrentUser | null): boo
 }
 
 export const STATUS_LABELS: Record<string, string> = {
+  ...statusLabels.order,
   Pending: 'Chờ duyệt',
   Approved: 'Đã duyệt',
   Delivered: 'Đã giao',

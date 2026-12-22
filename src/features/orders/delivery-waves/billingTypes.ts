@@ -59,4 +59,7 @@ export interface DeliveryBilling {
 }
 
 export type OrderBillingStatus = Pick<DeliveryBilling,
-  'fulfillmentStatus' | 'paymentStatus' | 'purchaseOrderCode' | 'quotedAmount' | 'quoteStatus'> & { id: string };
+  'fulfillmentStatus' | 'paymentStatus' | 'purchaseOrderCode' | 'quotedAmount' | 'quoteStatus'> & {
+    id: string;
+    deliveryAmount?: number | null;
+  };
