@@ -143,9 +143,7 @@ export function AllocationRunPage() {
                 ? <Link to={allocationTracePath(order.allocationRunId)} onClick={e => e.stopPropagation()}
                     aria-label={'Xem các bước phân bổ ' + order.orderCode}>Xem các bước</Link>
                 : `Lần phân bổ: ${order.allocationRunId.slice(0, 8)}…`
-              : order.finalPricePendingAllocation
-                ? 'Đang tính giá HSD'
-                : null}
+              : null}
           </div>
         </>
       ),
@@ -157,10 +155,10 @@ export function AllocationRunPage() {
       align: 'right',
       render: (order) => (
         <>
-          {formatMoney(order.officialAmount ?? order.indicativeAmount)}
+          {order.officialAmount == null ? '—' : formatMoney(order.officialAmount)}
           <br />
           <span className="muted small">
-            {order.officialAmount == null ? 'đang tính' : 'chính thức'}
+            {order.officialAmount == null ? 'Chưa có giá chính thức' : 'chính thức'}
           </span>
         </>
       ),

@@ -115,6 +115,8 @@ Feature ↔ menu: dashboard · orders (chi tiết + **Giải thích phân bổ B
 
 ## Giải thích phân bổ (orders)
 
+Trong “Lịch sử xử lý đơn hàng”, cột “Giá sau phân bổ” chỉ hiển thị `officialAmount` từ GraphQL `entities.orderReads`. Giá chính thức bằng 0 vẫn được hiển thị; giá null hiển thị “— · Chưa có giá chính thức”, không lấy giá dự kiến thay thế. Cờ `finalPricePendingAllocation` không chứng minh job đang chạy, nên không dùng để gắn nhãn “Đang tính giá HSD” cho lịch sử, kể cả đơn đã hủy/hoàn tất. Liên kết xem các bước phân bổ vẫn dựa trên `allocationRunId` và quyền hiện tại.
+
 Cửa sổ "Giải thích phân bổ" đọc trace mà đợt 12:00 ghi lại, qua
 `GET /allocation-runs/orders/{salesOrderId}/trace`. Vài điều dễ làm sai khi sửa màn này:
 
