@@ -1,3 +1,5 @@
+import type { ReturnReason } from './types';
+
 export const validAllocationCutoffs = (slots: string[]): boolean =>
   slots.length >= 1 && slots.length <= 24 && slots.every(slot => /^([01]\d|2[0-3]):[0-5]\d$/.test(slot))
     && slots.every((slot, index) => index === 0 || slots[index - 1] < slot);
@@ -31,3 +33,14 @@ export const validDispatchSlots = (value: string): boolean => {
 };
 export const integerInRange = (value: string, min: number, max: number): boolean =>
   value.trim() !== '' && Number.isInteger(Number(value)) && Number(value) >= min && Number(value) <= max;
+
+export function returnReasonError(row: ReturnReason, rows: ReturnReason[]): string | undefined {
+  const name = row.name.trim().toLowerCase();
+  if (!name || name.length > 150) return 'Nhập tên lý do từ 1 đến 150 ký tự.';
+  if (rows.some(other => other.code !== row.code && other.requestType === row.requestType && other.name.trim().toLowerCase() === name))
+    return 'Lý do đã có trong loại yêu cầu này.';
+  if (!row.options.length) return 'Chọn ít nhất một hình thức xử lý.';
+  const names = row.options.map(option => option.name.trim().toLowerCase());
+  if (names.some(label => !label || label.length > 150)) return 'Nhập tên hình thức xử lý từ 1 đến 150 ký tự.';
+  if (new Set(names).size !== names.length) return 'Các hình thức xử lý của cùng một lý do phải có tên khác nhau.';
+}

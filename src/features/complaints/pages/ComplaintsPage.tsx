@@ -17,7 +17,10 @@ export function ComplaintsPage() {
     { key: 'order', header: 'Đơn hàng', width: '110px', text: (c) => c.orderCode },
     { key: 'type', header: 'Loại yêu cầu', width: '160px', text: c => requestTypeLabel(c.requestType) },
     { key: 'retailer', header: 'Nhà bán lẻ', width: '180px', text: (c) => c.retailerName },
-    { key: 'content', header: 'Nội dung', text: (c) => `${c.issueType === 'Return' ? 'Trả' : c.issueType === 'Damaged' ? 'Hỏng' : 'Thiếu'} ${c.requestedQuantity ?? c.expectedQuantity - c.actualQuantity} · ${c.sku}${c.note ? ` · ${c.note}` : ''}` },
+    { key: 'content', header: 'Nội dung', text: c => [
+      c.reasonName ?? (c.issueType === 'Return' ? 'Trả hàng' : c.issueType === 'Damaged' ? 'Hàng hỏng' : 'Thiếu hàng'),
+      `${c.requestedQuantity ?? c.expectedQuantity - c.actualQuantity} thùng`, c.sku, c.requestedHandlingName, c.note,
+    ].filter(Boolean).join(' · ') },
     { key: 'at', header: 'Thời gian', width: '140px', text: (c) => formatDateTime(c.createdAt) },
     { key: 'status', header: 'Trạng thái', width: '110px', render: (c) => <StatusChip domain="complaint" value={c.reviewStatus === 'UnderReview' ? 'UnderReview' : c.status} /> },
     { key: 'handling', header: 'Tiến độ xử lý', width: '170px', text: c => c.documents?.some(d => d.status === 'Pending') ? 'Chờ xử lý hàng thực tế' : c.financialAdjustmentApplied ? 'Đã chốt tài chính' : c.status === 'Resolved' ? 'Đã hoàn tất' : c.status === 'Approved' && c.physicalHandlingCompleted ? 'Chờ chốt tài chính' : '—' },

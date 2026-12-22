@@ -1,6 +1,13 @@
 import { graphql } from '@/shared/api/graphql';
-import { post, put } from '@/shared/api/http';
+import { http, post, put } from '@/shared/api/http';
+import type { ReturnReasonConfig } from './types';
 import type { RetailerOtpPolicy, PasswordResetPolicy, PasswordSecurityPolicy, EmailTemplate, EmailTemplates, BackgroundJobs, ConfigDraft, PublishTransitTablePayload, RunSchedule, RunSchedulePayload, SystemSettings, TransitTable } from './types';
+
+const returnReasonsUrl = '/complaints/reasons/config';
+export const returnReasonsApi = {
+  current: async () => (await http.get<ReturnReasonConfig>(returnReasonsUrl)).data,
+  save: (draft: ReturnReasonConfig) => put<ReturnReasonConfig>(returnReasonsUrl, draft),
+};
 
 export const configApi = {
   saveEntries: (entries: { key: string; value: unknown }[]) => put('/configurations/batch', { entries }),

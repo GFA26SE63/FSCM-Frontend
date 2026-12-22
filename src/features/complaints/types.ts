@@ -22,10 +22,14 @@ export interface Complaint {
   expectedQuantity: number;
   actualQuantity: number;
   issueType: 'Shortage' | 'Damaged' | 'Return';
+  reasonCode?: string | null;
+  reasonName?: string | null;
+  requestedHandling?: 'Replacement' | 'DebtOffset' | 'CashRefund' | null;
+  requestedHandlingName?: string | null;
   status: 'Open' | 'Approved' | 'Rejected' | 'Resolved' | 'Cancelled';
   /** Raw backend status: Submitted | UnderReview | Approved | Rejected | Resolved. */
   reviewStatus?: 'Submitted' | 'UnderReview' | 'Approved' | 'Rejected' | 'Resolved' | 'Cancelled';
-  /** Set once Admin approves: claims are settled in money (FinancialAdjustment). */
+  /** The approved resolution can differ from the retailer's request. */
   resolutionType?: 'FinancialAdjustment' | 'Replacement' | null;
   /** Latest reason Admin/Operator asked the retailer for more evidence. */
   evidenceRequestReason?: string | null;

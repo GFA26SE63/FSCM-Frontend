@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button, Callout, Card, Input, QueryState, SimpleTable, Tabs, ToggleSwitch } from '@/shared/ui';
 import { useDisposalReasonSettings, useInventoryLockReasonOptions, useReceivingReasonSettings, useReplenishmentReasonSettings, type ReasonSetting, type StockLockReasonOption } from '@/shared/hooks/useInventoryReasonOptions';
 import { useSaveConfigurationEntries } from '../hooks';
+import { ReturnReasonSettings } from './ReturnReasonSettings';
 
 const reasonListHint = 'Lý do hiển thị theo thứ tự các dòng. Xóa dòng để bỏ lý do. Mục Khác đã có sẵn.';
 
@@ -124,7 +125,7 @@ function SimpleReasonsForm({ initial, title, configKey, noun, reserveOther = tru
 }
 
 export function InventoryReasonSettingsSection() {
-  const [tab, setTab] = useState<'lock' | 'disposal' | 'replenishment' | 'quarantineReason' | 'quarantineLocation' | 'discrepancy'>('lock');
+  const [tab, setTab] = useState<'lock' | 'disposal' | 'returns' | 'replenishment' | 'quarantineReason' | 'quarantineLocation' | 'discrepancy'>('lock');
   const receiving = useReceivingReasonSettings();
   const replenishment = useReplenishmentReasonSettings();
   const locks = useInventoryLockReasonOptions();
@@ -134,6 +135,7 @@ export function InventoryReasonSettingsSection() {
       <Tabs variant="pills" items={[
         { key: 'lock', label: 'Lý do khóa hàng' },
         { key: 'disposal', label: 'Lý do hủy hàng' },
+        { key: 'returns', label: 'Lý do hoàn hàng' },
         { key: 'replenishment', label: 'Lý do sản xuất bù' },
         { key: 'quarantineReason', label: 'Lý do cách ly' },
         { key: 'quarantineLocation', label: 'Vị trí cách ly' },
@@ -145,6 +147,9 @@ export function InventoryReasonSettingsSection() {
     </div>
     <div role="tabpanel" aria-label="Lý do hủy hàng" hidden={tab !== 'disposal'} className="config-subpanel">
       <QueryState query={disposal}>{reasons => <SimpleReasonsForm key={JSON.stringify(reasons)} initial={reasons} title="Lý do hủy hàng" configKey="inventory.disposal_reasons" noun="hủy hàng" />}</QueryState>
+    </div>
+    <div role="tabpanel" aria-label="Lý do hoàn hàng" hidden={tab !== 'returns'} className="config-subpanel">
+      <ReturnReasonSettings active={tab === 'returns'} />
     </div>
     <div role="tabpanel" aria-label="Lý do sản xuất bù" hidden={tab !== 'replenishment'} className="config-subpanel">
       <QueryState query={replenishment}>{reasons => <SimpleReasonsForm key={JSON.stringify(reasons)}

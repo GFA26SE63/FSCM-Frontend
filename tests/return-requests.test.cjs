@@ -59,6 +59,15 @@ test('settlement is fixed by the order payment method', () => {
   assert.deepEqual(methods({orderPaymentMethod:'Credit',requestType:'DamagedCollection'}),['DebtOffset']);
   assert.equal(review('Admin',{orderPaymentMethod:'Prepaid',settlementMethod:'DebtOffset'}).initial.settlementMethod,'CashRefund');
 });
+test('review presents the original choice independently of the approved settlement', () => {
+  const form = review('Admin', {reasonName:'Vỡ nắp', requestedHandling:'Replacement', requestedHandlingName:'Đổi thùng mới',
+    status:'Approved', resolutionType:'FinancialAdjustment', approvedSettlementMethod:'CashRefund'});
+  assert.equal(form.fields.find(f=>f.label==='Lý do').info(), 'Vỡ nắp');
+  assert.equal(form.fields.find(f=>f.label==='Hình thức xử lý mong muốn').info(), 'Đổi thùng mới');
+  assert.equal(form.initial.resolutionType,'FinancialAdjustment');
+  assert.equal(form.initial.settlementMethod,'CashRefund');
+  assert.equal(review('Admin').fields.some(f=>f.label==='Hình thức xử lý mong muốn'),false);
+});
 test('physical confirmation accepts zero, blocks excess/future values and retains sub-minute timestamp', async () => {
   const dates = source('shared/lib/dates.ts', {});
   const sent = [];
