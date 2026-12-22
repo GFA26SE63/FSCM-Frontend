@@ -78,7 +78,7 @@ export function DashboardContent({ data, tab, onTabChange }: {
     {!data.scope.hasAssignments && <Callout tone="warn">Chưa có phạm vi được phân công. Liên hệ quản trị viên để được gán khu vực, kho hoặc nhóm bán hàng.</Callout>}
     <Tabs items={tabs} value={allowed} onChange={onTabChange} />
     <div className="dashboard-kpis">{cards.map(c => {
-      const value = c.unit === 'VND' ? formatMoney(c.value) : `${formatNumber(c.value)}${c.unit === 'carton' ? ' thùng' : c.unit === 'percent' ? '%' : ''}`;
+      const value = c.unit === 'VND' ? formatMoney(c.value) : `${formatNumber(c.value, c.key === 'onTimeRate' ? 1 : 0)}${c.unit === 'carton' ? ' thùng' : c.unit === 'percent' ? '%' : ''}`;
       return <div key={c.key} className="card dashboard-kpi"><Stat label={c.label}
         value={<span className="dashboard-stat-number" style={{ '--value-characters': value.length } as CSSProperties}>{value}</span>}
         note={<>{c.note}{periodChange(c.value, c.previousValue) && <><br /><strong>{periodChange(c.value, c.previousValue)}</strong></>}</>} color={c.tone === 'danger' ? 'var(--c-danger)' : c.tone === 'warn' ? '#ad6a16' : c.tone === 'success' ? '#14655b' : undefined} />

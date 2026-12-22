@@ -76,7 +76,7 @@ export function FulfillmentReportView() {
     if (!query.data) return;
     setExporting(true); setExportError('');
     try {
-      const info = [`Kỳ: ${formatDate(filters.fromDate)} – ${formatDate(filters.toDate)}`, `Phạm vi: ${query.data.scope}`];
+      const info = [`Kỳ: ${formatDate(filters.fromDate)} – ${formatDate(filters.toDate)}`, `Phạm vi: ${query.data.scope}`, ...(query.data.notes ?? [])];
       const shipments = await loadAllReportRows<FulfillmentShipmentItem>(async (p, size) => (await load('shipments', p, size)).shipments);
       const drivers = await loadAllReportRows<FulfillmentDriverItem>(async (p, size) => (await load('drivers', p, size)).drivers);
       const sheets = [
@@ -223,7 +223,7 @@ export function FulfillmentReportView() {
                 <div className="report-summary" style={{ gridTemplateColumns: `repeat(${canWarehouseTabs ? 6 : 3}, minmax(0, 1fr))` }}>
                   <Stat label="Chuyến giao (Đã giao / Ngoại lệ)" value={`${formatNumber(s.shipmentCount)} (${formatNumber(s.deliveredShipmentCount)} / ${formatNumber(s.exceptionShipmentCount)})`} color={s.exceptionShipmentCount > 0 ? 'var(--c-danger, #b42318)' : undefined} />
                   <Stat label="Tỷ lệ thùng nhận / xuất" value={s.shipmentCount ? `${formatNumber(s.fillRatePercent, 1)}%` : '—'} note={s.shortageCartons > 0 ? `Thiếu ${formatNumber(s.shortageCartons)} thùng` : undefined} />
-                  <Stat label="Tỷ lệ giao đúng ETA" value={s.deliveredShipmentCount ? `${formatNumber(s.onTimeRatePercent, 1)}%` : '—'} note="Tính trên chuyến đã giao có ETA" />
+                  <Stat label="Tỷ lệ giao đúng hạn" value={s.deliveredShipmentCount ? `${formatNumber(s.onTimeRatePercent, 1)}%` : '—'} note="Giao gốc nhận trong kỳ có ETA · không gồm giao bù/giao lại" />
                   {canWarehouseTabs && <Stat label="Nhập kho nhà máy" value={`${formatNumber(s.goodsReceiptCount ?? 0)} phiếu`} note={`${formatNumber(s.goodsReceiptCartons ?? 0)} thùng`} />}
                   {canWarehouseTabs && <Stat label="Soạn hàng (Ngoại lệ)" value={`${formatNumber(s.pickingCount ?? 0)} (${formatNumber(s.pickingExceptionCount ?? 0)})`} />}
                   {canWarehouseTabs && <Stat label="Luân chuyển (Đang đi)" value={`${formatNumber(s.transferCount ?? 0)} (${formatNumber(s.transferInTransitCount ?? 0)})`} />}
@@ -276,7 +276,7 @@ export function FulfillmentReportView() {
                           { header: 'Chuyến (Hoàn tất / Ngoại lệ)', align: 'right', cell: d => `${d.tripCount} (${d.completedTrips} / ${d.exceptionTrips})` },
                           { header: 'Thùng giao / nhận', align: 'right', cell: d => `${formatNumber(d.totalCartons)} / ${formatNumber(d.receivedCartons)}` },
                           { header: 'Giao đủ', align: 'right', cell: d => `${d.fillRatePercent}%` },
-                          { header: 'Đúng hạn', align: 'right', cell: d => <strong>{d.onTimeRatePercent}%</strong> },
+                          { header: 'Đúng hạn', align: 'right', cell: d => <strong>{formatNumber(d.onTimeRatePercent, 1)}%</strong> },
                         ]}
                       />
                     ) : tab === 'picking' ? (
