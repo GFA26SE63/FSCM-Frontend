@@ -18,7 +18,7 @@ const reasonPlaceholder = (decision: string) =>
     : 'Nêu căn cứ chấp nhận khiếu nại';
 
 /**
- * F62 review dialog. Admin approves (settled in money) or rejects; Operator can only ask the
+ * F62 review dialog. Admin approves or rejects; Operator can only ask the
  * retailer for more evidence.
  */
 export function ResolveDialog({ code, onClose }: { code: string | null; onClose: () => void }) {
@@ -58,6 +58,9 @@ export function ResolveDialog({ code, onClose }: { code: string | null; onClose:
         settlementMethod: claim.approvedSettlementMethod ?? requiredSettlement ?? claim.settlementMethod ?? 'DebtOffset',
         resolutionType: claim.resolutionType ?? 'FinancialAdjustment', waive: false, waiverReason: '' }}
       fields={[
+        ...(claim.reasonName ? [{ key: 'reasonName', type: 'info' as const, label: 'Lý do', info: () => claim.reasonName }] : []),
+        ...(claim.requestedHandlingName ? [{ key: 'requestedHandlingName', type: 'info' as const,
+          label: 'Hình thức xử lý mong muốn', info: () => claim.requestedHandlingName }] : []),
         { key: 'decision', type: 'select', required: true, label: 'Quyết định', options },
         { key: 'approvedQuantity', type: 'number', required: true, label: 'Số thùng được duyệt', visible: v => v.decision === 'approve',
           validate: value => !Number.isInteger(Number(value)) || Number(value) <= 0 || Number(value) > (claim.requestedQuantity ?? claim.expectedQuantity - claim.actualQuantity) ? 'Số nguyên dương, không vượt số yêu cầu.' : undefined },

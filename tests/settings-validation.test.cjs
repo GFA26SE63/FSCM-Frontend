@@ -16,6 +16,20 @@ function load(file, mocks = {}) {
 const dates = load('shared/lib/dates.ts');
 const validation = load('features/config/validation.ts');
 
+test('return reasons are unique within the request type and require named, distinct handling options', () => {
+  const { returnReasonError } = validation;
+  const reason = { code: 'A', requestType: 'Complaint', issueType: 'Damaged', name: 'Rách nhãn',
+    isActive: true, options: [{ code: 'Replacement', name: 'Đổi thùng' }] };
+  const duplicate = { ...reason, code: 'B', name: ' rách NHÃN ' };
+  assert.equal(returnReasonError(reason, [reason]), undefined);
+  assert.ok(returnReasonError(reason, [reason, duplicate]));
+  assert.equal(returnReasonError(reason, [reason, { ...duplicate, requestType: 'Return', issueType: 'Return' }]), undefined);
+  for (const bad of [{ name: ' ' }, { name: 'x'.repeat(151) }, { options: [] }, { options: [{ code: 'CashRefund', name: '' }] },
+    { options: [...reason.options, { code: 'CashRefund', name: ' Đổi THÙNG ' }] }]) {
+    assert.ok(returnReasonError({ ...reason, ...bad }, [reason]));
+  }
+});
+
 test('holiday ranges include both endpoints, leap days and only missing dates', () => {
   const { mergeHolidayRange, parseHolidayDay } = load('features/config/holidayRange.ts', {
     '@/shared/router/listState': {

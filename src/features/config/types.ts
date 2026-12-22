@@ -1,3 +1,5 @@
+import type { Complaint } from '@/features/complaints/types';
+
 export interface Weights { wE: number; wD: number; wQ: number }
 export interface SystemSettings {
   allocation: Weights;
@@ -102,4 +104,18 @@ export interface EmailTemplates {
   accountCreated: EmailTemplate; otp: EmailTemplate; policy: RetailerOtpPolicy;
   passwordReset: EmailTemplate; passwordResetPolicy: PasswordResetPolicy;
   failedPassword: EmailTemplate; accountLocked: EmailTemplate; passwordSecurityPolicy: PasswordSecurityPolicy;
+}
+
+export interface ReturnReason {
+  code: string;
+  name: string;
+  requestType: NonNullable<Complaint['requestType']>;
+  issueType: Complaint['issueType'];
+  isActive: boolean;
+  options: { code: NonNullable<Complaint['requestedHandling']>; name: string }[];
+}
+
+export interface ReturnReasonConfig {
+  version: number;
+  reasons: ReturnReason[];
 }
