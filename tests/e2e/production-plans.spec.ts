@@ -576,6 +576,114 @@ function v2Fixture() {
   return { plan, data };
 }
 
+test('planning trace connects source orders, method selection, net requirement and assigned days for one version', async ({ page }) => {
+  const { plan, data } = v2Fixture();
+  const [south] = data.lines;
+  Object.assign(plan.lines[0], { modifiedBy: 'Phạm Lan', modifiedAt: '2026-12-10T05:00:00Z', publishedCartons: 28 });
+  south.comparison = { period: 'year', revision: 2, previousSuggestedCartons: 38, previousPlannedCartons: 28,
+    reasons: ['Tồn có thể sử dụng đã thay đổi.'] };
+  const actions = await setup(page, 'Operator', plan, ['api:ProductionPlans.Analysis', 'api:ProductionPlans.Orders', 'orders']);
+  const requests: URL[] = [];
+  await page.route('**/production-plans/r1/analysis?*', route => {
+    requests.push(new URL(route.request().url()));
+    return route.fulfill({ json: data });
+  });
+  await page.goto('/production-plans');
+  await page.getByRole('link', { name: 'Xem các bước', exact: true }).click();
+  await expect(page).toHaveURL(/\/production-plans\/r1\/trace$/);
+  await expect(page.getByRole('heading', { name: 'Các bước lập kế hoạch sản xuất' })).toBeVisible();
+  const panel = page.getByRole('tabpanel');
+  await expect(panel).toContainText('Tháng đối chiếu 11/2026 · 46 thùng');
+  await expect(panel).toContainText('3 đơn gốc · 69 thùng');
+  await expect(panel.getByRole('link', { name: 'SO-202611-0082' })).toHaveAttribute('href', '/orders/root-82');
+  await preview(page, 'trace-input');
+  await page.getByRole('button', { name: 'Bước tiếp theo' }).click();
+  await expect(panel.getByRole('row', { name: /Đã chọn/ })).toContainText('18,4%');
+  await expect(panel.getByRole('row', { name: /Kỳ đối chiếu/ })).toContainText('40%');
+  await expect(panel).toContainText('Đã kiểm tra các kỳ trước.');
+  await preview(page, 'trace-forecast');
+  await page.getByRole('tab', { name: 'So sánh dự báo' }).press('ArrowRight');
+  await expect(panel).toContainText('32,5 + 3 − 6 → 29,5 thùng');
+  await expect(panel).toContainText('30 thùng đề xuất');
+  await page.getByRole('tab', { name: 'Xếp dây chuyền' }).click();
+  await expect(panel).toContainText('Công suất dùng chung · 100 thùng/ngày');
+  await expect(panel.getByRole('row').nth(1)).toContainText('SX-01 · 1 thùng');
+  await expect(panel.getByRole('row').nth(1)).toContainText('02/01/2027');
+  await preview(page, 'trace-schedule');
+  await page.getByRole('tab', { name: 'Kết quả' }).click();
+  await expect(panel).toContainText('Phạm Lan');
+  await expect(panel).toContainText('28 → 31 thùng');
+  await expect(panel).toContainText('Tồn có thể sử dụng đã thay đổi.');
+  await page.getByRole('combobox', { name: 'Kho nhận' }).fill('WH-HN');
+  await page.getByRole('option', { name: /WH-HN/ }).click();
+  await expect(panel).not.toContainText('Phạm Lan');
+  await page.getByRole('tab', { name: 'Cân đối tồn kho' }).click();
+  await expect(panel).toContainText('62 thùng đề xuất');
+  await page.getByRole('tab', { name: 'Đơn đầu vào' }).click();
+  await expect(panel).toContainText('1 đơn gốc · 62 thùng');
+  for (const width of [320, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 860 });
+    for (const tab of await page.getByRole('tab').all()) {
+      await tab.click();
+      expect(await page.locator('.page').evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'viewport ' + width).toBeTruthy();
+      if (width === 320 && process.env.E2E_CAPTURE_PLANS === '1' && (await tab.innerText()).includes('Xếp dây chuyền')) {
+        await page.screenshot({ path: 'test-results/production-trace-mobile.png' });
+      }
+    }
+  }
+  expect(requests.map(url => url.searchParams.get('productId'))).toEqual(['p1']);
+  expect(actions).toEqual([]);
+});
+
+test('planning trace handles missing evidence, monthly overrides and incomplete schedules', async ({ page }) => {
+  const { plan, data } = v2Fixture();
+  plan.run.period = 'year';
+  plan.run.endDate = '2027-12-31';
+  plan.lines.push({ ...plan.lines[0], month: '2027-02-01' }, { ...plan.lines[0], productId: 'p2', sku: 'SKU002' });
+  data.lines.push({ ...data.lines[0], month: '2027-02-01', coveredByMonthlyPlan: true });
+  data.lines[0].schedule = { ...data.lines[0].schedule, blocked: true, unassignedCartons: 31, lines: [] };
+  await setup(page, 'Admin', plan);
+  let attempts = 0;
+  await page.route('**/production-plans/r1/analysis?*', route => {
+    if (++attempts === 1) return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({ json: data });
+  });
+  await page.goto('/production-plans/r1');
+  await page.getByRole('link', { name: 'Xem các bước lập kế hoạch' }).click();
+  await page.getByRole('button', { name: 'Thử lại' }).click();
+  await page.getByRole('tab', { name: 'Xếp dây chuyền' }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('Chưa xếp được 31 thùng vào dây chuyền.');
+  await page.getByLabel('Tháng sản xuất').selectOption('2027-02-01');
+  await expect(page.getByText(/giữ 31 thùng và lịch của bản tháng/)).toBeVisible();
+  await expect(page.getByRole('tabpanel')).not.toContainText('Chưa thể công bố');
+  await page.getByRole('combobox', { name: 'SKU' }).fill('SKU002');
+  await page.getByRole('option', { name: /SKU002/ }).click();
+  await expect(page.getByLabel('Tháng sản xuất')).toHaveValue('2027-01-01');
+  await expect(page.getByRole('tabpanel')).toContainText('Không có dữ liệu phân tích đã lưu');
+  await expect(page.getByRole('tabpanel')).not.toContainText('SX-01');
+  expect(attempts).toBe(3);
+});
+
+test('planning trace keeps V1 calculations and V2 permissions distinct', async ({ page }) => {
+  const plan = fixture();
+  const actions = await setup(page, 'Operator', plan, []);
+  const requests: string[] = [];
+  page.on('request', req => { if (/\/(analysis|orders)\?/.test(req.url())) requests.push(req.url()); });
+  await page.goto('/production-plans/r1/trace');
+  await page.getByRole('tab', { name: 'Tính đề xuất' }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('30,5 thùng đã đặt');
+  await expect(page.getByRole('tabpanel')).toContainText('Đề xuất tháng 01/2027 · 31 thùng');
+  await expect(page.getByRole('tab', { name: 'So sánh dự báo' })).toHaveCount(0);
+  plan.run.algorithmVersion = 2;
+  await page.reload();
+  await page.getByRole('tab', { name: 'So sánh dự báo' }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('Bạn chưa có quyền xem phân tích dự báo');
+  await page.getByRole('tab', { name: 'Kết quả' }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('93 thùng');
+  expect(requests).toEqual([]);
+  expect(actions).toEqual([]);
+});
+
 test('V2 scopes trends by warehouse, retailer, history and month, and counts a split order once', async ({ page }) => {
   const { plan, data } = v2Fixture();
   const actions = await setup(page, 'Operator', plan, ['api:ProductionPlans.Analysis', 'orders']);

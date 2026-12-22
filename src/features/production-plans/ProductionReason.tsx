@@ -20,9 +20,9 @@ const confidence = { high: 'Cao', medium: 'Trung bình', low: 'Thấp' };
 const qty = (n: number) => formatNumber(n, 3);
 const wape = (n: number | null) => n == null ? 'Chưa đủ dữ liệu' : formatPercent(n, 2);
 
-function DemandReason({ f, cutoff }: { f: Forecast; cutoff?: string | null }) {
+export function DemandReason({ f, cutoff, inTrace }: { f: Forecast; cutoff?: string | null; inTrace?: boolean }) {
   return <section>
-    <h3>1. Dự báo nhu cầu · {qty(f.forecast)} thùng</h3>
+    <h3>{!inTrace && '1. '}Dự báo nhu cầu · {formatNumber(f.forecast, 6)} thùng</h3>
     <div><strong>{methodNames[f.method] ?? f.method}</strong> · {f.formula}</div>
     <div>{f.explanation}</div>
     <dl className="plan-metrics">
@@ -32,7 +32,7 @@ function DemandReason({ f, cutoff }: { f: Forecast; cutoff?: string | null }) {
       <div><dt>Sai số kiểm tra (WAPE)</dt><dd>{wape(f.wapePercent)}</dd></div>
       <div><dt>Độ tin cậy</dt><dd>{confidence[f.confidence]}</dd></div>
     </dl>
-    <details className="plan-method">
+    <details className="plan-method" open={inTrace}>
       <summary>So sánh các phương pháp dự báo</summary>
       {f.lastClosedCartons != null && <p>Tháng đã chốt gần nhất{cutoff && ' (' + monthLabel(cutoff) + ')'} có {qty(f.lastClosedCartons)} thùng.
         {' '}Kỳ tham chiếu đã chọn chỉ dùng để đối chiếu và tra đơn.</p>}
@@ -41,17 +41,19 @@ function DemandReason({ f, cutoff }: { f: Forecast; cutoff?: string | null }) {
         {f.season && <> {f.season}.</>}</p>
       <p>Khoảng cách dự báo {f.horizonMonths} tháng · {f.validationMonths} tháng kiểm tra.
         {' '}WAPE là tổng sai lệch tuyệt đối chia cho tổng lượng đặt thực tế. Giá trị càng thấp, dự báo càng sát lịch sử.</p>
-      <SimpleTable compact rows={f.candidates} paginate={false} columns={[
+      {inTrace && <p>Khi kiểm tra, hệ thống chỉ dùng dữ liệu đã chốt trước từng mốc dự báo. Cần tối thiểu 6 tháng huấn luyện
+        và 3 tháng kiểm tra. Với chuỗi đủ dữ liệu, chỉ đổi phương pháp cơ sở khi mức giảm sai số vượt một sai số chuẩn.</p>}
+      <SimpleTable compact rows={f.candidates} paginate={false} empty="Phiên bản này không lưu các phương pháp để so sánh." columns={[
         { header: 'Phương pháp', cell: c => c.method === f.method
           ? <strong className="text-primary">{methodNames[c.method] ?? c.method} · Đã chọn</strong> : methodNames[c.method] ?? c.method },
-        { header: 'Dự báo (thùng)', align: 'right', cell: c => qty(c.forecast) },
+        { header: 'Dự báo (thùng)', align: 'right', cell: c => formatNumber(c.forecast, 6) },
         { header: 'WAPE', align: 'right', cell: c => wape(c.wapePercent) },
       ]} />
     </details>
   </section>;
 }
 
-function StockReason({ line, period }: { line: AnalysisLine; period: PlanRun['period'] }) {
+export function StockReason({ line, period, inTrace }: { line: AnalysisLine; period: PlanRun['period']; inTrace?: boolean }) {
   const { supply: s } = line;
   // Keep the decisive fraction visible when a rounded net requirement would suggest one carton less.
   const [precise, setPrecise] = useState(Math.ceil(Number(s.netRequirement.toFixed(3))) !== s.suggestedCartons);
@@ -63,7 +65,7 @@ function StockReason({ line, period }: { line: AnalysisLine; period: PlanRun['pe
   const preceding = addDays(line.month, -1);
   const rolled = line.stockAsOf === line.month;
   return <section>
-    <h3>2. Tồn kho có thể bù nhu cầu · {amount(s.usableStock)} thùng</h3>
+    <h3>{!inTrace && '2. '}Tồn kho có thể bù nhu cầu · {amount(s.usableStock)} thùng</h3>
     {full && <Checkbox checked={precise} onChange={setPrecise} label="Hiện đầy đủ chữ số thập phân trong phép tính tồn kho và sản lượng" />}
     <div className="sku-formula">
       {amount(s.openingStock)} tồn đầu + {amount(s.inboundCartons)} đang về − {amount(s.priorConsumption)} dùng trước kỳ
@@ -81,7 +83,7 @@ function StockReason({ line, period }: { line: AnalysisLine; period: PlanRun['pe
     </div>}
     <div className="muted small">Ưu tiên dùng lô hết hạn trước. Hạn dùng {s.shelfLifeDays == null ? 'chưa cấu hình' : s.shelfLifeDays + ' ngày'},
       {' '}cần còn tối thiểu {s.minimumRemainingDays} ngày. Hàng đến muộn được chuyển sang kỳ sau.</div>
-    <h3>3. Bù thiếu và dự trữ · {formatCases(s.suggestedCartons)} đề xuất</h3>
+    <h3>{!inTrace && '3. '}Bù thiếu và dự trữ · {formatCases(s.suggestedCartons)} đề xuất</h3>
     <div>Tồn an toàn = {amount(s.forecast)} × {s.safetyDays} ngày / {days} ngày trong tháng
       {' '}→ <strong>{formatCases(s.safetyCartons)}</strong> sau làm tròn lên.
       {s.safetyDays === 0 && ' Khi chưa cấu hình, số ngày an toàn mặc định là 0.'}</div>
@@ -98,7 +100,7 @@ function comparisonDelta(prev: number, next: number) {
   return formatNumber(prev) + ' → ' + formatCases(next) + ' (' + change + ')';
 }
 
-function PlanComparison({ line }: { line: AnalysisLine }) {
+export function PlanComparison({ line }: { line: AnalysisLine }) {
   const { comparison: prior, coveredByMonthlyPlan: covered } = line;
   if (!prior) return null;
   const showSuggestion = prior.previousSuggestedCartons !== prior.previousPlannedCartons ||

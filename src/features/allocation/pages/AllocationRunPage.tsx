@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { http } from '@/shared/api/http';
-import { useNavigate } from '@/shared/router/compat';
+import { Link, useNavigate } from '@/shared/router/compat';
+import { useAuth } from '@/shared/auth/AuthContext';
+import { hasOperation } from '@/shared/auth/permissions';
+import { allocationTracePath, allocationTracePermission } from '../allocationTraceApi';
 import { useEnumParam } from '@/shared/router/listState';
 import { useRestPagination, paginationQueryKeys } from '@/shared/pagination';
 import {
@@ -49,6 +52,8 @@ const STATUS_OPTIONS = [
 const SORT_VALUES = ['desc', 'asc'] as const;
 
 export function AllocationRunPage() {
+  const { user } = useAuth();
+  const canTrace = hasOperation(user, allocationTracePermission);
   const navigate = useNavigate();
   const schedule = useQuery({ queryKey: ['allocation-cutoff-times'],
     queryFn: async () => (await http.get<string[]>('/allocation/purchase-order-batches/schedule')).data });
@@ -134,7 +139,10 @@ export function AllocationRunPage() {
           <div className="strong">{statusLabel('allocation', order.allocationResult ?? order.allocationState ?? '—')}</div>
           <div className="muted small">
             {order.allocationRunId
-              ? `Lần phân bổ: ${order.allocationRunId.slice(0, 8)}…`
+              ? canTrace
+                ? <Link to={allocationTracePath(order.allocationRunId)} onClick={e => e.stopPropagation()}
+                    aria-label={'Xem các bước phân bổ ' + order.orderCode}>Xem các bước</Link>
+                : `Lần phân bổ: ${order.allocationRunId.slice(0, 8)}…`
               : order.finalPricePendingAllocation
                 ? 'Đang tính giá HSD'
                 : null}
