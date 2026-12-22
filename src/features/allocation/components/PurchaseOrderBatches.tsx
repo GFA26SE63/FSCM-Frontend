@@ -1,12 +1,16 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@/shared/router/compat';
+import { Link, useNavigate } from '@/shared/router/compat';
+import { useAuth } from '@/shared/auth/AuthContext';
+import { hasOperation } from '@/shared/auth/permissions';
+import { allocationTracePath, allocationTracePermission } from '../allocationTraceApi';
 import { http } from '@/shared/api/http';
 import { errorMessage } from '@/shared/api/errors';
 import { Button, ConfirmDialog, DataTable, Select, type Column } from '@/shared/ui';
 import { formatMoney, statusLabel } from '@/shared/lib';
 
 interface BatchOrder {
+  runId?: string;
   orderId: string;
   requestCode?: string;
   purchaseOrderCode: string;
@@ -38,6 +42,8 @@ const columns: Column<BatchOrder>[] = [
 ];
 
 export function PurchaseOrderBatches() {
+  const { user } = useAuth();
+  const canTrace = hasOperation(user, allocationTracePermission);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState('');
@@ -66,10 +72,14 @@ export function PurchaseOrderBatches() {
       <DataTable
         title="Các đợt phân bổ yêu cầu đặt hàng"
         rows={batch?.orders ?? []}
-        columns={columns}
+        columns={canTrace ? [...columns, {
+          key: 'trace', header: 'Chi tiết phân bổ', render: row => row.runId
+            ? <Link to={allocationTracePath(row.runId)} onClick={e => e.stopPropagation()}
+                aria-label={'Xem các bước phân bổ ' + (row.requestCode ?? row.purchaseOrderCode)}>Xem các bước</Link> : '—',
+        }] : columns}
         loading={batches.isLoading}
         error={batches.error}
-        rowKey={row => row.orderId}
+        rowKey={row => row.runId ?? row.orderId}
         onRowClick={row => navigate(`/orders/${row.orderId}`)}
         filterExtra={available.length ? (
           <Select aria-label="Chọn đợt phân bổ" value={batch?.cutoffAt ?? ''}

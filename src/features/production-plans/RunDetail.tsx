@@ -103,6 +103,7 @@ export function RunDetail({ detail, runs }: { detail: PlanDetail; runs: PlanRun[
   return <div className="plan-stack">
     <PageHeader back="/production-plans" title={<h1>{periodLabel(run.period, run.startDate)} · Bản {run.revision}</h1>}
       chips={<StatusChip value={statusLabels[run.status]} />} actions={!draft && <div className="plan-actions">
+        <Link className="btn" to={'/production-plans/' + run.id + '/trace'}>Xem các bước lập kế hoạch</Link>
         {mayRerun && <Button onClick={() => setAction({ type: 'generate', dates: run, rerun: true })}>Chạy lại</Button>}
         {mayDecide && <>
           <Button variant="danger" onClick={() => setAction({ type: 'reject', run })}>Từ chối</Button>

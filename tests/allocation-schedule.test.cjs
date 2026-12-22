@@ -23,6 +23,9 @@ function render(schedule) {
     '@/shared/router/compat': router, '@/shared/router/listState': listState, './Button': { Button: () => null },
   });
   const { AllocationRunPage } = load('features/allocation/pages/AllocationRunPage.tsx', {
+    '@/shared/auth/AuthContext': { useAuth: () => ({ user: { role: 'Operator' } }) },
+    '@/shared/auth/permissions': { hasOperation: () => false },
+    '../allocationTraceApi': { allocationTracePermission: 'api:PurchaseOrderBatches.Trace' },
     '@tanstack/react-query': { useQuery: options => options.queryKey[0] === 'allocation-cutoff-times' ? schedule : { data: { items: [] } } },
     '@/shared/api/http': { http: {} }, '@/shared/router/compat': router, '@/shared/router/listState': listState,
     '@/shared/pagination': { useRestPagination: () => ({ page: 1, pageSize: 20, search: '', pagingProps: {} }), paginationQueryKeys: { restPage: () => ['orders'] } },

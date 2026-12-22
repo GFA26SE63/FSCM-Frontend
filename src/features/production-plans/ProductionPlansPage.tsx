@@ -11,6 +11,7 @@ import { Button, Card, EmptyState, FormField, Input, PageHeader, Select, SimpleT
 import { productionPlans, type PlanDates, type PlanRun } from './api';
 import { PlanDialog } from './PlanDialog';
 import { RunDetail } from './RunDetail';
+import { PlanTrace } from './PlanTrace';
 import { defaultDates, periodLabel, publicationDate, statusLabels } from './planning';
 import './production-plans.css';
 
@@ -63,8 +64,9 @@ function RunHistory({ runs }: { runs: PlanRun[] }) {
     {runs.length === 0 ? <EmptyState title="Chưa có kế hoạch sản xuất" /> :
       <div className="plan-wide plan-history"><SimpleTable rows={rows} resetPageKey={status} empty="Không có bản nào ở trạng thái này."
         columns={[
-          { header: 'Kỳ sản xuất', cell: r => <Link to={'/production-plans/' + r.id} className="bold"
-            aria-label={periodLabel(r.period, r.startDate) + ' · Bản ' + r.revision}>{periodLabel(r.period, r.startDate)}</Link> },
+          { header: 'Kỳ sản xuất', cell: r => <><Link to={'/production-plans/' + r.id} className="bold"
+            aria-label={periodLabel(r.period, r.startDate) + ' · Bản ' + r.revision}>{periodLabel(r.period, r.startDate)}</Link>
+            <div className="small"><Link to={'/production-plans/' + r.id + '/trace'}>Xem các bước</Link></div></> },
           { header: 'Phiên bản', cell: r => <strong className="plan-revision">Bản {r.revision}</strong> },
           {
             header: 'Kỳ tham chiếu',
@@ -109,9 +111,19 @@ export function ProductionPlansPage() {
   </div>;
 }
 
-export function ProductionPlanDetailPage() {
+function usePlanDetail() {
   const { planId } = useParams<{ planId: string }>();
-  const detail = useQuery({ queryKey: ['production-plans', planId], queryFn: () => productionPlans.get(planId), staleTime: 0 });
+  return useQuery({ queryKey: ['production-plans', planId], queryFn: () => productionPlans.get(planId), staleTime: 0 });
+}
+
+export function ProductionPlanTracePage() {
+  const detail = usePlanDetail();
+  if (!detail.isSuccess) return <><PageHeader title="Các bước lập kế hoạch" back="/production-plans" /><QueryNotice query={detail} /></>;
+  return <PlanTrace key={detail.data.run.id} detail={detail.data} />;
+}
+
+export function ProductionPlanDetailPage() {
+  const detail = usePlanDetail();
   const runs = useRuns();
   if (!detail.isSuccess) return <><PageHeader title="Chi tiết kế hoạch" back="/production-plans" /><QueryNotice query={detail} /></>;
   if (!runs.isSuccess) return <><PageHeader title="Chi tiết kế hoạch" back="/production-plans" /><QueryNotice query={runs} /></>;
