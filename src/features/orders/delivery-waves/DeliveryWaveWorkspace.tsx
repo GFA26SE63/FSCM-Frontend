@@ -23,7 +23,7 @@ export function DeliveryWaveWorkspace({ plan, orderId, staff, busy, perform, onW
   const [error, setError] = useState('');
   const selected = plan.waves.find(w => w.id === details);
   const editable = staff && plan.planId && !['Completed', 'Withdrawn', 'Cancelled'].includes(plan.status);
-  if (!draft) return <>
+  if (!draft || !editable) return <>
     {editable && <Button disabled={busy} onClick={() => {
       setDraft({ base: structuredClone(plan), waves: editableDeliveryWaves(plan), note: plan.note ?? '',
         terms: plan.terms ?? defaultDeliveryTerms, cancellations: (plan.demandLines ?? []).filter(l => l.proposedCancelledQuantity > 0)
