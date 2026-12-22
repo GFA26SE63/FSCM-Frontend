@@ -44,6 +44,7 @@ export function ComplaintDetailPage() {
               { label: 'Đơn hàng', value: <a href={`/orders/${c.salesOrderId}`} onClick={(e) => { e.preventDefault(); navigate(`/orders/${c.salesOrderId}`); }}>{c.orderCode}</a> },
               { label: 'Nhà bán lẻ', value: `${c.retailerName} (${c.retailerCode})` },
               { label: 'Thời gian gửi', value: formatDateTime(c.createdAt) },
+              { label: 'Kho giao hàng', value: [c.shipmentWarehouseName, c.shipmentWarehouseCode].filter(Boolean).join(' · ') || 'Chưa có thông tin kho' },
             ]} />
           </Card>
           {c.origin === 'POD' && <Callout tone="info"><b>Phát sinh tại POD · chưa tính tiền.</b> Phần thiếu/hỏng này không được chấp nhận mua, không cấn trừ hoặc hoàn tiền lần nữa.
@@ -78,6 +79,10 @@ export function ComplaintDetailPage() {
               </Button>}
           </Card>}
           {c.warehouseReturnId && <Card title="Phiếu kho nhận hàng về">
+            <Fields items={[
+              { label: 'Kho nhận hàng trả', value: [c.returnWarehouseName, c.returnWarehouseCode].filter(Boolean).join(' · ') || 'Chưa có thông tin kho' },
+            ]} />
+            <p>Hàng được thu hồi về kho của chuyến giao liên quan.</p>
             <p>{c.warehouseReturnCode} · {c.warehouseReturnStatus === 'Posted' ? 'Kho đã ghi sổ' : c.warehouseReturnStatus === 'Collected' ? 'Đã lấy hàng, chờ kho nhận' : 'Chờ lấy hàng hoặc giao tại kho'}</p>
             {c.collectionRetryAt && c.warehouseReturnStatus === 'Open' && <p>Hẹn lấy lại {formatDateTime(c.collectionRetryAt)}</p>}
             {c.zeroCollectionWaived && <Callout tone="info">Kho ghi nhận thu hồi thực tế 0 thùng. Quản trị viên đã duyệt miễn thu hồi để xuất hàng đổi.</Callout>}
