@@ -6,6 +6,7 @@ import { Fields, Input, QueryState, StatusChip } from '@/shared/ui';
 import { billingPaymentLabel, matchingInvoices } from './billing';
 import type { ReceiptInvoice } from './billingTypes';
 import { deliveryPlanApi } from './api';
+import { InvoicePrintButton } from './InvoicePrintButton';
 
 function InvoiceDetail({ invoice, expanded, link }: { invoice: ReceiptInvoice; expanded: boolean; link: boolean }) {
   return <details className="billing-detail" open={expanded}>
@@ -14,6 +15,7 @@ function InvoiceDetail({ invoice, expanded, link }: { invoice: ReceiptInvoice; e
       <StatusChip value={billingPaymentLabel(invoice.paymentStatus)} />
       <strong>{formatMoney(invoice.amount)}</strong>
     </span></summary>
+    <InvoicePrintButton invoice={invoice} />
     <Fields cols={3} items={[
       { label: 'Đơn giao hàng', value: link ? <Link to={`/orders/${invoice.executionOrderId}`}>{invoice.documentCode}</Link> : invoice.documentCode },
       { label: 'Phát hành lúc', value: formatDateTime(invoice.issuedAt) },

@@ -268,12 +268,13 @@ export function OrdersPage() {
         title="Đơn hàng"
         subtitle="Mở đơn để xem báo giá, lịch giao từng đợt, hóa đơn theo thực nhận và số tiền còn phải thu."
         actions={
+          <><Button onClick={() => navigate('/orders/invoices')}>Hóa đơn</Button>
           <Button loading={query.isFetching || billing.isFetching} onClick={() => {
             void query.refetch();
             if (orderIds.length) void billing.refetch();
           }}>
             Tải lại dữ liệu
-          </Button>
+          </Button></>
         }
       />
 

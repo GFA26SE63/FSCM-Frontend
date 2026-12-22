@@ -34,7 +34,7 @@ export function ComplaintDetailPage() {
         <>
           <PageHeader back="/complaints" title={`Yêu cầu ${c.code}`} subtitle={`${requestTypeLabel(c.requestType)} · ${c.retailerName}`} chips={<StatusChip domain="complaint" value={c.reviewStatus === 'UnderReview' ? 'UnderReview' : c.status} />} actions={<>
             {c.status === 'Open' && can(user, 'complaints.resolve') && <Button variant="primary" onClick={() => setResolving(true)}>Xử lý</Button>}
-            {c.status === 'Approved' && c.resolutionType !== 'Replacement' && c.physicalHandlingCompleted && !c.financialAdjustmentApplied && can(user, 'complaints.decide') && <Button variant="primary" onClick={() => setResolving(true)}>Chốt tài chính</Button>}
+            {c.status === 'Approved' && c.resolutionType !== 'Replacement' && c.physicalHandlingCompleted && !c.financialAdjustmentApplied && can(user, 'complaints.decide') && <Button variant="primary" onClick={() => setResolving(true)}>{c.origin === 'POD' ? 'Chốt xử lý POD' : 'Chốt tài chính'}</Button>}
             {c.status === 'Approved' && !c.physicalHandlingCompleted && c.warehouseReceiptRequired && !c.warehouseReturnId && hasOperation(user, 'api:WarehouseDocuments.OpenReturn') &&
               <Button variant="primary" loading={openReturn.isPending} onClick={() => openReturn.mutate(c.id)}>Mở phiếu hàng về</Button>}
             {c.status === 'Approved' && !c.warehouseReceiptRequired && c.documents?.some(d => d.status === 'Pending') && can(user, 'complaints.resolve') && <Button variant="primary" onClick={() => setHandling(true)}>Xác nhận xử lý thực tế</Button>}
@@ -46,25 +46,29 @@ export function ComplaintDetailPage() {
               { label: 'Thời gian gửi', value: formatDateTime(c.createdAt) },
             ]} />
           </Card>
+          {c.origin === 'POD' && <Callout tone="info"><b>Phát sinh tại POD · chưa tính tiền.</b> Phần thiếu/hỏng này không được chấp nhận mua, không cấn trừ hoặc hoàn tiền lần nữa.
+            {c.goodsCustody && <p>Hàng hỏng: {c.goodsCustody === 'Driver' ? 'bên giao mang về' : 'tạm giữ tại nhà bán lẻ'}.</p>}
+            {c.rootSalesOrderId && <p><a href={`/orders/${c.rootSalesOrderId}`} onClick={e => { e.preventDefault(); navigate(`/orders/${c.rootSalesOrderId}`); }}>Mở SO gốc để lập / duyệt lịch DO giao tiếp</a>. Phần giao tiếp giữ giá đã chốt và chỉ tính tiền khi được chấp nhận.</p>}
+          </Callout>}
           <Card title="Nội dung yêu cầu">
             <Fields cols={3} items={[
               { label: 'Sản phẩm', value: `${c.sku} · ${c.productName}` },
               { label: 'Loại vấn đề', value: c.issueType === 'Return' ? 'Trả hàng' : c.issueType === 'Damaged' ? 'Hàng hỏng' : 'Thiếu hàng' },
               { label: 'Tem hàng', value: c.labelCode ?? '—' },
               { label: 'Loại yêu cầu', value: requestTypeLabel(c.requestType) },
-              { label: 'Phương án đề nghị', value: settlementLabel(c.settlementMethod) },
+              { label: 'Phương án đề nghị', value: c.origin === 'POD' ? 'Xử lý hàng chưa tính tiền' : settlementLabel(c.settlementMethod) },
               { label: 'Phương án được duyệt', value: c.resolutionType === 'Replacement' ? (c.issueType === 'Shortage' ? 'Giao bù' : 'Đổi hàng') : c.approvedSettlementMethod ? settlementLabel(c.approvedSettlementMethod) : 'Chưa duyệt' },
               { label: 'Số thùng yêu cầu / được duyệt / thực tế', value: `${c.requestedQuantity ?? c.expectedQuantity - c.actualQuantity} / ${c.approvedQuantity ?? '—'} / ${c.handledQuantity ?? '—'}` },
               { label: 'Số lượng dự kiến', value: c.expectedQuantity },
               ...(c.requestType === 'Complaint' || !c.requestType ? [{ label: 'Số lượng sử dụng được', value: c.actualQuantity }] : []),
-              { label: 'Giá trị điều chỉnh dự kiến', value: `${c.adjustmentAmount.toLocaleString('vi-VN')} VND` },
+              { label: 'Giá trị điều chỉnh dự kiến', value: c.origin === 'POD' ? 'Không điều chỉnh tiền lần nữa' : `${c.adjustmentAmount.toLocaleString('vi-VN')} VND` },
               { label: 'Mô tả', value: c.note ?? '—' },
               { label: 'Bằng chứng', value: c.evidenceUrl ? <a href={c.evidenceUrl} target="_blank" rel="noreferrer">Mở bằng chứng</a> : 'Chưa có' },
             ]} />
           </Card>
           {c.reviewStatus === 'UnderReview' && <Callout tone="warn"><b>Đã yêu cầu bổ sung bằng chứng:</b> {c.evidenceRequestReason ?? '—'}</Callout>}
           {c.status === 'Approved' && !c.physicalHandlingCompleted && <Callout tone="warn">Đã duyệt phương án, đang chờ xử lý hàng thực tế. Chưa điều chỉnh công nợ hoặc tạo phiếu hoàn tiền.</Callout>}
-          {c.status === 'Approved' && c.resolutionType !== 'Replacement' && c.physicalHandlingCompleted && !c.financialAdjustmentApplied && <Callout tone="warn">Đã xác nhận xử lý hàng. Hệ thống sẽ đối soát khi đơn đủ điều kiện. Quản trị viên có thể chạy lại bằng nút Chốt tài chính.</Callout>}
+          {c.status === 'Approved' && c.resolutionType !== 'Replacement' && c.physicalHandlingCompleted && !c.financialAdjustmentApplied && <Callout tone="warn">{c.origin === 'POD' ? 'Đã xử lý hàng chưa tính tiền. Quản trị viên có thể chạy lại bằng nút Chốt xử lý POD.' : 'Đã xác nhận xử lý hàng. Hệ thống sẽ đối soát khi đơn đủ điều kiện. Quản trị viên có thể chạy lại bằng nút Chốt tài chính.'}</Callout>}
           {c.resolutionType === 'Replacement' && <Card title="Giao bù hoặc đổi hàng">
             <p>{c.replacementStatus === 'Cancelled' ? 'Đã đóng hồ sơ, dừng đổi hàng' : c.replacementStatus === 'Received' ? 'Đã nhận hàng thay thế' : c.replacementStatus === 'Shipped' ? 'Đang giao hàng thay thế' : c.replacementStatus === 'Preparing' ? 'Đã soạn hàng, chờ điều phối' : !c.physicalHandlingCompleted ? 'Chờ kho xử lý hàng trả' : 'Chờ kho soạn hàng thay thế'}</p>
             {c.replacementShipmentId && hasScreen(user, 'readiness') &&
@@ -112,8 +116,9 @@ export function ComplaintDetailPage() {
               {d.completedAt && <div>{formatDateTime(d.completedAt)}</div>}
             </div>)}
           </Card>}
-          {c.financialAdjustmentApplied && (c.debtOffsetAmount ?? 0) + (c.refundAmount ?? 0) !== c.adjustmentAmount && <Callout tone="ok">Lịch sử cũ đã điều chỉnh nghĩa vụ thanh toán. Xem công nợ và danh sách phiếu hoàn để đối soát chi tiết. {mayRefund && <a href="/refunds">Xem hoàn tiền</a>}</Callout>}
-          {c.financialAdjustmentApplied && (c.debtOffsetAmount ?? 0) + (c.refundAmount ?? 0) === c.adjustmentAmount && (
+          {c.financialAdjustmentApplied && c.origin === 'POD' && <Callout tone="ok">Đã chốt xử lý phần hàng chưa tính tiền; không giảm nghĩa vụ hoặc hoàn tiền lần nữa.</Callout>}
+          {c.origin !== 'POD' && c.financialAdjustmentApplied && (c.debtOffsetAmount ?? 0) + (c.refundAmount ?? 0) !== c.adjustmentAmount && <Callout tone="ok">Lịch sử cũ đã điều chỉnh nghĩa vụ thanh toán. Xem công nợ và danh sách phiếu hoàn để đối soát chi tiết. {mayRefund && <a href="/refunds">Xem hoàn tiền</a>}</Callout>}
+          {c.origin !== 'POD' && c.financialAdjustmentApplied && (c.debtOffsetAmount ?? 0) + (c.refundAmount ?? 0) === c.adjustmentAmount && (
             <Callout tone="ok">
               <b>Đã chốt tài chính:</b> giảm nghĩa vụ {c.adjustmentAmount.toLocaleString('vi-VN')}đ;
               cấn trừ nợ {(c.debtOffsetAmount ?? 0).toLocaleString('vi-VN')}đ;
