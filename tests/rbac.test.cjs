@@ -34,7 +34,10 @@ const permissions = source('shared/auth/permissions.ts', {
   '../api/errors': errors,
   '../lib/env': { env: { useMock: false } },
 });
-const reportLayout = source('features/reports/reportLayout.ts', { '@/shared/auth/permissions': permissions });
+const reportLayout = source('features/reports/reportLayout.ts', {
+  '@/shared/auth/permissions': permissions,
+  '@/shared/lib/status': source('shared/lib/status.ts'),
+});
 const roles = ['Admin', 'Operator', 'WarehouseKeeper', 'SalesManager'];
 const user = (role) => ({ permissions: require('./authorization-fixtures.cjs').grantsFor(role, permissions), id: 'user-' + role, role, name: role, email: role + '@example.com' });
 
