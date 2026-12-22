@@ -59,6 +59,7 @@ test('staff queue groups cutoffs and runs due planning while preserving legacy b
   await expect(page.getByText('Đã xử lý 1 SO đến hạn hoặc có thay đổi.')).toBeVisible();
   await expect(page.getByText('Chờ duyệt lịch', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Xem và duyệt SO-COORDINATION' })).toHaveAttribute('href', `/orders/${id}`);
+  await expect(page.getByRole('link', { name: 'Các bước lập lịch SO-COORDINATION' })).toHaveAttribute('href', `/allocation/delivery/${id}/trace`);
   await expect(page.getByText('Các đợt phân bổ yêu cầu đặt hàng', { exact: true })).toBeVisible();
   for (const width of [1440, 1024, 768, 320]) {
     await page.setViewportSize({ width, height: 800 });
@@ -75,7 +76,7 @@ test('staff queue groups cutoffs and runs due planning while preserving legacy b
 
 test('stock alone can prepare while production waits and server withdrawal denial is honored', async ({ page }) => {
   const errors = await session(page);
-  const plan = basePlan();
+  const plan = { ...basePlan(), plannedAt: '2026-12-12T06:02:00Z' };
   let prepared = false;
   await page.route('**/api/v1/**', route => {
     if (route.request().url().includes('/delivery-plan')) {
@@ -89,7 +90,8 @@ test('stock alone can prepare while production waits and server withdrawal denia
     return route.fulfill({ json: [] });
   });
   await page.goto(`/orders/${id}`);
-  await expect(page.getByRole('button', { name: 'Rút SO tổng', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Các bước lập lịch' })).toHaveAttribute('href', `/allocation/delivery/${id}/trace`);
+  await expect(page.getByRole('button', { name: 'Hủy yêu cầu', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Chi tiết đợt 2' }).click();
   await expect(page.getByText(/Chờ sản xuất nhập kho và đối soát/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Chuẩn bị DO từ lô thực tế' })).toBeDisabled();
@@ -190,10 +192,12 @@ test('retailer sees queued cutoff then reconfirms an impacted approved schedule'
   await page.goto(`/orders/${id}`);
   await expect(page.getByText(/Chưa phân bổ tồn kho hoặc cam kết lịch giao/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Đề xuất lại', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Rút SO tổng', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Hủy yêu cầu', exact: true })).toBeVisible();
   plan.status = 'Approved'; plan.waves = basePlan().waves;
+  Object.assign(plan, { plannedAt: '2026-12-12T06:02:00Z' });
   await page.reload();
   await expect(page.getByText(/Kế hoạch nguồn hàng thay đổi:/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Các bước lập lịch' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Xác nhận lại lịch giao', exact: true }).click();
   await expect.poll(() => confirmed).toBe(true);
   await expect(page.getByText('Retailer đã xác nhận lịch', { exact: true })).toBeVisible();
@@ -217,14 +221,14 @@ test('parent withdrawal uses a freshly fetched order version and refreshes termi
     return route.fulfill({ json: [] });
   });
   await page.goto(`/orders/${id}`);
-  await page.getByRole('button', { name: 'Rút SO tổng', exact: true }).click();
-  const confirm = page.getByRole('dialog', { name: 'Rút SO tổng SO-COORDINATION?' });
+  await page.getByRole('button', { name: 'Hủy yêu cầu', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Hủy yêu cầu SO-COORDINATION?' });
   await confirm.getByRole('button', { name: 'Hủy', exact: true }).click();
   expect(withdrawn).toBe(false);
-  await page.getByRole('button', { name: 'Rút SO tổng', exact: true }).click();
-  await confirm.getByRole('button', { name: 'Rút SO tổng', exact: true }).click();
+  await page.getByRole('button', { name: 'Hủy yêu cầu', exact: true }).click();
+  await confirm.getByRole('button', { name: 'Hủy yêu cầu', exact: true }).click();
   await expect.poll(() => withdrawn).toBe(true);
   await expect(page.getByText('SO đã rút', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Rút SO tổng', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Hủy yêu cầu', exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

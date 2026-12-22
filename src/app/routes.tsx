@@ -95,8 +95,14 @@ export const APP_ROUTES: AppRoute[] = [
   },
   { key: 'warehouse-report', label: 'Báo cáo kho vận', roles: [A, OP, WK], list: page(warehouseReport, 'WarehouseReportPage') },
   { key: 'orders', label: 'Đơn hàng', roles: [A, OP], badge: 'orders', list: page(orders, 'OrdersPage'), sub: [{ path: ':orderId', element: page(orders, 'OrderDetailPage') }] },
-  { key: 'allocation', label: 'Phân bổ đơn hàng', roles: [A, OP], list: page(allocation, 'AllocationRunPage') },
-  { key: 'production-plans', label: 'Kế hoạch sản xuất', roles: [A, OP], list: page(productionPlans, 'ProductionPlansPage'), sub: [{ path: ':planId', element: page(productionPlans, 'ProductionPlanDetailPage') }] },
+  { key: 'allocation', label: 'Phân bổ đơn hàng', roles: [A, OP], list: page(allocation, 'AllocationRunPage'), sub: [
+    { path: 'runs/:runId/trace', element: page(allocation, 'AllocationTracePage') },
+    { path: 'delivery/:orderId/trace', element: page(allocation, 'DeliveryTracePage') },
+  ] },
+  { key: 'production-plans', label: 'Kế hoạch sản xuất', roles: [A, OP], list: page(productionPlans, 'ProductionPlansPage'), sub: [
+    { path: ':planId/trace', element: page(productionPlans, 'ProductionPlanTracePage') },
+    { path: ':planId', element: page(productionPlans, 'ProductionPlanDetailPage') },
+  ] },
   { key: 'debts', label: 'Công nợ', roles: [A, OP], badge: 'debts', list: page(debts, 'DebtsPage') },
   { key: 'refunds', label: 'Hoàn tiền', roles: [A, OP], list: page(refunds, 'RefundsPage'), sub: [{ path: ':id', element: page(refunds, 'RefundDetailPage') }] },
   { key: 'runpicking', label: 'Phiếu soạn hàng', roles: [A, OP, WK], hidden: true, list: page(runpicking, 'RunPickingPage') },

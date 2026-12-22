@@ -1,13 +1,17 @@
 import { useState } from 'react';
 
 import {
+  Link,
   useParams,
 } from '@/shared/router/compat';
+import { allocationTracePath, allocationTracePermission } from '@/features/allocation/allocationTraceApi';
 import {
   useAuth,
 } from '@/shared/auth/AuthContext';
 import {
   can,
+  hasOperation,
+  hasScreen,
 } from '@/shared/auth/permissions';
 import {
   Button,
@@ -452,10 +456,9 @@ function OrderBody({
                 {
                   label:
                     'Lần phân bổ',
-                  value:
-                    order.allocationRunCode ??
-                    order.allocationRunId ??
-                    '—',
+                  value: order.allocationRunId && hasScreen(user, 'allocation') && hasOperation(user, allocationTracePermission)
+                    ? <Link to={allocationTracePath(order.allocationRunId)}>{order.allocationRunCode ?? 'Phân bổ'} · Xem các bước</Link>
+                    : order.allocationRunCode ?? order.allocationRunId ?? '—',
                 },
                 {
                   label:

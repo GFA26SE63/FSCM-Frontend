@@ -137,9 +137,9 @@ function TrendOrders({ orders }: { orders: Purchase[] }) {
   </div>;
 }
 
-export function PurchaseTrend({ data, warehouse }: { data: SkuAnalysis; warehouse: string }) {
+export function PurchaseTrend({ data, warehouse, initialSize = 12 }: { data: SkuAnalysis; warehouse: string; initialSize?: number }) {
   const [retailer, setRetailer] = useState('');
-  const [size, setSize] = useState(12);
+  const [size, setSize] = useState(initialSize);
   const [selected, setSelected] = useState('');
   const { entries, options, incomplete } = useMemo(() => {
     const history = data.history.filter(h => !warehouse || h.warehouseId === warehouse);

@@ -9,6 +9,17 @@
   font-size: inherit;
 }
 
+.plan-trace { font-variant-numeric: tabular-nums; }
+.plan-trace h3 { margin: 0; font-size: 16px; }
+.plan-trace .plan-metrics { margin: 0; }
+.plan-trace .sku-reason section { gap: 12px; }
+.plan-trace .plan-trace-fields { grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) minmax(160px, .8fr); }
+@media (max-width: 760px) {
+  .plan-trace .plan-trace-fields { grid-template-columns: minmax(0, 1fr); }
+  .plan-trace .plan-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .plan-trace .tbl.compact :is(td, th) { padding-inline: 5px; }
+}
+
 .plan-actions,
 .plan-stack .card-hd {
   display: flex;

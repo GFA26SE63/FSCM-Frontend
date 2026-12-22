@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { http, post } from '@/shared/api/http';
 import { useAuth } from '@/shared/auth/AuthContext';
+import { hasOperation } from '@/shared/auth/permissions';
 import { deliveryPlanningApi } from '../deliveryPlanningApi';
 import { errorMessage } from '@/shared/api/errors';
 import { Button, Callout, Card } from '@/shared/ui';
@@ -56,7 +57,7 @@ export function DeliveryPlanningBatches() {
   } });
   const busy = run.isPending || allocate.isPending || prepare.isPending;
   return <Card title="Hàng đợi lập lịch giao SO">
-    <p className="muted">Phân bổ tất cả đơn chờ chạy toàn bộ SO đang chờ, kể cả chưa đến giờ chốt, theo tồn kho và lịch sản xuất. Đơn đến trước được ưu tiên; chọn lô theo FEFO. Sau khi chạy, duyệt từng SO để gửi retailer xác nhận.</p>
+    <p className="muted">Phân bổ tất cả đơn chờ xử lý cả SO chưa đến giờ chốt. Hệ thống ưu tiên đơn đến trước, chấm điểm lô theo hạn sử dụng, khoảng cách và khả năng đáp ứng rồi ghép với lịch sản xuất. Duyệt từng SO để gửi nhà bán lẻ xác nhận.</p>
     <div className="row-wrap">
       {user?.role === 'Admin' && <Button variant="primary" loading={allocate.isPending} disabled={busy || !hasQueued}
         onClick={() => allocate.mutate()}>Phân bổ tất cả đơn chờ</Button>}
@@ -84,7 +85,12 @@ export function DeliveryPlanningBatches() {
           <td><strong>{order.orderCode}</strong><br />{order.retailerName}</td>
           <td>{labels[order.status] ?? order.status}</td><td>{order.orderedQuantity}</td>
           <td>{order.inventoryQuantity}</td><td>{order.productionQuantity}</td><td>{order.unscheduledQuantity}</td>
-          <td>{order.impactReason && <p>{order.impactReason} · Cần kiểm tra lịch thay đổi</p>}<Link to={`/orders/${order.salesOrderId}`}>Xem và duyệt {order.orderCode}</Link></td>
+          <td>{order.impactReason && <p>{order.impactReason} · Cần kiểm tra lịch thay đổi</p>}
+            <Link to={`/orders/${order.salesOrderId}`}>Xem và duyệt {order.orderCode}</Link>
+            {order.status !== 'Queued' && hasOperation(user, 'api:DeliveryPlanning.Trace') && <div>
+              <Link to={`/allocation/delivery/${order.salesOrderId}/trace`} aria-label={`Các bước lập lịch ${order.orderCode}`}>Các bước lập lịch</Link>
+            </div>}
+          </td>
         </tr>)}</tbody>
       </table></div>
     </section>)}

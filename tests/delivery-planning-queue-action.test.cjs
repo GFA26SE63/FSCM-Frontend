@@ -14,6 +14,7 @@ function queue(role = 'Admin', queued = true, pending = false) {
       useMutation: options => ({ isPending: pending, mutate: async () => { const result = await options.mutationFn(); options.onSuccess?.(result); } }),
     },
     '@/shared/auth/AuthContext': { useAuth: () => ({ user: { role } }) },
+    '@/shared/auth/permissions': { hasOperation: user => user.role === 'Admin' },
     '@/shared/api/http': { http: {}, post: () => { calls.push('due'); return Promise.resolve({ processed: 0 }); } },
     '../deliveryPlanningApi': { deliveryPlanningApi: { allocateQueued: (...args) => { calls.push(args); return Promise.resolve({ processed: 5 }); } } },
     '@/shared/api/errors': {}, '@/shared/ui': { Button: 'button', Card: 'card', Callout: 'callout' },
