@@ -8,6 +8,9 @@ export interface ComplaintEvidence {
 }
 
 export interface Complaint {
+  origin?: 'POD' | 'AfterReceipt';
+  goodsCustody?: 'Driver' | 'Retailer' | null;
+  rootSalesOrderId?: string | null;
   id: string;
   code: string;
   salesOrderId: string;
