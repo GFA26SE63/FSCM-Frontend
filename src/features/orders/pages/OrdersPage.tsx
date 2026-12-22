@@ -22,7 +22,7 @@ import {
   statusLabel,
 } from '@/shared/lib';
 import { useOrdersPage } from '../hooks';
-import { deliveryPlanApi } from '../delivery-waves/api';
+import { readOrderBillingStatuses } from '../delivery-waves/billingGraphql';
 import { billingPaymentLabel, fulfillmentLabel } from '../delivery-waves/billing';
 import { FULFILLMENT_STATUSES, isFulfillmentStatus, ORDER_PAGE_SIZES, ORDER_SORT_MAP, ORDER_SORTABLE_FIELDS, type OrderPageSize, type OrderSortField } from '../ordersGraphql';
 import type { OrderSummary } from '../types';
@@ -119,7 +119,7 @@ export function OrdersPage() {
   const orderIds = visibleRows.map(row => row.id);
   const billing = useQuery({
     queryKey: ['orders', 'billing-statuses', orderIds],
-    queryFn: () => deliveryPlanApi.statuses(orderIds),
+    queryFn: () => readOrderBillingStatuses(orderIds),
     enabled: orderIds.length > 0 && !query.isPlaceholderData,
     retry: false,
     staleTime: 15_000,
@@ -127,6 +127,8 @@ export function OrdersPage() {
   });
   const billingFor = (order: OrderSummary) => billing.data?.get(order.id);
   const paymentText = (order: OrderSummary) => {
+    if (billing.isLoading) return '…';
+    if (billing.isError) return 'Chưa tải được';
     const status = billingFor(order)?.paymentStatus;
     return status ? billingPaymentLabel(status) : paymentLabel(order.paymentMethod);
   };
@@ -214,7 +216,12 @@ export function OrdersPage() {
       render: (order) => {
         const summary = billingFor(order);
         if (billing.isLoading) return '…';
+        if (billing.isError) return 'Chưa tải được';
         if (summary) {
+          if (summary.deliveryAmount != null) return <>
+            {formatMoney(summary.deliveryAmount)}
+            <div className="muted small">Tổng giá trị DO</div>
+          </>;
           const draft = summary.quoteStatus === 'Draft';
           return <>
             {draft ? '—' : formatMoney(summary.quotedAmount)}
@@ -270,7 +277,7 @@ export function OrdersPage() {
         }
       />
 
-      {billing.isError && <Callout tone="warn">Chưa tải được trạng thái giao hàng và thanh toán. Bảng đang hiển thị thông tin đơn gốc.</Callout>}
+      {billing.isError && <Callout tone="warn">Chưa tải được giá trị và trạng thái thanh toán. Nhấn “Tải lại dữ liệu” để thử lại.</Callout>}
       <DataTable
         title="Danh sách đơn hàng"
         rows={visibleRows}

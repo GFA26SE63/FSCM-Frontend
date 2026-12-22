@@ -44,16 +44,16 @@ async function mount(page: Page, scenario: 'quote' | 'unfit' | 'delivered' | 'dr
       billing.purchaseOrderCode = 'PO-99';
       plan.version++;
     }
-    if (url.pathname.endsWith('/billing/statuses')) {
-      expect(url.searchParams.getAll('ids')).toEqual([so]);
-      return route.fulfill({ json: [{ id: so, ...billing }] });
-    }
     if (url.pathname.endsWith('/' + firstDo + '/delivery-plan'))
       return route.fulfill({ json: { ...plan, isDemandOrder: false, parentSalesOrderId: so, waves: [] } });
     return route.fulfill({ json: url.pathname.includes('/delivery-plan') ? plan : [] });
   });
   await page.route('**/graphql', route => {
     const { query, variables } = route.request().postDataJSON();
+    if (query.includes('query OrderBillingStatuses(')) {
+      expect(variables.ids).toEqual([so]);
+      return route.fulfill({ json: { data: { orderBillingStatuses: [{ id: so, ...billing, deliveryAmount: null }] } } });
+    }
     const child = variables?.id === firstDo;
     const order = { id: child ? firstDo : so, orderCode: child ? 'DO-1' : 'SO-99', isDemandOrder: !child,
       parentSalesOrderId: child ? so : null, deliveryWaveId: child ? lines[0].waveId : null, status: child ? 'Delivered' : 'Allocating',
