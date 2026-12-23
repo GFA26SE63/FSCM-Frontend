@@ -13,6 +13,8 @@
 .config-page .config-fields--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .config-page .holiday-range { align-items: end; }
 .config-page .holiday-range > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.holiday-day-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.holiday-day-grid .btn { min-width: 0; justify-content: center; padding-inline: 0; }
 .config-page .config-fields--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .config-page .config-section-body { display: flex; flex-direction: column; gap: 16px; }
 .config-page .config-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px 0 8px; border-top: 1px solid var(--c-border-soft); }
@@ -68,8 +70,7 @@
   text-transform: none;
 }
 .config-retailer-models .tbl-wrap { border: 1px solid var(--c-border-soft); border-radius: var(--radius-sm); }
-.config-retailer-models .tbl th:nth-child(2) { width: 30%; }
-.config-retailer-models .tbl th:last-child { width: 144px; }
+.config-retailer-models .tbl th:nth-child(3) { width: 24%; }
 .config-retailer-models .tbl tbody tr:last-child td { border-bottom: 0; }
 .config-retailer-models .tbl .inp { width: 100%; }
 .config-retailer-models .config-retailer-model-code { color: var(--c-muted); }

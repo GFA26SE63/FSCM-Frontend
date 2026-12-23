@@ -4,6 +4,35 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 
+test('carton scans persist immediately and restore on reopening the same receipt line', () => {
+  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/features/warehouse-work/useCartonScanDraft.ts'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const persisted = new Map();
+  const storage = {
+    getItem: key => persisted.get(key),
+    setItem: (key, value) => persisted.set(key, value),
+    removeItem: key => persisted.delete(key),
+  };
+  const createDraft = line => {
+    const mod = { exports: {} };
+    const react = { useMemo: read => read(), useRef: current => ({ current }), useState: value => [value, () => {}] };
+    new Function('require', 'exports', 'sessionStorage', code)(name =>
+      name === 'react' ? react : { useAuth: () => ({ user: { id: 'keeper' } }) }, mod.exports, storage);
+    return mod.exports.useCartonScanDraft(line);
+  };
+  const draft = createDraft('receipt:line');
+  draft.add('CID-1');
+  draft.add('CID-2');
+  draft.mark('CID-1', { damaged: true, reason: 'Vỡ thùng' });
+  draft.remove('CID-2');
+  const reopened = createDraft('receipt:line');
+  assert.deepEqual(reopened.rows, [{ code: 'CID-1', damaged: true, reason: 'Vỡ thùng' }]);
+  assert.deepEqual(createDraft('receipt:other').rows, []);
+  reopened.clear();
+  assert.deepEqual(createDraft('receipt:line').rows, []);
+});
+
 const workflowModule = { exports: {} };
 new Function('exports', ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/features/warehouse-work/workflow.ts'), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS },
@@ -84,6 +113,17 @@ function all(node, predicate) {
   return [...(predicate(node) ? [node] : []), ...[node.props?.children].flat(Infinity).flatMap(child => all(child, predicate))];
 }
 function states(scan = '', tab = '') { return ['warehouse', '', [], [], 'delivery note', scan, false, '', '', false, '', '', '', '', tab, null, undefined, null, '', null, { wh: 'warehouse', size: 10, cursors: [null] }]; }
+
+test('factory receipts link to each supplement and each supplement links back', () => {
+  const work = (id, code, originalFactoryReceiptId) => ({
+    document: { id, code, kind: 'Receipt', reason: 'Factory', status: 'Posted', version: 1, warehouseId: 'warehouse' },
+    lines: [], cartons: [], originalFactoryReceiptId,
+  });
+  const docs = [work('original', 'PNK-0001'), work('supplement', 'PNK-0002', 'original')];
+  const links = id => all(page(states(), docs, undefined, { search: `?document=${id}` }), node => node.type === 'a');
+  assert.ok(links('original').some(node => node.props.to === '/warehouse-inbound/supplement' && node.props.children === 'PNK-0002'));
+  assert.ok(links('supplement').some(node => node.props.to === '/warehouse-inbound/original' && node.props.children === 'PNK-0001'));
+});
 
 test('outbound preparation scans one physical carton per request without pallet shortcuts', async () => {
   for (const reason of ['Order', 'Transfer']) {

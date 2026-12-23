@@ -8,6 +8,7 @@ import { Button, Callout, Card, PageHeader, StatusChip } from '@/shared/ui';
 import type { PlanDetail, PlanRun } from './api';
 import { PlanDialog, type PlanAction } from './PlanDialog';
 import { RunBreakdown } from './RunBreakdown';
+import { PlanCalendar } from './PlanCalendar';
 import { changed, factorySchedule, monthLabel, periodLabel, publicationDate, statusLabels } from './planning';
 
 function RunSummary({ detail, runs }: { detail: PlanDetail; runs: PlanRun[] }) {
@@ -116,6 +117,7 @@ export function RunDetail({ detail, runs }: { detail: PlanDetail; runs: PlanRun[
     {run.status === 'Pending' && !reviewable && <Callout tone="warn">
       Kỳ cần thay đổi đã bắt đầu hoặc đã có kế hoạch tháng riêng. Không thể duyệt bản này.</Callout>}
     <RunSummary detail={detail} runs={runs} />
+    <PlanCalendar key={run.id} detail={detail} />
     <RunBreakdown detail={detail} editableMonths={editableMonths} onSubmit={setAction}
       draft={draft} setDraft={setDraft} />
     {action && <PlanDialog action={action} onClose={() => setAction(null)} />}
