@@ -3,7 +3,7 @@ import { addDays, formatDate, parseIso } from '@/shared/lib/dates';
 import { formatCases, formatNumber, formatPercent } from '@/shared/lib/format';
 import { Callout, Checkbox, SimpleTable } from '@/shared/ui';
 import type { AnalysisLine, Forecast, PlanLine, PlanRun } from './api';
-import { monthLabel } from './planning';
+import { dayBounds, monthLabel } from './planning';
 
 const methodNames: Record<string, string> = {
   reference: 'Kỳ đối chiếu',
@@ -23,6 +23,7 @@ const wape = (n: number | null) => n == null ? 'Chưa đủ dữ liệu' : forma
 export function DemandReason({ f, cutoff, inTrace }: { f: Forecast; cutoff?: string | null; inTrace?: boolean }) {
   return <section>
     <h3>{!inTrace && '1. '}Dự báo nhu cầu · {formatNumber(f.forecast, 6)} thùng</h3>
+    {f.monthlyForecast != null && <div>Dự báo cả tháng trước khi tính theo số ngày đã chọn · {qty(f.monthlyForecast)} thùng</div>}
     <div><strong>{methodNames[f.method] ?? f.method}</strong> · {f.formula}</div>
     <div>{f.explanation}</div>
     <dl className="plan-metrics">
@@ -53,7 +54,7 @@ export function DemandReason({ f, cutoff, inTrace }: { f: Forecast; cutoff?: str
   </section>;
 }
 
-export function StockReason({ line, period, inTrace }: { line: AnalysisLine; period: PlanRun['period']; inTrace?: boolean }) {
+export function StockReason({ line, run, inTrace }: { line: AnalysisLine; run: PlanRun; inTrace?: boolean }) {
   const { supply: s } = line;
   // Keep the decisive fraction visible when a rounded net requirement would suggest one carton less.
   const [precise, setPrecise] = useState(Math.ceil(Number(s.netRequirement.toFixed(3))) !== s.suggestedCartons);
@@ -61,9 +62,9 @@ export function StockReason({ line, period, inTrace }: { line: AnalysisLine; per
     s.usableStock, s.forecast, s.netRequirement, s.closingStock].some(n => n !== Number(n.toFixed(3)));
   const amount = (n: number) => formatNumber(n, precise ? 10 : 3);
   const first = parseIso(line.month);
-  const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  const preceding = addDays(line.month, -1);
-  const rolled = line.stockAsOf === line.month;
+  const { from, until } = dayBounds(run, line.month, new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate());
+  const preceding = addDays(line.month, from - 1);
+  const rolled = !from && line.stockAsOf === line.month;
   return <section>
     <h3>{!inTrace && '2. '}Tồn kho có thể bù nhu cầu · {amount(s.usableStock)} thùng</h3>
     {full && <Checkbox checked={precise} onChange={setPrecise} label="Hiện đầy đủ chữ số thập phân trong phép tính tồn kho và sản lượng" />}
@@ -73,9 +74,9 @@ export function StockReason({ line, period, inTrace }: { line: AnalysisLine; per
       {' '}→ <strong>{amount(s.usableStock)} thùng</strong>
     </div>
     {rolled ? <div className="muted small">Tồn đầu kỳ chuyển từ cuối tháng {monthLabel(preceding)}.
-      {period === 'month'
-        ? ' FSCM ưu tiên bản tháng đã công bố, sau đó đến bản năm đang áp dụng. Nếu chưa có kế hoạch, FSCM dự báo lần lượt các tháng trước.'
-        : ' FSCM tính lần lượt từng tháng và ưu tiên bản tháng đã công bố.'}</div>
+      {' '}Khi các lịch trùng ngày, FSCM dùng kế hoạch theo khoảng ngày được công bố gần nhất.
+      Với các ngày còn lại, FSCM ưu tiên bản tháng đã công bố, sau đó đến bản năm đang áp dụng.
+      {run.period === 'month' && ' Nếu chưa có kế hoạch, FSCM dự báo lần lượt các tháng trước.'}</div>
       : s.priorConsumption > 0 && line.stockAsOf && <div className="muted small">
       Từ {formatDate(line.stockAsOf)} đến {formatDate(preceding)}, FSCM chia đều mức mua trung bình
       {' '}của tối đa 6 tháng gần nhất ({amount(line.forecast.average6)} thùng/tháng) theo từng ngày.
@@ -84,12 +85,13 @@ export function StockReason({ line, period, inTrace }: { line: AnalysisLine; per
     <div className="muted small">Ưu tiên dùng lô hết hạn trước. Hạn dùng {s.shelfLifeDays == null ? 'chưa cấu hình' : s.shelfLifeDays + ' ngày'},
       {' '}cần còn tối thiểu {s.minimumRemainingDays} ngày. Hàng đến muộn được chuyển sang kỳ sau.</div>
     <h3>{!inTrace && '3. '}Bù thiếu và dự trữ · {formatCases(s.suggestedCartons)} đề xuất</h3>
-    <div>Tồn an toàn = {amount(s.forecast)} × {s.safetyDays} ngày / {days} ngày trong tháng
+    <div>Tồn an toàn = {amount(s.forecast)} × {s.safetyDays} ngày / {until - from} ngày {run.period === 'range' ? 'đã chọn trong tháng' : 'trong tháng'}
       {' '}→ <strong>{formatCases(s.safetyCartons)}</strong> sau làm tròn lên.
       {s.safetyDays === 0 && ' Khi chưa cấu hình, số ngày an toàn mặc định là 0.'}</div>
     <div>Nhu cầu cần bù = {amount(s.forecast)} + {amount(s.safetyCartons)} − {amount(s.usableStock)}
       {' '}→ <strong>{amount(s.netRequirement)} thùng</strong> (tối thiểu 0). Làm tròn lên từng thùng cho từng kho.</div>
-    <div>Tồn cuối kỳ dự kiến {(s.fixedProduction ?? s.suggestedCartons) !== line.plannedCartons
+    <div>Tồn cuối kỳ dự kiến {run.period === 'year' ? 'theo lịch từng ngày khi lập bản năm'
+      : (s.fixedProduction ?? s.suggestedCartons) !== line.plannedCartons
       ? 'theo số lượng dùng khi dự báo' : 'theo kế hoạch'} · <strong>{amount(s.closingStock)} thùng</strong></div>
   </section>;
 }
@@ -106,7 +108,7 @@ export function PlanComparison({ line }: { line: AnalysisLine }) {
   const showSuggestion = prior.previousSuggestedCartons !== prior.previousPlannedCartons ||
     line.suggestedCartons !== line.plannedCartons;
   return <section>
-    <h3>So với {prior.period === 'month' ? 'kế hoạch tháng' : 'kế hoạch năm'} · Bản {prior.revision}</h3>
+    <h3>So với {prior.period === 'range' ? 'kế hoạch theo khoảng ngày' : prior.period === 'month' ? 'kế hoạch tháng' : 'kế hoạch năm'} · Bản {prior.revision}</h3>
     <div><strong>{covered ? 'Kế hoạch theo bản tháng' : 'Kế hoạch'}</strong>
       {' · '}{comparisonDelta(prior.previousPlannedCartons, line.plannedCartons)}</div>
     {showSuggestion && <div>{covered ? 'Đề xuất khi lập bản năm' : 'Đề xuất'}
@@ -132,19 +134,24 @@ export function ProductionReason({ line, source, run }: { line: AnalysisLine; so
     </Callout>}
     <PlanComparison line={line} />
     <DemandReason f={forecast} cutoff={run.forecastAsOf} />
-    <StockReason line={line} period={run.period} />
+    <StockReason line={line} run={run} />
     <section>
       <h3>4. Kế hoạch sản xuất{covered && ' theo bản tháng'} · {formatCases(line.plannedCartons)}</h3>
-      {covered && <div>FSCM dùng {formatCases(supply.fixedProduction)} của kế hoạch tháng {monthLabel(line.month)} để tính tồn cuối kỳ.</div>}
+      {covered && <div>Bản năm lấy {formatCases(supply.fixedProduction)} của kế hoạch tháng {monthLabel(line.month)} làm cơ sở.
+        Khi tính tồn cuối kỳ, FSCM thay sản lượng của từng ngày trùng bằng sản lượng từ kế hoạch theo khoảng ngày đã công bố.</div>}
       {adjusted && <div>
         Đề xuất {formatCases(line.suggestedCartons)}{source?.previousCartons != null && ' · Bản trước ' + formatCases(source.previousCartons)}
         {' '}→ Chốt {formatCases(line.plannedCartons)}{run.reason && ' · ' + run.reason}
       </div>}
-      <div>{schedule.workingDays} ngày làm việc trong tháng · Vận chuyển {schedule.transitDays} ngày đến {line.warehouseName}</div>
+      <div>{schedule.workingDays} ngày làm việc · Vận chuyển {schedule.transitDays} ngày đến {line.warehouseName}</div>
       {schedule.lines.map(l => <details className="plan-method" key={l.code}>
         <summary>{l.code} · {formatCases(l.cartons)} · Công suất {l.capacityPerDay == null ? 'chưa cấu hình' : formatCases(l.capacityPerDay) + '/ngày'}</summary>
         <dl className="sku-days">
-          {l.dailyCartons.map((n, day) => <div key={day}><dt>Ngày {day + 1}</dt><dd>{formatCases(n)}</dd></div>)}
+          {l.dailyCartons.map((n, day) => {
+            const date = addDays(line.month, day);
+            return date >= run.startDate && date <= run.endDate &&
+              <div key={day}><dt>Ngày {day + 1}</dt><dd>{formatCases(n)}</dd></div>;
+          })}
         </dl>
       </details>)}
     </section>

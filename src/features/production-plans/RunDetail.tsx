@@ -8,21 +8,23 @@ import { Button, Callout, Card, PageHeader, StatusChip } from '@/shared/ui';
 import type { PlanDetail, PlanRun } from './api';
 import { PlanDialog, type PlanAction } from './PlanDialog';
 import { RunBreakdown } from './RunBreakdown';
-import { changed, factorySchedule, monthLabel, periodLabel, publicationDate, statusLabels } from './planning';
+import { changed, coverageLabel, factorySchedule, historyLabel, monthLabel, periodLabel, publicationDate, statusLabels } from './planning';
 
 function RunSummary({ detail, runs }: { detail: PlanDetail; runs: PlanRun[] }) {
   const { run } = detail;
   const schedule = factorySchedule(detail, runs);
+  const effective = run.effectiveCartons ?? schedule?.total;
+  const coverage = coverageLabel(run);
   const publishedAt = publicationDate(run);
   const v2 = run.algorithmVersion === 2;
   return <Card>
     <dl className="plan-metrics">
       <div><dt>{schedule ? 'Bản năm' : 'Sản lượng cả kỳ'}</dt><dd className="text-primary">{formatCases(run.plannedCartons)}</dd>
-        {schedule && <dd className="small muted">Đang áp dụng {run.activeMonths.length}/12 tháng</dd>}</div>
-      {schedule && <div><dt>Lịch nhà máy</dt><dd className="text-primary">
-        {schedule.total === null ? 'Chưa xác định' : formatCases(schedule.total)}</dd></div>}
+        {coverage && <dd className="small muted">{coverage}</dd>}</div>
+      {effective !== undefined && <div><dt>Lịch nhà máy</dt><dd className="text-primary">
+        {effective === null ? 'Chưa xác định' : formatCases(effective)}</dd></div>}
       <div><dt>Phạm vi</dt><dd>{formatNumber(run.skuCount)} SKU · {formatNumber(run.warehouseCount)} kho</dd></div>
-      <div><dt>Đơn hàng tham chiếu</dt><dd>{periodLabel(run.period, run.historyStart)}</dd></div>
+      <div><dt>Đơn hàng tham chiếu</dt><dd>{historyLabel(run)}</dd></div>
       {v2 && <div><dt>Master Plan V2</dt><dd>{run.forecastAsOf ? 'Chốt ' + formatDate(run.forecastAsOf) : 'Dự báo nhu cầu'}</dd></div>}
       <div><dt>{run.reason ? 'Người điều chỉnh' : 'Người lập'}{publishedAt && !run.reviewedAt && ' và công bố'}</dt><dd>{run.createdBy}</dd>
         <dd className="muted small">{formatDateTime(run.createdAt)}</dd></div>
@@ -42,7 +44,14 @@ function RunSummary({ detail, runs }: { detail: PlanDetail; runs: PlanRun[] }) {
     </Callout>}
     {run.reason && <p><strong>Lý do điều chỉnh</strong> · {run.reason}</p>}
     {run.rejectionReason && <p className="text-danger"><strong>Lý do từ chối</strong> · {run.rejectionReason}</p>}
-    {schedule?.total === null && <Callout tone="warn">Chưa đối chiếu đủ các tháng đã công bố. Tải lại trang để cập nhật lịch nhà máy.</Callout>}
+    {!!run.overriddenDates?.length && !schedule && <Callout tone="warn">
+      Sản lượng trên trang này là số liệu đã lưu của phiên bản. Nhà máy dùng lịch khác cho {run.overriddenDates.length} ngày đã được thay thế.
+      {run.period === 'range' && ' Không thể điều chỉnh một bản theo khoảng ngày đã bị thay thế.'}
+      <details className="plan-method"><summary>Xem ngày đã được thay thế</summary>
+        {run.overriddenDates.map(day => formatDate(day)).join(', ')}
+      </details>
+    </Callout>}
+    {effective === null && <Callout tone="warn">Chưa đối chiếu đủ các tháng đã công bố. Tải lại trang để cập nhật lịch nhà máy.</Callout>}
     {schedule && schedule.substitutions.length > 0 && <Callout tone="info">
       Nhà máy dùng kế hoạch tháng riêng thay cho phần tương ứng của bản năm.
       {schedule.substitutions.map(({ month, replaced }) => <div key={month.id}>
@@ -60,17 +69,20 @@ function RunSummary({ detail, runs }: { detail: PlanDetail; runs: PlanRun[] }) {
         {v2 ? <>
           <li>FSCM so sánh các phương pháp dự báo trên tối đa 24 tháng trọn vẹn. Kỳ tham chiếu dùng để hiển thị số đơn, số thùng đã đặt và tra đơn gốc.</li>
           <li>Khi lập riêng một tháng, FSCM tính tồn từ đầu năm sản xuất hoặc từ tháng tới nếu lập cho năm nay.
-            Tồn cuối tháng chuyển sang tháng sau. FSCM ưu tiên sản lượng đã công bố của từng tháng nếu có.</li>
+            Tồn cuối tháng chuyển sang tháng sau. Nếu trùng ngày, FSCM ưu tiên lịch theo khoảng ngày đã công bố,
+            sau đó đến lịch tháng và lịch năm.</li>
           <li>Đề xuất sản xuất bằng nhu cầu dự báo cộng tồn an toàn, trừ tồn dùng được kể cả hàng sắp về đủ điều kiện.
             FSCM làm tròn lên đến thùng nguyên và không đề xuất số âm.</li>
           <li>Lịch theo ngày tính đến ngày làm việc, giới hạn dây chuyền và thời gian vận chuyển đã cấu hình.</li>
         </> : <>
-          <li>Đề xuất bằng số thùng của từng SKU tại từng kho trong tháng tham chiếu, làm tròn lên.
+          <li>Đề xuất dựa trên số thùng của từng SKU tại từng kho trong tháng tham chiếu, làm tròn lên.
             {run.period === 'year' && ' Kế hoạch năm dùng tháng tương ứng của năm tham chiếu. Tháng không có nhu cầu được tính bằng 0.'}</li>
-          <li>FSCM chia đều số thùng theo ngày, kể cả cuối tuần. Nếu phép chia có dư, hệ thống rải số thùng dư
+          <li>FSCM chia đều số thùng theo ngày làm việc. Nếu phép chia có dư, hệ thống rải số thùng dư
             vào các ngày khác nhau để mức chênh lệch tối đa là một thùng trên mỗi dòng. Khi điều chỉnh, FSCM chia lại số thùng của dòng đó.</li>
           <li>Nhà máy dự kiến xuất hàng ngay trong ngày sản xuất. Hàng dự kiến sẵn sàng tại kho từ ngày hôm sau.</li>
         </>}
+        {run.period === 'range' && <li>Với tháng chỉ chọn một phần, FSCM tính nhu cầu theo tỷ lệ số ngày đã chọn trên tổng số ngày trong tháng.
+          Hàng có thể đến kho sau ngày kết thúc sản xuất.</li>}
       </ul>
     </details>
   </Card>;
@@ -82,26 +94,29 @@ export function RunDetail({ detail, runs }: { detail: PlanDetail; runs: PlanRun[
   const [action, setAction] = useState<PlanAction | null>(null);
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
   const today = vietnamDate();
-  const samePeriod = runs.filter(r => r.period === run.period && r.startDate === run.startDate);
+  const samePeriod = runs.filter(r => r.period === run.period && r.startDate === run.startDate && r.endDate === run.endDate);
   const pending = samePeriod.find(r => r.status === 'Pending' && r.revision > run.revision);
   const overrides = new Set(runs.filter(r => run.period === 'year' && r.period === 'month' &&
     r.status === 'Published').map(r => r.startDate));
+  for (const day of run.overriddenDates ?? []) overrides.add(day.slice(0, 7) + '-01');
+  const started = (month: string) => month <= today && run.startDate <= today;
   const reviewable = run.status === 'Pending' && run.endDate > today &&
     (run.startDate > today || (run.reason !== null &&
       samePeriod.some(r => r.status === 'Published' && r.historyStart === run.historyStart))) &&
     !lines.some(l => l.previousCartons !== null && (overrides.has(l.month) ||
-      (l.month <= today && l.previousCartons !== l.plannedCartons)));
+      (started(l.month) && l.previousCartons !== l.plannedCartons)));
   const editableMonths = new Set<string>();
-  if (!pending && hasOperation(user, 'api:ProductionPlans.Adjust')) {
+  const maskedRange = run.period === 'range' && run.status === 'Published' && !!run.overriddenDates?.length;
+  if (!pending && !maskedRange && hasOperation(user, 'api:ProductionPlans.Adjust')) {
     for (const line of lines) {
-      if (line.month > today && !overrides.has(line.month) &&
+      if (!started(line.month) && !overrides.has(line.month) &&
         (reviewable || (run.status === 'Published' && run.activeMonths.includes(line.month)))) editableMonths.add(line.month);
     }
   }
   const mayRerun = !pending && run.startDate > today && hasOperation(user, 'api:ProductionPlans.Generate');
   const mayDecide = run.status === 'Pending' && user?.role === 'Admin';
   return <div className="plan-stack">
-    <PageHeader back="/production-plans" title={<h1>{periodLabel(run.period, run.startDate)} · Bản {run.revision}</h1>}
+    <PageHeader back="/production-plans" title={<h1>{periodLabel(run)} · Bản {run.revision}</h1>}
       chips={<StatusChip value={statusLabels[run.status]} />} actions={!draft && <div className="plan-actions">
         <Link className="btn" to={'/production-plans/' + run.id + '/trace'}>Xem các bước lập kế hoạch</Link>
         {mayRerun && <Button onClick={() => setAction({ type: 'generate', dates: run, rerun: true })}>Chạy lại</Button>}
@@ -114,7 +129,7 @@ export function RunDetail({ detail, runs }: { detail: PlanDetail; runs: PlanRun[
     {pending && <Callout tone="warn">Có bản mới hơn đang chờ duyệt. <Link to={'/production-plans/' + pending.id}>
       Xem bản {pending.revision}</Link></Callout>}
     {run.status === 'Pending' && !reviewable && <Callout tone="warn">
-      Kỳ cần thay đổi đã bắt đầu hoặc đã có kế hoạch tháng riêng. Không thể duyệt bản này.</Callout>}
+      Kỳ cần thay đổi đã bắt đầu hoặc đã có lịch khác thay thế. Không thể duyệt bản này.</Callout>}
     <RunSummary detail={detail} runs={runs} />
     <RunBreakdown detail={detail} editableMonths={editableMonths} onSubmit={setAction}
       draft={draft} setDraft={setDraft} />

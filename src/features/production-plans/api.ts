@@ -1,8 +1,9 @@
 import { http, post } from '@/shared/api/http';
 
 export interface PlanDates {
-  period: 'month' | 'year';
+  period: 'month' | 'year' | 'range';
   startDate: string;
+  endDate?: string;
   historyStart: string;
 }
 
@@ -23,6 +24,8 @@ export interface PlanRun extends PlanDates {
   warehouseCount: number;
   plannedCartons: number;
   activeMonths: string[];
+  overriddenDates?: string[] | null;
+  effectiveCartons?: number | null;
   algorithmVersion?: number;
   blocked?: boolean;
   forecastAsOf?: string | null;
@@ -93,6 +96,7 @@ interface ForecastCandidate {
 }
 
 export interface Forecast extends ForecastCandidate {
+  monthlyForecast?: number | null;
   formula: string;
   explanation: string;
   historyMonths: number;
@@ -175,8 +179,9 @@ export const productionPlans = {
     (await http.get<SkuAnalysis>(route(id) + '/analysis', { params: { productId }, signal })).data,
   orders: async (id: string, params: { productId: string; warehouseId: string; month?: string }, signal: AbortSignal) =>
     (await http.get<PlanOrders>(route(id) + '/orders', { params, signal })).data,
-  generate: ({ period, startDate, historyStart }: PlanDates) =>
-    http.post<PlanDetail>(base, { period, startDate, historyStart }, { timeout: 90_000 }).then(r => r.data),
+  generate: ({ period, startDate, endDate, historyStart }: PlanDates) =>
+    http.post<PlanDetail>(base, { period, startDate, historyStart, ...(period === 'range' && { endDate }) },
+      { timeout: 90_000 }).then(r => r.data),
   adjust: (id: string, changes: PlanChange[], reason: string) =>
     post<PlanDetail>(route(id) + '/adjust', { changes, reason }),
   approve: (id: string) => post<PlanDetail>(route(id) + '/approve', {}),
