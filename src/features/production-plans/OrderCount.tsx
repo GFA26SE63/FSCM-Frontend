@@ -10,7 +10,7 @@ import { formatNumber } from '@/shared/lib/format';
 import { Link } from '@/shared/router/compat';
 import { Button, Callout, EmptyState, Input, SimpleTable } from '@/shared/ui';
 import { productionPlans, type PlanLine, type PlanOrder, type PlanOrders, type PlanRun } from './api';
-import { monthLabel, periodLabel } from './planning';
+import { historyLabel, monthCount, monthLabel } from './planning';
 
 type Scope = {
   run: PlanRun;
@@ -25,9 +25,9 @@ function OrderList({ line, months, result }: Pick<Scope, 'line' | 'months'> & { 
   const { user } = useAuth();
   const linkOrders = hasScreen(user, 'orders');
   const [search, setSearch] = useState('');
-  // An annual "only adjusted rows" total can cover a non-contiguous subset of history months.
+  // The "only adjusted rows" total can cover a non-contiguous subset of history months.
   const selected = new Set(months.map(l => l.historyMonth.slice(0, 7)));
-  const orders = months.length > 1 && months.length < 12
+  const orders = months.length > 1
     ? result.orders.filter(o => selected.has(vietnamDate(o.acceptedAt).slice(0, 7)))
     : result.orders;
   const count = orders.length;
@@ -108,7 +108,7 @@ export function OrderCount(props: Scope) {
   const count = formatNumber(line.orderCount);
   if (!line.orderCount || !hasOperation(user, 'api:ProductionPlans.Orders')) return count;
   const period = months.length === 1 ? 'Tháng ' + monthLabel(months[0].historyMonth)
-    : periodLabel(run.period, run.historyStart) + (months.length < 12 ? ' · ' + months.length + ' tháng đã chọn' : '');
+    : historyLabel(run) + (months.length < monthCount(run) ? ' · ' + months.length + ' tháng đã chọn' : '');
   return <>
     <Button size="sm" className="plan-order-count" aria-haspopup="dialog" title="Xem đơn hàng đối chiếu"
       aria-label={'Xem ' + count + ' đơn của ' + line.sku + ' tại ' + line.warehouseCode + ' · ' + period}

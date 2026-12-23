@@ -6,7 +6,7 @@ import { formatCases } from '@/shared/lib/format';
 import { useNavigate } from '@/shared/router/compat';
 import { Button, Callout, Checkbox, FormField, TextArea, useToast } from '@/shared/ui';
 import { productionPlans, type PlanDates, type PlanLine, type PlanRun } from './api';
-import { changeBaseline, lineKey, monthLabel, periodLabel, statusLabels } from './planning';
+import { changeBaseline, historyLabel, lineKey, monthLabel, periodLabel, statusLabels } from './planning';
 
 export type PlanAction =
   | { type: 'generate'; dates: PlanDates; rerun?: boolean }
@@ -63,17 +63,17 @@ export function PlanDialog({ action, onClose }: { action: PlanAction; onClose: (
     <form className="modal" onSubmit={event => {
       event.preventDefault();
       if (!save.isPending && !cannotSubmit) save.mutate(undefined, { onSuccess: ({ run }) => {
-        toast.show(periodLabel(run.period, run.startDate) + ' · ' + statusLabels[run.status]);
+        toast.show(periodLabel(run) + ' · ' + statusLabels[run.status]);
         onClose();
         if (action.type === 'generate' || action.type === 'adjust') navigate('/production-plans/' + run.id);
       } });
     }}>
       <h2 className="modal-hd modal-title" id="plan-action-title">{title}</h2>
       <div className="modal-bd">
-        <strong>{periodLabel(dates.period, dates.startDate)}
+        <strong>{periodLabel(dates)}
           {action.type !== 'generate' && <> · Bản {action.run.revision} · {formatCases(action.run.plannedCartons)}</>}
         </strong>
-        {action.type === 'generate' && <span>Master Plan V2 dùng tối đa 24 tháng đã kết thúc. {periodLabel(dates.period, dates.historyStart)} chỉ dùng để đối chiếu và tra đơn.
+        {action.type === 'generate' && <span>Master Plan V2 dùng tối đa 24 tháng đã kết thúc. {historyLabel(dates)} chỉ dùng để đối chiếu và tra đơn.
           {action.rerun && ' Hệ thống tính lại từ dữ liệu mới nhất, bỏ các điều chỉnh thủ công.'}
           {' '}Kết quả mới sẽ thay thế bản chờ duyệt cùng kỳ nếu có.</span>}
         {action.type === 'adjust' && <div>
@@ -100,7 +100,9 @@ export function PlanDialog({ action, onClose }: { action: PlanAction; onClose: (
         </details>}
         {action.type !== 'reject' && <Callout tone={isAdmin ? 'warn' : 'info'}>
           {isAdmin ? 'Bản này sẽ thay thế lịch cùng kỳ đã công bố cho nhà máy, nếu có. ' : 'Quản trị viên cần duyệt trước khi nhà máy thấy thay đổi. '}
-          {dates.period === 'year' ? 'Kế hoạch tháng đã công bố vẫn được ưu tiên.' : 'Kế hoạch tháng được ưu tiên hơn kế hoạch năm.'}
+          {dates.period === 'range'
+            ? 'Trong các ngày trùng nhau, nhà máy dùng kế hoạch theo khoảng ngày được công bố gần nhất, kể cả ngày có sản lượng bằng 0.'
+            : 'Nếu trùng ngày, nhà máy ưu tiên kế hoạch theo khoảng ngày, sau đó đến kế hoạch tháng và kế hoạch năm.'}
         </Callout>}
         {isAdmin && canHold && <div className="muted">Nếu cần kiểm tra quy chuẩn, tồn kho hoặc công suất,
           hệ thống sẽ giữ bản mới ở trạng thái chờ duyệt và giữ nguyên lịch đang áp dụng.</div>}

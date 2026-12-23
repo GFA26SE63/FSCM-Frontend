@@ -5,7 +5,7 @@ import { formatDate } from '@/shared/lib/dates';
 import { formatCases, formatNumber } from '@/shared/lib/format';
 import { Button, Callout, EmptyState, FormField, Modal, SearchSelect, Select, SimpleTable } from '@/shared/ui';
 import { productionPlans, type AnalysisLine, type PlanDetail, type PlanLine, type SkuAnalysis } from './api';
-import { monthLabel, periodLabel } from './planning';
+import { monthLabel, overrideNote, periodLabel } from './planning';
 import { PurchaseTrend } from './PurchaseTrend';
 import { ProductionReason } from './ProductionReason';
 import './sku-analysis.css';
@@ -50,6 +50,7 @@ function Analysis({ data, scope, detail }: { data: SkuAnalysis; scope: AnalysisS
   const planLine = selected && detail.lines.find(l => l.productId === data.productId && l.month === month && l.warehouseId === warehouse);
   const covered = rows.some(item => item.coveredByMonthlyPlan);
   const inactive = run.status === 'Published' && run.period === 'year' && !run.activeMonths.includes(month);
+  const note = overrideNote(run, month);
   const count = rows.reduce((sum, l) => sum + l.plannedCartons, 0);
   const forecast = rows.reduce((sum, l) => sum + l.forecast.forecast, 0);
   return <div className="plan-stack sku-analysis">
@@ -66,9 +67,9 @@ function Analysis({ data, scope, detail }: { data: SkuAnalysis; scope: AnalysisS
         <Button variant={!trend ? 'primary' : 'default'} aria-pressed={!trend} onClick={() => setTrend(false)}>Cách tính sản lượng</Button>
       </div>
     </div>
-    {covered ? <Callout tone="info">
-      Nhà máy dùng bản tháng riêng cho tháng {monthLabel(month)}. Lịch và sản lượng kế hoạch lấy từ bản tháng.
-      {' '}Dự báo và đề xuất lấy từ bản năm.
+    {note ? <Callout tone="warn">{note}</Callout> : covered ? <Callout tone="info">
+      Lịch và sản lượng kế hoạch lấy từ bản tháng {monthLabel(month)}. Dự báo và đề xuất lấy từ bản năm.
+      Nhà máy ưu tiên lịch theo khoảng ngày đã công bố cho các ngày trùng nhau.
     </Callout> : inactive && <Callout tone="warn">
       Nhà máy dùng bản tháng riêng cho tháng {monthLabel(month)}. Dưới đây là số liệu của bản năm.
     </Callout>}
@@ -96,7 +97,7 @@ export function SkuDialog({ detail, scope, onClose }: { detail: PlanDetail; scop
     gcTime: 0, retry: false,
   });
   return <Modal open width={1100} title={'Phân tích ' + (query.data?.sku ?? scope.sku)}
-    subtitle={[query.data?.productName, periodLabel(run.period, run.startDate), 'Bản ' + run.revision,
+    subtitle={[query.data?.productName, periodLabel(run), 'Bản ' + run.revision,
       run.forecastAsOf && 'Chốt đơn ngày ' + formatDate(run.forecastAsOf)].filter(Boolean).join(' · ')} onClose={onClose}>
     {query.isPending ? <div role="status" aria-busy="true" className="plan-loading">Đang tải phân tích…</div>
       : query.isError ? <EmptyState title="Không tải được phân tích" description={errorMessage(query.error)}

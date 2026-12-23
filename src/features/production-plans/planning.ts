@@ -1,4 +1,4 @@
-import { addDays, formatDate, parseIso, toIsoDate } from '@/shared/lib/dates';
+import { addDays, daysBetween, formatDate, parseIso, toIsoDate } from '@/shared/lib/dates';
 import type { PlanDates, PlanDetail, PlanLine, PlanRun } from './api';
 
 export const statusLabels = {
@@ -22,26 +22,85 @@ export function changeBaseline(line: PlanLine) {
 
 export const changed = (line: PlanLine) => changeBaseline(line) != null;
 
+function shiftMonth(iso: string, offset: number) {
+  const [year, month] = iso.split('-').map(Number);
+  return toIsoDate(new Date(year, month - 1 + offset, 1));
+}
+
+// A partial first or last month still has its own complete reference month.
+export function monthCount({ startDate, endDate }: Pick<PlanDates, 'startDate' | 'endDate'>) {
+  if (!startDate || !endDate || endDate < startDate) return 1;
+  const start = parseIso(startDate);
+  const end = parseIso(endDate);
+  return 12 * (end.getFullYear() - start.getFullYear()) + end.getMonth() - start.getMonth() + 1;
+}
+
+export function latestHistoryStart(dates: Pick<PlanDates, 'startDate' | 'endDate'>, today: string) {
+  // A 366-day interval touches at most 13 calendar months. While editing a date
+  // the browser can temporarily report an end year thousands of years away.
+  const count = monthCount(dates);
+  return shiftMonth(today, count <= 13 ? -count : -1);
+}
+
 export function defaultDates(period: PlanDates['period'], today: string): PlanDates {
-  const [year, month] = today.split('-').map(Number);
-  const shift = (offset: number) => toIsoDate(period === 'month'
-    ? new Date(year, month - 1 + offset, 1)
-    : new Date(year + offset, 0, 1));
-  return { period, startDate: shift(1), historyStart: shift(-1) };
+  if (period === 'range') {
+    const range = { startDate: addDays(today, 1), endDate: addDays(today, 7) };
+    return { period, ...range, historyStart: latestHistoryStart(range, today) };
+  }
+  if (period === 'year') {
+    const year = parseIso(today).getFullYear();
+    return { period, startDate: (year + 1) + '-01-01', historyStart: (year - 1) + '-01-01' };
+  }
+  return { period, startDate: shiftMonth(today, 1), historyStart: shiftMonth(today, -1) };
 }
 
 export const monthLabel = (first: string) => formatDate(first).slice(3);
-export const periodLabel = (period: PlanDates['period'], first: string) =>
-  period === 'month' ? 'Tháng ' + monthLabel(first) : 'Năm ' + first.slice(0, 4);
+export function periodLabel({ period, startDate, endDate }: PlanDates) {
+  if (period === 'range') return formatDate(startDate) + ' – ' + formatDate(endDate);
+  return period === 'month' ? 'Tháng ' + monthLabel(startDate) : 'Năm ' + startDate.slice(0, 4);
+}
+
+export function historyLabel(dates: PlanDates) {
+  if (dates.period !== 'range') return periodLabel({ ...dates, startDate: dates.historyStart });
+  const count = monthCount(dates);
+  return 'Tháng ' + monthLabel(dates.historyStart) + (count > 1 ? ' – ' + monthLabel(shiftMonth(dates.historyStart, count - 1)) : '');
+}
+
+export function coverageLabel(run: PlanRun) {
+  if (run.status !== 'Published') return null;
+  if (run.overriddenDates?.length) {
+    const days = daysBetween(run.startDate, run.endDate) + 1;
+    return 'Đang áp dụng ' + (days - run.overriddenDates.length) + '/' + days + ' ngày';
+  }
+  return run.period === 'year' ? 'Đang áp dụng ' + run.activeMonths.length + '/12 tháng' : null;
+}
+
+export function overrideNote(run: PlanRun, month: string) {
+  const count = run.overriddenDates?.filter(day => day.slice(0, 7) === month.slice(0, 7)).length;
+  return count ? `Đây là số liệu đã lưu. Nhà máy dùng lịch khác cho ${count} ngày trong tháng ${monthLabel(month)}.` : null;
+}
+
+// Daily arrays always use calendar-day indices, including padding outside the range.
+export function dayBounds(run: PlanRun, month: string, length: number) {
+  const from = month < run.startDate ? Number(run.startDate.slice(-2)) - 1 : 0;
+  const until = month.slice(0, 7) === run.endDate.slice(0, 7) ? Number(run.endDate.slice(-2)) : length;
+  return { from, until };
+}
 
 export const lineKey = (line: PlanLine) => [line.month, line.productId, line.warehouseId].join('/');
-export const maxCartons = (line: PlanLine) => line.dailyCartons.length * 9999;
-export const validCartons = (line: PlanLine, value: string) =>
-  /^\d+$/.test(value) && Number(value) <= maxCartons(line);
+export function maxCartons(line: PlanLine, run: PlanRun) {
+  const { from, until } = dayBounds(run, line.month, line.dailyCartons.length);
+  return (until - from) * 9999;
+}
+export const validCartons = (line: PlanLine, value: string, run: PlanRun) =>
+  /^\d+$/.test(value) && Number(value) <= maxCartons(line, run);
 
 /** A published month replaces the entire month's annual allocation, including months with no lines. */
 export function factorySchedule({ run, lines }: PlanDetail, runs: PlanRun[]) {
   if (run.period !== 'year' || run.status !== 'Published') return null;
+  // Summary rows alone cannot determine a range's daily share of this year.
+  if (runs.some(r => r.period === 'range' && r.status === 'Published' &&
+    r.startDate <= run.endDate && r.endDate >= run.startDate)) return null;
   const active = new Set(run.activeMonths);
   const published = new Map<string, PlanRun>();
   for (const candidate of runs) {
@@ -108,7 +167,7 @@ interface Total {
 }
 
 /** Bucket the immutable daily schedule returned by FSCM, including zero-production days. */
-export function totals(lines: PlanLine[], by: GroupBy): Total[] {
+export function totals(lines: PlanLine[], by: GroupBy, run: PlanRun): Total[] {
   const groups = new Map<string, Total>();
   function add(key: string, name: string, cartons: number) {
     const total = groups.get(key);
@@ -131,7 +190,9 @@ export function totals(lines: PlanLine[], by: GroupBy): Total[] {
     else line.dailyCartons.forEach((n, index) => { days[index] += n; });
   }
   for (const [month, days] of [...months].sort(([a], [b]) => a.localeCompare(b))) {
+    const { from, until } = dayBounds(run, month, days.length);
     days.forEach((n, index) => {
+      if (index < from || index >= until) return;
       if (by === 'year') add(month.slice(0, 4), month.slice(0, 4), n);
       else if (by === 'month') add(month, monthLabel(month), n);
       else {
@@ -139,7 +200,10 @@ export function totals(lines: PlanLine[], by: GroupBy): Total[] {
         if (by === 'day') add(date, formatDate(date), n);
         else {
           const monday = addDays(date, -((parseIso(date).getDay() + 6) % 7));
-          add(monday, formatDate(monday) + ' – ' + formatDate(addDays(monday, 6)), n);
+          const sunday = addDays(monday, 6);
+          const start = run.period === 'range' && monday < run.startDate ? run.startDate : monday;
+          const end = run.period === 'range' && sunday > run.endDate ? run.endDate : sunday;
+          add(monday, formatDate(start) + ' – ' + formatDate(end), n);
         }
       }
     });
