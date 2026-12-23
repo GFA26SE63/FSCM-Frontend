@@ -10,8 +10,12 @@ async function preview(page: Page, name: string) {
   await page.screenshot({ path: 'test-results/production-' + name + '.png' });
 }
 
-async function cellsByHeader(page: Page) {
-  const headers = page.getByRole('columnheader');
+function tableByHeader(page: Page, header: string) {
+  return page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: header, exact: true }) });
+}
+
+async function cellsByHeader(page: Page, anchor = 'Đã công bố (thùng)') {
+  const headers = tableByHeader(page, anchor).getByRole('columnheader');
   await expect(headers.first()).toBeVisible();
   const names = await headers.allTextContents();
   return (row: Locator, header: string) => {
@@ -87,7 +91,7 @@ test('history separates plan revisions, edits, publications and approval decisio
   await setup(page, 'Admin');
   await page.route('**/api/v1/production-plans', route => route.fulfill({ json: history }));
   await page.goto('/production-plans');
-  const cell = await cellsByHeader(page);
+  const cell = await cellsByHeader(page, 'Phiên bản');
   const revision = (n: number) => page.getByRole('row').filter({ has: page.getByText('Bản ' + n, { exact: true }) });
   await expect(cell(revision(4), 'Phiên bản')).toContainText('Bản 4');
   await expect(cell(revision(4), 'Ngày chỉnh sửa')).toContainText(/13\/12\/2026\s*10:15/);
@@ -125,7 +129,7 @@ test('reviewers compare each warehouse against published quantities and identify
   const cell = await cellsByHeader(page);
   const hcm = page.getByRole('row', { name: /SKU001.*WH-HCM/ });
   const hn = page.getByRole('row', { name: /WH-HN/ });
-  const untouched = page.getByRole('row', { name: /SKU002/ });
+  const untouched = tableByHeader(page, 'Đã công bố (thùng)').getByRole('row', { name: /SKU002/ });
   await expect(cell(hcm, 'Đã công bố (thùng)')).toHaveText('0');
   await expect(cell(hcm, 'Kế hoạch (thùng)')).toContainText('+31');
   await expect(cell(hcm, 'Người chỉnh sửa')).toContainText('Trần Bình');
@@ -203,7 +207,8 @@ test('operator inspects actual monthly figures and proposes a change without pub
     expect(await page.locator('.page').evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
   }
   await page.getByLabel('Xem theo').selectOption('week');
-  await expect(page.getByRole('row').nth(1)).toContainText('9 thùng');
+  const productionRows = tableByHeader(page, 'So với mức cao nhất').getByRole('row');
+  await expect(productionRows.nth(1)).toContainText('9 thùng');
   await preview(page, 'week');
   await page.getByRole('combobox', { name: 'SKU', exact: true }).fill('sua tuoi');
   await page.getByRole('option', { name: /SKU001/ }).click();
@@ -216,7 +221,7 @@ test('operator inspects actual monthly figures and proposes a change without pub
   await expect(warehouse).toHaveValue('WH-HCM · Kho Hồ Chí Minh');
   for (const [unit, cartons] of [['day', 1], ['week', 3], ['month', 31], ['year', 31], ['sku', 31]] as const) {
     await page.getByLabel('Xem theo').selectOption(unit);
-    await expect(page.getByRole('row').nth(1)).toContainText(cartons + ' thùng');
+    await expect(productionRows.nth(1)).toContainText(cartons + ' thùng');
   }
   await page.getByRole('button', { name: 'Điều chỉnh' }).click();
   const cartons = page.getByRole('spinbutton', { name: /WH-HCM/ });
@@ -308,16 +313,22 @@ test('custom dates validate inclusive limits and keep the same bounds on rerun',
 test('custom dates trim padding, retain zero days, and allow edits this month before the range starts', async ({ page }) => {
   await setup(page, 'Operator', rangeFixture());
   await page.goto('/production-plans/r1');
+  const calendar = page.getByRole('navigation', { name: 'Lịch theo tháng' });
+  await expect(calendar.getByRole('button')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: '29/12/2026 · Ngoài kỳ sản xuất' })).toBeDisabled();
+  await calendar.getByRole('button', { name: 'Tháng 01/2027 2 thùng' }).click();
+  await expect(page.getByRole('button', { name: '02/01/2027 · 1 SKU · 2 thùng' })).toHaveAttribute('aria-pressed', 'true');
   const view = page.getByLabel('Xem theo');
   await view.selectOption('day');
   const rows = page.getByRole('row');
-  await expect(rows).toHaveCount(5);
-  await expect(rows.nth(1)).toContainText('30/12/2026');
-  await expect(rows.nth(3)).toContainText('0 thùng');
-  await expect(rows.nth(4)).toContainText('02/01/2027');
+  const totalRows = tableByHeader(page, 'So với mức cao nhất').getByRole('row');
+  await expect(totalRows).toHaveCount(5);
+  await expect(totalRows.nth(1)).toContainText('30/12/2026');
+  await expect(totalRows.nth(3)).toContainText('0 thùng');
+  await expect(totalRows.nth(4)).toContainText('02/01/2027');
   await view.selectOption('week');
-  await expect(rows.nth(1)).toContainText('30/12/2026 – 02/01/2027');
-  await expect(rows.nth(1)).toContainText('4 thùng');
+  await expect(totalRows.nth(1)).toContainText('30/12/2026 – 02/01/2027');
+  await expect(totalRows.nth(1)).toContainText('4 thùng');
   await page.getByLabel('Tháng sản xuất').selectOption('2026-12-01');
   await page.getByRole('button', { name: 'Điều chỉnh' }).click();
   const cartons = page.getByRole('spinbutton', { name: /WH-HCM/ });
@@ -388,6 +399,55 @@ test('admin sees review actions only on a pending run', async ({ page }) => {
   await expect(page.getByText('Đã công bố', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Duyệt kế hoạch' })).toHaveCount(0);
   expect(actions).toEqual([{ path: '/api/v1/production-plans/r1/approve', body: {} }]);
+});
+
+test('annual calendar shows all months and opens the daily SKU quantities for a later month', async ({ page }) => {
+  const plan = fixture();
+  plan.run = { ...plan.run, period: 'year', endDate: '2027-12-31', plannedCartons: 100 };
+  plan.lines.push({ ...plan.lines[0], month: '2027-12-01', plannedCartons: 7,
+    dailyCartons: [0, 7, ...Array(29).fill(0)] });
+  await setup(page, 'Admin', plan);
+  await page.goto('/production-plans/r1');
+
+  await expect(page.getByText('Cả năm 2027 · 1 SKU · 100 thùng')).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Tổng số thùng cả năm' })).toBeVisible();
+  const menu = page.getByRole('navigation', { name: 'Lịch theo tháng' });
+  await expect(menu.getByRole('button')).toHaveCount(13);
+  const december = menu.getByRole('button', { name: 'Tháng 12/2027 7 thùng' });
+  await december.click();
+  await expect(december).toHaveAttribute('aria-pressed', 'true');
+  await expect(menu.getByRole('button')).toHaveCount(13);
+  await expect(page.getByRole('button', { name: '02/12/2027 · 1 SKU · 7 thùng' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /Tháng trước|Tháng sau/ })).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 860 });
+  const layout = await menu.evaluate(row => ({
+    scrolls: row.scrollWidth > row.clientWidth,
+    rows: new Set(Array.from(row.querySelectorAll('button'), item => item.getBoundingClientRect().top)).size,
+  }));
+  expect(layout).toEqual({ scrolls: true, rows: 1 });
+  await menu.getByRole('button', { name: 'Tháng 11/2027 0 thùng' }).click();
+  await expect(page.getByText('Ngày này không có sản lượng theo kế hoạch.')).toBeVisible();
+  await menu.getByRole('button', { name: 'Tháng 01/2027 93 thùng' }).click();
+  await expect(page.getByRole('button', { name: '01/01/2027 · 1 SKU · 3 thùng' })).toHaveAttribute('aria-pressed', 'true');
+  await menu.getByRole('button', { name: 'Cả năm 100 thùng' }).click();
+  await expect(page.getByText('Cả năm 2027 · 1 SKU · 100 thùng')).toBeVisible();
+});
+
+test('an annual plan with production only in December still shows January through December of its year', async ({ page }) => {
+  const plan = fixture();
+  const december = '2026-12-01';
+  plan.run = { ...plan.run, period: 'year', status: 'Pending', startDate: december, endDate: '2026-12-31',
+    activeMonths: [], publishedAt: null, plannedCartons: 4 };
+  plan.lines = [{ ...plan.lines[0], month: december, plannedCartons: 4,
+    dailyCartons: [...Array(23).fill(0), 4, ...Array(7).fill(0)] }];
+  await setup(page, 'Admin', plan);
+  await page.goto('/production-plans/r1');
+
+  await expect(page.getByText('Cả năm 2026 · 1 SKU · 4 thùng')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tháng 01/2026 0 thùng' })).toBeVisible();
+  await page.getByRole('button', { name: 'Tháng 12/2026 4 thùng' }).click();
+  await expect(page.getByRole('button', { name: '24/12/2026 · 1 SKU · 4 thùng' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Tháng 12/2026 4 thùng' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('annual totals replace January once using the published month only', async ({ page }) => {
@@ -466,7 +526,7 @@ test('annual breakdown keeps order counts separate by warehouse and locks overri
   await page.getByLabel('Xem theo').selectOption('week');
   await expect(page.getByRole('row', { name: /01\/02\/2027 – 07\/02\/2027/ })).toContainText('7 thùng');
   await page.getByLabel('Xem theo').selectOption('year');
-  await expect(page.getByRole('row').nth(1)).toContainText('365 thùng');
+  await expect(tableByHeader(page, 'So với mức cao nhất').getByRole('row').nth(1)).toContainText('365 thùng');
 });
 
 test('admin can reject with a reason and rerun the same period and reference dates', async ({ page }) => {

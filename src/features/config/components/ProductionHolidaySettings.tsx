@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { graphql } from '@/shared/api/graphql';
 import { isIsoDate } from '@/shared/router/listState';
-import { Button, Callout, Card, FormField, Input, QueryState, SimpleTable, ToggleSwitch } from '@/shared/ui';
+import { Button, Callout, Card, QueryState, SimpleTable, ToggleSwitch } from '@/shared/ui';
 import { compareHolidayDays, formatHolidayDay, mergeHolidayRange, parseHolidayDay } from '../holidayRange';
 import { useSaveConfigurationEntries } from '../hooks';
+import { HolidayDayPicker } from './HolidayDayPicker';
 
 const holidaysKey = 'production.holidays';
 const isStoredDay = (value: unknown): value is string => typeof value === 'string' &&
@@ -56,14 +57,12 @@ function HolidayForm({ current }: { current: Awaited<ReturnType<typeof readHolid
       <div className="config-section-body">
         <p className="muted">Ngày nghỉ lặp lại hằng năm theo ngày/tháng. Ngày 29/02 chỉ áp dụng vào năm nhuận.</p>
         <div className="config-fields config-fields--three holiday-range">
-          <FormField label="Từ ngày">
-            <Input aria-label="Từ ngày" placeholder="dd/mm" maxLength={5} value={from}
-              disabled={save.isPending} onChange={event => setFrom(event.target.value)} />
-          </FormField>
-          <FormField label="Đến ngày">
-            <Input aria-label="Đến ngày" placeholder="dd/mm" maxLength={5} value={to}
-              disabled={save.isPending} onChange={event => setTo(event.target.value)} />
-          </FormField>
+          <section className="stack"><strong>Từ ngày</strong>
+            <HolidayDayPicker label="Từ ngày" value={from} disabled={save.isPending} onChange={setFrom} />
+          </section>
+          <section className="stack"><strong>Đến ngày</strong>
+            <HolidayDayPicker label="Đến ngày" value={to} disabled={save.isPending} onChange={setTo} />
+          </section>
           <div>
             <Button disabled={save.isPending || !validRange} onClick={() => {
               setDates(mergeHolidayRange(dates, from, to));
@@ -75,15 +74,14 @@ function HolidayForm({ current }: { current: Awaited<ReturnType<typeof readHolid
         </div>
         <span className="muted small">Tính cả hai đầu khoảng. Khoảng ngày như 31/12 đến 02/01 được tính qua năm mới.</span>
         {showErrors && hasRange && !validRange && <Callout tone="danger">
-          Nhập đủ ngày bắt đầu và ngày kết thúc theo định dạng dd/mm.
+          Chọn đủ ngày bắt đầu và ngày kết thúc.
         </Callout>}
         <SimpleTable rows={dates} resetPageKey={String(dates.length)} empty="Chưa có ngày nghỉ sản xuất." columns={[
           bulk.column,
           { header: 'STT', cell: (_, index) => index + 1 },
           { header: 'Ngày nghỉ', cell: (date, index) => (
-            <Input aria-label={`Ngày nghỉ ${index + 1}`} placeholder="dd/mm" maxLength={5}
-              value={date} disabled={save.isPending} onChange={event => {
-                const value = event.target.value;
+            <HolidayDayPicker label={`Ngày nghỉ ${index + 1}`}
+              value={date} disabled={save.isPending} onChange={value => {
                 if (disabled.has(date)) {
                   setDisabled(new Set([...disabled].filter(item => item !== date).concat(value)));
                 }

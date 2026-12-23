@@ -38,7 +38,7 @@ import { ReplacementDispatchQueue } from '@/features/shipments/components/Replac
 interface Document { id: string; code: string; kind: 'Request' | 'Picking' | 'Issue' | 'Receipt'; reason: 'Transfer' | 'Order' | 'Factory'; warehouseId: string; destinationWarehouseId: string | null; sourceDocumentId: string | null; status: string; version: number; note: string | null; createdAt: string }
 interface Line { id: string; pickingListId?: string | null; sku: string; productName: string; batchCode: string | null; sourceLotCode: string | null; orderCode: string | null; quantity: number; expirationDate: string }
 type Carton = TransferReceiptCarton;
-interface Work { document: Document; lines: Line[]; cartons: Carton[]; transportStatus?: string | null; pallets?: { palletCode: string; cartonCode: string; unitsPerCarton: number }[]; pickingShortages?: PickingShortage[] | null; transferSupplements?: TransferSupplement[] | null }
+interface Work { document: Document; originalFactoryReceiptId?: string | null; lines: Line[]; cartons: Carton[]; transportStatus?: string | null; pallets?: { palletCode: string; cartonCode: string; unitsPerCarton: number }[]; pickingShortages?: PickingShortage[] | null; transferSupplements?: TransferSupplement[] | null }
 interface TransferTransport { sourceIssueDocumentId: string; driverNameSnapshot: string | null; plateNumberSnapshot: string | null; dispatchedAt: string | null }
 const kinds = { Request: 'Yêu cầu kho', Picking: 'Phiếu soạn hàng', Issue: 'Phiếu xuất kho', Receipt: 'Phiếu nhập kho' };
 const reasons = { Transfer: 'Luân chuyển kho', Order: 'Xuất cho đơn hàng', Factory: 'Nhận từ nhà máy' };
@@ -212,7 +212,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
   const scanInput = useRef<HTMLInputElement>(null);
   const operation = useRef<{ fingerprint: string; key: string } | null>(null);
   const inFlight = useRef(false);
-  const docs = useQuery({ queryKey: ['warehouse-documents'], enabled: !showReturns && !showReplacement && !showRedelivery, queryFn: () => graphql<{ warehouseWorkReads: Work[] }>(`query WarehouseWorkReads { warehouseWorkReads { document { id code kind reason warehouseId destinationWarehouseId sourceDocumentId status version note createdAt } lines { id pickingListId sku productName batchCode sourceLotCode orderCode quantity expirationDate } cartons { id cartonId lineId scannedAt receiptDisposition receiptReason quarantineLocation } pallets { palletCode cartonCode unitsPerCarton } transportStatus demoCartonIds pickingShortages { id lineId missingQuantity reason reportedAt acknowledgedAt recoveryNote recoveryDecision isRecovered movedToBackorder } } }`).then(data => data.warehouseWorkReads) });
+  const docs = useQuery({ queryKey: ['warehouse-documents'], enabled: !showReturns && !showReplacement && !showRedelivery, queryFn: () => graphql<{ warehouseWorkReads: Work[] }>(`query WarehouseWorkReads { warehouseWorkReads { originalFactoryReceiptId document { id code kind reason warehouseId destinationWarehouseId sourceDocumentId status version note createdAt } lines { id pickingListId sku productName batchCode sourceLotCode orderCode quantity expirationDate } cartons { id cartonId lineId scannedAt receiptDisposition receiptReason quarantineLocation } pallets { palletCode cartonCode unitsPerCarton } transportStatus demoCartonIds pickingShortages { id lineId missingQuantity reason reportedAt acknowledgedAt recoveryNote recoveryDecision isRecovered movedToBackorder } } }`).then(data => data.warehouseWorkReads) });
   const transportDetails = useQuery({
     queryKey: ['warehouse-work', 'transfer-transport'],
     enabled: isInbound && operationReason === 'Transfer' && activeTab === 'todo',
@@ -451,6 +451,12 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
   }
   const d = active?.document;
   const factoryReceipt = d?.reason === 'Factory' && d.kind === 'Receipt';
+  const originalReceipt = active?.originalFactoryReceiptId
+    ? docs.data?.find(work => work.document.id === active.originalFactoryReceiptId)?.document
+    : undefined;
+  const supplementReceipts = factoryReceipt && !active?.originalFactoryReceiptId
+    ? (docs.data ?? []).filter(work => work.originalFactoryReceiptId === d.id).map(work => work.document)
+    : [];
   const transferReceipt = d?.reason === 'Transfer' && d.kind === 'Receipt';
   const transferFailed = active?.transportStatus === 'DeliveryFailed';
   const canCancelTransfer = user?.role === 'Admin' && d?.reason === 'Transfer' && d.status === 'Open'
@@ -727,7 +733,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
             <h2 style={{ margin: '6px 0 0 0' }}>{d.code}</h2>
           </div>
           <div className="row-wrap" style={{ gap: 8, justifyContent: 'flex-end' }}>
-            {factoryReceipt && <FactorySupplementAction key={d.id} id={d.id} version={d.version} />}
+            {factoryReceipt && !active?.originalFactoryReceiptId && <FactorySupplementAction key={d.id} id={d.id} version={d.version} />}
             <button className="btn btn-primary" onClick={() => void printLabels(false, true)}>In / Xuất PDF phiếu nhập kho</button>
           </div>
         </div>
@@ -776,6 +782,11 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           </div>
         </div>
       </div> : <p>{reasons[d.reason]} · {whName(d.warehouseId)}{d.destinationWarehouseId && d.destinationWarehouseId !== d.warehouseId ? ` → ${whName(d.destinationWarehouseId)}` : ''} · {statuses[d.status]} · {formatInstantDateTime(d.createdAt)}</p>}
+      {(originalReceipt || supplementReceipts.length > 0) && <div className="row-wrap">
+        <strong>{originalReceipt ? 'Phiếu nhập kho gốc' : 'Phiếu nhập bổ sung'}</strong>
+        {(originalReceipt ? [originalReceipt] : supplementReceipts).map(receipt =>
+          <Link key={receipt.id} className="btn btn-sm warehouse-document-code" to={warehouseDocumentPath(receipt)}>{receipt.code}</Link>)}
+      </div>}
       {d.sourceDocumentId && <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0 12px 0' }}>
         <span className="muted" style={{ fontWeight: 600 }}>Chứng từ nguồn (Lệnh gốc):</span>
         <button type="button" className="btn btn-sm warehouse-document-code" onClick={() => setSelected(d.sourceDocumentId!)} title="Bấm để xem chứng từ gốc ban đầu"><span>{docs.data?.find(w => w.document.id === d.sourceDocumentId)?.document.code ?? d.sourceDocumentId}</span></button>
