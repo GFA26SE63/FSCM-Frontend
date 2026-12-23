@@ -5,7 +5,7 @@ import { hasOperation } from '@/shared/auth/permissions';
 import { formatDateTime } from '@/shared/lib/dates';
 import { formatCases, formatNumber } from '@/shared/lib/format';
 import { Button, Card, Checkbox, ConfirmDialog, FormField, Input, SearchSelect, Select, SimpleTable, type SimpleColumn } from '@/shared/ui';
-import type { PlanDetail, PlanLine } from './api';
+import type { PlanDetail, PlanLine, PlanRun } from './api';
 import { SkuDialog, type AnalysisScope } from './SkuDialog';
 import { OrderCount } from './OrderCount';
 import type { PlanAction } from './PlanDialog';
@@ -16,7 +16,7 @@ const views = [
   { value: 'lines', label: 'SKU và kho theo tháng' },
   ...Object.entries(groupLabels).map(([value, label]) => ({ value, label: 'Tổng theo ' + (value === 'sku' ? label : label.toLowerCase()) })),
 ];
-const annualViews = [{ value: 'pairs', label: 'Tổng theo SKU và kho' }, ...views];
+const multiMonthViews = [{ value: 'pairs', label: 'Tổng theo SKU và kho' }, ...views];
 
 type Pair = ReturnType<typeof pairTotals>[number];
 type Row = PlanLine | Pair;
@@ -81,8 +81,8 @@ function PairTable({ lines, run, onInspect, inspect }: {
   ]} /></div>;
 }
 
-function TotalTable({ lines, by, inspect }: { lines: PlanLine[]; by: GroupBy; inspect: Inspect }) {
-  const rows = useMemo(() => totals(lines, by), [lines, by]);
+function TotalTable({ lines, by, inspect, run }: { lines: PlanLine[]; by: GroupBy; inspect: Inspect; run: PlanRun }) {
+  const rows = useMemo(() => totals(lines, by, run), [lines, by, run]);
   const peak = rows.reduce((max, row) => Math.max(max, row.cartons), 1);
   return <div className="plan-totals">
     {by === 'week' && <p className="plan-note">Tuần tính từ thứ Hai đến Chủ nhật. Chỉ cộng những ngày trong kỳ đang xem.</p>}
@@ -140,8 +140,8 @@ export function RunBreakdown({ detail, editableMonths, onSubmit, draft, setDraft
   // Keep edits across all pages and filters, including a temporary empty input while retyping.
   const edits = draft ? lines.flatMap(line => {
     const value = draft[lineKey(line)];
-    if (value === undefined || (validCartons(line, value) && Number(value) === line.plannedCartons)) return [];
-    return [{ line, cartons: Number(value), valid: validCartons(line, value) }];
+    if (value === undefined || (validCartons(line, value, run) && Number(value) === line.plannedCartons)) return [];
+    return [{ line, cartons: Number(value), valid: validCartons(line, value, run) }];
   }) : [];
   const invalid = edits.filter(edit => !edit.valid);
   const columns: SimpleColumn<PlanLine>[] = [
@@ -154,12 +154,13 @@ export function RunBreakdown({ detail, editableMonths, onSubmit, draft, setDraft
       if (draft && editableMonths.has(line.month)) {
         const key = lineKey(line);
         const value = draft[key] ?? String(line.plannedCartons);
-        const invalid = !validCartons(line, value);
+        const invalid = !validCartons(line, value, run);
+        const max = maxCartons(line, run);
         return <>
-          <Input type="number" min={0} max={maxCartons(line)} step={1} value={value} required
+          <Input type="number" min={0} max={max} step={1} value={value} required
             invalid={invalid} aria-invalid={invalid} aria-label={line.sku + ' · ' + line.warehouseCode + ' · ' + monthLabel(line.month)}
             onChange={e => setDraft({ ...draft, [key]: e.target.value })} />
-          {invalid ? <div className="field-err">Nhập số nguyên từ 0 đến {formatNumber(maxCartons(line))}</div> :
+          {invalid ? <div className="field-err">Nhập số nguyên từ 0 đến {formatNumber(max)}</div> :
             <div className="small muted">Gốc {formatNumber(line.plannedCartons)}</div>}
         </>;
       }
@@ -178,7 +179,7 @@ export function RunBreakdown({ detail, editableMonths, onSubmit, draft, setDraft
     <div className="plan-stack">
       <div className="plan-fields">
         <FormField label="Xem theo">
-          <Select value={view} options={run.period === 'year' ? annualViews : views} disabled={!!draft}
+          <Select value={view} options={run.period === 'year' || months.length > 1 ? multiMonthViews : views} disabled={!!draft}
             onChange={e => setView(e.target.value as View)} />
         </FormField>
         <FormField label="SKU">
@@ -189,8 +190,8 @@ export function RunBreakdown({ detail, editableMonths, onSubmit, draft, setDraft
           <SearchSelect ariaLabel="Kho" value={warehouse} options={[{ value: '', label: 'Tất cả kho' }, ...warehouses]}
             placeholder="Tìm mã hoặc tên kho…" retainSelection onChange={setWarehouse} />
         </FormField>
-        {run.period === 'year' && <FormField label="Tháng sản xuất">
-          <Select value={month} options={months} placeholder="Cả năm" onChange={e => setMonth(e.target.value)} />
+        {(run.period === 'year' || months.length > 1) && <FormField label="Tháng sản xuất">
+          <Select value={month} options={months} placeholder={run.period === 'year' ? 'Cả năm' : 'Cả kỳ'} onChange={e => setMonth(e.target.value)} />
         </FormField>}
       </div>
       <div className="plan-actions">
@@ -203,7 +204,7 @@ export function RunBreakdown({ detail, editableMonths, onSubmit, draft, setDraft
       </div>
       {inspect && (view === 'sku' || view === 'pairs' || view === 'lines') && <div className="muted">Chọn mã SKU để xem xu hướng mua theo kho, nhà bán lẻ và cách tính sản lượng.
         {draft && ' Phân tích dùng số liệu đã lưu, chưa tính các thay đổi đang nhập.'}</div>}
-      {draft && <div className="muted">Chỉ sửa được các tháng chưa bắt đầu và chưa bị thay thế.
+      {draft && <div className="muted">Chỉ sửa được phần kế hoạch chưa bắt đầu và chưa bị thay thế trong từng tháng.
         Khi xem lại, mọi thay đổi ở các trang và bộ lọc đều được giữ.</div>}
       {(view === 'lines' || view === 'pairs') && <div className="small muted">
         Cột “Đã công bố” ghi số thùng theo lịch áp dụng trước khi lập bản này.
@@ -216,7 +217,7 @@ export function RunBreakdown({ detail, editableMonths, onSubmit, draft, setDraft
         setProduct(sku); setWarehouse(wh); setView('lines');
       }} /> : view === 'lines' ? <div className="plan-wide plan-lines">
         <SimpleTable rows={filtered} resetPageKey={filterKey} columns={columns} compact />
-      </div> : <TotalTable key={filterKey} lines={filtered} by={view} inspect={inspect} />}
+      </div> : <TotalTable key={filterKey} lines={filtered} by={view} inspect={inspect} run={run} />}
     </div>
     {inspect && analysis && <SkuDialog scope={analysis} detail={detail} onClose={() => setAnalysis(null)} />}
     {discard && <ConfirmDialog open danger title="Bỏ chỉnh sửa sản lượng?"
