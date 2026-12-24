@@ -15,6 +15,12 @@ export interface Complaint {
   code: string;
   salesOrderId: string;
   orderCode: string;
+  shipmentWarehouseId?: string | null;
+  shipmentWarehouseCode?: string | null;
+  shipmentWarehouseName?: string | null;
+  returnWarehouseId?: string | null;
+  returnWarehouseCode?: string | null;
+  returnWarehouseName?: string | null;
   retailerCode: string;
   retailerName: string;
   sku: string;
