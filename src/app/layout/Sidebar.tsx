@@ -200,7 +200,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
             </div>
           </section>
         </details>
-        <button className="btn btn-sm btn-sidebar" onClick={logout}>Thoát</button>
+        <button className="btn btn-sm btn-sidebar" onClick={logout}>Đăng xuất</button>
       </div>
       {changingPassword && <ChangePasswordDialog
         key={user.id}
