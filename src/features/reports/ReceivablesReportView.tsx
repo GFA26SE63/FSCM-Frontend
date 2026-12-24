@@ -1,10 +1,12 @@
+import { defaultDashboardDates } from '@/features/dashboard/dashboardModel';
+import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
 import { listRegionReads } from '@/shared/api/directoryReads';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { loadReceivablesReport } from './reportsGraphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useNavigate } from '@/shared/router/compat';
-import { Button, Callout, Card, Chip, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
+import { AdvancedFilterCard, Button, Callout, Card, Chip, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
 import { formatDate, formatMoney, formatNumber } from '@/shared/lib';
 import { downloadExcel } from '@/shared/lib/excel';
 import { useAuth } from '@/shared/auth/AuthContext';
@@ -13,7 +15,7 @@ import { ReportInvoiceLookup } from '@/features/orders/delivery-waves/ReceiptInv
 import '@/features/orders/delivery-waves/deliveryPlan.css';
 import { loadAllReportRows } from './reportExport';
 import { labelOf, REPORT_TITLES } from './reportLayout';
-import { ExportErrorCallout, ReportNotes, useDebounced } from './reportShared';
+import { ExportErrorCallout, useDebounced } from './reportShared';
 import type { ReceivableCustomerItem, ReceivableInvoiceItem } from './types';
 
 export function ReceivablesReportView() {
@@ -22,14 +24,14 @@ export function ReceivablesReportView() {
   const isGlobal = user?.role === 'Admin' || user?.role === 'Operator';
 
   const [view, setView] = useState<'invoices' | 'customers'>('invoices');
-  const [draft, setDraft] = useState({
-    dueFrom: '',
-    dueTo: '',
+  const [draft, setDraft, clearFilters] = useRememberedFilters(user?.id, 'receivables', () => ({
+    dueFrom: defaultDashboardDates().fromDate,
+    dueTo: defaultDashboardDates().toDate,
     regionId: '',
     search: '',
     bucket: '',
     includeSettled: false,
-  });
+  }));
   const filters = useDebounced(draft, 350);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -124,17 +126,9 @@ export function ReceivablesReportView() {
     <>
       <PageHeader
         title={REPORT_TITLES.receivables}
-        actions={
-          <div style={{ display: 'flex', gap: 8 }}>
-            {isGlobal && <Button onClick={() => navigate('/debts')}>Mở màn hình Công nợ</Button>}
-            <Button disabled={dateInvalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>
-              Xuất Excel
-            </Button>
-          </div>
-        }
       />
 
-      <div className="card report-filters">
+      <AdvancedFilterCard className="report-filters">
         <label className="lbl">Từ hạn thu (tuỳ chọn)<DateInput value={draft.dueFrom} onChange={dueFrom => setDraft(f => ({ ...f, dueFrom }))} /></label>
         <label className="lbl">Đến hạn thu (tuỳ chọn)<DateInput value={draft.dueTo} onChange={dueTo => setDraft(f => ({ ...f, dueTo }))} /></label>
         <label className="lbl">Khu vực
@@ -148,8 +142,8 @@ export function ReceivablesReportView() {
           <input type="checkbox" checked={draft.includeSettled} onChange={e => setDraft(f => ({ ...f, includeSettled: e.target.checked }))} />
           <span>Gồm đơn đã tất toán</span>
         </label>
-        <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={dateInvalid}>Làm mới</Button>
-      </div>
+        <Button onClick={clearFilters}>Xóa lọc</Button>
+      </AdvancedFilterCard>
 
       <ExportErrorCallout message={exportError} />
       {dateInvalid ? <Callout tone="danger">Khoảng hạn thu không hợp lệ.</Callout> : (
@@ -193,7 +187,11 @@ export function ReceivablesReportView() {
                   </Button>
                 </div>
 
-                <Card title={view === 'invoices' ? `Danh sách đơn công nợ · Tính đến ${formatDate(data.asOfDate)}` : 'Tổng hợp công nợ theo Nhà bán lẻ'}>
+                <Card title={view === 'invoices' ? `Danh sách đơn công nợ · Tính đến ${formatDate(data.asOfDate)}` : 'Tổng hợp công nợ theo Nhà bán lẻ'} actions={<div className="row-wrap">
+                    <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={dateInvalid}>Tải lại</Button>
+                    <Button disabled={dateInvalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>Xuất Excel</Button>
+                    {isGlobal && <Button onClick={() => navigate('/debts')}>Mở màn hình Công nợ</Button>}
+                  </div>}>
                   <div className="report-table">
                     {view === 'invoices' ? (
                       <SimpleTable
@@ -251,8 +249,6 @@ export function ReceivablesReportView() {
                     onPageSizeChange={size => { setPageSize(size); setPage(1); }}
                   />
                 </Card>
-
-                <ReportNotes scope={data.scope} notes={data.notes} />
               </>
             );
           }}

@@ -13,6 +13,7 @@ import {
   type ActionDropdownItem,
   Button,
   ConfirmDialog,
+  AdvancedFilterCard,
   DataTable,
   PageHeader,
   Select,
@@ -212,16 +213,9 @@ export function ReceiptsPage() {
       <PageHeader
         title="Nhập kho"
         subtitle="Quản lý và tiếp nhận hàng hóa từ nhà sản xuất vào kho tổng và kho vùng."
-        actions={
-          canCreate ? (
-            <Button variant="primary" onClick={() => navigate('/receipts/new')}>
-              + Tạo phiếu nhập
-            </Button>
-          ) : undefined
-        }
       />
 
-      <div className="row-wrap" style={{ gap: 12, marginBottom: 8 }}>
+      <AdvancedFilterCard>
         <label className="lbl">Trạng thái
           <Select
             value={statusFilter}
@@ -236,10 +230,21 @@ export function ReceiptsPage() {
         <WarehouseRegionFilters warehouses={filterWarehouses} warehouseLabel="Kho nhận"
             warehouseId={warehouseId} regionId={regionId} onWarehouseChange={setWarehouseId} onRegionChange={setRegionId} />
         <label className="lbl">Thời gian tạo<Select value={activeSort?.field === 'createdAt' ? activeSort.direction : 'desc'} onChange={e => sortProps.onChange('createdAt', e.target.value as 'desc' | 'asc')} options={[{ value: 'desc', label: 'Mới nhất' }, { value: 'asc', label: 'Cũ nhất' }]} /></label>
-      </div>
+      </AdvancedFilterCard>
 
       <DataTable
         title="Danh sách phiếu nhập kho"
+        reloadAction={<Button loading={query.isFetching || totalsQuery.isFetching} onClick={() => {
+          void query.refetch();
+          if (pageIds.length) void totalsQuery.refetch();
+        }}>Tải lại</Button>}
+        actions={
+          canCreate ? (
+            <Button variant="primary" onClick={() => navigate('/receipts/new')}>
+              + Tạo phiếu nhập
+            </Button>
+          ) : undefined
+        }
         rows={pageRows}
         loading={query.isLoading || query.isPlaceholderData}
         error={query.isPlaceholderData ? undefined : query.error}

@@ -1,3 +1,5 @@
+import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
+import { addDays } from '@/shared/lib/dates';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { defaultDashboardDates } from '@/features/dashboard/dashboardModel';
@@ -5,7 +7,7 @@ import { http } from '@/shared/api/http';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { formatMoney, formatNumber } from '@/shared/lib';
 import { formatInstantDateTime } from '@/shared/lib/dates';
-import { Button, Callout, Card, DateInput, FormField, Input, PageHeader, QueryState, SimpleTable, Stat } from '@/shared/ui';
+import { AdvancedFilterCard, Button, Callout, Card, DateInput, FormField, Input, PageHeader, Pagination, QueryState, SimpleTable, Stat } from '@/shared/ui';
 import { rangeError, REPORT_TITLES } from './reportLayout';
 import type { PagedList } from './types';
 
@@ -26,8 +28,14 @@ interface LotDifference {
 
 export function PickingLotDifferenceReportView() {
   const { user } = useAuth();
-  const [filters, setFilters] = useState(() => ({ ...defaultDashboardDates(), search: '' }));
-  const [applied, setApplied] = useState(filters);
+
+  const defaults = () => {
+    const { fromDate, toDate } = defaultDashboardDates();
+    const earliest = addDays(toDate, -92);
+    return { fromDate: fromDate > earliest ? fromDate : earliest, toDate, search: '' };
+  };
+  const [applied, setApplied, clearFilters] = useRememberedFilters(user?.id, 'picking-lot-differences', defaults);
+  const [filters, setFilters] = useState(applied);
   const [page, setPage] = useState(1);
   const invalid = rangeError(filters.fromDate, filters.toDate) ||
     (Date.parse(filters.toDate) - Date.parse(filters.fromDate) > 92 * 86_400_000 ? 'Chọn khoảng ngày tối đa 93 ngày.' : null);
@@ -42,8 +50,7 @@ export function PickingLotDifferenceReportView() {
   return <>
     <PageHeader title={REPORT_TITLES['picking-lot-differences']}
       subtitle="Khoản công ty duyệt bù trên đơn trả trước, ghi nhận khi khách xác nhận đổi lô." />
-    <Card>
-      <form className="row-wrap" onSubmit={event => {
+    <AdvancedFilterCard as="form" onSubmit={event => {
         event.preventDefault();
         if (!invalid) { setApplied(filters); setPage(1); }
       }}>
@@ -54,15 +61,15 @@ export function PickingLotDifferenceReportView() {
         <FormField label="Mã đơn, SKU hoặc mã lô"><Input value={filters.search}
           onChange={event => setFilters({ ...filters, search: event.target.value })} /></FormField>
         <Button type="submit" disabled={!!invalid}>Áp dụng</Button>
-      </form>
-      {invalid && <Callout tone="danger">{invalid}</Callout>}
-    </Card>
+        <Button onClick={() => { clearFilters(); setFilters(defaults()); setPage(1); }}>Xóa lọc</Button>
+    </AdvancedFilterCard>
+    {invalid && <Callout tone="danger">{invalid}</Callout>}
     <QueryState query={query}>{report => <>
       <div className="row-wrap">
         <Stat label="Tổng chênh lệch các lượt đã xác nhận" value={formatMoney(report.totalDifference)} />
         <Stat label="Số lượt đổi lô" value={formatNumber(report.totalCount)} />
       </div>
-      <Card title="Chi tiết chênh lệch">
+      <Card title="Chi tiết chênh lệch" actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
         <SimpleTable<LotDifference> rows={report.items} paginate={false} columns={[
           { header: 'Thời điểm áp dụng', cell: row => formatInstantDateTime(row.appliedAt) },
           { header: 'Đơn / Phiếu soạn / Kho', cell: row => <>{row.orderCode}<div>{row.documentCode} · {row.warehouseCode}</div></> },
@@ -73,11 +80,10 @@ export function PickingLotDifferenceReportView() {
           { header: 'Công ty bù', cell: row => formatMoney(row.price.companyDifference) },
           { header: 'Người duyệt', cell: row => row.approverName ?? row.approvedBy },
         ]} />
-        {report.totalCount > report.pageSize && <div className="row-wrap">
-          <Button disabled={report.page <= 1} onClick={() => setPage(report.page - 1)}>Trước</Button>
-          <span>Trang {report.page} / {Math.ceil(report.totalCount / report.pageSize)}</span>
-          <Button disabled={report.page * report.pageSize >= report.totalCount} onClick={() => setPage(report.page + 1)}>Sau</Button>
-        </div>}
+        <Pagination currentPage={report.page} totalCount={report.totalCount} pageSize={report.pageSize}
+          totalPages={Math.max(1, Math.ceil(report.totalCount / report.pageSize))} itemCount={report.items.length}
+          loading={query.isFetching} hasPrev={report.page > 1} hasNext={report.page * report.pageSize < report.totalCount}
+          onPage={setPage} onPrev={() => setPage(report.page - 1)} onNext={() => setPage(report.page + 1)} />
       </Card>
     </>}</QueryState>
   </>;

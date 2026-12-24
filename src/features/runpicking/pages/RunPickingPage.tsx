@@ -5,7 +5,7 @@ import { useAuth } from '@/shared/auth/AuthContext';
 import { errorMessage } from '@/shared/api/errors';
 import { useLocation, useNavigate } from '@/shared/router/compat';
 import { parsePage, useEnumParam, useQueryParams, useStringParam } from '@/shared/router/listState';
-import { Button, Callout, Card, Chip, PageHeader, Pagination, Select, SimpleTable, Stat, type Tone } from '@/shared/ui';
+import { AdvancedFilterCard, Button, Callout, Card, Chip, PageHeader, Pagination, Select, SimpleTable, Stat, type Tone } from '@/shared/ui';
 import { formatCases, formatNumber, formatPercent, statusLabel } from '@/shared/lib';
 import { formatDate, formatInstantDateTime } from '@/shared/lib/dates';
 import { usePickingListPage } from '../hooks';
@@ -97,88 +97,88 @@ export function RunPickingPage() {
         subtitle="Phiếu được tạo theo từng kho sau khi đơn bán hàng đủ điều kiện thành đơn thực hiện. Mỗi dòng giữ nguyên lô hàng và giá đã chốt từ phân bổ."
         actions={requestedCode ? <button className="btn" onClick={() => navigate('/runpicking')}>Xem tất cả phiếu</button> : undefined}
       />
-      <Card title="Bộ lọc">
-        <div className="row-wrap" style={{ gap: 12 }}>
-          <WarehouseRegionFilters warehouses={visibleWarehouses} warehouseId={warehouseId} regionId={regionId}
-            onWarehouseChange={setWarehouseId} onRegionChange={setRegionId} />
-          <Select
-            value={status}
-            onChange={(event) => setStatus(event.target.value as PickingStatus | '')}
-            placeholder="Tất cả trạng thái"
-            options={Object.entries(STATUS).map(([code, meta]) => ({ value: code, label: meta.label }))}
-          />
-          <Select
-            aria-label="Sắp xếp"
-            value={activeSort ? `${activeSort.field}:${activeSort.direction}` : ''}
-            onChange={(event) => {
-              const val = event.target.value;
-              if (!val) { setSort(''); return; }
-              const [field, dir] = val.split(':') as [PickingSortField, 'asc' | 'desc'];
-              setSort(field, dir);
-            }}
-            options={[
-              { value: '', label: 'Mặc định (mới nhất)' },
-              { value: 'createdAt:asc', label: 'Ngày tạo ↑ (cũ nhất)' },
-              { value: 'createdAt:desc', label: 'Ngày tạo ↓ (mới nhất)' },
-              { value: 'pickingCode:asc', label: 'Mã phiếu ↑ A→Z' },
-              { value: 'pickingCode:desc', label: 'Mã phiếu ↓ Z→A' },
-            ]}
-          />
-        </div>
-      </Card>
+      <AdvancedFilterCard>
+        <WarehouseRegionFilters warehouses={visibleWarehouses} warehouseId={warehouseId} regionId={regionId}
+          onWarehouseChange={setWarehouseId} onRegionChange={setRegionId} />
+        <Select
+          value={status}
+          onChange={(event) => setStatus(event.target.value as PickingStatus | '')}
+          placeholder="Tất cả trạng thái"
+          options={Object.entries(STATUS).map(([code, meta]) => ({ value: code, label: meta.label }))}
+        />
+        <Select
+          aria-label="Sắp xếp"
+          value={activeSort ? `${activeSort.field}:${activeSort.direction}` : ''}
+          onChange={(event) => {
+            const val = event.target.value;
+            if (!val) { setSort(''); return; }
+            const [field, dir] = val.split(':') as [PickingSortField, 'asc' | 'desc'];
+            setSort(field, dir);
+          }}
+          options={[
+            { value: '', label: 'Mặc định (mới nhất)' },
+            { value: 'createdAt:asc', label: 'Ngày tạo ↑ (cũ nhất)' },
+            { value: 'createdAt:desc', label: 'Ngày tạo ↓ (mới nhất)' },
+            { value: 'pickingCode:asc', label: 'Mã phiếu ↑ A→Z' },
+            { value: 'pickingCode:desc', label: 'Mã phiếu ↓ Z→A' },
+          ]}
+        />
+      </AdvancedFilterCard>
 
-      {lists.isPending && (
-        <div className="loading">
-          <span className="spinner" /> Đang tải dữ liệu…
-        </div>
-      )}
-      {lists.isError && (
-        <Callout tone="danger">
-          {errorMessage(lists.error)}
-          {(after || before) && (
-            <>
-              {' '}
-              <Button size="sm" onClick={firstPage}>Về trang đầu</Button>
-            </>
-          )}
-        </Callout>
-      )}
-      {data && !lists.isError && (
-        <>
-          <div className="stats-grid" style={{ marginBottom: 12 }}>
-            <Stat label="Tổng phiếu" value={formatNumber(data.totalCount)} />
-            <Stat label="Đang soạn" value={formatNumber(data.statusCounts.InProgress)} />
-            <Stat label="Đã xong" value={formatNumber(data.statusCounts.Completed)} />
-            <Stat label="Ngoại lệ" value={formatNumber(data.statusCounts.Exception)} />
+      <Card title="Danh sách phiếu soạn hàng" actions={<Button loading={lists.isFetching} onClick={() => void lists.refetch()}>Tải lại</Button>}>
+        {lists.isPending && (
+          <div className="loading">
+            <span className="spinner" /> Đang tải dữ liệu…
           </div>
-          {data.rows.map((list) => (
-            <PickingCard
-              key={list.id}
-              list={list}
-              open={openId === list.id || openId === null && requestedCode === list.pickingCode}
-              onToggle={() => setOpenId(openId === list.id || openId === null && requestedCode === list.pickingCode ? '' : list.id)}
-            />
-          ))}
-          {data.rows.length === 0 && (
-            <Card>
-              {stalePage ? 'Trang đã chọn không còn phiếu soạn nào.' : 'Không có phiếu soạn phù hợp bộ lọc.'}
-              {stalePage && (
-                <>
-                  {' '}
-                  <Button size="sm" onClick={firstPage}>Về trang đầu</Button>
-                </>
-              )}
-            </Card>
-          )}
-          <Pagination currentPage={currentPage} totalPages={totalPages} totalCount={data.totalCount}
-            pageSize={size} itemCount={data.rows.length} pageSizeOptions={PAGE_SIZES} pageSizeLabel="Số phiếu mỗi trang" loading={lists.isFetching}
-            hasPrev={data.pageInfo.hasPreviousPage} hasNext={data.pageInfo.hasNextPage}
-            navigablePages={[1, currentPage, ...(data.pageInfo.hasPreviousPage ? [currentPage - 1] : []), ...(data.pageInfo.hasNextPage ? [currentPage + 1] : [])]}
-            onPrev={goPrev} onNext={goNext}
-            onPage={n => { if (n === 1) firstPage(); else if (n === currentPage - 1) goPrev(); else if (n === currentPage + 1) goNext(); }}
-            onPageSizeChange={n => setSize(String(n) as `${PageSize}`)} />
-        </>
-      )}
+        )}
+        {lists.isError && (
+          <Callout tone="danger">
+            {errorMessage(lists.error)}
+            {(after || before) && (
+              <>
+                {' '}
+                <Button size="sm" onClick={firstPage}>Về trang đầu</Button>
+              </>
+            )}
+          </Callout>
+        )}
+        {data && !lists.isError && (
+          <>
+            <div className="stats-grid" style={{ marginBottom: 12 }}>
+              <Stat label="Tổng phiếu" value={formatNumber(data.totalCount)} />
+              <Stat label="Đang soạn" value={formatNumber(data.statusCounts.InProgress)} />
+              <Stat label="Đã xong" value={formatNumber(data.statusCounts.Completed)} />
+              <Stat label="Ngoại lệ" value={formatNumber(data.statusCounts.Exception)} />
+            </div>
+            {data.rows.map((list) => (
+              <PickingCard
+                key={list.id}
+                list={list}
+                open={openId === list.id || openId === null && requestedCode === list.pickingCode}
+                onToggle={() => setOpenId(openId === list.id || openId === null && requestedCode === list.pickingCode ? '' : list.id)}
+              />
+            ))}
+            {data.rows.length === 0 && (
+              <div>
+                {stalePage ? 'Trang đã chọn không còn phiếu soạn nào.' : 'Không có phiếu soạn phù hợp bộ lọc.'}
+                {stalePage && (
+                  <>
+                    {' '}
+                    <Button size="sm" onClick={firstPage}>Về trang đầu</Button>
+                  </>
+                )}
+              </div>
+            )}
+            <Pagination currentPage={currentPage} totalPages={totalPages} totalCount={data.totalCount}
+              pageSize={size} itemCount={data.rows.length} pageSizeOptions={PAGE_SIZES} pageSizeLabel="Số phiếu mỗi trang" loading={lists.isFetching}
+              hasPrev={data.pageInfo.hasPreviousPage} hasNext={data.pageInfo.hasNextPage}
+              navigablePages={[1, currentPage, ...(data.pageInfo.hasPreviousPage ? [currentPage - 1] : []), ...(data.pageInfo.hasNextPage ? [currentPage + 1] : [])]}
+              onPrev={goPrev} onNext={goNext}
+              onPage={n => { if (n === 1) firstPage(); else if (n === currentPage - 1) goPrev(); else if (n === currentPage + 1) goNext(); }}
+              onPageSizeChange={n => setSize(String(n) as `${PageSize}`)} />
+          </>
+        )}
+      </Card>
     </>
   );
 }

@@ -4,6 +4,7 @@ import { Pagination } from '../pagination/components/Pagination';
 
 export interface SimpleColumn<T> {
   header: string;
+  headerContent?: ReactNode;
   cell: (row: T, index: number) => ReactNode;
   width?: string;
   align?: 'left' | 'right' | 'center';
@@ -35,63 +36,71 @@ export function SimpleTable<T>({ columns, summaryColumns, rows, empty = 'Không 
   const current = Math.min(page, totalPages);
   const offset = paginate ? (current - 1) * size : 0;
   const visibleRows = paginate ? rows.slice(offset, offset + size) : rows;
-  return (
+  const table = (
     <>
-    <div className="tbl-wrap table-fit">
-      <table className={`tbl${compact ? ' compact' : ''}`}>
-        <colgroup>
-          {listColumns.map(({ column: c, index }) => (
-            <col key={index} style={/thao tác/i.test(c.header) ? { width: c.width || 180 } : /^chọn$/i.test(c.header) ? { width: 60 } : undefined} />
-          ))}
-        </colgroup>
-        <thead>
-          <tr>
-            {listColumns.map(({ column: c, index: i }) => (
-              <th key={i} style={{ textAlign: c.align ?? 'left' }} title={c.header}>
-                {c.header}
-              </th>
+      <div className="tbl-wrap table-fit">
+        <table className={`tbl${compact ? ' compact' : ''}`}>
+          <colgroup>
+            {listColumns.map(({ column: c, index }) => (
+              <col key={index} style={/thao tác/i.test(c.header) ? { width: c.width || 180 } : /^chọn$/i.test(c.header) ? { width: c.width || 60 } : undefined} />
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {visibleRows.map((r, ri) => (
-            <tr
-              key={ri}
-              className={onRowClick ? 'clickable' : undefined}
-              onClick={onRowClick ? () => onRowClick(r) : undefined}
-              onKeyDown={onRowClick ? event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onRowClick(r); } } : undefined}
-              role={onRowClick ? 'button' : undefined}
-              tabIndex={onRowClick ? 0 : undefined}
-            >
-              {listColumns.map(({ column: c, index: ci }) => (
-                <td key={ci} data-label={c.header} style={{ textAlign: c.align ?? 'left' }}>
-                  {c.cell(r, ri + offset)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-        {footer && rows.length > 0 && (
-          <tfoot>
-            <tr className="tbl-total">
+          </colgroup>
+          <thead>
+            <tr>
               {listColumns.map(({ column: c, index: i }) => (
-                <td key={i} style={{ textAlign: c.align ?? 'left' }}>
-                  {footer[i]}
-                </td>
+                <th key={i} style={{ textAlign: c.align ?? 'left' }} title={c.header}>
+                  {c.headerContent ?? c.header}
+                </th>
               ))}
             </tr>
-          </tfoot>
-        )}
-      </table>
-      {rows.length === 0 && <p className="muted" style={{ margin: '10px 14px' }}>{empty}</p>}
-    </div>
-    {footer && hasDetails && <details><summary>Tổng hợp tất cả bản ghi</summary><dl className="table-detail-fields">
-      {columns.map((c, i) => <div key={i}><dt>{c.header || 'Tổng'}</dt><dd>{footer[i]}</dd></div>)}
-    </dl></details>}
-    {paginate && <Pagination currentPage={current} pageSize={size} totalCount={rows.length} totalPages={totalPages}
-      hasPrev={current > 1} hasNext={current < totalPages} onPage={setPage}
-      onPrev={() => setPage(current - 1)} onNext={() => setPage(current + 1)}
-      onPageSizeChange={value => { setSize(value); setPage(1); }} />}
+          </thead>
+          <tbody>
+            {visibleRows.map((r, ri) => (
+              <tr
+                key={ri}
+                className={onRowClick ? 'clickable' : undefined}
+                onClick={onRowClick ? () => onRowClick(r) : undefined}
+                onKeyDown={onRowClick ? event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onRowClick(r); } } : undefined}
+                role={onRowClick ? 'button' : undefined}
+                tabIndex={onRowClick ? 0 : undefined}
+              >
+                {listColumns.map(({ column: c, index: ci }) => (
+                  <td key={ci} data-label={c.header} style={{ textAlign: c.align ?? 'left' }}>
+                    {c.cell(r, ri + offset)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+          {footer && rows.length > 0 && (
+            <tfoot>
+              <tr className="tbl-total">
+                {listColumns.map(({ column: c, index: i }) => (
+                  <td key={i} style={{ textAlign: c.align ?? 'left' }}>
+                    {footer[i]}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          )}
+        </table>
+        {rows.length === 0 && <p className="muted" style={{ margin: '10px 14px' }}>{empty}</p>}
+      </div>
+      {footer && hasDetails && <details><summary>Tổng hợp tất cả bản ghi</summary><dl className="table-detail-fields">
+        {columns.map((c, i) => <div key={i}><dt>{c.header || 'Tổng'}</dt><dd>{footer[i]}</dd></div>)}
+      </dl></details>}
     </>
+  );
+
+  if (!paginate) return table;
+
+  return (
+    <div className="simple-table">
+      {table}
+      <Pagination currentPage={current} pageSize={size} totalCount={rows.length} totalPages={totalPages}
+        hasPrev={current > 1} hasNext={current < totalPages} onPage={setPage}
+        onPrev={() => setPage(current - 1)} onNext={() => setPage(current + 1)}
+        onPageSizeChange={value => { setSize(value); setPage(1); }} />
+    </div>
   );
 }

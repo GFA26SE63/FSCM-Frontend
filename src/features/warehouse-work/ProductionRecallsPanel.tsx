@@ -119,6 +119,7 @@ export function ProductionRecallsPanel() {
       <DataTable
         stateKey="recall-cases"
         title="Hồ sơ thu hồi lô sản xuất"
+        reloadAction={<Button loading={list.isFetching} onClick={() => void list.refetch()}>Tải lại</Button>}
         subtitle="Giữ hàng theo BID và theo dõi tem thùng từ nhà máy đến đại lý."
         rows={list.data}
         error={list.error}

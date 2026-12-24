@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { graphql } from '@/shared/api/graphql';
 import { isIsoDate } from '@/shared/router/listState';
-import { Button, Callout, Card, QueryState, SimpleTable, ToggleSwitch } from '@/shared/ui';
+import { Button, Callout, Card, Input, QueryState, SimpleTable, ToggleSwitch } from '@/shared/ui';
 import { compareHolidayDays, formatHolidayDay, mergeHolidayRange, parseHolidayDay } from '../holidayRange';
 import { useSaveConfigurationEntries } from '../hooks';
 import { HolidayDayPicker } from './HolidayDayPicker';
@@ -35,6 +35,8 @@ async function readHolidays() {
 function HolidayForm({ current }: { current: Awaited<ReturnType<typeof readHolidays>> }) {
   const [dates, setDates] = useState(current.dates);
   const [disabled, setDisabled] = useState(() => new Set(current.disabled));
+  const [search, setSearch] = useState('');
+  const visibleDates = dates.map((date, index) => ({ date, index })).filter(row => row.date.includes(search.trim()));
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const hasRange = Boolean(from || to);
@@ -44,7 +46,7 @@ function HolidayForm({ current }: { current: Awaited<ReturnType<typeof readHolid
   const bulk = useBulkDelete(dates, indexes => {
     setDisabled(new Set([...disabled].filter(date => dates.some((value, index) => value === date && !indexes.has(index)))));
     setDates(rows => rows.filter((_, index) => !indexes.has(index)));
-  }, { pending: save.isPending });
+  }, { pending: save.isPending, inHeader: true, visible: new Set(visibleDates.map(row => row.index)) });
   const incomplete = dates.some(date => !parseHolidayDay(date));
   const duplicate = new Set(dates).size !== dates.length;
   const { showErrors, validate } = useSaveValidation(!incomplete && !duplicate && (!hasRange || validRange), dates, from, to);
@@ -53,9 +55,10 @@ function HolidayForm({ current }: { current: Awaited<ReturnType<typeof readHolid
     || disabled.size !== current.disabled.length || current.disabled.some(date => !disabled.has(date));
 
   return <div className="config-sections">
-    <Card title="Ngày nghỉ sản xuất">
+    <Card title="Ngày nghỉ sản xuất" actions={<Button variant="primary" disabled={save.isPending || incomplete}
+      onClick={() => { bulk.clear(); setSearch(''); setDates(rows => ['', ...rows]); }}>Thêm ngày nghỉ</Button>}>
       <div className="config-section-body">
-        <p className="muted">Ngày nghỉ lặp lại hằng năm theo ngày/tháng. Ngày 29/02 chỉ áp dụng vào năm nhuận.</p>
+
         <div className="config-fields config-fields--three holiday-range">
           <section className="stack"><strong>Từ ngày</strong>
             <HolidayDayPicker label="Từ ngày" value={from} disabled={save.isPending} onChange={setFrom} />
@@ -64,7 +67,7 @@ function HolidayForm({ current }: { current: Awaited<ReturnType<typeof readHolid
             <HolidayDayPicker label="Đến ngày" value={to} disabled={save.isPending} onChange={setTo} />
           </section>
           <div>
-            <Button disabled={save.isPending || !validRange} onClick={() => {
+            <Button variant="primary" disabled={save.isPending || !validRange} onClick={() => {
               setDates(mergeHolidayRange(dates, from, to));
               bulk.clear();
               clearRange();
@@ -72,14 +75,16 @@ function HolidayForm({ current }: { current: Awaited<ReturnType<typeof readHolid
             {hasRange && <Button disabled={save.isPending} onClick={clearRange}>Bỏ chọn</Button>}
           </div>
         </div>
-        <span className="muted small">Tính cả hai đầu khoảng. Khoảng ngày như 31/12 đến 02/01 được tính qua năm mới.</span>
+
         {showErrors && hasRange && !validRange && <Callout tone="danger">
           Chọn đủ ngày bắt đầu và ngày kết thúc.
         </Callout>}
-        <SimpleTable rows={dates} resetPageKey={String(dates.length)} empty="Chưa có ngày nghỉ sản xuất." columns={[
-          bulk.column,
+        <Input aria-label="Tìm ngày nghỉ" placeholder="Tìm theo ngày/tháng (dd/mm)" value={search}
+          onChange={event => { bulk.clear(); setSearch(event.target.value); }} />
+        <SimpleTable rows={visibleDates} resetPageKey={search + ':' + dates.length} empty="Không có ngày nghỉ phù hợp." columns={[
+          { ...bulk.column, cell: ({ date, index }) => bulk.column.cell(date, index) },
           { header: 'STT', cell: (_, index) => index + 1 },
-          { header: 'Ngày nghỉ', cell: (date, index) => (
+          { header: 'Ngày nghỉ', cell: ({ date, index }) => (
             <HolidayDayPicker label={`Ngày nghỉ ${index + 1}`}
               value={date} disabled={save.isPending} onChange={value => {
                 if (disabled.has(date)) {
@@ -88,22 +93,19 @@ function HolidayForm({ current }: { current: Awaited<ReturnType<typeof readHolid
                 setDates(rows => rows.map((row, i) => i === index ? value : row));
               }} />
           ) },
-          { header: 'Đang dùng', cell: (date, index) => <ToggleSwitch hideLabel hideState label={`Áp dụng ngày nghỉ ${index + 1}`}
+          { header: 'Đang dùng', cell: ({ date, index }) => <ToggleSwitch hideLabel hideState label={`Áp dụng ngày nghỉ ${index + 1}`}
             checked={!disabled.has(date)} disabled={save.isPending || !parseHolidayDay(date)} onChange={enabled =>
               setDisabled(current => new Set(enabled ? [...current].filter(item => item !== date) : [...current, date]))} /> },
-          { header: 'Thao tác', width: '100px', cell: (_, index) => (
+          { header: 'Thao tác', width: '100px', cell: ({ index }) => (
             <Button size="sm" variant="danger" disabled={save.isPending} aria-label={`Xóa ngày nghỉ ${index + 1}`}
               onClick={() => bulk.remove([index])}>Xóa</Button>
           ) },
         ]} />
         {showErrors && incomplete && <Callout tone="danger">Chọn ngày nghỉ hợp lệ cho từng dòng.</Callout>}
         {showErrors && !incomplete && duplicate && <Callout tone="danger">Ngày nghỉ không được trùng nhau.</Callout>}
-        <div className="config-actions">
-          {bulk.actions}
-          <Button disabled={save.isPending || incomplete} onClick={() => {
-            bulk.clear();
-            setDates(rows => ['', ...rows]);
-          }}>Thêm ngày nghỉ</Button>
+        {bulk.actions}
+        <div className="config-actions config-save-actions">
+          {bulk.footerDelete}
           <Button variant="primary" loading={save.isPending} disabled={!changed && !hasRange}
             onClick={() => {
               if (!validate()) return;

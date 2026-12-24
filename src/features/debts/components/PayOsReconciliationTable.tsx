@@ -51,6 +51,7 @@ export function PayOsReconciliationTable({ mayResolve }: { mayResolve: boolean }
       <DataTable
         stateKey="payos-reconciliation"
         title="Giao dịch payOS cần đối soát"
+        reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
         rows={query.data}
         error={query.error}
         loading={query.isLoading}

@@ -104,32 +104,31 @@ function RankingPageContent() {
     }
   }
 
+  const rankingActions = <div className="row-wrap">
+    <Button
+      disabled={Boolean(validationError) || activeQuery.isFetching}
+      onClick={() => void activeQuery.refetch()}
+    >
+      {activeQuery.isFetching ? 'Đang tải…' : 'Tải lại'}
+    </Button>
+    <Button
+      disabled={Boolean(validationError) || !activeQuery.data || activeQuery.isFetching}
+      loading={exporting}
+      onClick={() => {
+        setExporting(true);
+        setExportError('');
+        void handleExportExcel().catch(error => setExportError(errorMessage(error)))
+          .finally(() => setExporting(false));
+      }}
+    >
+      Xuất Excel
+    </Button>
+  </div>;
+
   return (
     <>
       <PageHeader
-        title="Quản lý KPI & Xếp hạng kinh doanh"
-        actions={tab !== 'kpi' ? (
-          <div className="row-wrap">
-            <Button
-              disabled={Boolean(validationError) || !activeQuery.data || activeQuery.isFetching}
-              loading={exporting}
-              onClick={() => {
-                setExporting(true);
-                setExportError('');
-                void handleExportExcel().catch(error => setExportError(errorMessage(error)))
-                  .finally(() => setExporting(false));
-              }}
-            >
-              Xuất Excel
-            </Button>
-            <Button
-              disabled={Boolean(validationError) || activeQuery.isFetching}
-              onClick={() => void activeQuery.refetch()}
-            >
-              {activeQuery.isFetching ? 'Đang tải…' : 'Tải lại'}
-            </Button>
-          </div>
-        ) : undefined}
+        title="KPI"
       />
 
       {exportError && <Callout tone="danger">{exportError}</Callout>}
@@ -158,13 +157,13 @@ function RankingPageContent() {
                 {(report) => (
                   <>
                     <p className="muted small">Xếp theo doanh thu ghi nhận từ cao xuống thấp trong kỳ đã chọn.</p>
-                    <SalesRankingTable rows={report.entries} filters={filters} />
+                    <SalesRankingTable actions={rankingActions} rows={report.entries} filters={filters} />
                   </>
                 )}
               </QueryState>
             ) : (
               <QueryState query={products}>
-                {(report) => <ProductRankingTable rows={report.entries} quantityUnit={report.quantityUnit} />}
+                {(report) => <ProductRankingTable actions={rankingActions} rows={report.entries} quantityUnit={report.quantityUnit} />}
               </QueryState>
             )
           )}

@@ -154,6 +154,6 @@ test('all-customer scope displays rows, while failed detail lookups hide stale r
   const failed = renderDetail(promotion, { retailers: { error, refetch: () => { retries++; } } });
   assert.equal(failed.tables[1].error, error);
   assert.equal(failed.tables[1].rows, undefined);
-  failed.actions.find(action => action.children === 'Tải lại khách hàng').onClick();
+  failed.tables[1].reloadAction.props.onClick();
   assert.equal(retries, 1);
 });

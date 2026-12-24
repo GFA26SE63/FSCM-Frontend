@@ -24,11 +24,14 @@ export function useRedeemScope(opts: { search?: string; regionId?: string; sales
   const rewards = useQuery({ queryKey: ['redeem', 'lookup', 'rewards', search], queryFn: () => lookupRewardIds(search!), enabled: !!search, staleTime: 60_000, retry: false });
   const ready = (!regionId || region.isSuccess) && (!salesGroupId || group.isSuccess) && (!search || (retailers.isSuccess && rewards.isSuccess));
   const error = region.error ?? group.error ?? retailers.error ?? rewards.error;
+  const lookups = [region, group, retailers, rewards];
+  const isFetching = lookups.some(query => query.isFetching);
+  const retry = () => Promise.all(lookups.filter(query => query.isError).map(query => query.refetch()));
   let scope: string[] | undefined;
   if (regionId && salesGroupId) scope = (region.data ?? []).filter((id) => (group.data ?? []).includes(id));
   else if (regionId) scope = region.data;
   else if (salesGroupId) scope = group.data;
-  return { ready, error, scopeRetailerIds: scope, searchRetailerIds: retailers.data, searchRewardIds: rewards.data };
+  return { ready, error, isFetching, retry, scopeRetailerIds: scope, searchRetailerIds: retailers.data, searchRewardIds: rewards.data };
 }
 
 export const useRedemptions = () => useQuery({ queryKey: ['redeem', 'list'], queryFn: redeemApi.list });

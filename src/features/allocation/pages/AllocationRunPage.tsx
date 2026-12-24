@@ -1,12 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { http } from '@/shared/api/http';
 import { Link, useNavigate } from '@/shared/router/compat';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { hasOperation } from '@/shared/auth/permissions';
 import { allocationTracePath, allocationTracePermission } from '../allocationTraceApi';
 import { useEnumParam } from '@/shared/router/listState';
 import { useRestPagination, paginationQueryKeys } from '@/shared/pagination';
-import {
+import { Button,
   DataTable,
   PageHeader,
   Select,
@@ -55,8 +54,6 @@ export function AllocationRunPage() {
   const { user } = useAuth();
   const canTrace = hasOperation(user, allocationTracePermission);
   const navigate = useNavigate();
-  const schedule = useQuery({ queryKey: ['allocation-cutoff-times'],
-    queryFn: async () => (await http.get<string[]>('/allocation/purchase-order-batches/schedule')).data });
 
   const [statusFilter, setStatusFilter] = useEnumParam<OrderStatusFilter>(
     'status',
@@ -174,13 +171,11 @@ export function AllocationRunPage() {
   return (
     <>
       <PageHeader title="Phân bổ đơn hàng" />
-      <p className="muted" role="status">{schedule.data ? `Yêu cầu đặt hàng được gom theo các giờ chốt ${schedule.data.join(', ')} (giờ Việt Nam).`
-          : schedule.isError ? 'Không đọc được lịch phân bổ. Vui lòng tải lại trang.' : 'Đang tải lịch phân bổ…'}
-      </p>
       <DeliveryPlanningBatches />
       <PurchaseOrderBatches />
       <DataTable
         title="Lịch sử xử lý đơn hàng"
+        reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
         rows={rows}
         loading={query.isLoading || query.isFetching}
         error={query.error}

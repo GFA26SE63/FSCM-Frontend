@@ -96,9 +96,11 @@ export function RedeemPage() {
   return (
     <>
       <PageHeader title="Yêu cầu đổi quà" subtitle="Điểm được giữ đến khi hoàn tất hoặc từ chối yêu cầu."
-        actions={<><Button onClick={() => navigate('/reports?kind=redemptions')}>Báo cáo đổi quà</Button>{(status || aged || regionId || salesGroupId) && <Button onClick={() => navigate('/redeem')}>Bỏ lọc dashboard</Button>}</>} />
+        actions={<>{(status || aged || regionId || salesGroupId) && <Button onClick={() => navigate('/redeem')}>Bỏ lọc dashboard</Button>}</>} />
       <DataTable
         title="Yêu cầu đổi quà"
+        reloadAction={<Button loading={query.isFetching || scope.isFetching} disabled={!scope.ready && !scope.error}
+          onClick={() => { if (scope.ready) void query.refetch(); else void scope.retry(); }}>Tải lại</Button>}
         rows={rows}
         loading={query.isLoading || query.isPlaceholderData || !scope.ready}
         error={query.isPlaceholderData ? undefined : (query.error ?? scope.error)}

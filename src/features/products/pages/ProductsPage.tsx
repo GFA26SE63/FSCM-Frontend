@@ -180,6 +180,10 @@ export function ProductsPage() {
 
       <DataTable
         title="Danh sách sản phẩm"
+        reloadAction={<Button loading={query.isFetching || pricesQuery.isFetching} onClick={() => {
+          void query.refetch();
+          if (pageProductIds.length) void pricesQuery.refetch();
+        }}>Tải lại</Button>}
         rows={rows}
         loading={query.isLoading || query.isPlaceholderData || categoriesQuery.isLoading}
         error={query.isPlaceholderData ? undefined : query.error}

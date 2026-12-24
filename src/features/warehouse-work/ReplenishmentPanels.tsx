@@ -90,7 +90,7 @@ export function ReplenishmentRequestsPanel() {
         options={[{ value: '', label: 'Tất cả kho' }, ...warehouses.map(value => ({ value, label: value }))]} /></label>
       <Button type="button" onClick={() => { setSearch(''); setStatus(''); setWarehouse(''); }}>Xóa lọc</Button>
     </AdvancedFilterCard>
-    <Card title="Yêu cầu sản xuất bù hàng">
+    <Card title="Yêu cầu sản xuất bù hàng" actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
     <QueryState query={query}>{() => {
       return <div className="stack">
         <SimpleTable rows={rows} empty="Không có yêu cầu sản xuất bù phù hợp." columns={[
@@ -213,8 +213,10 @@ export function ReplenishmentCreateCard() {
       <Button type="button" onClick={() => { setSearch(''); setWarehouse(''); setOnlyShort(true); }}>Xóa lọc</Button>
       <ToggleSwitch label="Chỉ hiện đơn cần sản xuất" checked={onlyShort} onChange={setOnlyShort} />
     </AdvancedFilterCard>}
-  <Card title="Tạo phiếu yêu cầu sản xuất bù">
-    {mayManual && <div><Button type="button" onClick={() => setManual(true)}>Tạo thủ công (không theo khiếu nại)</Button></div>}
+  <Card title="Tạo phiếu yêu cầu sản xuất bù" actions={<div className="row-wrap">
+    {mayBatch && <Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
+    {mayManual && <Button type="button" onClick={() => setManual(true)}>Tạo thủ công (không theo khiếu nại)</Button>}
+  </div>}>
     {manual && <ManualReplenishmentModal onClose={() => setManual(false)} />}
     {mayBatch && <QueryState query={query}>{() => <div className="stack">
       <p className="muted">Các đơn khiếu nại đang chờ giao bù hoặc đổi hàng. Tồn kho được trừ dần theo thứ tự đơn; chỉ đơn còn thiếu hàng mới chọn được.</p>

@@ -113,10 +113,12 @@ export function DisposalPage() {
   const n = candidates.data?.length ?? 0;
   return (
     <>
-      <PageHeader title="Hủy hàng" actions={<Button variant="primary" onClick={() => navigate('/disposal/new')}>Lập phiếu hủy hàng hết hạn</Button>} />
+      <PageHeader title="Hủy hàng" />
       {n > 0 && <Callout tone="warn">Có {n} lô hàng đã hết hạn còn tồn kho, cần lập phiếu hủy.</Callout>}
       <DataTable
         title="Danh sách phiếu hủy"
+        reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
+        actions={<Button variant="primary" onClick={() => navigate('/disposal/new')}>Lập phiếu hủy hàng hết hạn</Button>}
         rows={rows}
         loading={query.isLoading || query.isPlaceholderData}
         error={query.isPlaceholderData ? undefined : query.error}

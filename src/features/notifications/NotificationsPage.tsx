@@ -46,7 +46,14 @@ export function NotificationsPage() {
       <PageHeader
         title="Thông báo"
         subtitle="Các thông báo dành riêng cho tài khoản của bạn. Thông báo của người dùng khác không được hiển thị."
-        actions={unreadCount != null && unreadCount > 0 ? (
+      />
+
+      <Card title="Danh sách thông báo" actions={<div className="row-wrap">
+        <Button loading={notifications.isFetching || summary.isFetching} onClick={() => {
+          void notifications.refetch();
+          void summary.refetch();
+        }}>Tải lại</Button>
+        {unreadCount != null && unreadCount > 0 ? (
           <button
             type="button"
             className="btn"
@@ -56,9 +63,7 @@ export function NotificationsPage() {
             Đánh dấu tất cả đã đọc
           </button>
         ) : undefined}
-      />
-
-      <Card>
+      </div>}>
         {summary.isError && <p role="alert">Không tải được tổng số thông báo. <Button size="sm" onClick={() => void summary.refetch()}>Thử lại</Button></p>}
         <div className="notification-tabs" role="tablist" aria-label="Bộ lọc thông báo">
           <button type="button" role="tab" aria-selected={tab === 'all'} className={`pill${tab === 'all' ? ' active' : ''}`} onClick={() => changeTab('all')}>

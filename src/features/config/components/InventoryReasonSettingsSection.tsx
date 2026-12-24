@@ -6,7 +6,6 @@ import { useDisposalReasonSettings, useInventoryLockReasonOptions, useReceivingR
 import { useSaveConfigurationEntries } from '../hooks';
 import { ReturnReasonSettings } from './ReturnReasonSettings';
 
-const reasonListHint = 'Lý do hiển thị theo thứ tự các dòng. Xóa dòng để bỏ lý do. Mục Khác đã có sẵn.';
 
 let rowSeq = 0;
 const nextId = () => ++rowSeq;
@@ -37,10 +36,10 @@ function LockReasonsForm({ initial }: { initial: StockLockReasonOption[] }) {
       code: row.code, label: row.label.trim() || row.code, enabled: false, archived: true,
     }))]);
     setRows(current => current.filter((_, index) => !indexes.has(index)));
-  }, { pending: save.isPending });
-  return <Card title="Lý do khóa hàng">
+  }, { pending: save.isPending, inHeader: true });
+  return <Card title="Lý do khóa hàng" actions={<Button variant="primary" disabled={save.isPending || rows.length + other.length + archived.length + removed.length >= 50}
+          onClick={() => setRows(cur => [...cur, { id: nextId(), label: '', code: newCode(), enabled: true, saved: false }])}>Thêm lý do</Button>}>
     <div className="config-section-body">
-      <p className="muted small">{reasonListHint} Xóa hoặc tắt “Đang dùng” đều không làm mất tên lý do trên lịch sử khóa.</p>
       <SimpleTable paginate={false} rows={rows} empty="Chưa có lý do nào." columns={[
         bulk.column,
         { header: '#', width: '48px', cell: (_row, index) => index + 1 },
@@ -51,14 +50,11 @@ function LockReasonsForm({ initial }: { initial: StockLockReasonOption[] }) {
         { header: '', width: '80px', cell: (_, index) => <Button size="sm" variant="danger" disabled={save.isPending}
           onClick={() => bulk.remove([index])}>Xóa</Button> },
       ]} />
-      <div className="config-actions">
-        {bulk.actions}
-        <Button disabled={save.isPending || rows.length + other.length + archived.length + removed.length >= 50}
-          onClick={() => setRows(cur => [...cur, { id: nextId(), label: '', code: newCode(), enabled: true, saved: false }])}>Thêm lý do</Button>
-      </div>
+      {bulk.actions}
       {showErrors && <Callout tone="danger">{error}</Callout>}
       {save.error && <Callout tone="danger">{save.error.message}</Callout>}
-      <div className="config-actions">
+      <div className="config-actions config-save-actions">
+        {bulk.footerDelete}
         <Button variant="primary" loading={save.isPending}
           onClick={() => {
             if (!validate()) return;
@@ -92,10 +88,9 @@ function SimpleReasonsForm({ initial, title, configKey, noun, reserveOther = tru
         ? `Tên phải khác nhau.${reserveOther ? ' Mục Khác đã có sẵn.' : ''}`
         : undefined;
   const { showErrors, validate } = useSaveValidation(!error, rows);
-  const bulk = useBulkDelete(rows, indexes => setRows(current => current.filter((_, index) => !indexes.has(index))), { pending: save.isPending });
-  return <Card title={title}>
+  const bulk = useBulkDelete(rows, indexes => setRows(current => current.filter((_, index) => !indexes.has(index))), { pending: save.isPending, inHeader: true });
+  return <Card title={title} actions={<Button variant="primary" disabled={save.isPending || rows.length >= 50} onClick={() => setRows(cur => [...cur, { id: nextId(), value: '', enabled: true }])}>Thêm lý do</Button>}>
     <div className="config-section-body">
-      <p className="muted small">{reserveOther ? reasonListHint : reasonListHint.replace(' Mục Khác đã có sẵn.', '')} Xóa không ảnh hưởng các phiếu đã tạo; tắt “Đang dùng” để tạm ngừng chọn.</p>
       <SimpleTable paginate={false} rows={rows} empty="Chưa có lý do nào." columns={[
         bulk.column,
         { header: '#', width: '48px', cell: (_row, index) => index + 1 },
@@ -106,13 +101,11 @@ function SimpleReasonsForm({ initial, title, configKey, noun, reserveOther = tru
         { header: '', width: '80px', cell: (_, index) => <Button size="sm" variant="danger" disabled={save.isPending}
           onClick={() => bulk.remove([index])}>Xóa</Button> },
       ]} />
-      <div className="config-actions">
-        {bulk.actions}
-        <Button disabled={save.isPending || rows.length >= 50} onClick={() => setRows(cur => [...cur, { id: nextId(), value: '', enabled: true }])}>Thêm lý do</Button>
-      </div>
+      {bulk.actions}
       {showErrors && <Callout tone="danger">{error}</Callout>}
       {save.error && <Callout tone="danger">{save.error.message}</Callout>}
-      <div className="config-actions">
+      <div className="config-actions config-save-actions">
+        {bulk.footerDelete}
         <Button variant="primary" loading={save.isPending}
           onClick={() => {
             if (validate()) save.mutate([{ key: configKey, value: reasons }]);

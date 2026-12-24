@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { paramName, parsePage, useQueryParams, type ParamUpdates } from '../router/listState';
 import { UrlStateScope } from './urlStateScope';
 import { Button } from './Button';
@@ -47,7 +47,6 @@ interface DataTableProps<T> {
   title?: ReactNode;
   subtitle?: ReactNode;
   /** Render the title row above the filter card instead of below it. */
-  titleAboveFilters?: boolean;
   /** Custom sort control placed inside the filter card; replaces the standalone "Sắp xếp danh sách" selector. */
   sortSlot?: ReactNode;
   /** Omit the default choice when the page already supplies a concrete sort. */
@@ -64,6 +63,7 @@ interface DataTableProps<T> {
   error?: unknown;
   /** Toolbar buttons on the right of the title. */
   actions?: ReactNode;
+  reloadAction?: ReactNode;
   /** Feature controls between the list heading and table, below the filters. */
   beforeTable?: ReactNode;
   rowActions?: (row: T) => ReactNode;
@@ -236,8 +236,6 @@ const cellText = <T,>(c: Column<T>, row: T): string => {
  */
 export function DataTable<T>({
   title,
-  subtitle,
-  titleAboveFilters = false,
   sortSlot,
   hideDefaultSortOption = false,
   showSortDropdown = false,
@@ -249,6 +247,7 @@ export function DataTable<T>({
   loading = false,
   error,
   actions,
+  reloadAction,
   beforeTable,
   rowActions,
   rowActionHeader = 'Thao tác',
@@ -369,20 +368,15 @@ export function DataTable<T>({
 
   const titleRow = (
       <>
-      {(title || actions || effectiveExcelFileName) && (
+      {(title || actions || reloadAction || effectiveExcelFileName) && (
         <div className="row data-table-toolbar" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
           <div className="spacer" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <div>
-              <span className={titleAboveFilters ? 'page-title' : 'bold'} style={titleAboveFilters ? undefined : { fontSize: 15 }}>
-                {title}
-              </span>
+              {title && <h2 className="list-title">{typeof title === 'string' && !/^Danh sách\b/i.test(title)
+                ? 'Danh sách ' + title.charAt(0).toLocaleLowerCase('vi') + title.slice(1) : title}</h2>}
             </div>
-            {subtitle && (
-              <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.45 }}>
-                {subtitle}
-              </span>
-            )}
           </div>
+          {reloadAction}
           {effectiveExcelFileName && <Button loading={exporting} disabled={!ready || filtered.length === 0} onClick={() => void exportExcel()}>Xuất Excel</Button>}
           {actions}
         </div>
@@ -392,7 +386,6 @@ export function DataTable<T>({
 
   return (
     <>
-      {titleAboveFilters && titleRow}
       {searchable && (
         <section className={`card filter-card${filterClassName ? ` ${filterClassName}` : ''}`} aria-label="Bộ lọc nâng cao">
           <div className="row">
@@ -402,7 +395,7 @@ export function DataTable<T>({
             <h2 className="sec">Bộ lọc nâng cao</h2>
           </div>
           <div className="filter-grid">
-            <label className="lbl">
+            <label className="lbl" style={{ '--filter-search-width': `${Math.max(28, searchPlaceholder.length + 2)}ch` } as CSSProperties}>
               Tìm kiếm
               <Input
                 placeholder={searchPlaceholder}
@@ -438,95 +431,94 @@ export function DataTable<T>({
         </section>
       )}
 
-      {!titleAboveFilters && titleRow}
       {!!exportError && <p role="alert">{errorMessage(exportError)}</p>}
 
       {beforeTable}
-      <section className={`card tbl-wrap table-fit${nowrap ? ' table-fit-requested-nowrap' : ''}`} style={{ minHeight: 120 }}>
-        <table className="tbl">
-          <colgroup>
-            {listColumns.map((c) => (
-              <col key={c.key} style={c.summaryWidth ? { width: c.summaryWidth } : undefined} />
-            ))}
-            {viewActions && <col style={{ width: rowActionsWidth }} />}
-          </colgroup>
-          <thead>
-            <tr>
-              {listColumns.map((c) => {
-                const isSortable = Boolean(
-                  c.sortable || (serverSort?.sortableFields && serverSort.sortableFields.includes(c.key)),
-                );
-                const isCurrentSort = serverSort?.field === c.key;
-                const direction = isCurrentSort ? serverSort?.direction : undefined;
-
-                if (serverSort && isSortable) {
-                  const handleSortToggle = () => {
-                    let nextDir: SortDirection | undefined;
-                    if (!isCurrentSort) nextDir = 'asc';
-                    else if (direction === 'asc') nextDir = 'desc';
-                    else nextDir = undefined;
-                    serverSort.onChange(c.key, nextDir);
-                  };
-
+      <section className="card data-table-card">
+        {titleRow}
+        <div className={`tbl-wrap table-fit${nowrap ? ' table-fit-requested-nowrap' : ''}`}>
+          <table className="tbl">
+            <colgroup>
+              {listColumns.map((c) => (
+                <col key={c.key} style={c.summaryWidth ? { width: c.summaryWidth } : undefined} />
+              ))}
+              {viewActions && <col style={{ width: rowActionsWidth }} />}
+            </colgroup>
+            <thead>
+              <tr>
+                {listColumns.map((c) => {
+                  const isSortable = Boolean(
+                    c.sortable || (serverSort?.sortableFields && serverSort.sortableFields.includes(c.key)),
+                  );
+                  const isCurrentSort = serverSort?.field === c.key;
+                  const direction = isCurrentSort ? serverSort?.direction : undefined;
+                  if (serverSort && isSortable) {
+                    const handleSortToggle = () => {
+                      let nextDir: SortDirection | undefined;
+                      if (!isCurrentSort) nextDir = 'asc';
+                      else if (direction === 'asc') nextDir = 'desc';
+                      else nextDir = undefined;
+                      serverSort.onChange(c.key, nextDir);
+                    };
+                    return (
+                      <th
+                        key={c.key}
+                        style={{ textAlign: c.align ?? 'left', cursor: 'pointer', userSelect: 'none' }}
+                        title={`${c.header} (Nhấp để sắp xếp)`}
+                        aria-sort={direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : 'none'}
+                      >
+                        <button type="button" className="sort-toggle" onClick={handleSortToggle}>
+                          {c.header}
+                          <span aria-hidden="true" style={{ fontSize: '11px', color: direction ? '#14655B' : '#999' }}>
+                            {direction === 'asc' ? '▲' : direction === 'desc' ? '▼' : '⇅'}
+                          </span>
+                        </button>
+                      </th>
+                    );
+                  }
                   return (
-                    <th
-                      key={c.key}
-                      style={{ textAlign: c.align ?? 'left', cursor: 'pointer', userSelect: 'none' }}
-                      title={`${c.header} (Nhấp để sắp xếp)`}
-                      aria-sort={direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : 'none'}
-                    >
-                      <button type="button" className="sort-toggle" onClick={handleSortToggle}>
-                        {c.header}
-                        <span aria-hidden="true" style={{ fontSize: '11px', color: direction ? '#14655B' : '#999' }}>
-                          {direction === 'asc' ? '▲' : direction === 'desc' ? '▼' : '⇅'}
-                        </span>
-                      </button>
+                    <th key={c.key} style={{ textAlign: c.align ?? 'left' }} title={c.header}>
+                      {c.header}
                     </th>
                   );
-                }
-
+                })}
+                {viewActions && <th className="table-action-header" style={{ textAlign: 'right' }}>{rowActionHeader}</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((r) => {
+                const k = rowKey(r);
                 return (
-                  <th key={c.key} style={{ textAlign: c.align ?? 'left' }} title={c.header}>
-                    {c.header}
-                  </th>
+                  <tr
+                    key={k}
+                    className={[onRowClick && 'clickable', selectedKey === k && 'selected'].filter(Boolean).join(' ')}
+                    tabIndex={onRowClick ? 0 : undefined}
+                    onKeyDown={onRowClick ? event => {
+                      if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+                      event.preventDefault();
+                      onRowClick(r);
+                    } : undefined}
+                    onClick={onRowClick ? event => {
+                      if (event.target instanceof Element && event.target.closest('a,button,input,select,textarea,label,[role="button"]')) return;
+                      onRowClick(r);
+                    } : undefined}
+                  >
+                    {listColumns.map((c) => (
+                      <td key={c.key} style={{ textAlign: c.align ?? 'left' }}>
+                        {c.render ? c.render(r) : cellText(c, r) || '—'}
+                      </td>
+                    ))}
+                    {viewActions && (
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <div className="actions">{viewActions(r)}</div>
+                      </td>
+                    )}
+                  </tr>
                 );
               })}
-              {viewActions && <th style={{ textAlign: 'right' }}>{rowActionHeader}</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((r) => {
-              const k = rowKey(r);
-              return (
-                <tr
-                  key={k}
-                  className={[onRowClick && 'clickable', selectedKey === k && 'selected'].filter(Boolean).join(' ')}
-                  tabIndex={onRowClick ? 0 : undefined}
-                  onKeyDown={onRowClick ? event => {
-                    if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
-                    event.preventDefault();
-                    onRowClick(r);
-                  } : undefined}
-                  onClick={onRowClick ? event => {
-                    if (event.target instanceof Element && event.target.closest('a,button,input,select,textarea,label,[role="button"]')) return;
-                    onRowClick(r);
-                  } : undefined}
-                >
-                  {listColumns.map((c) => (
-                    <td key={c.key} style={{ textAlign: c.align ?? 'left' }}>
-                      {c.render ? c.render(r) : cellText(c, r) || '—'}
-                    </td>
-                  ))}
-                  {viewActions && (
-                    <td onClick={(e) => e.stopPropagation()}>
-                      <div className="actions">{viewActions(r)}</div>
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        </div>
 
         {loading && (
           <div className="loading" role="status" aria-live="polite">
@@ -556,27 +548,26 @@ export function DataTable<T>({
             <p className="muted" style={{ margin: 0 }}>{emptyText}</p>
           </div>
         )}
-      </section>
 
-      {/* Unified Pagination Controls */}
-      <PaginationControls
-        mode={mode}
-        restPaging={
-          mode !== 'cursor'
-            ? {
-                currentPage: curPage,
-                pageSize: size,
-                total,
-                totalPages: pageCount,
-                onPageChange: goto,
-                onPageSizeChange: mode === 'client' ? state.setSize : server?.onPageSizeChange,
-                pageSizeOptions: server?.pageSizeOptions ?? pageSizeOptions,
-                loading,
-              }
-            : undefined
-        }
-        cursorPaging={cursor}
-      />
+        <PaginationControls
+          mode={mode}
+          restPaging={
+            mode !== 'cursor'
+              ? {
+                  currentPage: curPage,
+                  pageSize: size,
+                  total,
+                  totalPages: pageCount,
+                  onPageChange: goto,
+                  onPageSizeChange: mode === 'client' ? state.setSize : server?.onPageSizeChange,
+                  pageSizeOptions: server?.pageSizeOptions ?? pageSizeOptions,
+                  loading,
+                }
+              : undefined
+          }
+          cursorPaging={cursor}
+        />
+      </section>
     </>
   );
 }

@@ -1,10 +1,11 @@
+import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
 import { useState, type CSSProperties } from 'react';
 import { useAuth } from '@/shared/auth/AuthContext';
 import type { PortalRole } from '@/shared/auth/roles';
 import { Link, useNavigate } from '@/shared/router/compat';
 import { hasOperation, hasScreen } from '@/shared/auth/permissions';
 import { reportSearch } from '@/features/kpi/filters';
-import { Button, Callout, Card, Chip, DateInput, PageHeader, QueryState, SearchSelect, SimpleTable, Stat, StatusChip, Tabs } from '@/shared/ui';
+import { AdvancedFilterCard, Button, Callout, Card, Chip, DateInput, PageHeader, QueryState, SearchSelect, SimpleTable, Stat, StatusChip, Tabs } from '@/shared/ui';
 import { formatMoney, formatNumber, statusLabel } from '@/shared/lib';
 import { formatDate, formatInstantDateTime } from '@/shared/lib/dates';
 import { useDashboard } from '../hooks';
@@ -18,10 +19,10 @@ import { dashboardCardCopy, dashboardText } from '../dashboardCopy';
 
 export function DashboardPage() {
   const { user } = useAuth();
-  return user ? <DashboardSession key={user.id} role={user.role} /> : null;
+  return user ? <DashboardSession key={user.id} role={user.role} account={user.id} /> : null;
 }
-function DashboardSession({ role }: { role: PortalRole }) {
-  const [filters, setFilters] = useState<DashboardFilters>(() => defaultDashboardDates());
+function DashboardSession({ role, account }: { role: PortalRole; account: string }) {
+  const [filters, setFilters, clearFilters] = useRememberedFilters<DashboardFilters>(account, 'overview', defaultDashboardDates);
   const [tab, setTab] = useState('overview');
   const days = (Date.parse(filters.toDate) - Date.parse(filters.fromDate)) / 86_400_000;
   const dateError = !Number.isFinite(days) || days < 0 || days > 365 || filters.toDate > defaultDashboardDates().toDate;
@@ -29,8 +30,8 @@ function DashboardSession({ role }: { role: PortalRole }) {
   const options = query.data?.scope;
   return <div className="dashboard-page">
     <PageHeader title={DASHBOARD_TITLES[role]}
-      actions={<Button disabled={dateError} loading={query.isFetching} onClick={() => void query.refetch()}>Làm mới dữ liệu</Button>} />
-    <section className="card dashboard-filters" style={{ padding: 16 }} aria-label="Bộ lọc báo cáo">
+      actions={<Button disabled={dateError} loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>} />
+    <AdvancedFilterCard className="dashboard-filters">
       <label className="lbl">Từ ngày<DateInput value={filters.fromDate} max={filters.toDate}
         onChange={fromDate => setFilters(f => ({ ...f, fromDate }))} /></label>
       <label className="lbl">Đến ngày<DateInput value={filters.toDate} max={defaultDashboardDates().toDate}
@@ -44,7 +45,8 @@ function DashboardSession({ role }: { role: PortalRole }) {
       {role !== 'WarehouseKeeper' && <label className="lbl">Nhóm bán hàng<SearchSelect ariaLabel="Nhóm bán hàng" placeholder="Tìm nhóm bán hàng…" value={filters.salesGroupId ?? ''}
         onChange={salesGroupId => setFilters(f => ({ ...f, salesGroupId }))}
         options={[{ value: '', label: 'Tất cả nhóm được phép xem' }, ...(options?.salesGroups ?? []).filter(g => !filters.regionId || g.regionId === filters.regionId).map(g => ({ value: g.id, label: `${g.code} · ${g.name}` }))]} /></label>}
-    </section>
+      <Button onClick={clearFilters}>Xóa lọc</Button>
+    </AdvancedFilterCard>
     {role !== 'SalesManager' && role !== 'WarehouseKeeper' && !!filters.warehouseId && (
       <p className="muted small" style={{ margin: '4px 0 8px' }}>
         Lưu ý: Bộ lọc <strong>Kho</strong> áp dụng cho Tồn kho, Hạn dùng và Công việc kho; Doanh thu, Đơn hàng và Công nợ được tổng hợp theo Khu vực / Nhóm bán hàng.

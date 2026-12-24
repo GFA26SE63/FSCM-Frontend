@@ -72,14 +72,14 @@ test('operator filters reports, opens redemption details, exports Excel and swit
   await page.goto('/reports?kind=financial');
   await expect(page.getByText('Tài khoản của bạn không có quyền xem báo cáo này.')).toBeVisible();
   const menu = page.getByRole('navigation', { name: 'Danh mục chức năng', exact: true });
-  await expect(menu.getByRole('link', { name: 'Báo cáo tài chính & dòng tiền', exact: true })).toHaveCount(0);
+  await expect(menu.getByRole('link', { name: 'Báo cáo tài chính', exact: true })).toHaveCount(0);
   expect(requests).toHaveLength(0);
 
   await page.goto('/reports');
-  await expect(menu.getByRole('link', { name: 'Báo cáo khuyến mãi & HSD', exact: true })).toHaveClass(/\bactive\b/);
+  await expect(menu.getByRole('link', { name: 'Báo cáo khuyến mãi', exact: true })).toHaveClass(/\bactive\b/);
   await expect.poll(() => requests.at(-1)?.pathname).toBe('/api/v1/reports/promotions');
-  await menu.getByRole('link', { name: 'Báo cáo Loyalty & đổi quà', exact: true }).click();
-  await expect(page.locator('.page-title')).toHaveText('Báo cáo Loyalty & đổi quà');
+  await menu.getByRole('link', { name: 'Báo cáo quà và điểm', exact: true }).click();
+  await expect(page.locator('.page-title')).toHaveText('Báo cáo quà và điểm');
   await page.getByRole('button', { name: /Bình nước/ }).click();
   await expect(page.getByText('Nguyễn Văn Duyệt', { exact: true })).toBeVisible();
   await page.getByLabel('Đóng', { exact: true }).click();
@@ -94,7 +94,7 @@ test('operator filters reports, opens redemption details, exports Excel and swit
   expect(exportedTabs.map(url => url.searchParams.get('tab')).sort()).toEqual(['balances', 'ledger', 'redemptions']);
   expect(exportedTabs.every(url => url.searchParams.get('regionId') === 'region-hcm')).toBe(true);
 
-  await menu.getByRole('link', { name: 'Báo cáo khuyến mãi & HSD', exact: true }).click();
+  await menu.getByRole('link', { name: 'Báo cáo khuyến mãi', exact: true }).click();
   await expect(page).toHaveURL(/\/reports\?kind=promotions$/);
   await expect(page.getByRole('columnheader', { name: /Tổng giảm/ })).toBeVisible();
 });

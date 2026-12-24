@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { errorMessage } from '@/shared/api/errors';
-import { Card, PageHeader, Pagination, QueryState, SimpleTable } from '@/shared/ui';
+import { Button, Card, PageHeader, Pagination, QueryState, SimpleTable } from '@/shared/ui';
 import { receiptApi } from '@/features/receipts/api';
 import { labelStatusText } from '@/features/qr-labels/types';
 import { CartonDetailsDialog } from '@/features/factory-traceability';
@@ -31,7 +31,7 @@ export function InventoryPage() {
   return <div className="carton-inventory">
     <PageHeader title="Danh sách thùng trong kho" subtitle="Theo dõi từng carton đã nhận vào FSCM, lô hàng / SKU và xác nhận nhập về Traceability." />
     <p className="row-wrap" style={{ gap: 12 }}><Link className="btn" to="/batches">Tồn và reservation theo batch</Link>{hasScreen(user, 'warehouse-inbound') && <Link className="btn" to="/warehouse-inbound">Nhập kho</Link>}</p>
-    <Card title="Danh sách QR đã nhận">
+    <Card title="Danh sách QR đã nhận" actions={<Button loading={inventory.isFetching} onClick={() => void inventory.refetch()}>Tải lại</Button>}>
       <p>Mỗi dòng là một carton. Kho và trạng thái QR phản ánh vị trí hiện tại hoặc kho xuất khi đang vận chuyển.</p>
       <p className="muted">Allocation giữ số lượng theo batch; QR “Sẵn sàng” chưa được soạn nhưng có thể thuộc batch đang giữ cho đơn. Xem tồn khả dụng ở bảng batch. Trạng thái xác nhận nhà máy không làm thay đổi tồn đã nhập.</p>
       <form className="inventory-filters" onSubmit={e => { e.preventDefault(); setFilters(current => ({ ...current, search: search.trim(), page: 1 })); }}>
@@ -42,7 +42,6 @@ export function InventoryPage() {
         <label>Xác nhận về nhà máy <select value={filters.syncStatus} onChange={e => changeFilter('syncStatus', e.target.value)}><option value="">Tất cả</option><option value="Pending">Chờ gửi / đang thử lại</option><option value="Synced">Đã xác nhận</option><option value="Legacy">Dữ liệu cũ chưa có xác nhận</option></select></label>
         <label>Tìm QR / lô hàng / SKU <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Quét CID hoặc nhập mã lô" /></label>
         <button className="btn" type="submit">Tìm kiếm</button>
-        <button className="btn" type="button" disabled={inventory.isFetching} onClick={() => { void inventory.refetch(); }}>Làm mới</button>
       </form>
       {warehouses.isError && <p role="alert">Không tải được danh sách kho. Bảng QR vẫn giới hạn theo quyền của bạn. {errorMessage(warehouses.error)}</p>}
       <QueryState query={inventory}>{data => <>

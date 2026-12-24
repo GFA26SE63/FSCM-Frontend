@@ -1,10 +1,11 @@
+import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
 import { listWarehouseOptions } from '@/shared/api/directoryReads';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { loadInventoryRiskReport } from './reportsGraphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useNavigate } from '@/shared/router/compat';
-import { Button, Callout, Card, Chip, DateInput, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
+import { AdvancedFilterCard, Button, Callout, Card, Chip, DateInput, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
 import { formatDate, formatMoney, formatNumber } from '@/shared/lib';
 import { formatInstantDateTime } from '@/shared/lib/dates';
 import { downloadExcel } from '@/shared/lib/excel';
@@ -12,7 +13,7 @@ import { defaultDashboardDates } from '@/features/dashboard/dashboardModel';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { loadAllReportRows } from './reportExport';
 import { labelOf, rangeError, REPORT_TITLES } from './reportLayout';
-import { ExportErrorCallout, ReportNotes, useDebounced, useWarehouseReportRegions } from './reportShared';
+import { ExportErrorCallout, useDebounced, useWarehouseReportRegions } from './reportShared';
 import type { DisposalReportItem, ExpiryActionBatchItem, InventoryLockReportItem } from './types';
 
 type Tab = 'expiry' | 'locks' | 'disposals';
@@ -24,7 +25,7 @@ export function InventoryRiskReportView({ initialTab = 'expiry' }: { initialTab?
   const [tab, setTab] = useState<Tab>(
     initialTab === 'locks' || initialTab === 'disposals' ? initialTab : 'expiry',
   );
-  const [draft, setDraft] = useState(() => ({
+  const [draft, setDraft, clearFilters] = useRememberedFilters(user?.id, 'inventory-risk', () => ({
     ...defaultDashboardDates(),
     regionId: '',
     warehouseId: '',
@@ -135,17 +136,9 @@ export function InventoryRiskReportView({ initialTab = 'expiry' }: { initialTab?
     <>
       <PageHeader
         title={REPORT_TITLES['inventory-risk']}
-        actions={
-          <div style={{ display: 'flex', gap: 8 }}>
-            <Button onClick={() => navigate('/disposal/new')}>Lập phiếu hủy</Button>
-            <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>
-              Xuất Excel
-            </Button>
-          </div>
-        }
       />
 
-      <div className="card report-filters">
+      <AdvancedFilterCard className="report-filters">
         <label className="lbl">Từ ngày<DateInput required value={draft.fromDate} onChange={fromDate => setDraft(f => ({ ...f, fromDate }))} /></label>
         <label className="lbl">Đến ngày<DateInput required min={draft.fromDate} value={draft.toDate} onChange={toDate => setDraft(f => ({ ...f, toDate }))} /></label>
         <label className="lbl">Khu vực
@@ -157,8 +150,8 @@ export function InventoryRiskReportView({ initialTab = 'expiry' }: { initialTab?
             options={[{ value: '', label: 'Tất cả kho' }, ...(warehouses.data ?? []).filter(w => !draft.regionId || w.regionId === draft.regionId).map(w => ({ value: w.id, label: `${w.code} · ${w.name}` }))]} />
         </label>
         <label className="lbl">Lô / SKU / Phiếu<input className="inp" placeholder="Mã lô, SKU, mã phiếu hủy..." value={draft.search} onChange={e => setDraft(f => ({ ...f, search: e.target.value }))} /></label>
-        <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Làm mới</Button>
-      </div>
+        <Button onClick={clearFilters}>Xóa lọc</Button>
+      </AdvancedFilterCard>
 
       <ExportErrorCallout message={exportError} />
       {invalid ? <Callout tone="danger">{invalid}</Callout> : (
@@ -187,7 +180,11 @@ export function InventoryRiskReportView({ initialTab = 'expiry' }: { initialTab?
                   </Button>
                 </div>
 
-                <Card title={tab === 'expiry' ? 'Hàng chờ đẩy HSD hoặc tiêu hủy' : tab === 'locks' ? 'Danh sách tồn kho đang khóa' : 'Lịch sử biên bản tiêu hủy trong kỳ'}>
+                <Card title={tab === 'expiry' ? 'Hàng chờ đẩy HSD hoặc tiêu hủy' : tab === 'locks' ? 'Danh sách tồn kho đang khóa' : 'Lịch sử biên bản tiêu hủy trong kỳ'} actions={<div className="row-wrap">
+                    <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Tải lại</Button>
+                    <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>Xuất Excel</Button>
+                    <Button variant="primary" onClick={() => navigate('/disposal/new')}>Lập phiếu hủy</Button>
+                  </div>}>
                   <div className="report-table">
                     {tab === 'expiry' ? (
                       <SimpleTable
@@ -263,8 +260,6 @@ export function InventoryRiskReportView({ initialTab = 'expiry' }: { initialTab?
                     onPageSizeChange={size => { setPageSize(size); setPage(1); }}
                   />
                 </Card>
-
-                <ReportNotes scope={data.scope} notes={data.notes} />
               </>
             );
           }}

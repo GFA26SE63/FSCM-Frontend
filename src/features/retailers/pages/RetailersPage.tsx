@@ -127,6 +127,10 @@ export function RetailersPage() {
       <PageHeader
         title="Nhà bán lẻ"
         subtitle="Theo dõi khai báo từ nhân viên bán hàng, duyệt nhà bán lẻ và quản lý hồ sơ nhà bán lẻ."
+      />
+      <DataTable
+        title="Danh sách điểm bán"
+        reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
         actions={
           can(user, 'retailers.create') ? (
             <Button variant="primary" onClick={() => setCreateOpen(true)}>
@@ -134,9 +138,6 @@ export function RetailersPage() {
             </Button>
           ) : undefined
         }
-      />
-      <DataTable
-        title="Danh sách điểm bán"
         rows={rows}
         loading={query.isLoading || query.isPlaceholderData}
         error={query.isPlaceholderData ? undefined : query.error}

@@ -1,10 +1,11 @@
+import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
 import { listRegionReads } from '@/shared/api/directoryReads';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { loadPromotionsReport } from './reportsGraphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useLocation, useNavigate } from '@/shared/router/compat';
-import { Button, Callout, Card, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
+import { AdvancedFilterCard, Button, Callout, Card, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
 import { formatDate, formatMoney, formatNumber } from '@/shared/lib';
 import { formatInstantDateTime } from '@/shared/lib/dates';
 import { downloadExcel } from '@/shared/lib/excel';
@@ -12,7 +13,7 @@ import { defaultDashboardDates } from '@/features/dashboard/dashboardModel';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { loadAllReportRows } from './reportExport';
 import { labelOf, rangeError, REPORT_TITLES } from './reportLayout';
-import { ExportErrorCallout, ReportNotes, useDebounced } from './reportShared';
+import { ExportErrorCallout, useDebounced } from './reportShared';
 import type { PromotionUsageItem } from './types';
 
 export function PromotionsReportView() {
@@ -22,7 +23,7 @@ export function PromotionsReportView() {
   const isGlobal = user?.role === 'Admin' || user?.role === 'Operator';
 
   const [viewMode, setViewMode] = useState<'programs' | 'orders'>(params.get('program') ? 'orders' : 'programs');
-  const [draft, setDraft] = useState(() => ({
+  const [draft, setDraft, clearFilters] = useRememberedFilters(user?.id, 'promotions', () => ({
     ...defaultDashboardDates(),
     regionId: '',
     retailer: '',
@@ -119,14 +120,9 @@ export function PromotionsReportView() {
     <>
       <PageHeader
         title={REPORT_TITLES.promotions}
-        actions={
-          <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>
-            Xuất Excel
-          </Button>
-        }
       />
 
-      <div className="card report-filters">
+      <AdvancedFilterCard className="report-filters">
         <label className="lbl">Từ ngày<DateInput required value={draft.fromDate} onChange={fromDate => setDraft(f => ({ ...f, fromDate }))} /></label>
         <label className="lbl">Đến ngày<DateInput required min={draft.fromDate} value={draft.toDate} onChange={toDate => setDraft(f => ({ ...f, toDate }))} /></label>
         <label className="lbl">Khu vực
@@ -143,8 +139,8 @@ export function PromotionsReportView() {
           <input type="checkbox" checked={draft.completedOnly} onChange={e => setDraft(f => ({ ...f, completedOnly: e.target.checked }))} />
           <span>Chỉ đơn Hoàn tất</span>
         </label>
-        <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Làm mới</Button>
-      </div>
+        <Button onClick={clearFilters}>Xóa lọc</Button>
+      </AdvancedFilterCard>
 
       <ExportErrorCallout message={exportError} />
       {invalid ? <Callout tone="danger">{invalid}</Callout> : (
@@ -193,7 +189,10 @@ export function PromotionsReportView() {
                     </div>
                   </Card>
                 ) : (
-                  <Card title="Chi tiết dòng hàng áp dụng khuyến mãi">
+                  <Card title="Chi tiết dòng hàng áp dụng khuyến mãi" actions={<div className="row-wrap">
+                    <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Tải lại</Button>
+                    <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>Xuất Excel</Button>
+                  </div>}>
                     <div className="report-table">
                       <SimpleTable
                         paginate={false}
@@ -236,8 +235,6 @@ export function PromotionsReportView() {
                     />
                   </Card>
                 )}
-
-                <ReportNotes scope={data.scope} notes={data.notes} />
               </>
             );
           }}

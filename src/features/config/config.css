@@ -51,7 +51,6 @@
 }
 
 .config-page .transit-editor { min-width: 0; border: 1px solid var(--c-border-soft); border-radius: var(--radius-sm); overflow: hidden; }
-.config-page .transit-editor > .pager { padding: 12px 14px; }
 .config-page .transit-history { display: flex; flex-direction: column; gap: 12px; padding-top: 24px; border-top: 1px solid var(--c-border); }
 .config-page .transit-history .expandable-record { border: 1px solid var(--c-border-soft); border-radius: var(--radius-sm); overflow: hidden; }
 .config-page .transit-table-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
@@ -81,3 +80,8 @@
   .config-retailer-models .tbl th, .config-retailer-models .tbl.compact td { padding-inline: 8px; }
   .config-retailer-models .toggle-switch { gap: 4px; }
 }
+.config-page .config-save-actions { justify-content: flex-end; }
+.config-selection-delete { margin-inline-end: auto; }
+.config-select-column { display: flex; align-items: center; gap: 6px; text-transform: none; white-space: nowrap; }
+.config-select-column .btn { padding-inline: 6px; }
+.config-list-toolbar { align-items: center; margin-bottom: 12px; }

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { DataTable, type Column } from '@/shared/ui';
 import { formatMoney, formatNumber } from '@/shared/lib';
 
@@ -5,6 +6,7 @@ import { quantityUnitText } from '../filters';
 import type { ProductRankingEntry } from '../types';
 
 interface Props {
+  actions?: ReactNode;
   rows: ProductRankingEntry[];
   quantityUnit: string;
 }
@@ -12,6 +14,7 @@ interface Props {
 export function ProductRankingTable({
   rows,
   quantityUnit,
+  actions,
 }: Props) {
   const columns: Column<ProductRankingEntry>[] = [
     {
@@ -57,6 +60,7 @@ export function ProductRankingTable({
     <DataTable
       stateKey="products"
       excelFileName={null}
+      actions={actions}
       title="Sản phẩm bán chạy"
       rows={rows}
       columns={columns}

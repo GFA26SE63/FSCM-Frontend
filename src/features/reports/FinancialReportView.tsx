@@ -1,10 +1,11 @@
+import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
 import { listRegionReads } from '@/shared/api/directoryReads';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { loadFinancialReport } from './reportsGraphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useNavigate } from '@/shared/router/compat';
-import { Button, Callout, Card, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
+import { AdvancedFilterCard, Button, Callout, Card, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
 import { formatDate, formatMoney, formatNumber } from '@/shared/lib';
 import { formatInstantDateTime } from '@/shared/lib/dates';
 import { downloadExcel } from '@/shared/lib/excel';
@@ -15,7 +16,7 @@ import { ReportInvoiceLookup } from '@/features/orders/delivery-waves/ReceiptInv
 import '@/features/orders/delivery-waves/deliveryPlan.css';
 import { loadAllReportRows } from './reportExport';
 import { labelOf, rangeError, REPORT_TITLES, summaryColumns } from './reportLayout';
-import { ExportErrorCallout, ReportNotes, useDebounced } from './reportShared';
+import { ExportErrorCallout, useDebounced } from './reportShared';
 import type { FinancialOrderItem, FinancialReceiptItem, FinancialRefundItem } from './types';
 
 type Tab = 'orders' | 'receipts' | 'refunds';
@@ -26,7 +27,7 @@ export function FinancialReportView() {
   const isGlobal = user?.role === 'Admin' || user?.role === 'Operator';
 
   const [tab, setTab] = useState<Tab>('orders');
-  const [draft, setDraft] = useState(() => ({
+  const [draft, setDraft, clearFilters] = useRememberedFilters(user?.id, 'financial', () => ({
     ...defaultDashboardDates(),
     regionId: '',
     search: '',
@@ -148,14 +149,9 @@ export function FinancialReportView() {
     <>
       <PageHeader
         title={REPORT_TITLES.financial}
-        actions={
-          <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>
-            Xuất Excel
-          </Button>
-        }
       />
 
-      <div className="card report-filters">
+      <AdvancedFilterCard className="report-filters">
         <label className="lbl">Từ ngày<DateInput required value={draft.fromDate} onChange={fromDate => setDraft(f => ({ ...f, fromDate }))} /></label>
         <label className="lbl">Đến ngày<DateInput required min={draft.fromDate} value={draft.toDate} onChange={toDate => setDraft(f => ({ ...f, toDate }))} /></label>
         <label className="lbl">Khu vực
@@ -171,8 +167,8 @@ export function FinancialReportView() {
             options={[{ value: '', label: 'Tất cả' }, { value: 'Prepaid', label: 'Trả trước (Prepaid)' }, { value: 'Credit', label: 'Công nợ (Credit)' }]} />
           </label>
         )}
-        <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Làm mới</Button>
-      </div>
+        <Button onClick={clearFilters}>Xóa lọc</Button>
+      </AdvancedFilterCard>
 
       <ExportErrorCallout message={exportError} />
       {invalid ? <Callout tone="danger">{invalid}</Callout> : (
@@ -210,7 +206,10 @@ export function FinancialReportView() {
                   </Button>
                 </div>
 
-                <Card title={tab === 'orders' ? 'Chi tiết đơn hàng & doanh thu' : tab === 'receipts' ? 'Biên nhận thực thu đã xác nhận' : 'Danh sách hoàn tiền'}>
+                <Card title={tab === 'orders' ? 'Chi tiết đơn hàng & doanh thu' : tab === 'receipts' ? 'Biên nhận thực thu đã xác nhận' : 'Danh sách hoàn tiền'} actions={<div className="row-wrap">
+                    <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Tải lại</Button>
+                    <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>Xuất Excel</Button>
+                  </div>}>
                   <div className="report-table">
                     {tab === 'orders' ? (
                       <SimpleTable
@@ -293,8 +292,6 @@ export function FinancialReportView() {
                     onPageSizeChange={size => { setPageSize(size); setPage(1); }}
                   />
                 </Card>
-
-                <ReportNotes scope={data.scope} notes={data.notes} />
               </>
             );
           }}

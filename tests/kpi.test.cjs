@@ -209,9 +209,9 @@ test('readReportFilters and reportSearch maintain filter state in query string',
 
   assert.equal(filters.readRankingTab(qs), 'kpi');
 
-  // Empty query string defaults cleanly to 'month' preset, avoiding false custom trigger
+  // An empty query opens the current calendar year.
   const emptyParsed = filters.readReportFilters('');
-  assert.equal(emptyParsed.periodType, 'month');
+  assert.equal(emptyParsed.periodType, 'year');
 
   // URL with explicit custom dates but no periodType param correctly resolves to 'custom'
   const customParsed = filters.readReportFilters('?fromDate=2026-02-01&toDate=2026-02-28');

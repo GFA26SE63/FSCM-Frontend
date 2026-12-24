@@ -1,5 +1,5 @@
 import { useParams } from '@/shared/router/compat';
-import { Callout, Card, Chip, Fields, PageHeader, QueryState, SimpleTable, StatusChip } from '@/shared/ui';
+import { Button, Callout, Card, Chip, Fields, PageHeader, QueryState, SimpleTable, StatusChip } from '@/shared/ui';
 import { Link } from 'react-router-dom';
 import { formatNumber } from '@/shared/lib';
 import { formatInstantDate } from '@/shared/lib/dates';
@@ -29,7 +29,7 @@ export function LoyaltyDetailPage() {
               { label: 'Hạn điểm', value: l.pointsExpireOn ? formatInstantDate(l.pointsExpireOn) : 'Không hết hạn' },
             ]} />
           </Card>
-          <Card title="Sổ điểm" flush>
+          <Card title="Sổ điểm" flush actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
             <SimpleTable
               rows={l.ledger}
               empty="Chưa phát sinh điểm."
@@ -50,7 +50,7 @@ export function LoyaltyDetailPage() {
               ]}
             />
           </Card>
-          <Card title="Yêu cầu đổi quà" flush>
+          <Card title="Yêu cầu đổi quà" flush actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
             <SimpleTable
               rows={l.redemptions}
               empty="Chưa có yêu cầu đổi quà."

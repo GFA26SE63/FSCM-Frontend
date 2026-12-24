@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { listHref } from '@/shared/router/listState';
+import { useEffect, useId, useRef, useState } from 'react';
+import { ArrowRight, ChevronDown, ChevronUp, KeyRound, Mail, MapPin, Store, Users, Warehouse, X } from 'lucide-react';
 import { NavLink, useLocation } from '@/shared/router/compat';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { isPortalRole, roleLabel } from '@/shared/auth/roles';
@@ -6,19 +8,20 @@ import { hasScreen } from '@/shared/auth/permissions';
 import { canAccessReport, normalizeReportKind } from '@/features/reports/reportLayout';
 import { APP_ROUTES, type AppRoute } from '../routes';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
+import { SidebarIcon } from './SidebarIcon';
 
 import { branding } from '@/shared/lib/branding';
 
 const FSCM_LOGO_URL = branding.logo;
 
-const initials = (name: string) => name.split(' ').slice(-2).map((s) => s[0]).join('');
+const initials = (name: string) => name.trim().split(/\s+/).slice(-2).map(part => Array.from(part)[0]).join('').toLocaleUpperCase('vi');
 
 /** Sidebar topics (feature groups). Routes not listed fall into "Khác". */
 const MENU_GROUPS: { key: string; label: string; keys: string[] }[] = [
-  { key: 'overview', label: 'Tổng quan', keys: ['dashboard', 'reports', 'warehouse-report', 'kpi'] },
-  { key: 'sales', label: 'Bán hàng & Tài chính', keys: ['orders', 'allocation', 'debts', 'refunds', 'complaints'] },
+  { key: 'overview', label: 'Tổng quan', keys: ['dashboard', 'kpi', 'reports', 'warehouse-report'] },
+  { key: 'sales', label: 'Kinh doanh', keys: ['orders', 'allocation', 'debts', 'refunds', 'complaints'] },
   { key: 'warehouse', label: 'Kho vận', keys: ['production-plans', 'warehouse-factory-requests', 'warehouse-inbound', 'warehouse-outbound', 'warehouse-replenishment', 'warehouse-transfers', 'readiness', 'fleet', 'batches', 'stocktakes', 'warehouse-trace', 'batchpromo', 'disposal'] },
-  { key: 'customer', label: 'Khách hàng & Khuyến mãi', keys: ['retailers', 'promos', 'loyalty', 'redeem', 'gifts'] },
+  { key: 'customer', label: 'Khách hàng', keys: ['retailers', 'promos', 'loyalty', 'redeem', 'gifts'] },
   { key: 'catalog', label: 'Danh mục', keys: ['regions', 'cats', 'catmlor', 'skus', 'whs'] },
   { key: 'system', label: 'Hệ thống', keys: ['notifications', 'users', 'roles', 'config', 'allocation-comparison'] },
 ];
@@ -54,6 +57,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
   const [openGroup, setOpenGroup] = useState<string | null>(activeGroup);
   const [changingPassword, setChangingPassword] = useState(false);
   const profile = useRef<HTMLDetailsElement>(null);
+  const profilePanelId = useId();
   useEffect(() => {
     function closeOnOutsideClick(event: PointerEvent) {
       if (profile.current?.open && event.target instanceof Node && !profile.current.contains(event.target)) {
@@ -68,16 +72,16 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
   const profileRole = user.roleName ?? roleLabel[user.role];
   const scope = user.scopeLabels;
   const profileScope = [
-    { label: 'Nhóm bán hàng', items: scope?.salesGroups, show: ['Sales', 'SalesManager'].includes(user.role) },
-    { label: 'Vùng quản lý', items: scope?.regions, show: ['Sales', 'SalesManager'].includes(user.role) },
-    { label: 'Kho phụ trách', items: scope?.warehouses, show: user.role === 'WarehouseKeeper' },
-    { label: 'Cửa hàng', items: scope?.retailers, show: user.role === 'Retailer' },
-  ];
+    { label: 'Nhóm bán hàng', icon: Users, items: scope?.salesGroups, show: ['Sales', 'SalesManager'].includes(user.role) },
+    { label: 'Vùng quản lý', icon: MapPin, items: scope?.regions, show: ['Sales', 'SalesManager'].includes(user.role) },
+    { label: 'Kho phụ trách', icon: Warehouse, items: scope?.warehouses, show: user.role === 'WarehouseKeeper' },
+    { label: 'Cửa hàng', icon: Store, items: scope?.retailers, show: user.role === 'Retailer' },
+  ].filter(({ show }) => show);
   const { kind: activeReport } = normalizeReportKind(new URLSearchParams(search).get('kind'), user);
 
   return (
     <aside className="sidebar" id="portal-sidebar">
-      <NavLink to="/" exact className="brand" aria-label="Về trang mặc định" onClick={onNavigate}>
+      <NavLink to="/" exact className="brand" aria-label="Về trang chủ" onClick={onNavigate}>
         <div className="brand-logo">
           <img
             src={FSCM_LOGO_URL}
@@ -97,6 +101,10 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
       </NavLink>
 
       <nav className="menu-list" aria-label="Danh mục chức năng">
+        <NavLink to="/" exact className="menu portal-home-link" onClick={onNavigate}>
+          <SidebarIcon menuKey="home" />
+          <span className="menu-label">Trang chủ</span>
+        </NavLink>
         {groups.map((g) => {
           const isOpen = openGroup === g.key;
           const hasActive = g.items.some((r) => isActivePath(pathname, r.key));
@@ -108,19 +116,20 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
                 aria-expanded={isOpen}
                 onClick={() => setOpenGroup(isOpen ? null : g.key)}
               >
-                <span style={{ flex: 1 }}>{g.label}</span>
-                <span className="menu-caret" aria-hidden>▾</span>
+                <SidebarIcon menuKey={g.key} />
+                <span className="menu-label">{g.label}</span>
+                <ChevronDown className="menu-caret" size={14} aria-hidden="true" />
               </button>
               {isOpen && (
                 <div className="menu-group-items">
                   {g.items.flatMap((r) => (r.menuLinks ?? [{ key: r.key, label: r.label, to: `/${r.key}`, kind: undefined }])
                     .filter((link) => !link.kind || canAccessReport(link.kind, user))
                     .map(link => (
-                    <NavLink key={link.key} to={link.to} onClick={onNavigate}
+                    <NavLink key={link.key} to={link.key === 'kpi' ? listHref(link.to) : link.to} onClick={onNavigate}
                       isActive={(match) => !!match && (!link.kind || activeReport === link.kind)}
                       className={({ isActive }) => `menu menu-sub${isActive ? ' active' : ''}`}>
-                      <span className="menu-dot" />
-                      <span style={{ flex: 1 }}>{link.label}</span>
+                      <SidebarIcon menuKey={link.key} />
+                      <span className="menu-label">{link.label}</span>
                     </NavLink>
                   )))}
                 </div>
@@ -133,33 +142,63 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
       <div className="sidebar-user">
         <details ref={profile} className="sidebar-profile" onKeyDown={(event) => {
           if (event.key !== 'Escape' || !event.currentTarget.open) return;
+          event.stopPropagation();
           event.currentTarget.open = false;
           focusProfile();
         }}>
-          <summary aria-label="Hồ sơ tài khoản">
-            <span className="avatar" aria-hidden="true">{initials(user.name)}</span>
+          <summary aria-label="Hồ sơ tài khoản" aria-controls={profilePanelId}>
+            <span className="avatar sidebar-profile-avatar" aria-hidden="true">{initials(user.name)}</span>
             <span className="sidebar-profile-name">
               <span className="bold">{user.name}</span>
               <span>{profileRole}</span>
             </span>
+            <ChevronUp size={15} className="sidebar-profile-chevron" aria-hidden="true" />
           </summary>
-          <div className="sidebar-profile-panel">
-            <strong>{user.name}</strong>
-            <span>{profileRole}</span>
-            <span>{user.email}</span>
-            {profileScope.filter(({ show }) => show).map(({ label, items }) => (
-              <div key={label}>
-                <strong>{label}</strong>
-                {items?.length ? items.map(item => (
-                  <div key={item.id}>{item.name || item.code}{item.address && <div className="muted">{item.address}</div>}</div>
-                )) : <div className="muted">Chưa được phân công</div>}
+          <section id={profilePanelId} className="sidebar-profile-panel" aria-label="Thông tin tài khoản">
+            <div className="sidebar-profile-identity">
+              <span className="avatar sidebar-profile-avatar" aria-hidden="true">{initials(user.name)}</span>
+              <div>
+                <strong>{user.name}</strong>
+                <span className="sidebar-profile-role">{profileRole}</span>
               </div>
-            ))}
-            <button type="button" className="btn btn-sm" onClick={(event) => {
-              event.currentTarget.closest('details')?.removeAttribute('open');
-              setChangingPassword(true);
-            }}>Đổi mật khẩu</button>
-          </div>
+              <button type="button" className="sidebar-profile-close" aria-label="Đóng hồ sơ"
+                onClick={() => {
+                  if (profile.current) profile.current.open = false;
+                  focusProfile();
+                }}>
+                <X size={17} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="sidebar-profile-body">
+              <div className="sidebar-profile-row">
+                <span className="sidebar-profile-icon"><Mail size={16} aria-hidden="true" /></span>
+                <div><span className="sidebar-profile-label">Email</span><span>{user.email}</span></div>
+              </div>
+              {profileScope.length > 0 && <div className="sidebar-profile-scope">
+                {profileScope.map(({ label, items, icon: Icon }) => (
+                  <div key={label} className="sidebar-profile-row">
+                    <span className="sidebar-profile-icon"><Icon size={16} aria-hidden="true" /></span>
+                    <div>
+                      <span className="sidebar-profile-label">{label}</span>
+                      {items?.length ? <ul>{items.map(item => (
+                        <li key={item.id}>{item.name || item.code}{item.address && <small>{item.address}</small>}</li>
+                      ))}</ul> : <span className="muted">Chưa được phân công</span>}
+                    </div>
+                  </div>
+                ))}
+              </div>}
+            </div>
+            <div className="sidebar-profile-footer">
+              <button type="button" className="btn sidebar-profile-password" onClick={() => {
+                if (profile.current) profile.current.open = false;
+                setChangingPassword(true);
+              }}>
+                <KeyRound size={17} aria-hidden="true" />
+                Đổi mật khẩu
+                <ArrowRight size={16} aria-hidden="true" />
+              </button>
+            </div>
+          </section>
         </details>
         <button className="btn btn-sm btn-sidebar" onClick={logout}>Thoát</button>
       </div>

@@ -3,10 +3,10 @@ import type { DashboardCard } from './types';
 
 export function defaultDashboardDates(now = new Date()) {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-  return { fromDate: `${today.slice(0, 7)}-01`, toDate: today };
+  return { fromDate: `${today.slice(0, 4)}-01-01`, toDate: today };
 }
 export const DASHBOARD_TITLES: Record<PortalRole, string> = {
-  Admin: 'Tổng quan toàn hệ thống', Operator: 'Điều hành & báo cáo',
+  Admin: 'Tổng quan hệ thống', Operator: 'Điều hành & báo cáo',
   WarehouseKeeper: 'Tổng quan kho được phân công', SalesManager: 'Tổng quan kinh doanh khu vực',
 };
 export function dashboardTabs(role: PortalRole) {

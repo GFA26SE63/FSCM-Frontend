@@ -3,9 +3,10 @@ import { useWarehouseFilterOptions } from '@/features/warehouses/hooks';
 import { useMemo, useState } from 'react';
 import { Lock, Printer } from 'lucide-react';
 import { useNavigate } from '@/shared/router/compat';
-import {
+import { Button,
   ActionDropdown,
   DataTable,
+  PageHeader,
   SearchSelect,
   ToggleSwitch,
   type ActionDropdownItem,
@@ -405,10 +406,10 @@ export function BatchesPage() {
 
   return (
     <>
+      <PageHeader title="Quản lý lô hàng" />
       <DataTable
-        title="Quản lý lô hàng"
-        titleAboveFilters
-        subtitle="Theo dõi số lượng tồn kho và tình trạng hạn sử dụng của từng lô hàng."
+        title="Danh sách lô hàng"
+        reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
         rows={sorted}
         loading={query.isLoading || query.isPlaceholderData}
         error={query.isPlaceholderData ? undefined : query.error}

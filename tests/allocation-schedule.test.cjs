@@ -16,7 +16,7 @@ function load(file, mocks) {
   return mod.exports;
 }
 
-function render(schedule) {
+function render(queryKeys) {
   const router = { useNavigate: () => () => {} };
   const listState = { useReturnToList: () => () => {}, useEnumParam: (_, __, initial) => [initial, () => {}] };
   const { PageHeader } = load('shared/ui/PageHeader.tsx', {
@@ -26,7 +26,7 @@ function render(schedule) {
     '@/shared/auth/AuthContext': { useAuth: () => ({ user: { role: 'Operator' } }) },
     '@/shared/auth/permissions': { hasOperation: () => false },
     '../allocationTraceApi': { allocationTracePermission: 'api:PurchaseOrderBatches.Trace' },
-    '@tanstack/react-query': { useQuery: options => options.queryKey[0] === 'allocation-cutoff-times' ? schedule : { data: { items: [] } } },
+    '@tanstack/react-query': { useQuery: options => { queryKeys.push(options.queryKey); return { data: { items: [] } }; } },
     '@/shared/api/http': { http: {} }, '@/shared/router/compat': router, '@/shared/router/listState': listState,
     '@/shared/pagination': { useRestPagination: () => ({ page: 1, pageSize: 20, search: '', pagingProps: {} }), paginationQueryKeys: { restPage: () => ['orders'] } },
     '@/shared/ui': { PageHeader, DataTable: () => null, Select: () => null, StatusChip: () => null },
@@ -35,21 +35,10 @@ function render(schedule) {
   return renderToStaticMarkup(React.createElement(AllocationRunPage));
 }
 
-test('allocation page visibly renders server cutoff times with the real top-level PageHeader', () => {
-  const html = render({ data: ['08:30', '12:15', '18:45'] });
-  assert.match(html, /08:30, 12:15, 18:45/);
-  assert.match(html, /giờ Việt Nam/);
-  assert.doesNotMatch(html, /09:00/);
-});
-
-test('allocation page shows a loading state instead of invented cutoff defaults', () => {
-  const html = render({ data: undefined, isError: false });
-  assert.match(html, /Đang tải lịch phân bổ/);
-  assert.doesNotMatch(html, /09:00|13:00|17:00/);
-});
-
-test('allocation page explains a failed schedule read instead of displaying stale hours', () => {
-  const html = render({ data: undefined, isError: true });
-  assert.match(html, /Không đọc được lịch phân bổ/);
-  assert.doesNotMatch(html, /09:00|13:00|17:00/);
+test('allocation page no longer displays or fetches the introductory cutoff schedule', () => {
+  const queryKeys = [];
+  const html = render(queryKeys);
+  assert.match(html, /Phân bổ đơn hàng/);
+  assert.doesNotMatch(html, /Yêu cầu đặt hàng được gom|Đang tải lịch phân bổ|09:00|13:00|17:00/);
+  assert.equal(queryKeys.some(key => key[0] === 'allocation-cutoff-times'), false);
 });

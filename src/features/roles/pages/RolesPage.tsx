@@ -1,7 +1,7 @@
 import { SimpleTable } from '@/shared/ui';
 import { useCallback, useEffect, useState, useMemo } from 'react';
-import { Button, ConfirmDialog, Input, PageHeader } from '@/shared/ui';
-import { Shield, Plus, Search, Edit2, Trash2, Users, Layers, AlertCircle, RefreshCw, Smartphone, Monitor } from 'lucide-react';
+import { AdvancedFilterCard, Button, Card, ConfirmDialog, Input, PageHeader } from '@/shared/ui';
+import { Shield, Plus, Search, Users, Layers, AlertCircle, RefreshCw, Smartphone, Monitor } from 'lucide-react';
 import { roleApi } from '../api';
 import { RoleDialog } from '../components/RoleDialog';
 import {
@@ -74,6 +74,7 @@ export function RolesPage() {
       await roleApi.delete(deletingRole.id);
       setRoles((prev) => prev.filter((r) => r.id !== deletingRole.id));
       setDeletingRole(null);
+      setDialogOpen(false);
     } catch (err: unknown) {
       setDeleteError(err instanceof Error ? err.message : 'Không thể xóa vai trò này.');
     } finally {
@@ -128,17 +129,6 @@ export function RolesPage() {
       <PageHeader
         title="Vai trò & Phân quyền"
         subtitle="Quản trị các vai trò trong hệ thống và thiết lập quyền truy cập màn hình chức năng cho từng nhóm người dùng."
-        actions={
-          <div style={{ display: 'flex', gap: 8 }}>
-            <Button variant="ghost" onClick={loadRoles} disabled={loading} aria-label="Tải lại">
-              <RefreshCw size={16} className={loading ? 'spin' : ''} />
-            </Button>
-            <Button variant="primary" onClick={handleCreateClick}>
-              <Plus size={16} style={{ marginRight: 6 }} />
-              Tạo vai trò mới
-            </Button>
-          </div>
-        }
       />
 
       {/* Summary stats */}
@@ -205,17 +195,7 @@ export function RolesPage() {
       </div>
 
       {/* Filter bar */}
-      <div
-        className="card"
-        style={{
-          padding: '12px 16px',
-          display: 'flex',
-          gap: 12,
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-        }}
-      >
+      <AdvancedFilterCard>
         <div style={{ position: 'relative', flex: 1, minWidth: 260, maxWidth: 360 }}>
           <Search size={16} style={{ position: 'absolute', left: 10, top: 11, color: '#94a3b8' }} />
           <Input
@@ -289,7 +269,7 @@ export function RolesPage() {
             <Smartphone size={14} /> Ứng dụng Di động ({mobileRolesCount})
           </button>
         </div>
-      </div>
+      </AdvancedFilterCard>
 
       {/* Error alert */}
       {error && (
@@ -311,9 +291,19 @@ export function RolesPage() {
       )}
 
       {/* Table list */}
-      <div className="card" style={{ overflow: 'hidden' }}>
+      <Card title="Danh sách vai trò" flush actions={
+          <div className="row-wrap">
+            <Button variant="ghost" onClick={loadRoles} disabled={loading} aria-label="Tải lại">
+              <RefreshCw size={16} className={loading ? 'spin' : ''} />
+            </Button>
+            <Button variant="primary" onClick={handleCreateClick}>
+              <Plus size={16} style={{ marginRight: 6 }} />
+              Tạo vai trò mới
+            </Button>
+          </div>
+        }>
         <div className="table-responsive">
-          <SimpleTable paginate rows={filteredRoles.map((role) => {
+          <SimpleTable paginate onRowClick={({ role }) => handleEditClick(role)} rows={filteredRoles.map((role) => {
                   const isAdmin = role.code.toLowerCase() === 'admin';
                   const isSalesOrRetailer = role.code === 'Sales' || role.code === 'Retailer';
                   const { web: webPerms, mobile: mobilePerms } = roleScreenGrants(role.permissions);
@@ -554,44 +544,9 @@ export function RolesPage() {
                         >
                           {role.description || '—'}
                         </div>
-                      </> },
-{ header: "Thao tác", cell: ({ role }) => <>
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleEditClick(role)}
-                            aria-label={`Chỉnh sửa ${role.name}`}
-                            title="Chỉnh sửa vai trò"
-                          >
-                            <Edit2 size={14} style={{ marginRight: 4 }} />
-                            Chỉnh sửa
-                          </Button>
-
-                          {!role.isSystem && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => {
-                                setDeleteError(null);
-                                setDeletingRole(role);
-                              }}
-                              disabled={role.userCount > 0}
-                              aria-label={`Xóa ${role.name}`}
-                              title={
-                                role.userCount > 0
-                                  ? 'Không thể xóa vai trò đang có người dùng'
-                                  : 'Xóa vai trò'
-                              }
-                              style={{ color: role.userCount > 0 ? undefined : '#dc2626' }}
-                            >
-                              <Trash2 size={14} />
-                            </Button>
-                          )}
-                        </div>
                       </> }]} />
         </div>
-      </div>
+      </Card>
 
       {/* Role Dialog (2 tabs: General Info & Permissions) */}
       {dialogOpen && (
@@ -599,6 +554,10 @@ export function RolesPage() {
           role={editingRole}
           onClose={() => setDialogOpen(false)}
           onSuccess={handleSaved}
+          onDelete={role => {
+            setDeleteError(null);
+            setDeletingRole(role);
+          }}
         />
       )}
 

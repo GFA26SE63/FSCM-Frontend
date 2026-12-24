@@ -6,8 +6,8 @@ import { hasOperation } from '@/shared/auth/permissions';
 import { addDays, daysBetween, formatDate, formatDateTime, vietnamDate } from '@/shared/lib/dates';
 import { formatCases } from '@/shared/lib/format';
 import { Link, useParams } from '@/shared/router/compat';
-import { useStringParam } from '@/shared/router/listState';
-import { Button, Card, EmptyState, FormField, Input, PageHeader, Select, SimpleTable, StatusChip } from '@/shared/ui';
+import { useDateParam, useQueryParams, useStringParam } from '@/shared/router/listState';
+import { AdvancedFilterCard, Button, Card, EmptyState, FormField, Input, PageHeader, Select, SimpleTable, StatusChip } from '@/shared/ui';
 import { productionPlans, type PlanDates, type PlanRun } from './api';
 import { PlanDialog } from './PlanDialog';
 import { RunDetail } from './RunDetail';
@@ -79,20 +79,34 @@ function GenerateForm() {
         Chọn từ ngày mai, tối đa 366 ngày tính cả hai đầu. Hàng có thể đến kho sau ngày kết thúc.
       </>}
     </p>}
-    <p className="plan-note"><strong>Master Plan V2</strong> dự báo theo SKU và kho từ tối đa 24 tháng đã kết thúc.
-      {' '}Đổi kỳ tham chiếu không làm thay đổi dự báo, chỉ đổi số liệu và đơn dùng để đối chiếu.</p>
     {confirming && <PlanDialog action={{ type: 'generate', dates }} onClose={() => setConfirming(false)} />}
   </Card>;
 }
 
-function RunHistory({ runs }: { runs: PlanRun[] }) {
+function RunHistory({ query }: { query: UseQueryResult<PlanRun[]> }) {
+  const runs = query.data ?? [];
   const [status, setStatus] = useStringParam('status');
+  const [period, setPeriod] = useStringParam('period');
+  const [from, setFrom] = useDateParam('from');
+  const [to, setTo] = useDateParam('to');
+  const { setParams } = useQueryParams();
   const options = Object.entries(statusLabels).map(([value, label]) => ({ value, label }));
-  const rows = options.some(o => o.value === status) ? runs.filter(r => r.status === status) : runs;
-  return <Card title="Lịch sử lập kế hoạch" actions={<Select className="plan-status" aria-label="Trạng thái"
-    value={status} options={options} placeholder="Tất cả trạng thái" onChange={e => setStatus(e.target.value)} />}>
-    {runs.length === 0 ? <EmptyState title="Chưa có kế hoạch sản xuất" /> :
-      <div className="plan-wide plan-history"><SimpleTable rows={rows} resetPageKey={status} empty="Không có bản nào ở trạng thái này."
+  const rows = runs.filter(run => (!status || run.status === status) && (!period || period === run.period) &&
+    (!from || run.endDate >= from) && (!to || run.startDate <= to));
+  return <>
+    <AdvancedFilterCard>
+      <FormField label="Loại kế hoạch"><Select value={period} placeholder="Tất cả" options={[
+        { value: 'month', label: 'Theo tháng' }, { value: 'year', label: 'Theo năm' }, { value: 'range', label: 'Khoảng ngày' },
+      ]} onChange={event => setPeriod(event.target.value)} /></FormField>
+      <FormField label="Trạng thái"><Select value={status} options={options} placeholder="Tất cả trạng thái"
+        onChange={event => setStatus(event.target.value)} /></FormField>
+      <FormField label="Từ ngày"><Input type="date" value={from} max={to || undefined} onChange={event => setFrom(event.target.value)} /></FormField>
+      <FormField label="Đến ngày"><Input type="date" value={to} min={from || undefined} onChange={event => setTo(event.target.value)} /></FormField>
+      <Button onClick={() => setParams({ status: null, period: null, from: null, to: null })}>Xóa lọc</Button>
+    </AdvancedFilterCard>
+    <Card title="Danh sách kế hoạch sản xuất" actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
+    {!query.isSuccess ? <QueryNotice query={query} /> : runs.length === 0 ? <EmptyState title="Chưa có kế hoạch sản xuất" /> :
+      <div className="plan-wide plan-history"><SimpleTable rows={rows} resetPageKey={[status, period, from, to].join('|')} empty="Không có kế hoạch phù hợp."
         columns={[
           { header: 'Kỳ sản xuất', cell: r => <><Link to={'/production-plans/' + r.id} className="bold"
             aria-label={periodLabel(r) + ' · Bản ' + r.revision}>{periodLabel(r)}</Link>
@@ -122,7 +136,8 @@ function RunHistory({ runs }: { runs: PlanRun[] }) {
               : !!r.warnings?.length && <div className="small">{r.warnings.length} lưu ý cần xác nhận</div>)}
             {coverageLabel(r) && <div className="small">{coverageLabel(r)}</div>}</> },
         ]} /></div>}
-  </Card>;
+    </Card>
+  </>;
 }
 
 function useRuns() {
@@ -133,10 +148,9 @@ export function ProductionPlansPage() {
   const { user } = useAuth();
   const runs = useRuns();
   return <div className="plan-stack">
-    <PageHeader title={<h1>Kế hoạch sản xuất</h1>} actions={<Button disabled={runs.isFetching}
-      onClick={() => void runs.refetch()}>Làm mới</Button>} />
+    <PageHeader title={<h1>Kế hoạch sản xuất</h1>} />
     {hasOperation(user, 'api:ProductionPlans.Generate') && <GenerateForm />}
-    {runs.isSuccess ? <RunHistory runs={runs.data} /> : <QueryNotice query={runs} />}
+    <RunHistory query={runs} />
   </div>;
 }
 

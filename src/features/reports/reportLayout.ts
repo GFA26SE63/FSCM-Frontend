@@ -9,14 +9,14 @@ export function summaryColumns(count: number, perRow = 6) {
 }
 
 export const REPORT_TITLES: Record<ReportKind, string> = {
-  financial: 'Báo cáo tài chính & dòng tiền',
+  financial: 'Báo cáo tài chính',
   'picking-lot-differences': 'Chênh lệch giá khi đổi lô',
-  receivables: 'Báo cáo công nợ & tuổi nợ',
-  promotions: 'Báo cáo khuyến mãi & giảm HSD',
-  loyalty: 'Báo cáo Loyalty & đổi quà',
-  claims: 'Báo cáo khiếu nại & hoàn tiền',
-  fulfillment: 'Báo cáo giao nhận & vận hành SLA',
-  'inventory-risk': 'Báo cáo rủi ro tồn kho & hủy hàng',
+  receivables: 'Báo cáo công nợ',
+  promotions: 'Báo cáo khuyến mãi',
+  loyalty: 'Báo cáo quà và điểm',
+  claims: 'Báo cáo khiếu nại',
+  fulfillment: 'Báo cáo vận tải',
+  'inventory-risk': 'Báo cáo hủy hàng',
 };
 
 const REPORT_OPERATIONS: Record<ReportKind, string> = {

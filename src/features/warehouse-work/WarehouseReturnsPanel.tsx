@@ -29,7 +29,7 @@ export function ReplacementIssuesPanel() {
   const [selected, setSelected] = useState('');
   if (!mayList) return null;
   const candidate = query.data?.find(row => row.claimId === selected);
-  return <Card title="Hàng thay thế chờ soạn">
+  return <Card title="Hàng thay thế chờ soạn" actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
     {query.isError && <Callout tone="danger">{errorMessage(query.error)}</Callout>}
     {query.isPending && <p>Đang tải danh sách…</p>}
     {query.data?.length === 0 && <p>Chưa có yêu cầu giao bù hoặc đổi hàng chờ soạn.</p>}
@@ -131,7 +131,7 @@ export function RedeliveryIssuesPanel() {
   return <>
     <WarehouseListFilters filters={filters} warehouses={warehouses} statusOptions={statusOptions}
       searchPlaceholder="Mã đơn hoặc phiếu giao gốc" warehouseLabel="Kho xuất" />
-    <Card title="Hàng chờ xuất giao lại">
+    <Card title="Hàng chờ xuất giao lại" actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
       {query.isError && <Callout tone="danger">{errorMessage(query.error)}</Callout>}
       {query.isPending && <p>Đang tải danh sách…</p>}
       {query.data?.length === 0 && <p>Chưa có đơn chờ xuất giao lại.</p>}
@@ -215,7 +215,7 @@ export function WarehouseReturnsPanel({ basePath, receiptId, warehouseName, show
   return <>
     <WarehouseListFilters filters={filters} warehouses={warehouses}
       searchPlaceholder="Mã phiếu nhập trả" warehouseLabel="Kho nhận" />
-    <Card title={showHistory ? 'Lịch sử nhập trả' : 'Yêu cầu nhập trả'}>
+    <Card title={showHistory ? 'Lịch sử nhập trả' : 'Yêu cầu nhập trả'} actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
       <QueryState query={query}>{receipts => <SimpleTable
         rows={visibleReceipts(receipts)} resetPageKey={filters.resetPageKey}
         empty={showHistory ? 'Chưa có phiếu nhập trả đã ghi sổ.' : 'Chưa có yêu cầu nhập trả.'}

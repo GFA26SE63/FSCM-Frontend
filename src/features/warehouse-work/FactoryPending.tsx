@@ -1,6 +1,8 @@
 import { WarehouseRegionFilters, type WarehouseFilterOption } from '@/features/warehouses/components/WarehouseRegionFilters';
 import { useState } from 'react';
-import { AdvancedFilterCard, Card, ConfirmDialog, QueryState, SearchSelect, SimpleTable } from '@/shared/ui';
+import { AdvancedFilterCard, Button, Card, ConfirmDialog, QueryState, SearchSelect, SimpleTable } from '@/shared/ui';
+import { downloadExcel } from '@/shared/lib/excel';
+import { errorMessage } from '@/shared/api/errors';
 import { formatDate, formatInstantDateTime } from '@/shared/lib/dates';
 import { useStringParam } from '@/shared/router/listState';
 
@@ -28,6 +30,8 @@ export function FactoryPending({ query, warehouses, admin, busy, onOpen, refresh
   warehouses: WarehouseFilterOption[];
   admin: boolean; busy: boolean; onOpen: (dispatch: FactoryInboundDispatch) => void; refresh: () => void;
 }) {
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<unknown>(null);
   const [confirming, setConfirming] = useState<FactoryInboundDispatch | null>(null);
   const [warehouseFilter, setWarehouseFilter] = useStringParam('incomingWarehouse');
   const [regionFilter, setRegionFilter] = useStringParam('incomingRegion');
@@ -43,6 +47,25 @@ export function FactoryPending({ query, warehouses, admin, busy, onOpen, refresh
   const dispatchedAt = (dispatch: FactoryInboundDispatch) => Date.parse(dispatch.dispatchedAt ?? '') || 0;
   const sorted = visible.sort((a, b) => sort === 'oldest' ? dispatchedAt(a) - dispatchedAt(b) : dispatchedAt(b) - dispatchedAt(a));
   const warehouseName = (id: string) => warehouses.find(w => w.id === id)?.name ?? id;
+  const title = 'Danh sách hàng chờ nhận từ nhà máy';
+  async function exportExcel() {
+    setExportError(null);
+    setExporting(true);
+    try {
+      await downloadExcel('hang-cho-nhan-tu-nha-may.xlsx', [{
+        name: 'Phiếu xuất nhà máy', title,
+        blocks: [{
+          columns: ['Phiếu xuất', 'Ngày xuất', 'Xe', 'Tài xế', 'Số thùng', 'Kho nhận'].map(header => ({ header })),
+          rows: sorted.map(dispatch => [dispatch.dispatchCode, formatInstantDateTime(dispatch.dispatchedAt),
+            dispatch.vehicleNumber, dispatch.driverName, cartons(dispatch), warehouseName(dispatch.destinationWarehouseId)]),
+        }],
+      }]);
+    } catch (error) {
+      setExportError(error);
+    } finally {
+      setExporting(false);
+    }
+  }
   return <div className="stack">
     <AdvancedFilterCard className="factory-pending-filters">
       <label className="lbl factory-pending-search">Tìm kiếm<input className="inp" value={search} onChange={e => setSearch(e.target.value)} placeholder="Mã phiếu xuất, lô hàng, SKU hoặc biển số xe" /></label>
@@ -50,9 +73,13 @@ export function FactoryPending({ query, warehouses, admin, busy, onOpen, refresh
         regionId={regionFilter} onWarehouseChange={setWarehouseFilter} onRegionChange={setRegionFilter} />
       <label className="lbl">Sắp xếp<SearchSelect searchable={false} ariaLabel="Sắp xếp" value={sort === 'oldest' ? 'oldest' : ''} onChange={setSort}
         options={[{ value: '', label: 'Mới nhất' }, { value: 'oldest', label: 'Cũ nhất' }]} /></label>
-      <div className="warehouse-filter-action"><button className="btn" type="button" disabled={busy || query.isLoading} onClick={refresh}>Làm mới hàng chờ nhận</button></div>
     </AdvancedFilterCard>
-  <Card title="Hàng chờ nhận từ nhà máy">
+  <Card title={title} actions={<div className="row-wrap">
+    <Button disabled={busy || query.isLoading} onClick={refresh}>Tải lại</Button>
+    <Button loading={exporting} disabled={query.isLoading || sorted.length === 0}
+      onClick={() => void exportExcel()}>Xuất Excel</Button>
+  </div>}>
+    {!!exportError && <p role="alert">{errorMessage(exportError)}</p>}
     <QueryState query={query}>{() => <SimpleTable paginate resetPageKey={[search, warehouseFilter, regionFilter, sort].join('|')} rows={sorted} columns={[
       { header: 'Phiếu xuất / ngày xuất', width: '260px', cell: d => <><b className="warehouse-pallet-code">{d.dispatchCode}</b><div className="muted">{d.dispatchedAt ? formatInstantDateTime(d.dispatchedAt) : '—'}</div></> },
       { header: 'Xe / tài xế', width: '180px', cell: d => [d.vehicleNumber, d.driverName].filter(Boolean).join(' · ') || '—' },

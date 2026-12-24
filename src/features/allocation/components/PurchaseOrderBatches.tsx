@@ -71,6 +71,7 @@ export function PurchaseOrderBatches() {
     <section aria-label="Duyệt phân bổ yêu cầu đặt hàng">
       <DataTable
         title="Các đợt phân bổ yêu cầu đặt hàng"
+        reloadAction={<Button loading={batches.isFetching} onClick={() => void batches.refetch()}>Tải lại</Button>}
         rows={batch?.orders ?? []}
         columns={canTrace ? [...columns, {
           key: 'trace', header: 'Chi tiết phân bổ', render: row => row.runId

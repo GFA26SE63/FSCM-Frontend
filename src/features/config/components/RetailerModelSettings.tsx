@@ -10,7 +10,7 @@ function RetailerModelForm({ initial }: { initial: RetailerModelType[] }) {
   const [adding, setAdding] = useState(false);
   const save = useSaveConfigurationEntries();
   const bulk = useBulkDelete(rows, indexes => setRows(current => current.filter((_, index) => !indexes.has(index))),
-    { pending: save.isPending, minRows: 1 });
+    { pending: save.isPending, minRows: 1, inHeader: true });
   const labels = rows.map(row => row.label.trim().toLowerCase());
   const valid = rows.some(row => row.enabled) && labels.every(Boolean) && new Set(labels).size === labels.length;
   const { showErrors, validate } = useSaveValidation(valid, rows);
@@ -20,7 +20,7 @@ function RetailerModelForm({ initial }: { initial: RetailerModelType[] }) {
     setRows(current => current.map(row => row.code === code ? { ...row, ...patch } : row));
   };
   return <Card className="config-retailer-models" title="Loại mô hình nhà bán lẻ" actions={
-    <Button disabled={rows.length >= 50 || save.isPending} onClick={() => setAdding(true)}>Thêm mô hình</Button>
+    <Button variant="primary" disabled={rows.length >= 50 || save.isPending} onClick={() => setAdding(true)}>Thêm mô hình</Button>
   }>
     <div className="config-section-body">
       <SimpleTable rows={rows} compact paginate={false} columns={[
@@ -37,8 +37,9 @@ function RetailerModelForm({ initial }: { initial: RetailerModelType[] }) {
       ]} />
       {showErrors && <Callout tone="danger">Nhập tên khác nhau cho các mô hình và bật ít nhất một mô hình.</Callout>}
       {save.error && <Callout tone="danger">{save.error.message}</Callout>}
-      <div className="config-actions">
-        {bulk.actions}
+      {bulk.actions}
+      <div className="config-actions config-save-actions">
+        {bulk.footerDelete}
         {dirty && <span className="muted small" role="status">Có thay đổi chưa lưu</span>}
         <Button variant="primary" disabled={!dirty} loading={save.isPending}
           onClick={() => {

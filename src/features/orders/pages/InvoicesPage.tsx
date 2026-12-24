@@ -1,3 +1,4 @@
+import { OrderListTabs } from '../components/OrderListTabs';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@/shared/router/compat';
@@ -41,14 +42,14 @@ export function InvoicesPage() {
     { key: 'paymentStatus', header: 'Thanh toán', render: r => <StatusChip value={billingPaymentLabel(r.paymentStatus)} /> },
   ];
   return <>
-    <PageHeader title="Hóa đơn nội bộ" subtitle="Hóa đơn đã phát hành theo từng DO. Mở dòng để xem đơn giao hàng và PO liên quan."
-      actions={<Button onClick={() => navigate('/orders')}>Quay lại đơn hàng</Button>} />
+    <PageHeader title="Đơn hàng" />
+    <OrderListTabs value="invoices" />
     <DataTable title="Danh sách hóa đơn" columns={columns} rows={query.data?.items}
       loading={query.isLoading} error={query.error} rowKey={r => r.id} excelFileName={null}
       onRowClick={r => navigate(`/orders/${r.executionOrderId}`)}
       rowActions={r => <InvoicePrintButton invoice={r} />}
       searchPlaceholder="Tìm hóa đơn, SO, PO, DO hoặc nhà bán lẻ"
-      actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
+      reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
       server={{ page, size, total: query.data?.totalCount ?? 0, search,
         onPageChange: setPage, onPageSizeChange: value => { setSize(value); setPage(1); },
         onSearchChange: value => { setSearch(value); setPage(1); } }} />
