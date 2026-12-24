@@ -95,7 +95,10 @@ export function AllocationRecoveryPanel({ locks }: { locks: InventoryLockItem[] 
   { permission: 'inventory.reallocate', success: 'Đã kiểm tra và xử lý phân bổ lại. Xem kết quả bên dưới.' });
   if (!visible || !locks.length) return null;
   return <section className="card" aria-label="Phân bổ lại do khóa lô" style={{ padding: 16 }}>
-    <h2 className="sec">Phân bổ lại do khóa lô</h2>
+    <div className="row-wrap">
+      <h2 className="sec spacer">Phân bổ lại do khóa lô</h2>
+      <button type="button" className="btn" disabled={query.isFetching} onClick={() => void query.refetch()}>Tải lại</button>
+    </div>
     <p className="muted">Giá tăng được kho chịu chênh lệch. Giá giảm được trừ công nợ hoặc lập phiếu hoàn phần đã thu dư.</p>
     {can(user, 'inventory.reallocate') && locks.filter(lock => lock.status === 'Active' && lock.requiresResolution)
       .map(lock => <button key={lock.id} type="button" className="btn" disabled={retry.isPending}
@@ -103,7 +106,7 @@ export function AllocationRecoveryPanel({ locks }: { locks: InventoryLockItem[] 
         {retry.isPending && retry.variables === lock.id ? 'Đang phân bổ lại…' : `Phân bổ lại phần bị khóa${lock.targetCode ? ` · ${lock.targetCode}` : ''}`}
       </button>)}
     {query.isLoading && <p role="status">Đang tải lịch sử phân bổ lại…</p>}
-    {query.isError && <p role="alert">Không tải được lịch sử. <button type="button" className="btn" onClick={() => void query.refetch()}>Thử lại</button></p>}
+    {query.isError && <p role="alert">Không tải được lịch sử.</p>}
     {query.isSuccess && <AllocationRecoveryHistory entries={query.data} />}
   </section>;
 }

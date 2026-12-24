@@ -48,12 +48,10 @@ export function LoyaltyProgramsPanel() {
       summaryColumns={['code', 'name', 'rate', 'period', 'status']}
       rowKey={(p) => p.id} searchPlaceholder="Mã hoặc tên chương trình…"
       emptyText="Chưa có chương trình tích điểm phù hợp."
-      actions={<>
-        <Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại chương trình</Button>
-        {mayManage && <Button variant="primary" onClick={() => navigate('/loyalty/new')}>+ Tạo chương trình</Button>}
-      </>}
+      reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
+      actions={mayManage && <Button variant="primary" onClick={() => navigate('/loyalty/new')}>+ Tạo chương trình</Button>}
       onRowClick={setDetail}
-      rowActionsWidth={mayManage ? '60px' : undefined}
+      rowActionsWidth={mayManage ? '92px' : undefined}
       rowActions={mayManage ? (p) => (
         <ActionDropdown showDisabledItems triggerTitle={`Thao tác chương trình ${p.code}`} items={[
           { key: 'edit', label: 'Sửa', icon: <Pencil size={16} />, onClick: () => setEditing({ program: p }) },
@@ -101,10 +99,10 @@ function ProgramAudience({ ids }: { ids: string[] }) {
   const table = useAudienceTable(retailers && ids.map(id => byId.get(id) ?? {
     id, code: id, name: 'Không tìm thấy thông tin nhà bán lẻ', status: '',
   }));
-  return <Card className="loyalty-audience" title="Nhà bán lẻ áp dụng">
-    <DataTable {...table} urlState={false} rowKey={row => row.id} loading={query.isLoading}
+  return <div className="loyalty-audience">
+    <DataTable title="Nhà bán lẻ áp dụng" {...table} urlState={false} rowKey={row => row.id} loading={query.isLoading}
       error={query.error} searchPlaceholder="Tìm mã, tên hoặc loại nhà bán lẻ…"
-      actions={query.error && <Button size="sm" onClick={() => void query.refetch()}>Tải lại nhà bán lẻ</Button>}
+      reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
       emptyText="Không có nhà bán lẻ phù hợp." />
-  </Card>;
+  </div>;
 }

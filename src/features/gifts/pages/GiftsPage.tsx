@@ -61,7 +61,7 @@ export function GiftsPage() {
         </label>
         <div><Button onClick={() => setParams({ search: null, status: null, sort: null, page: null, after: null, before: null })}>Xóa lọc</Button></div>
       </AdvancedFilterCard>
-      <Card title="Danh sách quà" actions={<div className="row-wrap" style={{ gap: 8 }}><Button loading={exporting} disabled={query.isLoading || !(query.data?.items.length)} onClick={() => void exportExcel()}>Xuất Excel</Button><Button variant="primary" disabled={!programs.isSuccess || !programs.data.length} onClick={() => open(null)}>+ Thêm quà</Button></div>}>
+      <Card title="Danh sách quà" actions={<div className="row-wrap"><Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button><Button loading={exporting} disabled={query.isLoading || !(query.data?.items.length)} onClick={() => void exportExcel()}>Xuất Excel</Button><Button variant="primary" disabled={!programs.isSuccess || !programs.data.length} onClick={() => open(null)}>+ Thêm quà</Button></div>}>
         <QueryState query={query}>{page => {
           const current = !page.pageInfo.hasPreviousPage ? 1 : parsePage(params.get('page'));
           const firstPage = () => setParams({ page: null, after: null, before: null });

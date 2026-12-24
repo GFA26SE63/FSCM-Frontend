@@ -21,8 +21,9 @@ function source(file, mocks = {}) {
 }
 const model = source('features/dashboard/dashboardModel.ts');
 
-test('dashboard defaults to Vietnam calendar date across UTC month rollover', () => {
-  assert.deepEqual(model.defaultDashboardDates(new Date('2026-10-31T18:00:00Z')), { fromDate:'2026-11-01', toDate:'2026-11-01' });
+test('dashboard defaults to the current Vietnam calendar year through today', () => {
+  assert.deepEqual(model.defaultDashboardDates(new Date('2026-10-31T18:00:00Z')), { fromDate:'2026-01-01', toDate:'2026-11-01' });
+  assert.deepEqual(model.defaultDashboardDates(new Date('2026-12-31T18:00:00Z')), { fromDate:'2027-01-01', toDate:'2027-01-01' });
 });
 test('Admin and Operator see all report tabs; Keeper and Manager see their own reports', () => {
   // Background-job health is Admin-only; Operator gets every other tab in the same order.
@@ -142,7 +143,7 @@ test('dashboard picking link shows and expands the requested sheet, with a way b
     '@/features/warehouses/hooks':{useWarehouseFilterOptions:()=>({data:[]})},
     '@/features/warehouses/components/WarehouseRegionFilters':{WarehouseRegionFilters:'warehouse-region-filters',getWarehouseIdsInRegion:()=>undefined},
     '../hooks':{usePickingListPage:page},
-    '@/shared/ui':{Card:Wrap,Chip:Wrap,PageHeader:Wrap,Stat:Wrap,Button:Wrap,Callout:Wrap,Pagination:()=>null,Select:()=>null,SimpleTable:({rows,columns})=>React.createElement('div',null,rows.map((r,i)=>React.createElement('div',{key:i},columns.map((c,j)=>React.createElement('span',{key:j},c.cell(r))))))},
+    '@/shared/ui':{AdvancedFilterCard:Wrap,Card:Wrap,Chip:Wrap,PageHeader:Wrap,Stat:Wrap,Button:Wrap,Callout:Wrap,Pagination:()=>null,Select:()=>null,SimpleTable:({rows,columns})=>React.createElement('div',null,rows.map((r,i)=>React.createElement('div',{key:i},columns.map((c,j)=>React.createElement('span',{key:j},c.cell(r))))))},
     '@/shared/lib':{formatCases:String,formatNumber:String,formatPercent:String,...source('shared/lib/status.ts')},
     '@/shared/lib/dates':{formatDate:String,formatInstantDateTime:String},
   });

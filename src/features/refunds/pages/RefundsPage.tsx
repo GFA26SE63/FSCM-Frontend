@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from '@/shared/router/compat';
-import { Chip, DataTable, PageHeader, Select, Stat, type Column, type Tone } from '@/shared/ui';
+import { Button, Chip, DataTable, PageHeader, Select, type Column, type Tone } from '@/shared/ui';
 import { DATE_SORT_OPTIONS, formatDateTime, formatMoney, sortByDate, type DateSortOrder } from '@/shared/lib';
 import { useRefunds } from '../hooks';
-import { OPEN_REFUND_STATUSES, REFUND_STATUS_LABEL, type Refund, type RefundStatus } from '../types';
+import { REFUND_STATUS_LABEL, type Refund, type RefundStatus } from '../types';
 
 export const REFUND_TONE: Record<RefundStatus, Tone> = {
   PendingRefund: 'info',
@@ -22,8 +22,6 @@ export function RefundsPage() {
   const [dateSort, setDateSort] = useState<DateSortOrder>('newest');
 
   const rows = refunds.data ?? [];
-  const open = rows.filter((refund) => OPEN_REFUND_STATUSES.includes(refund.status));
-  const sum = (items: Refund[]) => items.reduce((total, refund) => total + refund.amount, 0);
   const columns: Column<Refund>[] = [
     { key: 'code', header: 'Mã hồ sơ', text: (r) => r.code ?? '—' },
     { key: 'order', header: 'Đơn', width: '110px', render: (r) => <span className="bold">{r.orderCode}</span>, text: (r) => r.orderCode },
@@ -41,14 +39,10 @@ export function RefundsPage() {
         title="Hoàn tiền"
         subtitle="Theo dõi hồ sơ hoàn tiền, nộp bằng chứng chuyển khoản và xác minh."
       />
-      <div className="grid-3">
-        <Stat label="Hồ sơ đang mở" value={String(open.length)} note={formatMoney(sum(open))} />
-        <Stat label="Chờ quản trị viên xác minh" value={String(rows.filter((r) => r.status === 'AwaitingVerification').length)} />
-        <Stat label="Đã hoàn (đã xác minh)" value={formatMoney(sum(rows.filter((r) => r.status === 'Refunded')))} />
-      </div>
 
       <DataTable
         title="Hồ sơ hoàn tiền"
+        reloadAction={<Button loading={refunds.isFetching} onClick={() => void refunds.refetch()}>Tải lại</Button>}
         rows={sortByDate(rows, r => r.createdAt, dateSort)}
         loading={refunds.isLoading}
         error={refunds.error}

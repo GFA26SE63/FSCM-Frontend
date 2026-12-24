@@ -6,48 +6,42 @@ const ts = require('typescript');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 
-function destination(user) {
+function home(user) {
   const mocks = {
     '@/shared/router/compat': {
-      Navigate: ({ to, replace }) => React.createElement('span', { 'data-replace': replace }, to),
+      Link: ({ to, children, ...props }) => React.createElement('a', { href: to, ...props }, children),
     },
     '@/shared/auth/AuthContext': { useAuth: () => ({ user }) },
-    '@/shared/auth/guards': {},
-    './layout/AppLayout': {}, './pages/LoginPage': {}, './pages/NotFoundPage': {},
-    './pages/PayOsCallbackPage': {}, './pages/ResetPasswordPage': {},
-    './routes': {
-      // Warehouse routes may precede dashboard for navigation purposes.
-      APP_ROUTES: [{ key: 'warehouse-inbound' }, { key: 'dashboard' }],
-      HOME_BY_ROLE: { Admin: '/dashboard' },
-    },
+    '@/shared/auth/permissions': { hasScreen: (account, key) => account?.role === 'Admin' || account?.permissions?.includes(key) },
+    '@/shared/lib/branding': { branding: { logo: '/logo.svg' } },
+    '@/shared/router/listState': { listHref: value => value },
+    './home.css': {},
   };
-  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/app/router.tsx'), 'utf8'), {
+  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/app/pages/HomePage.tsx'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
   const mod = { exports: {} };
-  new Function('require', 'exports', 'module', code + '\nexports.Home = Home;')(
+  new Function('require', 'exports', 'module', code)(
     name => Object.hasOwn(mocks, name) ? mocks[name] : require(name), mod.exports, mod,
   );
-  return renderToStaticMarkup(React.createElement(mod.exports.Home));
+  return renderToStaticMarkup(React.createElement(mod.exports.HomePage));
 }
 
-test('Admin lands on dashboard regardless of route order or delegated grants', () => {
-  for (const permissions of [undefined, [], ['warehouse-inbound']]) {
-    const html = destination({ role: 'Admin', permissions });
-    assert.match(html, />\/dashboard</);
-    assert.match(html, /data-replace="true"/);
-  }
+test('authenticated home is the root route and shows the main shortcuts to Admin', () => {
+  const router = fs.readFileSync(path.join(__dirname, '../src/app/router.tsx'), 'utf8');
+  assert.match(router, /<Route path="\/" exact><HomePage \/><\/Route>/);
+  const html = home({ role: 'Admin', name: 'Admin', permissions: [] });
+  assert.match(html, /Xin chào, Admin/);
+  assert.match(html, /href="\/dashboard"/);
+  assert.match(html, /href="\/orders"/);
 });
 
-test('non-Admin landing stays within delegated screen permissions', () => {
-  assert.match(destination({ role: 'WarehouseKeeper', permissions: ['warehouse-inbound'] }), />\/warehouse-inbound</);
-  assert.match(destination({ role: 'Operator', permissions: ['dashboard'] }), />\/dashboard</);
+test('home shortcuts respect delegated screens', () => {
+  const html = home({ role: 'WarehouseKeeper', permissions: ['warehouse-factory-requests'] });
+  assert.match(html, /href="\/warehouse-factory-requests"/);
+  assert.doesNotMatch(html, /href="\/orders"/);
 });
 
-test('a user without screen grants lands on notifications', () => {
-  assert.match(destination({ role: 'Operator', permissions: [] }), />\/notifications</);
-});
-
-test('a missing session redirects to login', () => {
-  assert.match(destination(null), />\/login</);
+test('home offers notifications when no shortcuts are available', () => {
+  assert.match(home({ role: 'Operator', permissions: [] }), /href="\/notifications"/);
 });

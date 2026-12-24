@@ -92,7 +92,11 @@ export function DisposalFormPage() {
       )}
       <QueryState query={{ isLoading: expired.isLoading || locked.isLoading, error: expired.error ?? locked.error, data: rows }}>
         {() => (
-          <Card title={reviewing ? 'Danh sách hàng đã chọn' : 'Chọn hàng cần hủy'}>
+          <Card title={reviewing ? 'Danh sách hàng đã chọn' : 'Chọn hàng cần hủy'}
+            actions={!reviewing && <Button loading={expired.isFetching || locked.isFetching} onClick={() => {
+              void expired.refetch();
+              void locked.refetch();
+            }}>Tải lại</Button>}>
             {selectionChanged && <Callout tone="warn">
               Một số mục đã thay đổi.
               <Button size="sm" disabled={busy} onClick={() => updateSelection(selected.map(row => row.key))}>Cập nhật lựa chọn</Button>

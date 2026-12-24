@@ -4,7 +4,7 @@ import { useWarehouseListFilters, WarehouseListFilters } from '@/features/wareho
 import { graphql } from '@/shared/api/graphql';
 import { PaginationControls, useCursorPagination, parsePageSize, DEFAULT_PAGE_SIZES, type PageInfo } from '@/shared/pagination';
 import { paramName, useQueryParams, useStringParam } from '@/shared/router/listState';
-import { Card, Chip, Modal, QueryState, SimpleTable } from '@/shared/ui';
+import { Button, Card, Chip, Modal, QueryState, SimpleTable } from '@/shared/ui';
 import { formatInstantDateTime } from '@/shared/lib/dates';
 import { PART_STATUS } from './ExportOrderCard';
 import { ShipmentOperations } from './ShipmentOperations';
@@ -86,7 +86,7 @@ export function ReplacementDispatchQueue({ tab, issueHistory = false }: { tab: '
   return <>
     <WarehouseListFilters filters={filters} warehouses={warehouses} statusOptions={statusOptions}
       searchPlaceholder={issueHistory ? 'Mã phiếu hoặc mã đơn' : 'Mã phiếu, mã đơn, biển số hoặc tài xế'} warehouseLabel="Kho xuất" />
-    <Card title={issueHistory ? 'Lịch sử xuất hàng thay thế' : history ? 'Lịch sử điều phối giao bù hoặc đổi hàng' : 'Yêu cầu điều phối giao bù hoặc đổi hàng'}>
+    <Card title={issueHistory ? 'Lịch sử xuất hàng thay thế' : history ? 'Lịch sử điều phối giao bù hoặc đổi hàng' : 'Yêu cầu điều phối giao bù hoặc đổi hàng'} actions={<Button loading={shipments.isFetching} onClick={() => void shipments.refetch()}>Tải lại</Button>}>
       <QueryState query={shipments}>{page => <>
           <SimpleTable rows={page.nodes} paginate={false} onRowClick={row => setShipmentId(row.id)}
             empty={issueHistory ? 'Chưa có phiếu xuất hàng thay thế.' : history ? 'Chưa có phiếu giao hàng thay thế đã kết thúc.' : 'Chưa có phiếu giao hàng thay thế chờ hoặc đang điều phối.'}

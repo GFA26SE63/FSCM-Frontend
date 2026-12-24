@@ -3,7 +3,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from '@/shared/router/compat';
 import { useEnumParam, useStringParam } from '@/shared/router/listState';
 import { useAuth } from '@/shared/auth/AuthContext';
-import { ConfirmDialog, Modal, Button, Input, SearchSelect } from '@/shared/ui';
+import { AdvancedFilterCard, ConfirmDialog, Modal, Button, Input, SearchSelect } from '@/shared/ui';
 import { formatMoney, statusLabel } from '@/shared/lib';
 import { downloadExcel } from '@/shared/lib/excel';
 import { useToast } from '@/shared/ui/Toast';
@@ -297,151 +297,153 @@ export function CategoriesPage() {
         }}
       >
         {/* Left column: Category Tree Card */}
-        <section
-          className="card category-tree-card"
-          style={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}
-        >
-          <div className="category-tree-toolbar"
-            style={{
-              padding: 14,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 10,
-              borderBottom: '1px solid #E2E5E0',
-            }}
+        <div className="stack">
+          <AdvancedFilterCard>
+            <label className="lbl">Tìm kiếm
+              <Input type="search" aria-label="Tìm danh mục" placeholder="Mã hoặc tên danh mục…" value={searchTree}
+                onChange={event => setSearchTree(event.target.value)} />
+            </label>
+            <label className="lbl">Trạng thái
+              <SearchSelect searchable={false} ariaLabel="Trạng thái danh mục" value={treeStatus}
+                onChange={value => setTreeStatus(value as typeof treeStatus)}
+                options={[{ value: '', label: 'Tất cả trạng thái' }, { value: 'Active', label: 'Hoạt động' }, { value: 'Inactive', label: 'Ngừng hoạt động' }]} />
+            </label>
+          </AdvancedFilterCard>
+          <section
+            className="card category-tree-card"
+            style={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}
           >
-            <div className="category-tree-actions" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ flex: 1, fontWeight: 700 }}>
-                Cây danh mục{' '}
-                <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>
-                  · {categories.length} danh mục
+            <div className="category-tree-toolbar"
+              style={{
+                padding: 14,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+                borderBottom: '1px solid #E2E5E0',
+              }}
+            >
+              <div className="category-tree-actions" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ flex: 1, fontWeight: 700 }}>
+                  Danh sách danh mục{' '}
+                  <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>
+                    · {categories.length} danh mục
+                  </span>
                 </span>
-              </span>
-              <Button size="sm" loading={exporting} disabled={query.isLoading || categories.length === 0} onClick={() => void exportExcel()}>Xuất Excel</Button>
-              {canManage && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
-                  onClick={handleOpenAddCategory}
-                >
-                  + Tạo danh mục
+                <Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>
+                <Button size="sm" loading={exporting} disabled={query.isLoading || categories.length === 0} onClick={() => void exportExcel()}>Xuất Excel</Button>
+                {canManage && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={handleOpenAddCategory}
+                  >
+                    + Tạo danh mục
+                  </button>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button type="button" className="btn btn-sm" onClick={handleExpandAll}>
+                  Mở hết
                 </button>
-              )}
+                <button type="button" className="btn btn-sm" onClick={handleCollapseAll}>
+                  Thu gọn
+                </button>
+              </div>
             </div>
 
-            <div className="category-tree-filters">
-              <label className="lbl">Tìm kiếm
-                <Input type="search" aria-label="Tìm danh mục" placeholder="Mã hoặc tên danh mục…" value={searchTree}
-                  onChange={event => setSearchTree(event.target.value)} />
-              </label>
-              <label className="lbl">Trạng thái
-                <SearchSelect searchable={false} ariaLabel="Trạng thái danh mục" value={treeStatus}
-                  onChange={value => setTreeStatus(value as typeof treeStatus)}
-                  options={[{ value: '', label: 'Tất cả trạng thái' }, { value: 'Active', label: 'Hoạt động' }, { value: 'Inactive', label: 'Ngừng hoạt động' }]} />
-              </label>
-            </div>
+            <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 8 }} role="tree">
+              {flatRows.map((r) => {
+                const c = r.category;
+                const isSelected = c.code === activeCode;
+                const isInactive = c.status === 'Inactive' || c.isActive === false;
+                const count = c.productCount ?? 0;
 
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button type="button" className="btn btn-sm" onClick={handleExpandAll}>
-                Mở hết
-              </button>
-              <button type="button" className="btn btn-sm" onClick={handleCollapseAll}>
-                Thu gọn
-              </button>
-            </div>
-          </div>
-
-          <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 8 }} role="tree">
-            {flatRows.map((r) => {
-              const c = r.category;
-              const isSelected = c.code === activeCode;
-              const isInactive = c.status === 'Inactive' || c.isActive === false;
-              const count = c.productCount ?? 0;
-
-              return (
-                <button
-                  key={c.code}
-                  role="treeitem"
-                  type="button"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    width: '100%',
-                    minHeight: 38,
-                    padding: `6px 10px 6px ${10 + r.depth * 22}px`,
-                    border: 'none',
-                    borderRadius: 8,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    fontSize: 13.5,
-                    fontFamily: 'inherit',
-                    background: isSelected ? '#E3F0EC' : 'transparent',
-                    color: isSelected ? '#0F5E55' : '#1B1F1D',
-                    fontWeight: isSelected ? 700 : 400,
-                    opacity: isInactive ? 0.55 : 1,
-                    marginBottom: 2,
-                  }}
-                  onClick={() => {
-                    setSelectedCode(c.code);
-                    if (r.hasKids) {
-                      toggleNode(c);
-                    }
-                  }}
-                >
-                  <span
+                return (
+                  <button
+                    key={c.code}
+                    role="treeitem"
+                    type="button"
                     style={{
-                      width: 18,
-                      flex: '0 0 18px',
-                      color: '#5B625E',
-                      fontSize: 12,
-                      textAlign: 'center',
-                      userSelect: 'none',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      width: '100%',
+                      minHeight: 38,
+                      padding: `6px 10px 6px ${10 + r.depth * 22}px`,
+                      border: 'none',
+                      borderRadius: 8,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      fontSize: 13.5,
+                      fontFamily: 'inherit',
+                      background: isSelected ? '#E3F0EC' : 'transparent',
+                      color: isSelected ? '#0F5E55' : '#1B1F1D',
+                      fontWeight: isSelected ? 700 : 400,
+                      opacity: isInactive ? 0.55 : 1,
+                      marginBottom: 2,
                     }}
-                    onClick={(e) => {
+                    onClick={() => {
+                      setSelectedCode(c.code);
                       if (r.hasKids) {
-                        toggleNode(c, e);
+                        toggleNode(c);
                       }
                     }}
                   >
-                    {r.hasKids ? (r.isOpen ? '▾' : '▸') : '•'}
-                  </span>
-                  <span
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {c.name}
-                  </span>
-                  <span
-                    className="chip"
-                    style={{
-                      background: '#EEF1EC',
-                      color: '#4A524E',
-                      height: 20,
-                      fontSize: 11,
-                      padding: '0 6px',
-                      borderRadius: 10,
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {count} SP
-                  </span>
-                </button>
-              );
-            })}
+                    <span
+                      style={{
+                        width: 18,
+                        flex: '0 0 18px',
+                        color: '#5B625E',
+                        fontSize: 12,
+                        textAlign: 'center',
+                        userSelect: 'none',
+                      }}
+                      onClick={(e) => {
+                        if (r.hasKids) {
+                          toggleNode(c, e);
+                        }
+                      }}
+                    >
+                      {r.hasKids ? (r.isOpen ? '▾' : '▸') : '•'}
+                    </span>
+                    <span
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {c.name}
+                    </span>
+                    <span
+                      className="chip"
+                      style={{
+                        background: '#EEF1EC',
+                        color: '#4A524E',
+                        height: 20,
+                        fontSize: 11,
+                        padding: '0 6px',
+                        borderRadius: 10,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {count} SP
+                    </span>
+                  </button>
+                );
+              })}
 
-            {flatRows.length === 0 && (
-              <p className="muted" style={{ textAlign: 'center', padding: 20, margin: 0, fontSize: 13 }}>
-                Không tìm thấy danh mục phù hợp.
-              </p>
-            )}
-          </div>
-        </section>
+              {flatRows.length === 0 && (
+                <p className="muted" style={{ textAlign: 'center', padding: 20, margin: 0, fontSize: 13 }}>
+                  Không tìm thấy danh mục phù hợp.
+                </p>
+              )}
+            </div>
+          </section>
+        </div>
 
         {/* Right column: Category Details, Subcategories, and Products */}
         <div

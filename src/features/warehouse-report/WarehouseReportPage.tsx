@@ -1,3 +1,4 @@
+import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
 import { PagedRows } from '@/shared/pagination/components/PagedRows';
 import { listWarehouseOptions } from '@/shared/api/directoryReads';
 import { hasOperation } from '@/shared/auth/permissions';
@@ -8,7 +9,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { graphql } from '@/shared/api/graphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useAuth } from '@/shared/auth/AuthContext';
-import { Button, Callout, Card, Chip, DateInput, EmptyState, Fields, Input, Modal, PageHeader, QueryState, Stat, SearchSelect } from '@/shared/ui';
+import { AdvancedFilterCard, Button, Callout, Card, Chip, DateInput, EmptyState, Fields, Input, Modal, PageHeader, QueryState, Stat, SearchSelect } from '@/shared/ui';
 import { formatDate, formatNumber } from '@/shared/lib';
 import { formatInstantDateTime } from '@/shared/lib/dates';
 import { downloadExcel } from '@/shared/lib/excel';
@@ -80,7 +81,7 @@ export function WarehouseReportPage() {
   const history = useHistory();
   const canCreateTransfer = hasOperation(user, 'api:WarehouseDocuments.CreateRequest');
 
-  const [filters, setFilters] = useState<WarehouseReportFilters>(() => ({
+  const [filters, setFilters, clearFilters] = useRememberedFilters<WarehouseReportFilters>(user?.id, 'warehouse-report', () => ({
     ...defaultDashboardDates(),
     regionId: '',
     top: DEFAULT_TOP,
@@ -119,11 +120,11 @@ export function WarehouseReportPage() {
   const picked = filters.warehouseIds ?? [];
 
   useEffect(() => {
-    if (!initializedPick && options.length > 0) {
+    if (!initializedPick && picked.length === 0 && options.length > 0) {
       setFilters((f) => ({ ...f, warehouseIds: options.slice(0, DEFAULT_PICKED_WAREHOUSES).map((w) => w.id) }));
       setInitializedPick(true);
     }
-  }, [initializedPick, options]);
+  }, [initializedPick, options, picked.length, setFilters]);
 
   const togglePicked = (id: string) =>
     setFilters((f) => {
@@ -155,6 +156,20 @@ export function WarehouseReportPage() {
     }
   }
 
+  const reportActions = <>
+    <Button onClick={() => void report.refetch()} loading={report.isFetching} disabled={!!invalid || picked.length === 0}>
+      Tải lại
+    </Button>
+    <Button disabled={!!invalid || !report.data || report.isFetching} loading={exporting} onClick={() => void exportExcel()}>
+      Xuất Excel
+    </Button>
+    {canCreateTransfer && (
+      <Button variant="primary" onClick={() => history.push('/warehouse-transfers/new')}>
+        Tạo phiếu điều chuyển
+      </Button>
+    )}
+  </>;
+
   return (
     <>
       <PageHeader
@@ -167,20 +182,12 @@ export function WarehouseReportPage() {
             {canAccessReport('fulfillment', user) && <Button onClick={() => history.push('/reports?kind=fulfillment')}>
               SLA Giao nhận
             </Button>}
-            {canCreateTransfer && (
-              <Button variant="primary" onClick={() => history.push('/warehouse-transfers/new')}>
-                Tạo phiếu điều chuyển
-              </Button>
-            )}
-            <Button disabled={!!invalid || !report.data || report.isFetching} loading={exporting} onClick={() => void exportExcel()}>
-              Xuất Excel
-            </Button>
           </div>
         }
       />
       {exportError && <Callout tone="danger">{exportError}</Callout>}
 
-      <div className="card wr-filters">
+      <AdvancedFilterCard className="wr-filters">
         <label className="lbl">
           Từ ngày
           <DateInput required value={filters.fromDate} onChange={(fromDate) => setFilters((f) => ({ ...f, fromDate }))} />
@@ -228,11 +235,9 @@ export function WarehouseReportPage() {
           <Button onClick={() => setPickerOpen(true)} disabled={options.length === 0}>
             Chọn kho ({formatNumber(picked.length)}/{formatNumber(options.length)})
           </Button>
-          <Button onClick={() => void report.refetch()} loading={report.isFetching} disabled={!!invalid || picked.length === 0}>
-            Làm mới
-          </Button>
+          <Button onClick={() => { clearFilters(); setInitializedPick(false); setSelectedProductId(''); }}>Xóa lọc</Button>
         </div>
-      </div>
+      </AdvancedFilterCard>
 
       {regions.isError && (
         <Callout tone="danger">
@@ -373,11 +378,10 @@ export function WarehouseReportPage() {
                   <Card
                     flush
                     title={<h2 className="sec">Phân tích hiệu suất kho (Dư / Thiếu · Bán chạy / Bán ế)</h2>}
-                    actions={
-                      selectedProductId && (
-                        <Button size="sm" onClick={() => setSelectedProductId('')}>Xem tất cả SKU</Button>
-                      )
-                    }
+                    actions={<div className="row-wrap">
+                      {selectedProductId && <Button onClick={() => setSelectedProductId('')}>Xem tất cả SKU</Button>}
+                      {reportActions}
+                    </div>}
                   >
                     {warehouseHealth.length === 0 ? (
                       <EmptyState title="Chưa có dữ liệu kho trong kỳ đã chọn." />
@@ -483,11 +487,10 @@ export function WarehouseReportPage() {
                   <Card
                     flush
                     title={<h2 className="sec">So sánh tồn kho &amp; sức bán theo SKU để điều chuyển</h2>}
-                    actions={
-                      selectedProductId && (
-                        <Button size="sm" onClick={() => setSelectedProductId('')}>Xem tất cả SKU</Button>
-                      )
-                    }
+                    actions={<div className="row-wrap">
+                      {selectedProductId && <Button onClick={() => setSelectedProductId('')}>Xem tất cả SKU</Button>}
+                      {reportActions}
+                    </div>}
                   >
                     {filteredComparisons.length === 0 ? (
                       <EmptyState title="Chưa có dữ liệu SKU trong kỳ đã chọn." />
@@ -597,6 +600,7 @@ export function WarehouseReportPage() {
                             options={[{ value: '', label: `Tất cả kho đã chọn (${data.warehouses.length})` }, ...data.warehouses.map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }))]}
                           />
                         </div>
+                        {reportActions}
                       </div>
                     }
                   >

@@ -96,14 +96,11 @@ export function Pagination({
 
   return (
     <div className="pager" role="navigation" aria-label="Phân trang dữ liệu">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span>
+      {extra && <div className="pager-extra">{extra}</div>}
+      <div className="pages">
+        <span className="pager-summary">
           {hasTotal ? `Hiển thị ${from}–${to} / ${totalCount}` : `Trang ${currentPage}`}
         </span>
-        {extra}
-      </div>
-
-      <span className="pages" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
         {onPageSizeChange && (
           <Select
             className="pagination-page-size"
@@ -127,9 +124,9 @@ export function Pagination({
           const isActive = p === currentPage;
           const isNavigable = !isActive && (navigableSet === null || navigableSet.has(p));
           return (
-            <span key={p} style={{ display: 'inline-flex', gap: 6 }}>
+            <span key={p} className="pager-page">
               {i > 0 && p - candidates[i - 1] > 1 && (
-                <span style={{ alignSelf: 'center', fontSize: 13, color: 'var(--color-text, #333)' }}>
+                <span aria-hidden="true">
                   …
                 </span>
               )}
@@ -154,7 +151,7 @@ export function Pagination({
         >
           Sau
         </Button>
-      </span>
+      </div>
     </div>
   );
 }

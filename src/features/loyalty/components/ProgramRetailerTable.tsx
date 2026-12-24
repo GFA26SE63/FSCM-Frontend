@@ -71,6 +71,6 @@ export function ProgramRetailerTable({ value, onChange, error, disabled, onBusyC
       beforeTable={selectionControls} columns={selectionColumns} rowKey={r => r.id}
       searchPlaceholder="Tìm mã, tên hoặc địa chỉ cửa hàng…"
       emptyText={selectedOnly ? 'Không tìm thấy nhà bán lẻ đã chọn phù hợp.' : 'Không tìm thấy nhà bán lẻ phù hợp.'}
-      actions={!selectedOnly && <Button size="sm" loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>} />
+      reloadAction={!selectedOnly && <Button size="sm" loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>} />
   </Card>;
 }

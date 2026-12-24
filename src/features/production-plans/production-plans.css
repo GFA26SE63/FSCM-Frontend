@@ -132,7 +132,6 @@
 @media (max-width: 740px) {
   .plan-totals .tbl { min-width: 400px; }
   .plan-stack .page-hd > .spacer { flex: 1 1 180px; }
-  .plan-stack .pager .pages { margin-left: 0; }
 }
 
 .btn.plan-order-count {
@@ -150,7 +149,6 @@
 .plan-orders .tbl th:nth-child(3) { width: 26%; }
 .plan-orders .tbl th:last-child { width: 12%; }
 .plan-orders .tbl-wrap { max-height: max(220px, calc(100dvh - 330px)); }
-.plan-orders .pager { padding: 0; }
 .plan-order-search { display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; }
 .plan-order-search [role=status]:empty { display: none; }
 .plan-order-search .inp { min-width: 0; flex: 1 1 360px; }
@@ -176,7 +174,6 @@
   :is(.plan-orders, .sku-orders) .tbl td:last-child { grid-column: 2; grid-row: 1; color: var(--c-primary); }
   :is(.plan-orders, .sku-orders) .tbl td:nth-child(2),
   :is(.plan-orders, .sku-orders) .tbl td:nth-child(4) { font-size: 12px; color: var(--c-muted); }
-  .plan-orders .pager .pages { margin-left: 0; }
   .plan-mobile-unit { display: inline; }
 }
 .plan-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }

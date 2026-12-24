@@ -1,10 +1,11 @@
+import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
 import { listWarehouseOptions } from '@/shared/api/directoryReads';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { loadFulfillmentReport } from './reportsGraphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useNavigate } from '@/shared/router/compat';
-import { Button, Callout, Card, Chip, DateInput, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
+import { AdvancedFilterCard, Button, Callout, Card, Chip, DateInput, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
 import { formatDate, formatNumber } from '@/shared/lib';
 import { formatInstantDateTime } from '@/shared/lib/dates';
 import { downloadExcel } from '@/shared/lib/excel';
@@ -12,7 +13,7 @@ import { defaultDashboardDates } from '@/features/dashboard/dashboardModel';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { loadAllReportRows } from './reportExport';
 import { labelOf, rangeError, REPORT_TITLES } from './reportLayout';
-import { ExportErrorCallout, ReportNotes, useDebounced, useWarehouseReportRegions } from './reportShared';
+import { ExportErrorCallout, useDebounced, useWarehouseReportRegions } from './reportShared';
 import type {
   FulfillmentDriverItem,
   FulfillmentInboundItem,
@@ -31,7 +32,7 @@ export function FulfillmentReportView() {
   const isGlobal = user?.role === 'Admin' || user?.role === 'Operator';
 
   const [tab, setTab] = useState<Tab>('shipments');
-  const [draft, setDraft] = useState(() => ({
+  const [draft, setDraft, clearFilters] = useRememberedFilters(user?.id, 'fulfillment', () => ({
     ...defaultDashboardDates(),
     regionId: '',
     warehouseId: '',
@@ -184,14 +185,9 @@ export function FulfillmentReportView() {
     <>
       <PageHeader
         title={REPORT_TITLES.fulfillment}
-        actions={
-          <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>
-            Xuất Excel
-          </Button>
-        }
       />
 
-      <div className="card report-filters">
+      <AdvancedFilterCard className="report-filters">
         <label className="lbl">Từ ngày<DateInput required value={draft.fromDate} onChange={fromDate => setDraft(f => ({ ...f, fromDate }))} /></label>
         <label className="lbl">Đến ngày<DateInput required min={draft.fromDate} value={draft.toDate} onChange={toDate => setDraft(f => ({ ...f, toDate }))} /></label>
         <label className="lbl">Khu vực
@@ -205,8 +201,8 @@ export function FulfillmentReportView() {
           </label>
         )}
         <label className="lbl">Tìm kiếm<input className="inp" placeholder="Mã phiếu, đơn, tài xế, biển số..." value={draft.search} onChange={e => setDraft(f => ({ ...f, search: e.target.value }))} /></label>
-        <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Làm mới</Button>
-      </div>
+        <Button onClick={clearFilters}>Xóa lọc</Button>
+      </AdvancedFilterCard>
 
       <ExportErrorCallout message={exportError} />
       {invalid ? <Callout tone="danger">{invalid}</Callout> : (
@@ -243,7 +239,10 @@ export function FulfillmentReportView() {
                     : tab === 'picking' ? 'Hiệu suất soạn hàng (Picking)'
                     : tab === 'inbound' ? 'Lịch sử nhập kho từ nhà máy'
                     : 'Theo dõi lệnh luân chuyển giữa các kho'
-                }>
+                } actions={<div className="row-wrap">
+                    <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Tải lại</Button>
+                    <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>Xuất Excel</Button>
+                  </div>}>
                   <div className="report-table">
                     {tab === 'shipments' ? (
                       <SimpleTable
@@ -342,8 +341,6 @@ export function FulfillmentReportView() {
                     onPageSizeChange={size => { setPageSize(size); setPage(1); }}
                   />
                 </Card>
-
-                <ReportNotes scope={data.scope} notes={data.notes?.filter(note => !note.startsWith('OTIF (On-Time In-Full)'))} />
               </>
             );
           }}

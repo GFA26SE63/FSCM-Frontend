@@ -102,6 +102,7 @@ export function CategoryMlorPage() {
       />
       <DataTable
         title="Danh mục sản phẩm"
+        reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
         nowrap
         rows={[...categories].sort((a, b) => (sort === 'desc' ? -1 : 1) * a.code.localeCompare(b.code, 'vi', { numeric: true }))}
         filters={[{ label: 'Danh mục', searchable: true, value: category => category.id ?? category.code,

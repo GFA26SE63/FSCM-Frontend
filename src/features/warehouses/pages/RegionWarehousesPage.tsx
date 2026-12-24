@@ -14,7 +14,6 @@ import {
   EmptyState,
   Modal,
   PageHeader,
-  Select,
   SearchSelect,
   StatusChip,
   useToast,
@@ -232,12 +231,6 @@ export function RegionWarehousesPage() {
                     Kích hoạt vùng
                   </Button>
                 )}
-                <Button
-                  variant="primary"
-                  onClick={() => navigate(`/whs/new?regionId=${region.id}`)}
-                >
-                  + Thêm kho vào vùng
-                </Button>
               </>
             )}
           </div>
@@ -254,38 +247,20 @@ export function RegionWarehousesPage() {
 
       <DataTable
         title={`Danh sách kho thuộc vùng ${region.name}`}
+        reloadAction={<Button loading={warehousesQuery.isFetching} onClick={() => void warehousesQuery.refetch()}>Tải lại</Button>}
         rows={sortedWarehouses}
         loading={warehousesQuery.isLoading}
         error={warehousesQuery.error}
         rowKey={(w) => w.code}
         onRowClick={(w) => navigate(`/whs/${w.code}`)}
         searchPlaceholder="Mã, tên kho, địa chỉ…"
-        actions={
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: 13, color: '#475569', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                Sắp xếp:
-              </span>
-              <Select
-                value={sortOrder}
-                onChange={(e) => setSortOrder(e.target.value as SortOrder)}
-                options={[
-                  { value: 'desc', label: 'Mới nhất trước (DESC)' },
-                  { value: 'asc', label: 'Cũ nhất trước (ASC)' },
-                ]}
-                style={{ width: 190 }}
-              />
-            </div>
-            {isAdmin && (
-              <Button
-                variant="primary"
-                onClick={() => navigate(`/whs/new?regionId=${region.id}`)}
-              >
-                + Thêm kho
-              </Button>
-            )}
-          </div>
-        }
+        sortSlot={<label className="lbl">Sắp xếp
+          <SearchSelect searchable={false} value={sortOrder} onChange={value => setSortOrder(value as SortOrder)}
+            options={[{ value: 'desc', label: 'Mới nhất' }, { value: 'asc', label: 'Cũ nhất' }]} />
+        </label>}
+        actions={isAdmin && <Button variant="primary" onClick={() => navigate(`/whs/new?regionId=${region.id}`)}>
+          + Thêm kho
+        </Button>}
         columns={[
           {
             key: 'code',

@@ -109,6 +109,14 @@ test('an already-paged list renders exactly one pager with the full total and 10
   assert.match(html, /aria-current="page"[^>]*>1<\/button>/);
 });
 
+test('client-paged tables keep the pager in the table box and the range before the controls', () => {
+  const { SimpleTable } = source('shared/ui/SimpleTable.tsx');
+  const html = renderToStaticMarkup(React.createElement(SimpleTable, {
+    rows: ['A'], columns: [{ header: 'Mã', cell: row => row }],
+  }));
+  assert.match(html, /^<div class="simple-table">.*<\/table>.*class="pager"[^>]*>.*class="pager-summary"[^>]*>Hiển thị 1–1 \/ 1<\/span>.*<select.*<button/);
+});
+
 test('server/cursor/parent-paged feature tables opt out of a second local pager', () => {
   const cases = [
     ['shipments/components/ReplacementDispatchQueue.tsx', 'page.nodes'],

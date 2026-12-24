@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useNavigate } from '@/shared/router/compat';
 import {
   DataTable,
@@ -12,11 +13,12 @@ import type {
 } from '../types';
 
 interface Props {
+  actions?: ReactNode;
   rows: SalesRankingEntry[];
   filters: ReportFilters;
 }
 
-export function SalesRankingTable({ rows, filters }: Props) {
+export function SalesRankingTable({ rows, filters, actions }: Props) {
   const navigate = useNavigate();
 
   function openDetail(row: SalesRankingEntry) {
@@ -63,6 +65,7 @@ export function SalesRankingTable({ rows, filters }: Props) {
       stateKey="sales"
       title="Xếp hạng nhân viên bán hàng"
       excelFileName={null}
+      actions={actions}
       rows={rows}
       columns={columns}
       rowKey={(row) => `${row.salesUserId}:${row.salesGroupId}`}

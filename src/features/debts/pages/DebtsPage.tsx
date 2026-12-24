@@ -11,7 +11,6 @@ import {
   FormDialog,
   PageHeader,
   SearchSelect,
-  Stat,
   StatusChip,
   type Column,
 } from '@/shared/ui';
@@ -86,14 +85,10 @@ export function DebtsPage() {
   return (
     <>
       <PageHeader title="Công nợ" subtitle="Theo dõi số dư sau đối trừ. Mở từng đơn để đối chiếu hóa đơn theo lô thực nhận. Nhà bán lẻ thanh toán qua PayOS trên ứng dụng." />
-      <div className="grid-3">
-        <Stat label="Chưa thu (trong hạn)" value={formatMoney(totals?.unpaidAmount ?? 0)} />
-        <Stat label="Quá hạn" value={formatMoney(totals?.overdueAmount ?? 0)} color="var(--c-danger)" note={`${totals?.overdueCount ?? 0} đơn`} />
-        <Stat label="Đã thu" value={(totals?.paidCount ?? 0) + ' đơn'} />
-      </div>
       {(totals?.overdueCount ?? 0) > 0 && <Callout tone="danger">Có đơn quá hạn thanh toán – lọc "Quá hạn" để xem và liên hệ nhân viên bán hàng phụ trách.</Callout>}
       <DataTable
         title="Danh sách công nợ"
+        reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
         filterClassName="debts-filter-card"
         searchPlaceholder="Mã đơn, nhà bán lẻ, nhân viên bán hàng…"
         onClear={clearFilters}

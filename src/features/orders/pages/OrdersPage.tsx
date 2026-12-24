@@ -1,3 +1,4 @@
+import { OrderListTabs } from '../components/OrderListTabs';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@/shared/router/compat';
@@ -267,20 +268,21 @@ export function OrdersPage() {
       <PageHeader
         title="Đơn hàng"
         subtitle="Mở đơn để xem báo giá, lịch giao từng đợt, hóa đơn theo thực nhận và số tiền còn phải thu."
-        actions={
-          <><Button onClick={() => navigate('/orders/invoices')}>Hóa đơn</Button>
+      />
+
+      <OrderListTabs value="orders" />
+      {billing.isError && <Callout tone="warn">Chưa tải được giá trị và trạng thái thanh toán. Nhấn “Tải lại” để thử lại.</Callout>}
+      <DataTable
+        title="Danh sách đơn hàng"
+        reloadAction={
+          <>
           <Button loading={query.isFetching || billing.isFetching} onClick={() => {
             void query.refetch();
             if (orderIds.length) void billing.refetch();
           }}>
-            Tải lại dữ liệu
+            Tải lại
           </Button></>
         }
-      />
-
-      {billing.isError && <Callout tone="warn">Chưa tải được giá trị và trạng thái thanh toán. Nhấn “Tải lại dữ liệu” để thử lại.</Callout>}
-      <DataTable
-        title="Danh sách đơn hàng"
         rows={visibleRows}
         loading={query.isLoading || query.isPlaceholderData}
         error={query.isPlaceholderData ? undefined : query.error}

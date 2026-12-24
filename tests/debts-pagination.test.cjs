@@ -239,9 +239,9 @@ describe('financial stats use full dataset (not filtered/paged)', () => {
     assert.ok(!hasOverdue);
   });
 
-  test('stats come from the server totals, independently of the visible page', () => {
+  test('the overdue alert uses server totals and the page omits the summary tiles', () => {
     assert.match(pageCode, /const totals = query.data\?\.totals/);
-    assert.ok(pageCode.includes('totals?.unpaidAmount'));
+    assert.ok(!pageCode.includes('<Stat '));
     assert.ok(pageCode.includes('totals?.overdueCount'));
     assert.ok(!pageCode.includes('pageRows.filter'));
   });

@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import {
   Button,
   Callout,
-  Card,
+  AdvancedFilterCard,
   DateInput,
   FormField,
   SearchSelect,
 } from '@/shared/ui';
 
 import { useReportGroups } from '../hooks';
-import { vietnamToday } from '../filters';
+import { vietnamToday, defaultReportFilters } from '../filters';
 import type {
   ProductCriterion,
   ReportFilters,
@@ -80,15 +80,7 @@ export function RankingFilters({
   };
 
   return (
-    <Card title="Bộ lọc báo cáo">
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
-          gap: 16,
-          alignItems: 'flex-end',
-        }}
-      >
+    <AdvancedFilterCard>
         <FormField label="Từ ngày" required>
           <DateInput value={fromDate} max={toDate || today} invalid={!!localError} onChange={(next) => apply(next, toDate)} />
         </FormField>
@@ -124,8 +116,7 @@ export function RankingFilters({
             />
           </FormField>
         )}
-      </div>
-
+      <Button onClick={() => { setLocalError(undefined); onChange(defaultReportFilters()); }}>Xóa lọc</Button>
       {(localError || error) && (
         <div style={{ marginTop: 12 }}>
           <Callout tone="danger">{localError || error}</Callout>
@@ -145,6 +136,6 @@ export function RankingFilters({
           </Callout>
         </div>
       )}
-    </Card>
+    </AdvancedFilterCard>
   );
 }

@@ -30,6 +30,7 @@ export function ComplaintsPage() {
       <PageHeader title="Yêu cầu" subtitle="Khiếu nại, trả hàng và thu hồi hàng hỏng. quản trị viên duyệt; nhân viên vận hành xác nhận xử lý thực tế trước khi chốt tài chính." />
       <DataTable
         title="Danh sách yêu cầu"
+        reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
         rows={sortByDate(query.data ?? [], c => c.createdAt, dateSort)}
         loading={query.isLoading}
         error={query.error}

@@ -153,12 +153,13 @@ function DeliveryDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
     },
   });
   return <>
-    <DataTable rows={dispatch.data?.rows} rowKey={row => row.shipmentId} stateKey={tableKey}
+    <DataTable title={tab === 'history' ? 'Lịch sử điều phối giao hàng' : 'Yêu cầu điều phối giao hàng'}
+      rows={dispatch.data?.rows} rowKey={row => row.shipmentId} stateKey={tableKey}
       loading={dispatch.isPending} error={dispatch.error} excelFileName={null} serverFilters
       server={{ ...pagination.pagingProps, total: dispatch.data?.totalCount ?? 0, page: dispatch.data?.page ?? pagination.page }}
       searchPlaceholder="Mã đơn, kho hoặc phiếu giao hàng" sortSlot={sortSlot} onClear={clearSort}
       filterClassName="delivery-filter-card"
-      filterExtra={<Button loading={dispatch.isFetching} onClick={() => { void dispatch.refetch(); }}>Tải lại trạng thái</Button>}
+      reloadAction={<Button loading={dispatch.isFetching} onClick={() => void dispatch.refetch()}>Tải lại</Button>}
       onRowClick={setSelected}
       filters={[
         { label: 'Trạng thái điều phối', param: 'status', value: () => '', options: statusOptions },
@@ -330,6 +331,7 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
   const close = () => { if (!assign.isPending) setSelectedId(null); };
   return <>
     <DataTable title={tab === 'history' ? 'Lịch sử điều phối luân chuyển' : 'Yêu cầu điều phối luân chuyển'}
+      reloadAction={<Button loading={transfers.isFetching} onClick={() => void transfers.refetch()}>Tải lại</Button>}
       rows={transfers.data?.rows} rowKey={row => row.id} stateKey={tableKey}
       loading={transfers.isPending} error={transfers.error} loadExportRows={loadExportRows} serverFilters
       server={{ ...pagination.pagingProps, total: transfers.data?.totalCount ?? 0, page: transfers.data?.page ?? pagination.page }}

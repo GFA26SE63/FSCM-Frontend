@@ -150,9 +150,7 @@ export function PromoDetailPage() {
                 { label: 'Loại', value: 'Loại 2 · Theo nhóm sản phẩm' },
               ]} />
             </Card>}
-            <Card title={perSku ? 'SKU áp dụng · điều kiện từng sản phẩm' : 'SKU áp dụng'}
-              actions={<Button size="sm" loading={products.isFetching} onClick={() => void products.refetch()}>Tải lại sản phẩm</Button>}>
-              <DataTable key={p.id} stateKey="promoSku"
+            <DataTable title={perSku ? 'SKU áp dụng · điều kiện từng sản phẩm' : 'SKU áp dụng'} reloadAction={<Button size="sm" loading={products.isFetching} onClick={() => void products.refetch()}>Tải lại</Button>} key={p.id} stateKey="promoSku"
                 showSortDropdown hideDefaultSortOption
                 serverSort={{ ...skuPaging.sortProps, sortableFields: Object.keys(productSort) }}
                 onClear={() => skuPaging.setSort('sku', 'asc')}
@@ -161,17 +159,11 @@ export function PromoDetailPage() {
                 columns={appliedProductColumns} rows={products.error ? undefined : sortRows(products.data, skuPaging.sort, productSort)} loading={products.isLoading} error={products.error}
                 rowKey={product => product.id} pageSize={5} searchPlaceholder="Tìm mã SKU, tên sản phẩm hoặc nhóm hàng…"
                 emptyText={products.data?.length ? undefined : p.categoryIds.length ? 'Phạm vi SKU được xác định theo các nhóm hàng áp dụng bên dưới.' : 'Chương trình chưa có sản phẩm áp dụng.'} />
-            </Card>
-            {!!p.categoryIds.length && <Card title="Nhóm hàng áp dụng"
-              actions={<Button size="sm" loading={categories.isFetching} onClick={() => void categories.refetch()}>Tải lại nhóm hàng</Button>}>
-              <DataTable key={p.id} urlState={false} columns={[
+            {!!p.categoryIds.length && <DataTable title="Nhóm hàng áp dụng" reloadAction={<Button size="sm" loading={categories.isFetching} onClick={() => void categories.refetch()}>Tải lại</Button>} key={p.id} urlState={false} columns={[
                 { key: 'code', header: 'Mã nhóm hàng' }, { key: 'name', header: 'Tên nhóm hàng' },
               ]} rows={categories.error ? undefined : categories.data} loading={categories.isLoading} error={categories.error}
-                rowKey={category => category.id} pageSize={5} searchPlaceholder="Tìm mã hoặc tên nhóm hàng…" />
-            </Card>}
-            <Card title="Khách hàng được hưởng ưu đãi"
-              actions={<Button size="sm" loading={retailers.isFetching} onClick={() => void retailers.refetch()}>Tải lại khách hàng</Button>}>
-              <DataTable key={p.id} stateKey="promoCustomers"
+                rowKey={category => category.id} pageSize={5} searchPlaceholder="Tìm mã hoặc tên nhóm hàng…" />}
+            <DataTable title="Khách hàng được hưởng ưu đãi" reloadAction={<Button size="sm" loading={retailers.isFetching} onClick={() => void retailers.refetch()}>Tải lại</Button>} key={p.id} stateKey="promoCustomers"
                 showSortDropdown hideDefaultSortOption
                 serverSort={{ ...customerPaging.sortProps, sortableFields: Object.keys(retailerSort) }}
                 onClear={() => customerPaging.setSort('code', 'asc')}
@@ -180,7 +172,6 @@ export function PromoDetailPage() {
                 columns={retailerColumns} rows={retailers.error ? undefined : sortRows(retailers.data, customerPaging.sort, retailerSort)} loading={retailers.isLoading} error={retailers.error}
                 rowKey={retailer => retailer.id} pageSize={5} searchPlaceholder="Tìm mã, tên, liên hệ, điện thoại, email hoặc địa chỉ…"
                 emptyText={retailers.data?.length ? undefined : p.retailerIds.length ? 'Không có dữ liệu khách hàng áp dụng.' : 'Chưa có cửa hàng đang hoạt động.'} />
-            </Card>
             <Card
               title="Đơn hàng đã sử dụng & Hiệu quả khuyến mãi"
               actions={
@@ -199,7 +190,8 @@ export function PromoDetailPage() {
                   <Stat label="Tổng sản lượng tiêu thụ" value={formatNumber(usageQuery.data.summary.totalQuantity) + ' thùng'} />
                 </div>
               )}
-              <DataTable
+              <DataTable title="Danh sách đơn đã sử dụng khuyến mãi"
+                reloadAction={<Button loading={usageQuery.isFetching} onClick={() => void usageQuery.refetch()}>Tải lại</Button>}
                 stateKey="promoUsage"
                 rows={usageQuery.data?.items}
                 rowKey={row => row.id}

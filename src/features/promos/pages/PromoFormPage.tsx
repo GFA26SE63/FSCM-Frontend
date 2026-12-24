@@ -96,9 +96,9 @@ export function PromoFormPage({ draft }: { draft?: PromoDetail } = {}) {
       <FormField label="Hiệu lực từ" required><DateInput required min={draft ? undefined : today} value={from} onChange={setFrom} aria-label="Hiệu lực từ" /></FormField>
       <FormField label="Hiệu lực đến" required><DateInput required min={from || today} value={to} onChange={setTo} aria-label="Hiệu lực đến" /></FormField>
     </div></Card>
-    <Card className="promo-form-selection" title={mode === 'PerSku' ? 'Loại 1 · Điều kiện riêng cho từng SKU' : 'Loại 2 · Điều kiện theo nhóm sản phẩm'}
-      actions={<Button aria-label="Thêm sản phẩm" onClick={() => setPicker('products')}>Thêm</Button>}>
+    <Card className="promo-form-selection" title={mode === 'PerSku' ? 'Loại 1 · Điều kiện riêng cho từng SKU' : 'Loại 2 · Điều kiện theo nhóm sản phẩm'}>
       <DataTable urlState={false} title={`Sản phẩm đã thêm · ${selectedProductIds.length}`}
+        actions={<Button variant="primary" aria-label="Thêm sản phẩm" onClick={() => setPicker('products')}>Thêm</Button>}
         columns={mode === 'PerSku' ? [...productColumns,
           { key: 'minimumQuantity', header: 'Số lượng tối thiểu', width: '180px', render: p => <Input
             aria-label={`Số lượng tối thiểu ${p.sku}`} type="number" min={1} step={1}
@@ -108,7 +108,7 @@ export function PromoFormPage({ draft }: { draft?: PromoDetail } = {}) {
             aria-label={`Phần trăm giảm ${p.sku}`} type="number" min={1} max={100} step="0.01"
             value={rows.find(r => r.productId === p.id)?.discountPercent ?? ''}
             onChange={e => update(p.id, { discountPercent: e.target.value })} /> },
-        ] : productColumns} rows={selectedProducts} rowKey={p => p.id} searchable={false}
+        ] : productColumns} rows={selectedProducts} rowKey={p => p.id} searchPlaceholder="Mã hoặc tên sản phẩm…"
         loading={products.isLoading} error={products.error} emptyText="Chưa thêm sản phẩm. Nhấn Thêm để tìm kiếm và chọn SKU."
         rowActionsWidth="100px" rowActions={p => <Button size="sm" onClick={() => mode === 'PerSku'
           ? setRows(items => items.filter(r => r.productId !== p.id))
@@ -123,13 +123,14 @@ export function PromoFormPage({ draft }: { draft?: PromoDetail } = {}) {
     </Card>
     {products.isLoading && <Callout>Đang tải sản phẩm…</Callout>}
     {products.error && <Callout tone="danger">{errorMessage(products.error)}</Callout>}
-    <Card className="promo-form-selection" title="Khách hàng được hưởng ưu đãi" actions={<Button aria-label="Thêm khách hàng" onClick={() => setPicker('retailers')}>Thêm</Button>}>
+    <Card className="promo-form-selection" title="Khách hàng được hưởng ưu đãi">
       <p className="muted small">Không chọn cửa hàng nào là áp dụng cho tất cả cửa hàng đủ điều kiện. Đơn đã chốt không tự thay đổi khi kích hoạt khuyến mãi.</p>
       <div className="promo-retailer-picker">
       <DataTable urlState={false} title={`Cửa hàng đã thêm · ${retailerIds.length}`}
+        actions={<Button variant="primary" aria-label="Thêm khách hàng" onClick={() => setPicker('retailers')}>Thêm</Button>}
         columns={retailerColumns} rows={(retailers.data ?? []).filter((r) => retailerIds.includes(r.id))}
         loading={retailers.isLoading} error={retailers.error}
-        rowKey={(r) => r.id} searchable={false}
+        rowKey={(r) => r.id} searchPlaceholder="Mã hoặc tên cửa hàng…"
         emptyText="Chưa thêm cửa hàng: áp dụng cho tất cả cửa hàng đủ điều kiện."
         rowActionsWidth="100px" rowActions={(r) => <Button size="sm" onClick={() => setRetailerIds((ids) => ids.filter((id) => id !== r.id))}>Bỏ chọn</Button>} />
       </div>

@@ -211,7 +211,7 @@ export function WarehouseDetailPage() {
             )}
           </Card>
 
-          <Card title={`Thủ kho (${whData.keepers.length})`}>
+          <Card title={`Thủ kho (${whData.keepers.length})`} actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
             <SimpleTable
               rows={whData.keepers}
               columns={[
@@ -283,7 +283,7 @@ export function WarehouseDetailPage() {
           </Card>
 
           {canViewInventory && (
-            <Card title="Tồn kho theo lô hàng (lô hàng)">
+            <Card title="Tồn kho theo lô hàng (lô hàng)" actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
               <SimpleTable
                 columns={[
                   { header: 'Mã lô hàng', cell: (b) => <b>{b.code}</b> },

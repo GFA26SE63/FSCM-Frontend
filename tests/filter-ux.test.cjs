@@ -140,11 +140,12 @@ test('replacement dispatch filters and ascending order go to GraphQL before curs
   assert.deepEqual(requests[1].variables, { cursor: null, history: true, issuedOnly: true, warehouseId: 'warehouse', regionId: 'region', search: 'Xe A', status: 'Received' });
 });
 
-test('batches page: single advanced filter card, exactly two HSD sorts, title as page title', () => {
+test('batches page separates its page heading and the title inside the list', () => {
   const b = read('features/batches/pages/BatchesPage.tsx');
   const css = read('shared/ui/styles.css');
   const d = read('shared/ui/DataTable.tsx');
-  assert.match(b, /titleAboveFilters/);
+  assert.match(b, /<PageHeader title="Quản lý lô hàng"/);
+  assert.match(b, /title="Danh sách lô hàng"/);
   assert.match(b, /filterClassName="batches-filter-card"/);
   assert.match(css, /\.batches-filter-card \.filter-grid \{ grid-template-columns: minmax\(280px, 1\.35fr\) repeat\(4, minmax\(170px, 1fr\)\) auto; \}/);
   assert.equal((b.match(/HSD (tăng|giảm) dần/g) || []).length, 2);
@@ -153,10 +154,12 @@ test('batches page: single advanced filter card, exactly two HSD sorts, title as
   assert.match(b, /sortSlot=/);
   assert.match(d, /!sortSlot && \(/); // custom sort suppresses the default control
   assert.ok(d.indexOf('Sắp xếp danh sách', d.indexOf('{sortSlot}')) < d.indexOf('</section>'));
-  assert.match(d, /titleAboveFilters \? 'page-title'/);
+  const listCard = d.split('<section className="card data-table-card">')[1]?.split('</section>')[0] ?? '';
+  assert.match(listCard, /\{titleRow\}\s*<div className=\{[^>]*tbl-wrap[^>]*\}>\s*<table/);
+  assert.ok(listCard.indexOf('<PaginationControls') > listCard.indexOf('</table>'));
   // title/sort slot are rendered in the filter card, before the table
   assert.ok(d.indexOf('{sortSlot}') < d.indexOf('</section>'));
-  assert.match(read('shared/ui/styles.css'), /\.page-title \{[^}]*font-size: 22px/);
+  assert.match(css, /\.page-hd \.page-title[^}]*font-size: clamp\(24px, 2vw, 30px\)/);
 });
 
 test('warehouse pages: every filter block uses the shared Bộ lọc nâng cao card', () => {

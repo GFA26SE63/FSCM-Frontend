@@ -70,7 +70,7 @@ export function getPeriodDates(
 
 export function defaultReportFilters(): ReportFilters {
   const today = vietnamToday();
-  const dates = getPeriodDates('month', today);
+  const dates = getPeriodDates('year', today);
 
   return {
     fromDate: dates.fromDate,
@@ -78,7 +78,7 @@ export function defaultReportFilters(): ReportFilters {
     salesGroupId: '',
     salesUserId: '',
     criterion: 'Quantity',
-    periodType: 'month',
+    periodType: 'year',
   };
 }
 

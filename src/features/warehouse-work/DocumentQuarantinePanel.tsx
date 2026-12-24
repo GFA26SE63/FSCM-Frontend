@@ -42,13 +42,18 @@ export function DocumentQuarantinePanel({ id, version, busy, canResolve, resolve
   const [cartonId, setCartonId] = useState('');
   const [decision, setDecision] = useState('');
   const [reason, setReason] = useState('');
-  if (query.isError) return <Callout tone="danger">{errorMessage(query.error)}</Callout>;
+  if (query.isError) return <Callout tone="danger">{errorMessage(query.error)}
+    <Button size="sm" loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>
+  </Callout>;
   if (!query.data?.length) return null;
   const pending = query.data.filter(carton => carton.status === 'Quarantined');
   const selected = pending.some(carton => carton.id === cartonId);
 
   return <section className="stack">
-    <h3>Hàng cách ly trên chứng từ</h3>
+    <div className="row-wrap">
+      <h3 className="spacer">Hàng cách ly trên chứng từ</h3>
+      <Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>
+    </div>
     <SimpleTable rows={query.data} columns={[
       { header: 'Tem thùng', cell: row => row.cartonCode },
       { header: 'Vị trí cách ly', cell: row => row.location || '—' },

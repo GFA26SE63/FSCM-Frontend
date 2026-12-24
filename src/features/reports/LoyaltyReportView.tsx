@@ -1,10 +1,11 @@
+import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
 import { listRegionReads } from '@/shared/api/directoryReads';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { loadLoyaltyReport } from './reportsGraphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useNavigate } from '@/shared/router/compat';
-import { Button, Callout, Card, Chip, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
+import { AdvancedFilterCard, Button, Callout, Card, Chip, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
 import { formatDate, formatNumber } from '@/shared/lib';
 import { formatInstantDateTime } from '@/shared/lib/dates';
 import { downloadExcel } from '@/shared/lib/excel';
@@ -12,7 +13,7 @@ import { defaultDashboardDates } from '@/features/dashboard/dashboardModel';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { loadAllReportRows } from './reportExport';
 import { labelOf, rangeError, REPORT_TITLES } from './reportLayout';
-import { ExportErrorCallout, ReportNotes, useDebounced } from './reportShared';
+import { ExportErrorCallout, useDebounced } from './reportShared';
 import type { LoyaltyBalanceItem, LoyaltyLedgerItem, LoyaltyRedemptionItem } from './types';
 
 type Tab = 'redemptions' | 'ledger' | 'balances';
@@ -33,7 +34,7 @@ export function LoyaltyReportView({ initialTab = 'redemptions' }: { initialTab?:
   const [tab, setTab] = useState<Tab>(
     initialTab === 'ledger' || initialTab === 'balances' ? initialTab : 'redemptions',
   );
-  const [draft, setDraft] = useState(() => ({
+  const [draft, setDraft, clearFilters] = useRememberedFilters(user?.id, 'loyalty', () => ({
     ...defaultDashboardDates(),
     regionId: '',
     retailer: '',
@@ -144,14 +145,9 @@ export function LoyaltyReportView({ initialTab = 'redemptions' }: { initialTab?:
     <>
       <PageHeader
         title={REPORT_TITLES.loyalty}
-        actions={
-          <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>
-            Xuất Excel
-          </Button>
-        }
       />
 
-      <div className="card report-filters">
+      <AdvancedFilterCard className="report-filters">
         <label className="lbl">Từ ngày<DateInput required value={draft.fromDate} onChange={fromDate => setDraft(f => ({ ...f, fromDate }))} /></label>
         <label className="lbl">Đến ngày<DateInput required min={draft.fromDate} value={draft.toDate} onChange={toDate => setDraft(f => ({ ...f, toDate }))} /></label>
         <label className="lbl">Khu vực
@@ -166,8 +162,8 @@ export function LoyaltyReportView({ initialTab = 'redemptions' }: { initialTab?:
             options={[{ value: '', label: 'Tất cả' }, ...STATUS_OPTIONS[tab].map(s => ({ value: s, label: labelOf(s) }))]} />
           </label>
         )}
-        <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Làm mới</Button>
-      </div>
+        <Button onClick={clearFilters}>Xóa lọc</Button>
+      </AdvancedFilterCard>
 
       <ExportErrorCallout message={exportError} />
       {invalid ? <Callout tone="danger">{invalid}</Callout> : (
@@ -196,7 +192,10 @@ export function LoyaltyReportView({ initialTab = 'redemptions' }: { initialTab?:
                   </Button>
                 </div>
 
-                <Card title={tab === 'redemptions' ? 'Danh sách yêu cầu đổi quà' : tab === 'ledger' ? 'Sổ chi tiết giao dịch điểm thưởng' : 'Số dư thẻ tích điểm theo Nhà bán lẻ'}>
+                <Card title={tab === 'redemptions' ? 'Danh sách yêu cầu đổi quà' : tab === 'ledger' ? 'Sổ chi tiết giao dịch điểm thưởng' : 'Số dư thẻ tích điểm theo Nhà bán lẻ'} actions={<div className="row-wrap">
+                    <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Tải lại</Button>
+                    <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>Xuất Excel</Button>
+                  </div>}>
                   <div className="report-table">
                     {tab === 'redemptions' ? (
                       <SimpleTable
@@ -271,8 +270,6 @@ export function LoyaltyReportView({ initialTab = 'redemptions' }: { initialTab?:
                     onPageSizeChange={size => { setPageSize(size); setPage(1); }}
                   />
                 </Card>
-
-                <ReportNotes scope={data.scope} notes={data.notes} />
               </>
             );
           }}

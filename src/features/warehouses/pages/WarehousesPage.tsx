@@ -241,14 +241,6 @@ export function WarehousesPage() {
             <Button onClick={() => openMapWithSelection('all', 'all')}>
               Bản đồ mạng lưới kho
             </Button>
-            {isAdmin && (
-              <Button
-                variant="primary"
-                onClick={() => setCreateModalOpen(true)}
-              >
-                + Thêm vùng hoạt động
-              </Button>
-            )}
           </div>
         }
       />
@@ -277,6 +269,7 @@ export function WarehousesPage() {
           key="regions"
           stateKey="regions"
           title="Danh sách vùng hoạt động"
+        reloadAction={<Button loading={regionsQuery.isFetching} onClick={() => void regionsQuery.refetch()}>Tải lại</Button>}
           rows={sortedRegions}
           loading={regionsQuery.isLoading}
           error={regionsQuery.error}
@@ -415,6 +408,7 @@ export function WarehousesPage() {
           key="warehouses"
           stateKey="warehouses"
           title="Danh sách kho"
+        reloadAction={<Button loading={warehousesQuery.isFetching} onClick={() => void warehousesQuery.refetch()}>Tải lại</Button>}
           rows={sortedWarehouses}
           loading={warehousesQuery.isLoading}
           error={warehousesQuery.error}

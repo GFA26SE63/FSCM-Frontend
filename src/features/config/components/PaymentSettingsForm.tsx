@@ -43,7 +43,7 @@ export function PaymentSettingsForm({ deadline, linkLifetime, quoteResponseWindo
     && list.every(row => row.value.trim() !== '') && days.every(day => Number.isInteger(day) && day >= 0 && day <= 3650);
   const save = useSaveConfigurationEntries();
   const bulk = useBulkDelete(list, indexes => editTerms(rows => rows.filter((_, index) => !indexes.has(index))),
-    { pending: save.isPending || !termsLoaded, canDelete: row => !isPrepaid(row.value) });
+    { pending: save.isPending || !termsLoaded, inHeader: true, canDelete: row => !isPrepaid(row.value) });
   const quoteWindowAvailable = quoteResponseWindow !== undefined;
   const quoteWindowValid = !quoteWindowAvailable || integerInRange(quoteMinutes, 1, 43200);
   const validTiming = integerInRange(pollMinutes, 1, 60) && integerInRange(windowDays, 1, 30) && integerInRange(linkMinutes, 0, 10080);
@@ -61,9 +61,24 @@ export function PaymentSettingsForm({ deadline, linkLifetime, quoteResponseWindo
   return <div className="config-sections">
     <Card title="Báo giá & Thanh toán">
       <div className="config-section-body">
+        <ToggleSwitch label="Tự động kiểm tra hạn báo giá và thanh toán trả trước" checked={enabled} onChange={setEnabled} />
+        <div className="config-fields config-fields--two">
+          <FormField label="Thời gian chờ retailer phản hồi báo giá (phút)"
+            hint={quoteWindowAvailable ? 'Từ 1 đến 43.200 phút. Áp dụng từ lúc phát hành báo giá mới.' : 'Cần phiên bản backend hỗ trợ cấu hình thời hạn báo giá.'}>
+            <Input inputMode="numeric" value={quoteMinutes} disabled={!quoteWindowAvailable} invalid={showErrors && !quoteWindowValid} onChange={e => setQuoteMinutes(e.target.value)} />
+          </FormField>
+          <FormField label="Chu kỳ kiểm tra (phút)" hint="Từ 1 đến 60 phút."><Input inputMode="numeric" value={pollMinutes} onChange={e => setPollMinutes(e.target.value)} /></FormField>
+          <FormField label="Thời gian chờ thanh toán trả trước (ngày)" hint="Từ 1 đến 30 ngày, tính từ lúc chấp nhận báo giá."><Input inputMode="numeric" value={windowDays} onChange={e => setWindowDays(e.target.value)} /></FormField>
+          <FormField label="Thời hạn link thanh toán PayOS (phút)" hint="Từ 0 đến 10080 phút; 0 = không đặt hạn link."><Input inputMode="numeric" value={linkMinutes} onChange={e => setLinkMinutes(e.target.value)} /></FormField>
+        </div>
+        {showErrors && !validTiming && <Callout tone="danger">Kiểm tra chu kỳ từ 1–60 phút, thời gian chờ từ 1–30 ngày và thời hạn link từ 0–10080 phút. Các giá trị phải là số nguyên.</Callout>}
+        {showErrors && !quoteWindowValid && <Callout tone="danger">Thời gian chờ phản hồi báo giá phải là số nguyên từ 1 đến 43.200 phút.</Callout>}
         <section aria-label="Kỳ hạn công nợ (ngày)">
-            <h3 className="sec">Kỳ hạn công nợ (ngày)</h3>
-            <p className="muted small">Bắt buộc có kỳ hạn 0 ngày (không công nợ). Tối đa 100 kỳ hạn từ 0 đến 3650 ngày.</p>
+            <div className="row-wrap config-list-toolbar">
+              <h3 className="sec spacer">Kỳ hạn công nợ (ngày)</h3>
+              <Button variant="primary" disabled={save.isPending || !termsLoaded || list.length >= 100}
+                onClick={() => editTerms(rows => [...rows, { id: ++termSeq, value: '', enabled: true }])}>Thêm kỳ hạn</Button>
+            </div>
             <SimpleTable paginate={false} rows={list} empty="Chưa có kỳ hạn nào." columns={[
               bulk.column,
               { header: '#', width: '48px', cell: (_row, index) => index + 1 },
@@ -76,32 +91,15 @@ export function PaymentSettingsForm({ deadline, linkLifetime, quoteResponseWindo
               { header: '', width: '80px', cell: (row, index) => <Button size="sm" variant="danger" disabled={save.isPending || !termsLoaded || isPrepaid(row.value)}
                 onClick={() => bulk.remove([index])}>Xóa</Button> },
             ]} />
-            <div className="config-actions">
-              {bulk.actions}
-              <Button disabled={save.isPending || !termsLoaded || list.length >= 100}
-                onClick={() => editTerms(rows => [...rows, { id: ++termSeq, value: '', enabled: true }])}>Thêm kỳ hạn</Button>
-            </div>
+            {bulk.actions}
         </section>
         {showErrors && !termsValid && <Callout tone="danger">Nhập các kỳ hạn khác nhau từ 0 đến 3650 ngày, bao gồm kỳ hạn 0 ngày.</Callout>}
         {(termConfig.error || (!termsLoaded && terms.error)) && <Callout tone="danger">Không tải được cấu hình kỳ hạn công nợ.</Callout>}
-        <ToggleSwitch label="Tự động kiểm tra hạn báo giá và thanh toán trả trước" checked={enabled} onChange={setEnabled} />
-        <div className="config-fields config-fields--two">
-          <FormField label="Thời gian chờ retailer phản hồi báo giá (phút)"
-            hint={quoteWindowAvailable ? 'Từ 1 đến 43.200 phút. Áp dụng từ lúc phát hành báo giá mới.' : 'Cần phiên bản backend hỗ trợ cấu hình thời hạn báo giá.'}>
-            <Input inputMode="numeric" value={quoteMinutes} disabled={!quoteWindowAvailable} invalid={showErrors && !quoteWindowValid} onChange={e => setQuoteMinutes(e.target.value)} />
-          </FormField>
-          <FormField label="Chu kỳ kiểm tra (phút)" hint="Từ 1 đến 60 phút."><Input inputMode="numeric" value={pollMinutes} onChange={e => setPollMinutes(e.target.value)} /></FormField>
-          <FormField label="Thời gian chờ thanh toán trả trước (ngày)" hint="Từ 1 đến 30 ngày, tính từ lúc chấp nhận báo giá."><Input inputMode="numeric" value={windowDays} onChange={e => setWindowDays(e.target.value)} /></FormField>
-          <FormField label="Thời hạn link thanh toán PayOS (phút)" hint="Từ 0 đến 10080 phút; 0 = không đặt hạn link."><Input inputMode="numeric" value={linkMinutes} onChange={e => setLinkMinutes(e.target.value)} /></FormField>
+        <div className="config-actions config-save-actions">
+          {bulk.footerDelete}
+          <Button variant="primary" disabled={!termsLoaded} loading={save.isPending} onClick={submit}>Lưu cấu hình báo giá và thanh toán</Button>
         </div>
-        <Callout tone="info">Hạn thanh toán đơn khác thời hạn link PayOS. Tạo lại link không gia hạn đơn. Thay đổi số ngày chờ áp dụng ở lượt quét tiếp theo cho đơn đang chờ; giảm hạn có thể khiến đơn bị hủy và trả tồn sớm hơn.</Callout>
-        <p className="muted small">Thời hạn link áp dụng cho link mới của đơn trả trước và thanh toán công nợ. Tắt tác vụ không hủy lượt đang chạy.</p>
-        {showErrors && !validTiming && <Callout tone="danger">Kiểm tra chu kỳ từ 1–60 phút, thời gian chờ từ 1–30 ngày và thời hạn link từ 0–10080 phút. Các giá trị phải là số nguyên.</Callout>}
-        {showErrors && !quoteWindowValid && <Callout tone="danger">Thời gian chờ phản hồi báo giá phải là số nguyên từ 1 đến 43.200 phút.</Callout>}
       </div>
     </Card>
-    <div className="config-actions">
-      <Button variant="primary" disabled={!termsLoaded} loading={save.isPending} onClick={submit}>Lưu cấu hình báo giá và thanh toán</Button>
-    </div>
   </div>;
 }

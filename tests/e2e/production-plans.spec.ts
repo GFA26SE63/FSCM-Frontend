@@ -191,7 +191,7 @@ test('operator inspects actual monthly figures and proposes a change without pub
   await expect(page.getByRole('link', { name: 'Kế hoạch sản xuất' }).first()).toBeVisible();
   await expect(page.getByLabel('Tháng sản xuất')).toHaveValue('2027-01');
   await expect(page.getByLabel('Tháng tham chiếu')).toHaveValue('2026-11');
-  await expect(page.getByText(/Đổi kỳ tham chiếu không làm thay đổi dự báo/)).toBeVisible();
+  await expect(page.getByText(/Đổi kỳ tham chiếu không làm thay đổi dự báo/)).toHaveCount(0);
   await preview(page, 'history');
   await page.getByRole('link', { name: /Tháng 01\/2027/ }).click();
   const row = page.getByRole('row', { name: /WH-HCM/ });

@@ -125,10 +125,9 @@ function WarehouseTraceCenter({ warehouses }: { warehouses: WarehouseFilterOptio
       <label className="lbl">Xác nhận về nhà máy <Select value={filters.syncStatus} onChange={e => changeFilter('syncStatus', e.target.value)} options={[{ value: '', label: 'Tất cả' }, { value: 'Pending', label: 'Chờ gửi / đang thử lại' }, { value: 'Attention', label: 'Cần kiểm tra sau nhiều lần lỗi' }, { value: 'Synced', label: 'Đã xác nhận' }, { value: 'Legacy', label: 'Dữ liệu cũ chưa có xác nhận' }]} /></label>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
         <button className="btn btn-primary" type="submit">Tìm kiếm</button>
-        <button className="btn" type="button" disabled={inventory.isFetching} onClick={() => { void inventory.refetch(); }}>Làm mới</button>
       </div>
     </AdvancedFilterCard>
-    <Card title="Danh sách thùng carton trong kho">
+    <Card title="Danh sách thùng carton trong kho" actions={<Button loading={inventory.isFetching} onClick={() => void inventory.refetch()}>Tải lại</Button>}>
       <p className="muted">Tra cứu toàn diện từng thùng carton đã nhận vào hệ thống FSCM. Tìm kiếm nhanh theo mã Thùng (CID), mã Lô sản xuất (BID), SKU hoặc HSD.</p>
 
       <QueryState query={inventory}>{data => <>
@@ -367,6 +366,16 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     return true;
   });
   const inProgressReceipts = workflowRows.filter(w => w.document.kind === 'Receipt' && w.document.status === 'Open');
+  const pendingInboundRows = visibleRows.filter(w => w.document.kind === 'Receipt' && w.document.status === 'Open');
+  const transferIncomingRows = [
+    ...transferArrivals.map(issue => ({ issue, receipt: null as Work | null })),
+    ...inProgressReceipts.map(receipt => ({ issue: docs.data?.find(w => w.document.id === receipt.document.sourceDocumentId) ?? receipt, receipt })),
+  ].filter(({ issue, receipt }) => {
+    const term = search.trim().toLocaleLowerCase('vi');
+    const info = transportDetails.data?.find(t => t.sourceIssueDocumentId === issue.document.id);
+    return matchesWarehouse(receipt?.document.warehouseId ?? issue.document.destinationWarehouseId, warehouseFilter, regionFilter)
+      && [issue.document.code, receipt?.document.code, info?.driverNameSnapshot, info?.plateNumberSnapshot, ...issue.lines.flatMap(line => [line.sku, line.batchCode, line.productName])].join(' ').toLocaleLowerCase('vi').includes(term);
+  }).sort((a, b) => compareCreated(a.receipt?.document.createdAt ?? a.issue.document.createdAt, b.receipt?.document.createdAt ?? b.issue.document.createdAt));
   const filterStatuses = transferIssueHistory ? issuesStatuses : getWorkflowStatuses(workflow);
   const changeSourceWarehouse = (id: string) => {
     if (id === wh) return;
@@ -375,21 +384,31 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     setOrderIds([]);
     setTransferLines([]);
   };
-  const exportDocuments = async () => {
-    const rows = isOutbound && activeTab === 'todo' ? pendingOutboundRows : visibleRows;
+  const exportDocuments = async (rows: Work[], title: string) => {
     if (!rows.length) return;
+    setError('');
     setExporting(true);
     try {
       await downloadExcel(`chung-tu-kho-${workflow}-${activeTab}-${operationReason.toLowerCase()}.xlsx`, [{
         name: 'Chứng từ kho',
-        title: `${screen.title} · ${activeTab === 'history' ? 'Lịch sử' : 'Đang xử lý'}`,
+        title,
         blocks: [{
           columns: ['Mã chứng từ', 'Loại chứng từ', 'Kho / tuyến', 'Đơn hàng', 'Số thùng', 'Trạng thái', 'Tạo lúc'].map((header) => ({ header })),
           rows: rows.map((work) => [work.document.code, documentTypeLabel(work.document.kind, work.document.reason), `${whName(work.document.warehouseId)}${work.document.destinationWarehouseId && work.document.destinationWarehouseId !== work.document.warehouseId ? ` → ${whName(work.document.destinationWarehouseId)}` : ''}`, [...new Set(work.lines.map((line) => line.orderCode).filter(Boolean))].join(', ') || '—', work.lines.reduce((total, line) => total + line.quantity, 0), filterStatuses[work.document.status] ?? statuses[work.document.status] ?? work.document.status, formatInstantDateTime(work.document.createdAt)]),
         }],
       }]);
-    } finally { setExporting(false); }
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      setExporting(false);
+    }
   };
+  const documentActions = (rows: Work[], title: string) => <div className="row-wrap">
+    <Button loading={docs.isFetching} onClick={() => void docs.refetch()}>Tải lại</Button>
+    <Button loading={exporting} disabled={docs.isLoading || rows.length === 0}
+      onClick={() => void exportDocuments(rows, title)}>Xuất Excel</Button>
+    {canCreate && <Link className="btn btn-primary" to={`${screen.path}/new`}>{screen.create}</Link>}
+  </div>;
   // Mirror the server rule: a picking list is blocked only by a non-cancelled Request holding that same list (not just the same order code).
   // Rows stay on their server page; ones the server would refuse are shown disabled instead of hidden so paging stays exact.
   const pickingBlock = (p: { id: string; status: string; items: { pickedQuantity: number }[] }) =>
@@ -489,13 +508,13 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
   return <>
     <PageHeader title={selected ? `Chi tiết ${screen.title.toLocaleLowerCase('vi')}` : creating ? screen.create : screen.title} subtitle={screen.description}
       back={selected || creating ? screen.path + (d?.reason === 'Transfer' && workflow !== 'transfer' ? '?source=Transfer' : '') : undefined}
-      actions={selected && d ? canCancelTransfer || canCancelRequest || createChildAction ? (
+      actions={selected && d && (canCancelTransfer || canCancelRequest || createChildAction) ? (
         <div className="row-wrap" style={{ gap: 8, marginLeft: 'auto', justifyContent: 'flex-end', alignSelf: 'flex-start' }}>
           {canCancelTransfer && <Button variant="danger" disabled={busy} onClick={() => setTransferToCancel(d)}>Hủy phiếu luân chuyển</Button>}
           {canCancelRequest && <Button variant="danger" disabled={busy} onClick={() => void act(`${base}/${d.id}/cancel`, { expectedVersion: d.version })}>Hủy lệnh chưa lấy hàng</Button>}
           {createChildAction}
         </div>
-      ) : undefined : !selected && !creating ? <div className="row-wrap" style={{ gap: 8 }}><Button loading={exporting} disabled={docs.isLoading || (isOutbound && activeTab === 'todo' ? pendingOutboundRows.length === 0 : visibleRows.length === 0)} onClick={() => void exportDocuments()}>Xuất Excel</Button>{canCreate && <Link className="btn btn-primary" to={`${screen.path}/new`}>{screen.create}</Link>}</div> : undefined} />
+      ) : undefined} />
     {inboundTabs}
 
     {outboundTabs}
@@ -510,9 +529,10 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
       <label className="lbl">Sắp xếp<SearchSelect searchable={false} ariaLabel="Sắp xếp" value={documentSort === 'oldest' ? 'oldest' : ''} onChange={setDocumentSort}
         options={[{ value: '', label: 'Mới nhất' }, { value: 'oldest', label: 'Cũ nhất' }]} /></label>
     </AdvancedFilterCard>}
-    {!selected && !creating && isInbound && !factoryRequests && operationReason !== 'Transfer' && activeTab === 'todo' && <Card title="Phiếu nhập kho chờ kiểm đếm">
+    {!selected && !creating && isInbound && !factoryRequests && operationReason !== 'Transfer' && activeTab === 'todo' && <Card title="Danh sách phiếu nhập kho chờ kiểm đếm"
+      actions={documentActions(pendingInboundRows, 'Danh sách phiếu nhập kho chờ kiểm đếm')}>
       <p className="muted">Các phiếu nhập kho đã mở nhưng chưa hoàn tất ghi sổ. Chọn phiếu để tiếp tục kiểm đếm.</p>
-      <QueryState query={docs}>{() => <SimpleTable paginate resetPageKey={filterPageKey} rows={visibleRows.filter(w => w.document.kind === 'Receipt' && w.document.status === 'Open')} onRowClick={w => { setSelected(w.document.id); setError(''); }} columns={[
+      <QueryState query={docs}>{() => <SimpleTable paginate resetPageKey={filterPageKey} rows={pendingInboundRows} onRowClick={w => { setSelected(w.document.id); setError(''); }} columns={[
         { header: 'Mã phiếu', width: '320px', cell: w => <b className="warehouse-document-code">{w.document.code}</b> },
         { header: 'Kho nhận', width: '220px', cell: w => whName(w.document.warehouseId) },
         { header: 'Số thùng', width: '130px', cell: w => `${w.lines.reduce((s, l) => s + l.quantity, 0)} carton` },
@@ -521,29 +541,6 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
       ]} empty="Chưa có phiếu nhập kho chờ kiểm đếm phù hợp." />}</QueryState>
     </Card>}
     {!selected && !creating && isInbound && (activeTab === 'todo' || activeTab === 'factory') && <div>
-      {factoryRequests && operationReason === 'Factory' && <div className="warehouse-guide-steps">
-        <div className="warehouse-guide-step">
-          <div className="step-badge">Bước 1</div>
-          <div>
-            <strong>Tiếp nhận phiếu xuất nhà máy</strong>
-            <p>Chọn phiếu xuất nhà máy để mở phiếu nhập và kiểm đếm từng thùng carton.</p>
-          </div>
-        </div>
-        <div className="warehouse-guide-step">
-          <div className="step-badge">Bước 2</div>
-          <div>
-            <strong>Kiểm đếm thùng (CID)</strong>
-            <p>Chọn dòng lô hàng và quét QR thùng carton. Phân loại Đạt, Hỏng (cách ly) hoặc Thiếu.</p>
-          </div>
-        </div>
-        <div className="warehouse-guide-step">
-          <div className="step-badge">Bước 3</div>
-          <div>
-            <strong>Ghi sổ PNK & Map Lô kho</strong>
-            <p>Bấm Hoàn tất & Thực hiện nhập kho. Thùng đạt tự động map vào Lô kho FSCM để bán và gửi ACK về nhà máy.</p>
-          </div>
-        </div>
-      </div>}
       {factoryRequests && operationReason === 'Factory' && <QueryState query={warehouses}>{() => <FactoryPending query={incoming} warehouses={executionWarehouses ?? []} admin={admin} busy={busy}
         refresh={() => { void incoming.refetch(); }} onOpen={dispatch => {
           if (admin || dispatch.receiptDocumentId) return;
@@ -553,7 +550,8 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
             void act(`${base}/factory-receipts/from-line`, { lineCode: dispatch.pallets[0].palletCode }, false, dispatch);
           }
         }} />}</QueryState>}
-      {operationReason === 'Transfer' && <Card title="Hàng luân chuyển chờ nhận">
+      {operationReason === 'Transfer' && <Card title="Danh sách hàng luân chuyển chờ nhận"
+        actions={documentActions(transferIncomingRows.map(row => row.receipt ?? row.issue), 'Danh sách hàng luân chuyển chờ nhận')}>
         <p>Chọn một dòng để xem phiếu xuất. {admin ? 'Thủ kho tại kho nhận sẽ thực hiện kiểm đếm.' : 'Chỉ khi bấm “Bắt đầu kiểm đếm” hệ thống mới tạo phiếu nhập.'}</p>
         {preview && <Modal open width={840} title={`Phiếu xuất luân chuyển · ${preview.document.code}`} onClose={() => setPreviewIssueId('')}>
           <Fields cols={2} items={[
@@ -570,15 +568,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           ]} />
         </Modal>}
         {transportDetails.isError && <p role="alert">Không tải được thông tin tài xế và xe: {errorMessage(transportDetails.error)}</p>}
-        <QueryState query={docs}>{() => <SimpleTable paginate resetPageKey={filterPageKey} rows={[
-          ...transferArrivals.map(issue => ({ issue, receipt: null as Work | null })),
-          ...inProgressReceipts.map(receipt => ({ issue: docs.data?.find(w => w.document.id === receipt.document.sourceDocumentId) ?? receipt, receipt })),
-        ].filter(({ issue, receipt }) => {
-          const term = search.trim().toLocaleLowerCase('vi');
-          const info = transportDetails.data?.find(t => t.sourceIssueDocumentId === issue.document.id);
-          return matchesWarehouse(receipt?.document.warehouseId ?? issue.document.destinationWarehouseId, warehouseFilter, regionFilter)
-            && [issue.document.code, receipt?.document.code, info?.driverNameSnapshot, info?.plateNumberSnapshot, ...issue.lines.flatMap(line => [line.sku, line.batchCode, line.productName])].join(' ').toLocaleLowerCase('vi').includes(term);
-        }).sort((a, b) => compareCreated(a.receipt?.document.createdAt ?? a.issue.document.createdAt, b.receipt?.document.createdAt ?? b.issue.document.createdAt))}
+        <QueryState query={docs}>{() => <SimpleTable paginate resetPageKey={filterPageKey} rows={transferIncomingRows}
           onRowClick={row => { if (row.receipt) setSelected(row.receipt.document.id); else setPreviewIssueId(row.issue.document.id); }} columns={[
             { header: 'Phiếu xuất / ngày xuất', width: '260px', cell: row => <><b className="warehouse-pallet-code">{row.issue.document.code}</b><div className="muted">{formatInstantDateTime(transportDetails.data?.find(t => t.sourceIssueDocumentId === row.issue.document.id)?.dispatchedAt ?? null)}</div></> },
             { header: 'Xe / tài xế', width: '180px', cell: row => { const t = transportDetails.data?.find(x => x.sourceIssueDocumentId === row.issue.document.id); return [t?.plateNumberSnapshot, t?.driverNameSnapshot].filter(Boolean).join(' · ') || (transportDetails.isLoading ? 'Đang tải...' : '—'); } },
@@ -632,7 +622,8 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     </Card>}
     {workflow !== 'trace' && !selected && !creating && (
       (isInbound && activeTab === 'history') ? (
-        <Card title={operationReason === 'Transfer' ? 'Danh sách Phiếu Nhập Luân Chuyển (PNK)' : 'Danh sách Phiếu Nhập Kho (PNK)'}>
+        <Card title={operationReason === 'Transfer' ? 'Danh sách Phiếu Nhập Luân Chuyển (PNK)' : 'Danh sách Phiếu Nhập Kho (PNK)'}
+          actions={documentActions(visibleRows, 'Lịch sử phiếu nhập kho')}>
           <p className="muted">{visibleRows.length} chứng từ · Danh sách các phiếu nhập kho đã ghi nhận tồn. Chọn mã PNK để xem chi tiết hoặc in phiếu.</p>
           {/* Factory receipts: one row per dispatch note (older per-pallet PNKs of the same note shown together). */}
           {operationReason === 'Factory' ? <QueryState query={docs}>{() => <FactoryReceiptHistory
@@ -660,7 +651,8 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           </AdvancedFilterCard>
           <Card title={operationReason === 'Transfer'
             ? (workflow === 'outbound' ? 'Lịch sử xuất luân chuyển' : 'Danh sách Phiếu Xuất Luân Chuyển (PXK)')
-            : 'Danh sách Phiếu Xuất Kho (PXK)'}>
+            : 'Danh sách Phiếu Xuất Kho (PXK)'}
+            actions={documentActions(visibleRows, 'Lịch sử phiếu xuất kho')}>
             <p className="muted">{visibleRows.length} chứng từ · Chọn mã chứng từ để xem chi tiết.</p>
             <QueryState query={docs}>{() => <SimpleTable paginate resetPageKey={filterPageKey} rows={visibleRows} onRowClick={w => { setSelected(w.document.id); setError(''); }} columns={[
               { header: 'Chứng từ / ngày lập', width: '320px', cell: w => <div><b className="warehouse-pallet-code">{w.document.code}</b><div className="muted">{formatInstantDateTime(w.document.createdAt)}</div></div> },
@@ -680,8 +672,8 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
             {warehouseFilters}
             {(search || stepFilter || warehouseFilter || regionFilter || statusFilter) && <label className="lbl">&nbsp;<button type="button" className="btn" onClick={() => { setSearch(''); setStepFilter(''); setWarehouseFilter(''); setRegionFilter(''); setStatusFilter(''); }}>Xóa bộ lọc</button></label>}
           </AdvancedFilterCard>
-          <Card title={operationReason === 'Transfer' ? 'Danh sách Lệnh Xuất Luân Chuyển Cần Soạn' : 'Danh sách Lệnh Xuất & Soạn Hàng'}>
-            <p className="muted">{pendingOutboundRows.length} yêu cầu cần xuất · Mỗi dòng đại diện cho 1 lệnh xuất hàng. Bắt đầu hoặc tiếp tục soạn hàng theo thứ tự FEFO.</p>
+          <Card title={operationReason === 'Transfer' ? 'Danh sách lệnh xuất luân chuyển cần soạn' : 'Danh sách lệnh xuất và soạn hàng'}
+            actions={documentActions(pendingOutboundRows, 'Danh sách lệnh xuất và soạn hàng')}>
             <QueryState query={docs}>{() => <SimpleTable paginate resetPageKey={filterPageKey + stepFilter} rows={pendingOutboundRows} onRowClick={w => { setSelected(w.document.id); setError(''); }} columns={[
               { header: 'Chứng từ / ngày lập', width: '300px', cell: w => <div><b className="warehouse-pallet-code">{w.document.code}</b><div className="muted">{formatInstantDateTime(w.document.createdAt)}</div></div> },
               { header: 'Loại chứng từ', width: '220px', cell: w => documentTypeLabel(w.document.kind, w.document.reason) },
@@ -709,8 +701,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
               warehouseId={destinationFilter} regionId={destinationRegionFilter}
               onWarehouseChange={setDestinationFilter} onRegionChange={setDestinationRegionFilter} />
           </AdvancedFilterCard>
-          <Card title="Danh sách lệnh điều chuyển kho">
-            <p className="muted">{visibleRows.length} lệnh điều chuyển · Chọn mã lệnh để xem và xử lý.</p>
+          <Card title="Danh sách lệnh điều chuyển kho" actions={documentActions(visibleRows, 'Danh sách lệnh điều chuyển kho')}>
             <QueryState query={docs}>{() => <SimpleTable paginate resetPageKey={filterPageKey} rows={visibleRows} onRowClick={w => { setSelected(w.document.id); setError(''); }} columns={[
               { header: 'Lệnh điều chuyển / ngày lập', width: '320px', cell: w => <div><b className="warehouse-pallet-code">{w.document.code}</b><div className="muted">{formatInstantDateTime(w.document.createdAt)}</div></div> },
               { header: 'Kho', width: '220px', cell: w => `${whName(w.document.warehouseId)}${w.document.destinationWarehouseId && w.document.destinationWarehouseId !== w.document.warehouseId ? ' → ' + whName(w.document.destinationWarehouseId) : ''}` },

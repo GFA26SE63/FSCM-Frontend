@@ -13,14 +13,16 @@ function load(mocks) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
   new Function('require', 'exports', code)(name => name === '@/features/warehouses/components/WarehouseRegionFilters'
-    ? { WarehouseRegionFilters: 'warehouse-region-filters' } : mocks[name] ?? require(name), mod.exports);
+    ? { WarehouseRegionFilters: 'warehouse-region-filters' }
+    : mocks[name] ?? { '@/shared/lib/excel': {}, '@/shared/api/errors': {} }[name] ?? require(name), mod.exports);
   return mod.exports;
 }
-function render(warehouses, items, filter = '', admin = false, region = '', sort = '') {
+function render(warehouses, items, filter = '', admin = false, region = '', sort = '', downloadExcel) {
   let index = 0;
   const { FactoryPending } = load({
     react: { useState: init => [init, () => {}] },
-    '@/shared/ui': { Card: 'card', QueryState: 'query', SimpleTable: 'table', ConfirmDialog: 'confirm-dialog' },
+    '@/shared/ui': { Button: 'button', Card: 'card', QueryState: 'query', SimpleTable: 'table', ConfirmDialog: 'confirm-dialog' },
+    '@/shared/lib/excel': { downloadExcel },
     '@/shared/lib/dates': { formatDate: x => x, formatInstantDateTime: x => x },
     '@/shared/router/listState': { useStringParam: () => [[filter, region, '', sort][index++], () => {}] },
   });
@@ -84,11 +86,15 @@ test('dispatches with an open receipt leave the factory queue for both admin and
 });
 test('keeper opens one receipt for the whole dispatch note after explicit confirmation', () => {
   let modalState = null;
+  let stateIndex = 0;
   const opened = [];
   const row = dispatch('PXN-1', 'W1', [pallet('PID-1'), pallet('PID-2')]);
   let paramIndex = 0;
   const { FactoryPending } = load({
-    react: { useState: () => [modalState, v => { modalState = v; }] },
+    react: { useState: initial => {
+      if (stateIndex++ === 2) return [modalState, value => { modalState = value; }];
+      return [initial, () => {}];
+    } },
     '@/shared/ui': { Card: 'card', QueryState: 'query', SimpleTable: 'table', ConfirmDialog: 'confirm-dialog' },
     '@/shared/lib/dates': { formatDate: x => x, formatInstantDateTime: x => x },
     '@/shared/router/listState': { useStringParam: () => [['', '', '', ''][paramIndex++], () => {}] },
@@ -100,6 +106,7 @@ test('keeper opens one receipt for the whole dispatch note after explicit confir
   btn.props.onClick();
   assert.equal(modalState, row);
   paramIndex = 0;
+  stateIndex = 0;
   const dialog = all(FactoryPending(props), n => n.type === 'confirm-dialog')[0];
   assert.equal(dialog.props.title, 'Xác nhận mở phiếu nhập kho');
   assert.ok(!JSON.stringify(dialog.props.message).includes('PID-1, PID-2'));
@@ -145,4 +152,16 @@ test('factory queue warehouse options keep region names on older GraphQL schemas
   assert.deepEqual(options.map(({ regionName, status }) => [regionName, status]), [
     ['Miền Nam', 'Active'], ['Miền Nam', 'Paused'],
   ]);
+});
+
+test('factory Excel exports the filtered queue from the list header', async () => {
+  const calls = [];
+  const { tree } = render([{ id: 'W1', name: 'Kho A' }, { id: 'W2', name: 'Kho B' }], [
+    dispatch('PXN-1', 'W1', [pallet('P1')]), dispatch('PXN-2', 'W2', [pallet('P2')]),
+  ], 'W2', false, '', '', async (file, sheets) => calls.push({ file, sheets }));
+  const card = all(tree, node => node.type === 'card')[0];
+  const download = all(card.props.actions, node => node.props?.children === 'Xuất Excel')[0];
+  await download.props.onClick();
+  assert.equal(calls[0].file, 'hang-cho-nhan-tu-nha-may.xlsx');
+  assert.deepEqual(calls[0].sheets[0].blocks[0].rows.map(row => row[0]), ['PXN-2']);
 });

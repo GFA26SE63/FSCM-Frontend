@@ -230,18 +230,14 @@ export function FleetPage() {
           cursor={pagingProps}
           serverSort={{ ...sortProps, sortableFields: sortable }}
           filterExtra={filterExtra}
+          reloadAction={<Button onClick={() => void current.refetch()}>Tải lại</Button>}
           actions={
-            <>
-              <Button onClick={() => void current.refetch()}>
-                Tải lại
-              </Button>
               <Button
                 variant="primary"
                 onClick={() => setVehicleDialog({ item: null })}
               >
                 + Thêm xe
               </Button>
-            </>
           }
           onRowClick={(item) => navigate(`/fleet/vehicles/${item.id}`)}
           rowActionsWidth="220px"
@@ -276,18 +272,14 @@ export function FleetPage() {
           cursor={pagingProps}
           serverSort={{ ...sortProps, sortableFields: sortable }}
           filterExtra={filterExtra}
+          reloadAction={<Button onClick={() => void current.refetch()}>Tải lại</Button>}
           actions={
-            <>
-              <Button onClick={() => void current.refetch()}>
-                Tải lại
-              </Button>
               <Button
                 variant="primary"
                 onClick={() => setDriverDialog({ item: null })}
               >
                 + Thêm tài xế
               </Button>
-            </>
           }
           onRowClick={(item) => navigate(`/fleet/drivers/${item.id}`)}
           rowActionsWidth="220px"

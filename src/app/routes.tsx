@@ -70,27 +70,27 @@ export const APP_ROUTES: AppRoute[] = [
   { key: 'inventory', label: 'Tồn kho · QR nhà máy', roles: [A, WK, OP], hidden: true, list: page(() => import('@/features/inventory'), 'InventoryPage') },
   { key: 'factory-traceability', label: 'Nhà máy · truy xuất nguồn gốc', roles: [A], hidden: true, list: page(() => import('@/features/factory-traceability'), 'FactoryTraceabilityPage') },
   { key: 'warehouse-inbound', label: 'Nhập kho', roles: [A, WK], list: page(() => import('@/features/warehouse-work'), 'WarehouseInboundPage'), sub: [{ path: 'new', element: page(() => import('@/features/warehouse-work'), 'WarehouseInboundPage') }, { path: ':documentId/kiem-dem', element: page(() => import('@/features/warehouse-work'), 'WarehouseInboundPage') }, { path: ':documentId', element: page(() => import('@/features/warehouse-work'), 'WarehouseInboundPage') }] },
-  { key: 'warehouse-factory-requests', label: 'Yêu cầu nhận hàng từ nhà máy', roles: [A, WK], list: page(() => import('@/features/warehouse-work'), 'WarehouseFactoryRequestsPage'), sub: [{ path: ':documentId', element: page(() => import('@/features/warehouse-work'), 'WarehouseFactoryRequestsPage') }] },
+  { key: 'warehouse-factory-requests', label: 'Nhập hàng nhà máy', roles: [A, WK], list: page(() => import('@/features/warehouse-work'), 'WarehouseFactoryRequestsPage'), sub: [{ path: ':documentId', element: page(() => import('@/features/warehouse-work'), 'WarehouseFactoryRequestsPage') }] },
   { key: 'warehouse-receipts', label: 'Phiếu nhập kho (PNK)', roles: [A, WK], hidden: true, list: page(() => import('@/features/warehouse-work'), 'WarehouseReceiptsPage'), sub: [{ path: 'new', element: page(() => import('@/features/warehouse-work'), 'WarehouseReceiptsPage') }, { path: ':documentId', element: page(() => import('@/features/warehouse-work'), 'WarehouseReceiptsPage') }] },
-  { key: 'warehouse-replenishment', label: 'Yêu cầu sản xuất bù hàng', roles: [A, WK, OP], list: page(() => import('@/features/warehouse-work/WarehouseReplenishmentPage'), 'WarehouseReplenishmentPage') },
+  { key: 'warehouse-replenishment', label: 'Yêu cầu bù hàng', roles: [A, WK, OP], list: page(() => import('@/features/warehouse-work/WarehouseReplenishmentPage'), 'WarehouseReplenishmentPage') },
   { key: 'warehouse-outbound', label: 'Xuất kho', roles: [A, WK], list: page(() => import('@/features/warehouse-work'), 'WarehouseOutboundPage'), sub: [{ path: 'new', element: page(() => import('@/features/warehouse-work'), 'WarehouseOutboundPage') }, { path: ':documentId', element: page(() => import('@/features/warehouse-work'), 'WarehouseOutboundPage') }] },
   { key: 'warehouse-issues', label: 'Phiếu xuất kho (PXK)', roles: [A, WK], hidden: true, list: page(() => import('@/features/warehouse-work'), 'WarehouseIssuesPage'), sub: [{ path: 'new', element: page(() => import('@/features/warehouse-work'), 'WarehouseIssuesPage') }, { path: ':documentId', element: page(() => import('@/features/warehouse-work'), 'WarehouseIssuesPage') }] },
   { key: 'warehouse-transfers', label: 'Luân chuyển kho', roles: [A, WK], list: page(() => import('@/features/warehouse-work'), 'WarehouseTransferPage'), sub: [{ path: 'new', element: page(() => import('@/features/warehouse-work'), 'WarehouseTransferPage') }, { path: ':documentId', element: page(() => import('@/features/warehouse-work'), 'WarehouseTransferPage') }] },
   { key: 'warehouse-trace', label: 'Tra cứu thùng', roles: [A, OP, WK], list: page(() => import('@/features/warehouse-work'), 'WarehouseTracePage') },
   { key: 'stocktakes', label: 'Kiểm kê & đối soát kho', roles: [A, WK], list: page(() => import('@/features/stocktakes'), 'StocktakesPage') },
   { key: 'warehouse-work', label: 'Chứng từ kho', roles: [A, WK], hidden: true, list: page(() => import('@/features/warehouse-work'), 'WarehouseWorkPage') },
-  { key: 'dashboard', label: 'Tổng quan & báo cáo', roles: [A, OP, WK, SM], list: page(dashboard, 'DashboardPage') },
+  { key: 'dashboard', label: 'Tổng quan hệ thống', roles: [A, OP, WK, SM], list: page(dashboard, 'DashboardPage') },
   { key: 'notifications', label: 'Thông báo', roles: [A, OP, WK, SM], availableToAllPortalUsers: true, list: page(notifications, 'NotificationsPage') },
   {
     key: 'reports', label: 'Báo cáo nghiệp vụ & tài chính', roles: [A, OP, SM, WK], list: page(reports, 'OperationsReportsPage'), menuLinks: [
-      { key: 'report-financial', label: 'Báo cáo tài chính & dòng tiền', to: '/reports?kind=financial', kind: 'financial' },
       { key: 'report-picking-lot-differences', label: 'Chênh lệch giá khi đổi lô', to: '/reports?kind=picking-lot-differences', kind: 'picking-lot-differences' },
-      { key: 'report-receivables', label: 'Báo cáo công nợ & tuổi nợ', to: '/reports?kind=receivables', kind: 'receivables' },
-      { key: 'report-promotions', label: 'Báo cáo khuyến mãi & HSD', to: '/reports?kind=promotions', kind: 'promotions' },
-      { key: 'report-loyalty', label: 'Báo cáo Loyalty & đổi quà', to: '/reports?kind=loyalty', kind: 'loyalty' },
-      { key: 'report-claims', label: 'Báo cáo khiếu nại & hoàn tiền', to: '/reports?kind=claims', kind: 'claims' },
-      { key: 'report-fulfillment', label: 'Báo cáo giao nhận & SLA', to: '/reports?kind=fulfillment', kind: 'fulfillment' },
-      { key: 'report-inventory-risk', label: 'Báo cáo rủi ro tồn kho & hủy hàng', to: '/reports?kind=inventory-risk', kind: 'inventory-risk' },
+      { key: 'report-financial', label: 'Báo cáo tài chính', to: '/reports?kind=financial', kind: 'financial' },
+      { key: 'report-receivables', label: 'Báo cáo công nợ', to: '/reports?kind=receivables', kind: 'receivables' },
+      { key: 'report-promotions', label: 'Báo cáo khuyến mãi', to: '/reports?kind=promotions', kind: 'promotions' },
+      { key: 'report-loyalty', label: 'Báo cáo quà và điểm', to: '/reports?kind=loyalty', kind: 'loyalty' },
+      { key: 'report-claims', label: 'Báo cáo khiếu nại', to: '/reports?kind=claims', kind: 'claims' },
+      { key: 'report-fulfillment', label: 'Báo cáo vận tải', to: '/reports?kind=fulfillment', kind: 'fulfillment' },
+      { key: 'report-inventory-risk', label: 'Báo cáo hủy hàng', to: '/reports?kind=inventory-risk', kind: 'inventory-risk' },
     ]
   },
   { key: 'warehouse-report', label: 'Báo cáo kho vận', roles: [A, OP, WK], list: page(warehouseReport, 'WarehouseReportPage') },
@@ -147,7 +147,7 @@ export const APP_ROUTES: AppRoute[] = [
   ] },
   { key: 'users', label: 'Người dùng', roles: [A], list: page(users, 'UsersPage'), sub: [{ path: ':id', element: page(users, 'UserDetailPage') }] },
   { key: 'roles', label: 'Vai trò & phân quyền', roles: [A], list: page(roles, 'RolesPage') },
-  { key: 'kpi', label: 'KPI & Xếp hạng kinh doanh', roles: [A, OP, SM], list: page(kpi, 'KpiPage'), sub: [{ path: 'sales/:salesUserId/:groupId', element: page(kpi, 'KpiDetailPage') }] },
+  { key: 'kpi', label: 'KPI', roles: [A, OP, SM], list: page(kpi, 'KpiPage'), sub: [{ path: 'sales/:salesUserId/:groupId', element: page(kpi, 'KpiDetailPage') }] },
   { key: 'complaints', label: 'Yêu cầu', roles: [A, OP], badge: 'complaints', list: page(complaints, 'ComplaintsPage'), sub: [{ path: ':code', element: page(complaints, 'ComplaintDetailPage') }] },
   { key: 'config', label: 'Cấu hình hệ thống', roles: [A], list: page(config, 'ConfigPage') },
   { key: 'allocation-comparison', label: 'So sánh thuật toán phân bổ', roles: [A], list: page(() => import('@/features/allocation-comparison/AllocationComparisonPage'), 'AllocationComparisonPage') },
@@ -159,4 +159,4 @@ export const APP_ROUTES: AppRoute[] = [
 ];
 
 /** Each Portal role starts on its authorized dashboard. */
-export const HOME_BY_ROLE: Record<PortalRole, string> = { Admin: '/dashboard', Operator: '/dashboard', WarehouseKeeper: '/dashboard', SalesManager: '/dashboard' };
+export const HOME_BY_ROLE: Record<PortalRole, string> = { Admin: '/', Operator: '/', WarehouseKeeper: '/', SalesManager: '/' };

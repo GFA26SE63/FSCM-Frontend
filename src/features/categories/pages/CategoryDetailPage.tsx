@@ -35,7 +35,7 @@ export function CategoryDetailPage() {
               ]}
             />
           </Card>
-          <Card title="Sản phẩm trong danh mục" flush>
+          <Card title="Sản phẩm trong danh mục" flush actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
             <SimpleTable
               rows={[...(c.products ?? [])].sort((a, b) => a.sku.localeCompare(b.sku, 'vi', { numeric: true }))}
               empty="Danh mục chưa có sản phẩm."

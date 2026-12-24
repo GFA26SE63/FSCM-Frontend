@@ -90,6 +90,7 @@ test('overview shows reports granted by the server and highlights the active rep
   let current = user('Admin');
   const { Sidebar } = source('app/layout/Sidebar.tsx', {
     '@/shared/lib/branding': { branding: { logo: '/fscm-logo.png' } },
+    '@/shared/router/listState': { listHref: value => value },
     '@/shared/router/compat': router,
     '@/shared/auth/permissions': permissions,
     '@/features/reports/reportLayout': reportLayout,
@@ -97,6 +98,7 @@ test('overview shows reports granted by the server and highlights the active rep
     '@/shared/auth/roles': source('shared/auth/roles.ts'),
     '@/shared/ui': { useToast: () => ({ show() {} }) },
     './ChangePasswordDialog': {},
+    './SidebarIcon': source('app/layout/SidebarIcon.tsx'),
     '../routes': routes,
   });
   const render = (url) => renderToStaticMarkup(React.createElement(MemoryRouter, {
@@ -149,6 +151,7 @@ test('sidebar and direct URL guard handle all Portal roles, loading and anonymou
     Navigate: () => React.createElement('p', null, 'LOGIN') };
   const { Sidebar } = source('app/layout/Sidebar.tsx', {
     '@/shared/lib/branding': { branding: { logo: '/fscm-logo.png' } },
+    '@/shared/router/listState': { listHref: value => value },
     '@/shared/router/compat': router,
     '@/features/reports/reportLayout': reportLayout,
     '@/shared/hooks': { useCurrentTime: () => Date.now() },
@@ -159,6 +162,7 @@ test('sidebar and direct URL guard handle all Portal roles, loading and anonymou
     '@/shared/ui': ui,
     '@/features/notifications': { useMenuBadges: () => ({ data: {} }) },
     './ChangePasswordDialog': {},
+    './SidebarIcon': source('app/layout/SidebarIcon.tsx'),
     '../routes': routes,
   });
   const { RequireRole, RequireAuth } = source('shared/auth/guards.tsx', {
@@ -171,6 +175,7 @@ test('sidebar and direct URL guard handle all Portal roles, loading and anonymou
     session = { status: 'authenticated', user: user(role) };
     const menu = renderToStaticMarkup(React.createElement(Sidebar));
     assert.equal(menu.includes('href="/users"'), role === 'Admin');
+    assert.match(menu, /lucide-house/);
     assert.match(menu, /Hồ sơ tài khoản/);
     assert.match(menu, /Đổi mật khẩu/);
     const direct = renderToStaticMarkup(React.createElement(RequireRole, { roles: ['Admin'] }, 'SECRET'));

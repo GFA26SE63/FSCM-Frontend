@@ -440,20 +440,12 @@ export function RegionsPage() {
               value: (group) => (group.isActive !== false ? 'Đang hoạt động' : 'Tạm ngừng'),
             },
           ]}
-          actions={
-            <div style={{ display: 'flex', gap: 8 }}>
-              {assignTerritory && (
-                <Button onClick={() => setTransferDlg({ open: true })}>
-                  Chuyển nhân sự
-                </Button>
-              )}
-              {manageGroups && (
-                <Button variant="primary" onClick={() => openGroup(null)}>
-                  + Thêm nhóm
-                </Button>
-              )}
-            </div>
-          }
+          reloadAction={<>
+            {assignTerritory && <Button onClick={() => setTransferDlg({ open: true })}>Chuyển nhân sự</Button>}
+            <Button loading={groups.isFetching} onClick={() => void groups.refetch()}>Tải lại</Button>
+          </>}
+          actions={manageGroups &&
+            <Button variant="primary" onClick={() => openGroup(null)}>+ Thêm nhóm</Button>}
           onRowClick={(group) => navigate(`/regions/${group.code}`)}
           rowActionsWidth="135px"
           rowActionHeader="Thao tác"
@@ -538,6 +530,7 @@ export function RegionsPage() {
           key="areas"
           stateKey="areas"
           title="Danh sách vùng hoạt động"
+        reloadAction={<Button loading={areas.isFetching} onClick={() => void areas.refetch()}>Tải lại</Button>}
           rows={areas.data}
           loading={areas.isLoading}
           error={areas.error}

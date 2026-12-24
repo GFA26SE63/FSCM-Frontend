@@ -2,12 +2,6 @@
   display: grid;
   gap: 16px;
 }
-.dashboard-filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-  gap: 12px;
-  align-items: end;
-}
 /* Every tile in the grid has the same height, across rows too, with or without a link button. */
 .dashboard-kpis {
   display: grid;

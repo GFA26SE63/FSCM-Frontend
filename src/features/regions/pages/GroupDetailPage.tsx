@@ -224,6 +224,7 @@ export function GroupDetailPage() {
           </Card>
 
           <DataTable stateKey="group-members" excelFileName={null} title={'Thành viên & Doanh số tháng (' + members.length + ' nhân viên)'}
+        reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
             rows={memberRows} rowKey={memberKey} searchPlaceholder="Tên hoặc email thành viên…"
             onRowClick={memberRows.some(member => member.userId) ? openUserProfile : undefined}
             filters={[{ label: 'Thành viên', searchable: true, value: memberKey,
@@ -246,6 +247,7 @@ export function GroupDetailPage() {
           />
 
           <DataTable stateKey="group-retailers" excelFileName={null} title={'Danh sách nhà bán lẻ do nhóm ' + g.code + ' phụ trách (' + (retailersQuery.data?.length ?? g.retailerCount) + ' nhà bán lẻ)'}
+        reloadAction={<Button loading={retailersQuery.isFetching} onClick={() => void retailersQuery.refetch()}>Tải lại</Button>}
             rows={retailerRows} rowKey={retailer => retailer.id ?? retailer.code}
             loading={retailersQuery.isLoading} error={retailersQuery.error}
             searchPlaceholder="Mã, tên, địa chỉ hoặc liên hệ…"

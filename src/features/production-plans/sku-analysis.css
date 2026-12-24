@@ -91,7 +91,6 @@
   .sku-orders .tbl th:nth-child(3) { width: 26%; }
   .sku-orders .tbl th:last-child { width: 10%; }
 }
-.sku-orders .pager { padding-inline: 0; }
 .sku-reason section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

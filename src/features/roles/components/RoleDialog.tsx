@@ -18,11 +18,12 @@ interface Props {
   role?: RoleItem | null;
   onClose: () => void;
   onSuccess: (saved: RoleItem) => void;
+  onDelete?: (role: RoleItem) => void;
 }
 
 type TabKey = 'general' | 'web' | 'mobile';
 
-export function RoleDialog({ role, onClose, onSuccess }: Props) {
+export function RoleDialog({ role, onClose, onSuccess, onDelete }: Props) {
   const isEdit = !!role;
   const isAdminRole = role?.code?.toLowerCase() === 'admin';
   const isMobileRole = role?.code === 'Sales' || role?.code === 'Retailer';
@@ -557,6 +558,12 @@ export function RoleDialog({ role, onClose, onSuccess }: Props) {
             </span>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
+            {role && !role.isSystem && onDelete && (
+              <Button variant="danger" onClick={() => onDelete(role)} disabled={busy || role.userCount > 0}
+                title={role.userCount > 0 ? 'Không thể xóa vai trò đang có người dùng' : undefined}>
+                Xóa vai trò
+              </Button>
+            )}
             <Button variant="ghost" onClick={onClose} disabled={busy}>
               Hủy
             </Button>

@@ -70,6 +70,7 @@ export function PromosPage() {
       />
       <DataTable
         title="Chương trình khuyến mãi"
+        reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
         rows={query.data?.rows as PromoSummary[] | undefined}
         loading={query.isLoading || query.isPlaceholderData}
         error={query.isPlaceholderData ? undefined : query.error}

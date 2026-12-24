@@ -74,7 +74,7 @@ export function PickingShortageQueue({ canAcknowledge, canProposeLot, canApprove
   });
   if (query.isSuccess && query.data.length === 0) return null;
 
-  return <Card title="Báo thiếu hàng từ kho">
+  return <Card title="Báo thiếu hàng từ kho" actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
     <QueryState query={query}>{rows => <SimpleTable rows={rows} columns={[
       { header: 'Phiếu soạn / Kho', cell: row => <>{row.documentCode} · {row.warehouseCode}{row.backorderShipmentId && <div>Chờ giao bù</div>}</> },
       { header: 'Đơn hàng', cell: row => row.orderCode ?? '—' },

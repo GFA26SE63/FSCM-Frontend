@@ -101,28 +101,13 @@ export function UsersPage() {
       <PageHeader
         title="Người dùng"
         subtitle="Quản lý tài khoản và phân quyền vai trò cho nhân sự."
-        actions={
-          (auth.user?.role === 'Admin' || auth.user?.permissions?.includes('roles')) && (
-            <div style={{ display: 'flex', gap: 8 }}>
-              <Button
-                variant="ghost"
-                onClick={() => navigate('/roles')}
-              >
-                Vai trò & phân quyền
-              </Button>
-              <Button
-                variant="primary"
-                onClick={() => setCreating(true)}
-              >
-                + Tạo tài khoản
-              </Button>
-            </div>
-          )
-        }
+        actions={(auth.user?.role === 'Admin' || auth.user?.permissions?.includes('roles')) &&
+          <Button onClick={() => navigate('/roles')}>Vai trò & phân quyền</Button>}
       />
 
       <DataTable
         title="Danh sách tài khoản"
+        reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
         nowrap
         columns={columns}
         summaryColumns={['fullName', 'email', 'phone', 'role', 'active', 'loginLockout', 'created']}

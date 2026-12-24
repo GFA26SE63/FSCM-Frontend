@@ -55,7 +55,7 @@ function DebtTab({ retailer }: { retailer: Retailer }) {
           'Chưa có thông tin'
         )}
       </Card>
-      <Card title="Đơn hàng công nợ" flush>
+      <Card title="Đơn hàng công nợ" flush actions={<Button loading={rec.isFetching} onClick={() => void rec.refetch()}>Tải lại</Button>}>
         <QueryState query={rec}>
           {(rows) => <>
             <SimpleTable

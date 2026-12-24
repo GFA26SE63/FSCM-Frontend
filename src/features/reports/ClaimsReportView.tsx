@@ -1,10 +1,11 @@
+import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
 import { listRegionReads } from '@/shared/api/directoryReads';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { loadClaimsReport } from './reportsGraphql';
 import { errorMessage } from '@/shared/api/errors';
 import { useNavigate } from '@/shared/router/compat';
-import { Button, Callout, Card, Chip, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
+import { AdvancedFilterCard, Button, Callout, Card, Chip, DateInput, Fields, Modal, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, Stat, StatusChip } from '@/shared/ui';
 import { formatDate, formatMoney, formatNumber } from '@/shared/lib';
 import { formatInstantDateTime } from '@/shared/lib/dates';
 import { downloadExcel } from '@/shared/lib/excel';
@@ -12,7 +13,7 @@ import { defaultDashboardDates } from '@/features/dashboard/dashboardModel';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { loadAllReportRows } from './reportExport';
 import { labelOf, rangeError, REPORT_TITLES } from './reportLayout';
-import { ExportErrorCallout, ReportNotes, useDebounced } from './reportShared';
+import { ExportErrorCallout, useDebounced } from './reportShared';
 import type { ClaimReportItem } from './types';
 
 const STATUSES = ['Open', 'UnderReview', 'CollectionPending', 'Resolved', 'Closed', 'Rejected', 'Cancelled'];
@@ -22,7 +23,7 @@ export function ClaimsReportView() {
   const navigate = useNavigate();
   const isGlobal = user?.role === 'Admin' || user?.role === 'Operator';
 
-  const [draft, setDraft] = useState(() => ({
+  const [draft, setDraft, clearFilters] = useRememberedFilters(user?.id, 'claims', () => ({
     ...defaultDashboardDates(),
     regionId: '',
     retailer: '',
@@ -115,14 +116,9 @@ export function ClaimsReportView() {
     <>
       <PageHeader
         title={REPORT_TITLES.claims}
-        actions={
-          <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>
-            Xuất Excel
-          </Button>
-        }
       />
 
-      <div className="card report-filters">
+      <AdvancedFilterCard className="report-filters">
         <label className="lbl">Từ ngày<DateInput required value={draft.fromDate} onChange={fromDate => setDraft(f => ({ ...f, fromDate }))} /></label>
         <label className="lbl">Đến ngày<DateInput required min={draft.fromDate} value={draft.toDate} onChange={toDate => setDraft(f => ({ ...f, toDate }))} /></label>
         <label className="lbl">Khu vực
@@ -139,8 +135,8 @@ export function ClaimsReportView() {
           <SearchSelect placeholder="Gõ để tìm…" value={draft.status} onChange={v => setDraft(f => ({ ...f, status: v }))}
             options={[{ value: '', label: 'Tất cả' }, ...STATUSES.map(s => ({ value: s, label: labelOf(s) }))]} />
         </label>
-        <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Làm mới</Button>
-      </div>
+        <Button onClick={clearFilters}>Xóa lọc</Button>
+      </AdvancedFilterCard>
 
       <ExportErrorCallout message={exportError} />
       {invalid ? <Callout tone="danger">{invalid}</Callout> : (
@@ -171,7 +167,10 @@ export function ClaimsReportView() {
                   </Card>
                 )}
 
-                <Card title="Danh sách khiếu nại, trả hàng & thu hồi">
+                <Card title="Danh sách khiếu nại, trả hàng & thu hồi" actions={<div className="row-wrap">
+                    <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Tải lại</Button>
+                    <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>Xuất Excel</Button>
+                  </div>}>
                   <div className="report-table">
                     <SimpleTable
                       paginate={false}
@@ -215,8 +214,6 @@ export function ClaimsReportView() {
                     onPageSizeChange={size => { setPageSize(size); setPage(1); }}
                   />
                 </Card>
-
-                <ReportNotes scope={data.scope} notes={data.notes} />
               </>
             );
           }}
