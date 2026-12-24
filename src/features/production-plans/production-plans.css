@@ -179,3 +179,9 @@
   .plan-orders .pager .pages { margin-left: 0; }
   .plan-mobile-unit { display: inline; }
 }
+.plan-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.plan-calendar-year { display: flex; gap: 6px; min-width: 0; overflow-x: auto; padding: 2px 2px 6px; }
+.plan-calendar-year .btn { flex: 1 0 80px; min-height: 56px; padding-inline: 6px; display: flex; flex-direction: column; justify-content: center; gap: 4px; white-space: nowrap; }
+.plan-calendar-year .btn[aria-pressed="true"] { border-color: var(--c-primary); background: var(--c-surface-2); color: var(--c-primary); }
+.plan-calendar .plan-calendar-day { min-width: 0; min-height: 56px; padding: 4px; display: flex; flex-direction: column; justify-content: center; overflow-wrap: anywhere; }
+.plan-calendar-day[aria-pressed="true"] { border-color: var(--c-primary); background: var(--c-surface-2); color: var(--c-primary); }

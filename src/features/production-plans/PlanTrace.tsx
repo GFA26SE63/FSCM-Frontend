@@ -9,7 +9,7 @@ import { Button, Callout, Card, Checkbox, EmptyState, FormField, PageHeader, Sea
 import { RunTrace } from '@/shared/ui/RunTrace';
 import { productionPlans, type AnalysisLine, type PlanDetail, type PlanLine, type PlanRun, type SkuAnalysis } from './api';
 import { OrderCount } from './OrderCount';
-import { lineKey, monthLabel, periodLabel, statusLabels } from './planning';
+import { dayBounds, lineKey, monthLabel, overrideNote, periodLabel, statusLabels } from './planning';
 import { DemandReason, PlanComparison, StockReason } from './ProductionReason';
 import { PurchaseTrend } from './PurchaseTrend';
 import './sku-analysis.css';
@@ -77,7 +77,8 @@ function DailySchedule({ run, line, analysis }: Selection) {
   const v2 = run.algorithmVersion === 2;
   const schedule = analysis?.schedule;
   const transit = v2 ? schedule?.transitDays : 1;
-  const days = line.dailyCartons.map((cartons, i) => ({ date: addDays(line.month, i), cartons, i }));
+  const { from, until } = dayBounds(run, line.month, line.dailyCartons.length);
+  const days = line.dailyCartons.map((cartons, i) => ({ date: addDays(line.month, i), cartons, i })).slice(from, until);
   const rows = includeEmpty ? days : days.filter(d => d.cartons > 0);
   // An annual V2 plan may retain the calendar of a V1 month without machine assignments.
   const missingLoads = schedule && line.plannedCartons > 0 && !schedule.lines.length && !schedule.unassignedCartons;
@@ -91,11 +92,13 @@ function DailySchedule({ run, line, analysis }: Selection) {
     {schedule && !missingLoads && <>
       <dl className="plan-metrics">
         <div><dt>Kế hoạch</dt><dd>{formatCases(line.plannedCartons)}</dd></div>
-        <div><dt>Ngày làm việc kịp giao</dt><dd>{schedule.workingDays}</dd></div>
+        <div><dt>{run.period === 'range' ? 'Ngày làm việc trong kỳ' : 'Ngày làm việc kịp giao'}</dt><dd>{schedule.workingDays}</dd></div>
         <div><dt>Vận chuyển đến kho</dt><dd>{schedule.transitDays} ngày</dd></div>
         <div><dt>Đã xếp lên dây chuyền</dt><dd>{formatCases(schedule.lines.reduce((n, l) => n + l.cartons, 0))}</dd></div>
       </dl>
-      {!analysis.coveredByMonthlyPlan && <div>Hệ thống loại ngày nghỉ và ngày giao không kịp trong tháng. SKU có ít dây chuyền
+      {!analysis.coveredByMonthlyPlan && <div>{run.period === 'range'
+        ? 'Hệ thống chỉ xếp lịch trong khoảng đã chọn, trừ ngày nghỉ. Hàng có thể đến kho sau ngày kết thúc.'
+        : 'Hệ thống loại ngày nghỉ và ngày giao không kịp trong tháng.'} SKU có ít dây chuyền
         phù hợp được xếp trước, tiếp đến là kho có thời gian vận chuyển dài hơn. Khi bằng nhau, hệ thống xét mã SKU rồi mã kho.
         Sau khi chia đều mục tiêu theo ngày, hệ thống ưu tiên dây chuyền đã cấu hình công suất và còn nhiều chỗ hơn.
         Nếu thiếu chỗ, hệ thống thử ngày khác rồi hoán đổi lịch.</div>}
@@ -119,7 +122,8 @@ function DailySchedule({ run, line, analysis }: Selection) {
     <SimpleTable rows={rows} compact paginate={rows.length > 10} resetPageKey={String(includeEmpty)}
       empty={days.length ? 'Không có ngày sản xuất cho dòng này.' : 'Không có lịch ngày đã lưu.'}
       columns={[
-        { header: 'Ngày sản xuất', cell: d => formatDate(d.date) },
+        { header: 'Ngày sản xuất', cell: d => <>{formatDate(d.date)}{run.overriddenDates?.includes(d.date) &&
+          <div className="small muted">Đã thay thế</div>}</> },
         { header: 'Kế hoạch (thùng)', align: 'right', cell: d => <strong>{formatNumber(d.cartons)}</strong> },
         ...(schedule && !missingLoads ? [{ header: 'Dây chuyền đã xếp', cell: (d: typeof rows[number]) =>
           schedule.lines.filter(l => l.dailyCartons[d.i] > 0)
@@ -178,6 +182,7 @@ function Steps({ detail }: { detail: PlanDetail }) {
       action={<Button onClick={() => void query.refetch()}>Thử lại</Button>} /> :
       <Callout tone="warn">Không có dữ liệu phân tích đã lưu cho SKU, kho và tháng này.</Callout>;
   const selection = { line, run, analysis };
+  const note = overrideNote(run, line.month);
   const steps = [
     {
       title: 'Đơn đầu vào',
@@ -194,13 +199,15 @@ function Steps({ detail }: { detail: PlanDetail }) {
         title: 'Cân đối tồn kho',
         description: 'Tính lượng còn thiếu sau khi trừ tồn dùng được và cộng phần dự trữ an toàn.',
         content: analysis && <div className="sku-reason">
-          <StockReason key={key} inTrace line={analysis} period={run.period} />
+          <StockReason key={key} inTrace line={analysis} run={run} />
           <Warnings warnings={analysis.supply.warnings} />
         </div>,
       },
     ] : [{
       title: 'Tính đề xuất',
-      description: 'V1 làm tròn lên số thùng đã phân bổ tại kho trong tháng đối chiếu, chưa trừ tồn kho.',
+      description: run.period === 'range'
+        ? 'V1 nhân số thùng tháng đối chiếu với tỷ lệ ngày đã chọn trong tháng sản xuất, làm tròn lên và chưa trừ tồn kho.'
+        : 'V1 làm tròn lên số thùng đã phân bổ tại kho trong tháng đối chiếu, chưa trừ tồn kho.',
       content: <div className="sku-result">
         <span>Tháng {monthLabel(line.historyMonth)} · {formatNumber(line.orderedCartons, 3)} thùng đã đặt</span>
         <strong>Đề xuất tháng {monthLabel(line.month)} · {formatCases(line.suggestedCartons)}</strong>
@@ -222,9 +229,9 @@ function Steps({ detail }: { detail: PlanDetail }) {
     <div className="plan-stack">{v2 && !analysis && notice}{step.content}</div>
   </Card> }))}>
     <Card><LinePicker line={line} lines={lines} select={l => setKey(lineKey(l))} /></Card>
-    {analysis?.coveredByMonthlyPlan ? <Callout>
-      Khi lập bản năm, hệ thống giữ {formatCases(line.plannedCartons)} và lịch của bản tháng đã công bố.
-      Dự báo và đề xuất thuộc bản năm.
+    {note ? <Callout tone="warn">{note}</Callout> : analysis?.coveredByMonthlyPlan ? <Callout>
+      Khi lập bản năm, hệ thống giữ {formatCases(line.plannedCartons)} và lịch của bản tháng đã công bố làm cơ sở.
+      Dự báo và đề xuất thuộc bản năm. Khi tính tồn, hệ thống ưu tiên lịch theo khoảng ngày đã công bố cho các ngày trùng nhau.
     </Callout> : run.status === 'Published' && run.period === 'year' && !run.activeMonths.includes(line.month) &&
       <Callout tone="warn">Đây là số liệu đã lưu trong bản năm. Nhà máy đang dùng lịch tháng riêng cho tháng {monthLabel(line.month)}.</Callout>}
   </RunTrace>;
@@ -235,7 +242,7 @@ export function PlanTrace({ detail }: { detail: PlanDetail }) {
   return <div className="plan-stack plan-trace">
     <PageHeader back={'/production-plans/' + run.id} title={<h1>Các bước lập kế hoạch sản xuất</h1>}
       chips={<StatusChip value={statusLabels[run.status]} />}
-      subtitle={<>{periodLabel(run.period, run.startDate)} · Bản {run.revision} · Master Plan V{run.algorithmVersion ?? 1}
+      subtitle={<>{periodLabel(run)} · Bản {run.revision} · Master Plan V{run.algorithmVersion ?? 1}
         {' · '}{run.createdBy} · {formatDateTime(run.createdAt)} · {formatNumber(detail.lines.length)} dòng</>} />
     {detail.lines.length ? <Steps detail={detail} /> : <EmptyState title="Phiên bản này không có dòng kế hoạch." />}
   </div>;
