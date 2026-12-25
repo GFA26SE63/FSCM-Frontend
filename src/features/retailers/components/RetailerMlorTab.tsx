@@ -380,7 +380,7 @@ export function RetailerMlorTab({ retailer }: RetailerMlorTabProps) {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginTop: '4px' }}>
                     <div>
                       <div className="muted" style={{ fontSize: '13px' }}>Tỷ lệ HSD tối thiểu</div>
-                      <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--primary, #14655B)' }}>
+                      <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--c-primary)' }}>
                         {(resolutionQuery.data.minimumLifeRatio * 100).toFixed(0)}%
                       </div>
                     </div>

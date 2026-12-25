@@ -85,7 +85,7 @@ export function DashboardContent({ data, tab, onTabChange }: {
       const value = c.unit === 'VND' ? formatMoney(c.value) : `${formatNumber(c.value, c.key === 'onTimeRate' ? 1 : 0)}${c.unit === 'carton' ? ' thùng' : c.unit === 'percent' ? '%' : ''}`;
       return <div key={c.key} className="card dashboard-kpi"><Stat label={c.label}
         value={<span className="dashboard-stat-number" style={{ '--value-characters': value.length } as CSSProperties}>{value}</span>}
-        note={<>{c.note}{periodChange(c.value, c.previousValue) && <><br /><strong>{periodChange(c.value, c.previousValue)}</strong></>}</>} color={c.tone === 'danger' ? 'var(--c-danger)' : c.tone === 'warn' ? '#ad6a16' : c.tone === 'success' ? '#14655b' : undefined} />
+        note={<>{c.note}{periodChange(c.value, c.previousValue) && <><br /><strong>{periodChange(c.value, c.previousValue)}</strong></>}</>} color={c.tone === 'danger' ? 'var(--c-danger)' : c.tone === 'warn' ? 'var(--c-warn)' : c.tone === 'success' ? 'var(--c-success)' : undefined} />
         {c.href && <Button size="sm" onClick={() => navigate(c.href!)}>Mở danh sách</Button>}</div>;
     })}</div>
     {sections.revenue && <div className="dashboard-pair">

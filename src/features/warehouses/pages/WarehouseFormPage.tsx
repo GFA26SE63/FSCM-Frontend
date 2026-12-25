@@ -556,7 +556,7 @@ function WarehouseEditor({
               style={{
                 width: '100%',
                 height: 340,
-                border: '1px solid #E2E5E0',
+                border: '1px solid var(--c-border-soft)',
                 borderRadius: 8,
               }}
             />
@@ -608,7 +608,7 @@ function WarehouseEditor({
           style={{
             width: '100%',
             height: 580,
-            border: '1px solid #E2E5E0',
+            border: '1px solid var(--c-border-soft)',
             borderRadius: 8,
           }}
         />

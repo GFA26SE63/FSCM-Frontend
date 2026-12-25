@@ -3,6 +3,7 @@ import { useNavigate } from '@/shared/router/compat';
 import { parsePage, useQueryParams } from '@/shared/router/listState';
 import {
   Button,
+  Chip,
   DataTable,
   PageHeader,
   SearchSelect,
@@ -61,10 +62,12 @@ export function UsersPage() {
       key: 'fullName',
       header: 'Họ tên',
       text: (user) => user.fullName,
+      render: (user) => <strong>{user.fullName}</strong>,
     },
     {
       key: 'email',
       header: 'Email',
+      summaryWidth: '20%',
       text: (user) => user.email,
     },
     {
@@ -81,6 +84,7 @@ export function UsersPage() {
       key: 'active',
       header: 'Trạng thái hoạt động',
       text: (user) => user.isActive ? 'Hoạt động' : 'Đã vô hiệu hóa',
+      render: (user) => <Chip tone={user.isActive ? 'success' : 'neutral'}>{user.isActive ? 'Hoạt động' : 'Đã vô hiệu hóa'}</Chip>,
     },
     {
       key: 'loginLockout',
@@ -102,7 +106,7 @@ export function UsersPage() {
         title="Người dùng"
         subtitle="Quản lý tài khoản và phân quyền vai trò cho nhân sự."
         actions={(auth.user?.role === 'Admin' || auth.user?.permissions?.includes('roles')) &&
-          <Button onClick={() => navigate('/roles')}>Vai trò & phân quyền</Button>}
+          <Button variant="ghost" onClick={() => navigate('/roles')}>Vai trò & phân quyền</Button>}
       />
 
       <DataTable
@@ -181,23 +185,16 @@ export function UsersPage() {
 
           </>
         }
-        actions={
-          can(auth.user, 'users.create') && (
-            <Button
-              variant="primary"
-              onClick={() => setCreating(true)}
-            >
-              + Tạo tài khoản
-            </Button>
-          )
-        }
+        actions={can(auth.user, 'users.create') && (
+          <Button variant="primary" onClick={() => setCreating(true)}>+ Tạo tài khoản</Button>
+        )}
         onRowClick={(user) =>
           navigate(
             `/users/${encodeURIComponent(user.id)}`,
           )
         }
-        rowActionsWidth="340px"
-        rowActions={(user) => <div style={{ display: 'flex', gap: 8 }}>
+        rowActionsWidth="184px"
+        rowActions={(user) => <div className="row-wrap" style={{ justifyContent: 'flex-end' }}>
           <UserStatusButton user={user} />
           <UserLoginUnlockButton user={user} />
         </div>}

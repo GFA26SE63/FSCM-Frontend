@@ -64,7 +64,7 @@ export function SearchSelect({ value, options, onChange, placeholder = 'Tìm mã
       maxHeight: 260, overflowY: 'auto', background: 'white', border: '1px solid var(--c-border)', borderRadius: 8, boxShadow: '0 4px 16px #0002' }}>
       {matches.length ? matches.map((o, i) => <div key={o.value} id={`${id}-${i}`} role="option" aria-selected={o.value === value}
         onMouseDown={(e) => { e.preventDefault(); choose(o); }} onMouseEnter={() => setActive(i)}
-        style={{ padding: '10px 12px', cursor: 'pointer', background: i === active ? '#e5f2ee' : undefined, overflowWrap: 'anywhere' }}>{o.label}</div>)
+        style={{ padding: '10px 12px', cursor: 'pointer', background: i === active ? 'var(--c-primary-soft)' : undefined, overflowWrap: 'anywhere' }}>{o.label}</div>)
         : <div style={{ padding: 12 }}>Không tìm thấy kết quả.</div>}
     </div>}
   </div>;

@@ -71,7 +71,7 @@ export function RetailerAuditTimeline({ retailer }: RetailerAuditTimelineProps) 
             {events.map((ev, index) => (
               <div className="timeline-item" key={index} style={{ marginBottom: '16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                  <span className="t" style={{ fontWeight: 600, color: 'var(--primary, #14655B)' }}>
+                  <span className="t" style={{ fontWeight: 600, color: 'var(--c-primary)' }}>
                     {formatDate(ev.timestamp)}
                   </span>
                   <span style={{ fontWeight: 600 }}>{ev.title}</span>

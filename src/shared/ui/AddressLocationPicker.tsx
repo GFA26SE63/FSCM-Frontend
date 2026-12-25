@@ -195,7 +195,7 @@ function AddressLocationViewer({
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{
-                  color: 'var(--primary, #14655B)',
+                  color: 'var(--c-primary)',
                   textDecoration: 'underline',
                   fontWeight: 600,
                 }}

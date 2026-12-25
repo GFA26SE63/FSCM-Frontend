@@ -1,4 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Download, RotateCcw, Search } from 'lucide-react';
 import { paramName, parsePage, useQueryParams, type ParamUpdates } from '../router/listState';
 import { UrlStateScope } from './urlStateScope';
 import { Button } from './Button';
@@ -365,19 +366,35 @@ export function DataTable<T>({
 
   // Stale cursor: propagated from useCursorPagination only when backend confirms HC0078.
   const isStaleCursor = cursor?.isStaleCursor ?? false;
+  const searchOnly = searchable && !filters.length && !filterExtra && !sortSlot && !onClear && !((hasSecondaryColumns || showSortDropdown) && serverSort);
+  const searchBox = (
+    <span className="search-input">
+      <Search size={16} aria-hidden />
+      <Input
+        type={searchOnly ? 'search' : 'text'}
+        aria-label={searchOnly ? 'Tìm kiếm' : undefined}
+        placeholder={searchPlaceholder}
+        value={mode !== 'client' ? serverSearch.draft : search}
+        onChange={(e) => mode !== 'client' ? serverSearch.setDraft(e.target.value) : state.setSearch(e.target.value)}
+      />
+    </span>
+  );
 
   const titleRow = (
       <>
-      {(title || actions || reloadAction || effectiveExcelFileName) && (
-        <div className="row data-table-toolbar" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+      {(title || actions || reloadAction || effectiveExcelFileName || searchOnly) && (
+        <div className="row data-table-toolbar table-heading" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
           <div className="spacer" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <div>
               {title && <h2 className="list-title">{typeof title === 'string' && !/^Danh sách\b/i.test(title)
                 ? 'Danh sách ' + title.charAt(0).toLocaleLowerCase('vi') + title.slice(1) : title}</h2>}
             </div>
           </div>
+          {searchOnly && searchBox}
           {reloadAction}
-          {effectiveExcelFileName && <Button loading={exporting} disabled={!ready || filtered.length === 0} onClick={() => void exportExcel()}>Xuất Excel</Button>}
+          {effectiveExcelFileName && <Button loading={exporting} disabled={!ready || filtered.length === 0} onClick={() => void exportExcel()}>
+            {!exporting && <Download size={16} aria-hidden />} Xuất Excel
+          </Button>}
           {actions}
         </div>
       )}
@@ -386,10 +403,10 @@ export function DataTable<T>({
 
   return (
     <>
-      {searchable && (
+      {searchable && !searchOnly && (
         <section className={`card filter-card${filterClassName ? ` ${filterClassName}` : ''}`} aria-label="Bộ lọc nâng cao">
           <div className="row">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14655B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--c-primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M3 5h18l-7 8v6l-4 2v-8z" />
             </svg>
             <h2 className="sec">Bộ lọc nâng cao</h2>
@@ -397,13 +414,7 @@ export function DataTable<T>({
           <div className="filter-grid">
             <label className="lbl" style={{ '--filter-search-width': `${Math.max(28, searchPlaceholder.length + 2)}ch` } as CSSProperties}>
               Tìm kiếm
-              <Input
-                placeholder={searchPlaceholder}
-                value={mode !== 'client' ? serverSearch.draft : search}
-                onChange={(e) =>
-                  mode !== 'client' ? serverSearch.setDraft(e.target.value) : state.setSearch(e.target.value)
-                }
-              />
+              {searchBox}
             </label>
             {filters.map((f) => (
               <label className="lbl" key={f.label}>
@@ -425,7 +436,7 @@ export function DataTable<T>({
               </label>
             )}
             <div>
-              <Button onClick={clear}>Xóa lọc</Button>
+              <Button onClick={clear}><RotateCcw size={15} aria-hidden /> Xóa lọc</Button>
             </div>
           </div>
         </section>
@@ -469,7 +480,7 @@ export function DataTable<T>({
                       >
                         <button type="button" className="sort-toggle" onClick={handleSortToggle}>
                           {c.header}
-                          <span aria-hidden="true" style={{ fontSize: '11px', color: direction ? '#14655B' : '#999' }}>
+                          <span aria-hidden="true" style={{ fontSize: '11px', color: direction ? 'var(--c-primary)' : 'var(--c-muted)' }}>
                             {direction === 'asc' ? '▲' : direction === 'desc' ? '▼' : '⇅'}
                           </span>
                         </button>
@@ -504,7 +515,7 @@ export function DataTable<T>({
                     } : undefined}
                   >
                     {listColumns.map((c) => (
-                      <td key={c.key} style={{ textAlign: c.align ?? 'left' }}>
+                      <td key={c.key} data-label={c.header} style={{ textAlign: c.align ?? 'left' }}>
                         {c.render ? c.render(r) : cellText(c, r) || '—'}
                       </td>
                     ))}

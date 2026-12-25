@@ -75,10 +75,10 @@ export function FmcgCatalogManager() {
           onDragOver={event => event.preventDefault()}
           onDragLeave={event => { if (event.currentTarget === event.target) setDragging(false); }}
           onDrop={handleDrop}
-          style={{ border: `1px dashed ${dragging ? '#0F5E55' : '#B8C2BC'}`, background: dragging ? '#F0F8F5' : '#F8FAF8', borderRadius: 8, padding: '18px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}
+          style={{ border: `1px dashed ${dragging ? 'var(--c-primary)' : 'var(--c-border)'}`, background: dragging ? 'var(--c-primary-soft)' : 'var(--c-surface-2)', borderRadius: 8, padding: '18px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}
         >
           <div><div style={{ fontWeight: 600, marginBottom: 3 }}>Kéo thả tệp JSON vào đây</div><div className="muted" style={{ fontSize: 13 }}>hoặc chọn tệp từ thiết bị của bạn</div></div>
-          <Button onClick={() => inputRef.current?.click()}>Choose File</Button>
+          <Button onClick={() => inputRef.current?.click()}>Chọn tệp</Button>
         </div>
         <label htmlFor="fmcg-catalog-json" style={{ fontWeight: 600, fontSize: 13 }}>Nội dung danh mục hiện tại</label>
         <textarea id="fmcg-catalog-json" className="inp" rows={15} value={json} onChange={event => setJson(event.target.value)} aria-label="JSON danh mục FMCG" style={{ resize: 'vertical', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12.5, lineHeight: 1.5 }} />

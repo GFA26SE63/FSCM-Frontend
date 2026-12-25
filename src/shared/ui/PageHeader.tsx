@@ -26,7 +26,7 @@ export function PageHeader({ title, subtitle, back, chips, actions }: PageHeader
       )}
       <div className="spacer" style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         <div className="row" style={{ flexWrap: 'wrap' }}>
-          <span className="page-title">{title}</span>
+          <h1 className="page-title">{title}</h1>
           {chips}
         </div>
         {back && subtitle && <span className="page-sub">{subtitle}</span>}

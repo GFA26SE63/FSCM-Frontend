@@ -38,8 +38,8 @@ export function ResetPasswordPage() {
   };
 
   return (
-    <div className="login-wrap">
-      <form className="card login-card" aria-busy={busy} onSubmit={event => { event.preventDefault(); void submit(); }}>
+    <div className="reset-page">
+      <form className="card" aria-busy={busy} onSubmit={event => { event.preventDefault(); void submit(); }}>
         <div className="bold" style={{ fontSize: 24, lineHeight: 1.2 }}>Đặt lại mật khẩu</div>
         {!token ? (
           <div className="callout callout-danger" role="alert">

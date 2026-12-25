@@ -11,8 +11,8 @@
 .expandable-record__action { display: flex; align-items: center; gap: 8px; color: var(--c-primary, #14655b); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .expandable-record__action svg { transition: transform .15s ease; flex-shrink: 0; }
 .expandable-record[open] > summary .expandable-record__action svg { transform: rotate(180deg); }
-.expandable-record[open] > summary { background: #f1f7f4; }
-.expandable-record__body { min-width: 0; padding: 16px 20px 20px; background: #f8faf9; border-top: 1px solid var(--c-border, #dce5df); }
+.expandable-record[open] > summary { background: var(--c-primary-soft); }
+.expandable-record__body { min-width: 0; padding: 16px 20px 20px; background: var(--c-surface-2); border-top: 1px solid var(--c-border-soft); }
 @media (max-width: 640px) {
   .expandable-record__summary { gap: 12px; padding: 16px; flex-wrap: wrap; }
   .expandable-record__identity { flex-basis: calc(100% - 100px); }

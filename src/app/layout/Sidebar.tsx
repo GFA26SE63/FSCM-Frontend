@@ -1,6 +1,6 @@
 import { listHref } from '@/shared/router/listState';
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowRight, ChevronDown, ChevronUp, KeyRound, Mail, MapPin, Store, Users, Warehouse, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronUp, KeyRound, LogOut, Mail, MapPin, Store, Users, Warehouse, X } from 'lucide-react';
 import { NavLink, useLocation } from '@/shared/router/compat';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { isPortalRole, roleLabel } from '@/shared/auth/roles';
@@ -40,7 +40,7 @@ function buildGroups(items: AppRoute[]) {
 
 const isActivePath = (pathname: string, key: string) => pathname === `/${key}` || pathname.startsWith(`/${key}/`);
 
-export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
+export function Sidebar({ hidden = false, onNavigate }: { hidden?: boolean; onNavigate?: () => void } = {}) {
   const { user, logout } = useAuth();
   const { pathname, search } = useLocation();
   const items = user
@@ -80,7 +80,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
   const { kind: activeReport } = normalizeReportKind(new URLSearchParams(search).get('kind'), user);
 
   return (
-    <aside className="sidebar" id="portal-sidebar">
+    <aside className="sidebar" id="portal-sidebar" hidden={hidden}>
       <NavLink to="/" exact className="brand" aria-label="Về trang chủ" onClick={onNavigate}>
         <div className="brand-logo">
           <img
@@ -96,7 +96,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
           />
         </div>
         <div className="brand-copy">
-          <div className="brand-name">Cổng quản trị FSCM</div>
+          <div className="brand-name">FSCM</div>
+          <div className="brand-sub">Cổng quản trị</div>
         </div>
       </NavLink>
 
@@ -200,7 +201,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
             </div>
           </section>
         </details>
-        <button className="btn btn-sm btn-sidebar" onClick={logout}>Đăng xuất</button>
+        <button type="button" className="btn-sidebar" onClick={logout} aria-label="Đăng xuất" title="Đăng xuất"><LogOut size={17} aria-hidden /></button>
       </div>
       {changingPassword && <ChangePasswordDialog
         key={user.id}
