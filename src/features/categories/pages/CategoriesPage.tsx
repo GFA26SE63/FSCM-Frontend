@@ -249,8 +249,8 @@ export function CategoriesPage() {
     const active = isActive !== false && status !== 'Inactive' && status !== 'Ngừng hoạt động';
     if (active) {
       return {
-        background: '#E3F0EC',
-        color: '#0F5E55',
+        background: 'var(--c-success-soft)',
+        color: 'var(--c-success)',
         height: 22,
         fontSize: 12,
         padding: '0 8px',
@@ -261,8 +261,8 @@ export function CategoriesPage() {
       };
     }
     return {
-      background: '#F3F4F1',
-      color: '#5B625E',
+      background: 'var(--c-bg)',
+      color: 'var(--c-muted)',
       height: 22,
       fontSize: 12,
       padding: '0 8px',
@@ -275,12 +275,12 @@ export function CategoriesPage() {
 
   const getProductStatusStyle = (status: string) => {
     if (status === 'Đang bán' || status === 'Published' || status === 'Active') {
-      return { background: '#E3F0EC', color: '#0F5E55' };
+      return { background: 'var(--c-success-soft)', color: 'var(--c-success)' };
     }
     if (status === 'Hết hàng' || status === 'OutOfStock') {
-      return { background: '#FDECEA', color: '#B42318' };
+      return { background: 'var(--c-danger-soft)', color: 'var(--c-danger)' };
     }
-    return { background: '#F3F4F1', color: '#5B625E' };
+    return { background: 'var(--c-bg)', color: 'var(--c-muted)' };
   };
 
   return (
@@ -319,7 +319,7 @@ export function CategoriesPage() {
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 10,
-                borderBottom: '1px solid #E2E5E0',
+                borderBottom: '1px solid var(--c-border-soft)',
               }}
             >
               <div className="category-tree-actions" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -377,8 +377,8 @@ export function CategoriesPage() {
                       textAlign: 'left',
                       fontSize: 13.5,
                       fontFamily: 'inherit',
-                      background: isSelected ? '#E3F0EC' : 'transparent',
-                      color: isSelected ? '#0F5E55' : '#1B1F1D',
+                      background: isSelected ? 'var(--c-primary-soft)' : 'transparent',
+                      color: isSelected ? 'var(--c-primary-dark)' : 'var(--c-text)',
                       fontWeight: isSelected ? 700 : 400,
                       opacity: isInactive ? 0.55 : 1,
                       marginBottom: 2,
@@ -394,7 +394,7 @@ export function CategoriesPage() {
                       style={{
                         width: 18,
                         flex: '0 0 18px',
-                        color: '#5B625E',
+                        color: 'var(--c-muted)',
                         fontSize: 12,
                         textAlign: 'center',
                         userSelect: 'none',
@@ -421,8 +421,8 @@ export function CategoriesPage() {
                     <span
                       className="chip"
                       style={{
-                        background: '#EEF1EC',
-                        color: '#4A524E',
+                        background: 'var(--c-bg-outer)',
+                        color: 'var(--c-text-2)',
                         height: 20,
                         fontSize: 11,
                         padding: '0 6px',
@@ -600,8 +600,8 @@ export function CategoriesPage() {
                     padding: '8px 0',
                     fontWeight: 600,
                     fontSize: 13,
-                    color: '#5B625E',
-                    borderBottom: '1px solid #E2E5E0',
+                    color: 'var(--c-muted)',
+                    borderBottom: '1px solid var(--c-border-soft)',
                   }}
                 >
                   <div className="th">SKU</div>
@@ -634,7 +634,7 @@ export function CategoriesPage() {
                             border: 'none',
                             background: 'transparent',
                             padding: '10px 0',
-                            borderTop: '1px solid #E2E5E0',
+                            borderTop: '1px solid var(--c-border-soft)',
                             cursor: 'pointer',
                             textAlign: 'left',
                             fontSize: 13.5,
@@ -644,7 +644,7 @@ export function CategoriesPage() {
                           }}
                           onClick={() => navigate(`/skus/${p.sku}`)}
                         >
-                          <span style={{ fontWeight: 700, color: '#14655B' }}>{p.sku}</span>
+                          <span style={{ fontWeight: 700, color: 'var(--c-primary)' }}>{p.sku}</span>
                           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {p.name}
                           </span>
@@ -687,7 +687,7 @@ export function CategoriesPage() {
                 <div className="empty-title" style={{ fontSize: 16, fontWeight: 600, marginBottom: 8 }}>
                   Chọn một danh mục bên trái
                 </div>
-                <div className="empty-desc" style={{ color: '#5B625E', fontSize: 13.5 }}>
+                <div className="empty-desc" style={{ color: 'var(--c-muted)', fontSize: 13.5 }}>
                   Chọn danh mục từ cây để xem chi tiết, danh mục con và danh sách sản phẩm.
                 </div>
               </div>

@@ -1,11 +1,11 @@
 import { useState } from 'react';
+import { Download, Package, RefreshCw, Target, Trophy } from 'lucide-react';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { downloadExcel } from '@/shared/lib/excel';
 import { errorMessage } from '@/shared/api/errors';
 import {
   Button,
   Callout,
-  PageHeader,
   QueryState,
   Tabs,
 } from '@/shared/ui';
@@ -20,6 +20,8 @@ import { RankingFilters } from '../components/RankingFilters';
 import { SalesRankingTable } from '../components/SalesRankingTable';
 import { ProductRankingTable } from '../components/ProductRankingTable';
 import { MonthlySalesKpi } from '../components/MonthlySalesKpi';
+import { KpiMonthPicker } from '../components/KpiMonthPicker';
+import { vietnamToday } from '../filters';
 import '../kpi.css';
 
 export function KpiPage() {
@@ -52,6 +54,7 @@ function RankingPageContent() {
     validationError,
   } = useRankingFilters();
 
+  const [month, setMonth] = useState(() => vietnamToday().slice(0, 7));
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
 
@@ -109,9 +112,10 @@ function RankingPageContent() {
       disabled={Boolean(validationError) || activeQuery.isFetching}
       onClick={() => void activeQuery.refetch()}
     >
+      <RefreshCw size={16} aria-hidden />
       {activeQuery.isFetching ? 'Đang tải…' : 'Tải lại'}
     </Button>
-    <Button
+    <Button variant="primary"
       disabled={Boolean(validationError) || !activeQuery.data || activeQuery.isFetching}
       loading={exporting}
       onClick={() => {
@@ -121,29 +125,30 @@ function RankingPageContent() {
           .finally(() => setExporting(false));
       }}
     >
-      Xuất Excel
+      {!exporting && <Download size={16} aria-hidden />} Xuất Excel
     </Button>
   </div>;
 
   return (
-    <>
-      <PageHeader
-        title="KPI"
-      />
+    <div className="kpi-page">
+      <header className="kpi-heading row-wrap">
+        <h1 className="page-title">KPI kinh doanh</h1>
+        {tab === 'kpi' && <KpiMonthPicker value={month} onChange={setMonth} />}
+      </header>
 
       {exportError && <Callout tone="danger">{exportError}</Callout>}
 
       <Tabs
         value={tab}
-        onChange={setTab}
+        onChange={next => { setExportError(''); setTab(next); }}
         items={[
-          { key: 'kpi', label: 'Chỉ tiêu KPI bán hàng' },
-          { key: 'sales', label: 'Xếp hạng nhân viên bán hàng' },
-          { key: 'products', label: 'Sản phẩm bán chạy' },
+          { key: 'kpi', label: 'Chỉ tiêu bán hàng', compactLabel: 'Chỉ tiêu', icon: <Target size={17} aria-hidden /> },
+          { key: 'sales', label: 'Xếp hạng nhân viên bán hàng', compactLabel: 'Xếp hạng', icon: <Trophy size={17} aria-hidden /> },
+          { key: 'products', label: 'Sản phẩm bán chạy', compactLabel: 'Bán chạy', icon: <Package size={17} aria-hidden /> },
         ]}
       />
 
-      {tab === 'kpi' ? <MonthlySalesKpi /> : (
+      {tab === 'kpi' ? <MonthlySalesKpi key={month} month={month} /> : (
         <>
           <RankingFilters
             value={filters}
@@ -170,6 +175,6 @@ function RankingPageContent() {
         </>
       )}
 
-    </>
+    </div>
   );
 }

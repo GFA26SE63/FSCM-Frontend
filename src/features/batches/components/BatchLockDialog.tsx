@@ -111,9 +111,9 @@ export function LockBatchDialog({
         <div
           style={{
             padding: '10px 14px',
-            background: '#F4F6F3',
+            background: 'var(--c-surface-2)',
             borderRadius: 8,
-            border: '1px solid #E2E5E0',
+            border: '1px solid var(--c-border-soft)',
             fontSize: 13,
           }}
         >
@@ -244,16 +244,16 @@ export function ReleaseBatchLockDialog({
           <Callout tone="danger">{generalError}</Callout>
         )}
 
-        <div style={{ fontSize: 13, color: '#5B625E', lineHeight: 1.5 }}>
+        <div style={{ fontSize: 13, color: 'var(--c-muted)', lineHeight: 1.5 }}>
           Số lượng sau khi mở khóa sẽ được chuyển về <b>hàng có thể sử dụng</b> để tiếp tục xuất kho cho các đơn hàng.
         </div>
 
         <div
           style={{
             padding: '10px 14px',
-            background: '#F4F6F3',
+            background: 'var(--c-surface-2)',
             borderRadius: 8,
-            border: '1px solid #E2E5E0',
+            border: '1px solid var(--c-border-soft)',
             fontSize: 13,
             display: 'flex',
             flexDirection: 'column',
@@ -262,7 +262,7 @@ export function ReleaseBatchLockDialog({
         >
           <div>
             <b>{lock.palletId ? 'Số thùng đang khóa trong lô này' : 'Số lượng đang khóa'}</b>{' '}
-            <span style={{ color: '#B42318', fontWeight: 700 }}>
+            <span style={{ color: 'var(--c-danger)', fontWeight: 700 }}>
               {lock.lockedQuantity} thùng
             </span>
           </div>

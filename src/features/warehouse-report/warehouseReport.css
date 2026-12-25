@@ -1,4 +1,5 @@
 /* Warehouse logistics report: filters, comparison charts, and actionable tables. */
+.wr-scope { margin: 0; }
 .wr-filter-actions {
   display: flex;
   gap: 8px;
@@ -9,22 +10,26 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: 1fr;
   gap: 12px;
-  margin-bottom: 16px;
 }
 .wr-summary > .stat {
   min-width: 0;
   height: 100%;
   overflow-wrap: anywhere;
 }
+.wr-summary .stat-value {
+  font-size: clamp(18px, 1.7vw, 24px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.02em;
+}
 .wr-charts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
-  margin-bottom: 16px;
 }
-@media (max-width: 1020px) {
+.wr-charts > .card { min-width: 0; }
+@media (max-width: 1100px) {
   .wr-charts {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 900px) {
@@ -35,27 +40,36 @@
 .wr-chart-box {
   width: 100%;
   height: 290px;
+  font-size: 12px;
+}
+.wr-chart-box .recharts-legend-item-text {
+  /* Keep the key colors on the swatches, including amber on a light surface. */
+  color: var(--c-text-2) !important;
 }
 .wr-tabs {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
 }
 .wr-tab {
   padding: 8px 14px;
-  border: 1px solid var(--c-border-soft);
-  border-radius: 8px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-sm);
   background: var(--c-surface);
-  color: var(--c-ink-muted);
+  color: var(--c-text-2);
   font-weight: 600;
   font-size: 13px;
   cursor: pointer;
 }
+.wr-tab:hover { border-color: var(--c-primary); }
 .wr-tab.active {
-  border-color: var(--c-primary);
+  border-color: var(--c-focus);
   background: var(--c-primary-soft);
-  color: var(--c-primary);
+  color: var(--c-primary-dark);
+}
+@media (max-width: 540px) {
+  .wr-tabs { display: grid; }
+  .wr-tab { min-height: 40px; }
 }
 .wr-legend {
   display: flex;
@@ -117,14 +131,15 @@
   gap: 6px;
   padding: 4px 8px;
   border-radius: 6px;
-  background: #fef3e2;
-  color: #8a3b09;
+  background: var(--c-warn-soft);
+  color: var(--c-warn);
   font-size: 12px;
   font-weight: 600;
 }
-.wr-grid {
+.tbl.wr-grid {
   width: 100%;
   min-inline-size: 920px;
+  table-layout: auto;
   border-collapse: separate;
   border-spacing: 0;
 }
@@ -141,24 +156,34 @@
 }
 .wr-table-wrap tbody th[scope='row'] {
   position: sticky;
+  inset-block-start: auto;
   inset-inline-start: 0;
   z-index: 1;
   background: var(--c-surface);
   text-align: left;
   font-weight: 600;
   border-right: 1px solid var(--c-border-soft);
+  max-width: min(188px, 42vw);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .wr-header-select {
   width: auto;
-  min-width: 220px;
-  max-width: 320px;
+  min-width: min(220px, 100%);
+  max-width: min(320px, 100%);
   flex-shrink: 0;
 }
 .wr-card-actions {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+  .card-hd:has(.wr-card-actions) { flex-wrap: wrap; }
+  .wr-card-actions { flex-basis: 100%; }
 }
 .wr-sr-only {
   position: absolute;
@@ -178,13 +203,13 @@
   flex: 1;
   height: 6px;
   border-radius: 999px;
-  background: var(--c-surface-2, #eef2f1);
+  background: var(--c-bg-outer);
   overflow: hidden;
 }
 .wr-velocity-fill {
   height: 100%;
   border-radius: 999px;
-  background: var(--c-primary, #14655b);
+  background: var(--c-primary);
 }
 .wr-grid .wr-center {
   text-align: center;
@@ -196,13 +221,13 @@
   border-bottom: 2px solid var(--c-border-soft);
 }
 .wr-grid .wr-group-stock {
-  border-bottom-color: var(--c-success, #15703a);
+  border-bottom-color: var(--c-success);
 }
 .wr-grid .wr-group-inbound {
-  border-bottom-color: var(--c-info, #1d4ed8);
+  border-bottom-color: var(--c-info);
 }
 .wr-grid .wr-group-outbound {
-  border-bottom-color: #6b2fbf;
+  border-bottom-color: var(--c-violet);
 }
 .wr-sort {
   display: inline-flex;
@@ -255,41 +280,42 @@
   text-overflow: ellipsis;
   vertical-align: middle;
 }
-.wr-zero {
-  opacity: 0.45;
+.wr-qty.wr-zero {
+  background: transparent;
+  color: var(--c-muted);
   font-weight: 500;
 }
 .wr-valid {
-  background: var(--c-success-soft, #e5f4ea);
-  color: var(--c-success, #15703a);
+  background: var(--c-success-soft);
+  color: var(--c-success);
 }
 .wr-near {
-  background: var(--c-warn-soft, #fef3e2);
-  color: var(--c-warn, #8a3b09);
+  background: var(--c-warn-soft);
+  color: var(--c-warn);
 }
 .wr-expired {
-  background: var(--c-danger-soft, #fdecea);
-  color: var(--c-danger, #b42318);
+  background: var(--c-danger-soft);
+  color: var(--c-danger);
 }
 .wr-locked {
-  background: #eceef0;
-  color: #3f474d;
+  background: var(--c-bg-outer);
+  color: var(--c-text-2);
 }
 .wr-disposed {
-  background: #3f474d;
-  color: #ffffff;
+  background: var(--c-text-2);
+  color: var(--c-surface);
 }
 .wr-in-factory {
-  background: var(--c-info-soft, #e8eefd);
-  color: var(--c-info, #1d4ed8);
+  background: var(--c-info-soft);
+  color: var(--c-info);
 }
 .wr-in-transfer {
   background: #e0f4f7;
   color: #0e6f7d;
 }
 .wr-out-sales {
-  background: #f1e9fd;
-  color: #6b2fbf;
+  background: var(--c-violet-soft);
+  color: var(--c-violet);
 }
 .wr-out-transfer {
   background: #fdeee3;

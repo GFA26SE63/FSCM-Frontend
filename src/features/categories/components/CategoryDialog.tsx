@@ -374,7 +374,7 @@ export function CategoryDialog({
               {isEdit ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5 }}>
                   <span className="muted">Mã danh mục:</span>
-                  <strong style={{ color: '#14655B' }}>{category?.code}</strong>
+                  <strong style={{ color: 'var(--c-primary)' }}>{category?.code}</strong>
                 </div>
               ) : (
                 <label className="lbl">
@@ -434,9 +434,9 @@ export function CategoryDialog({
                           cursor: 'pointer',
                           fontSize: 13,
                           borderRadius: 9999,
-                          background: isSelected ? '#14655B' : '#FFFFFF',
-                          color: isSelected ? '#FFFFFF' : '#1B1F1D',
-                          border: isSelected ? 'none' : '1px solid #C9D0CB',
+                          background: isSelected ? 'var(--c-primary)' : '#FFFFFF',
+                          color: isSelected ? '#FFFFFF' : 'var(--c-text)',
+                          border: isSelected ? 'none' : '1px solid var(--c-border)',
                           fontWeight: isSelected ? 600 : 400,
                           transition: 'all 0.15s ease',
                         }}
@@ -460,7 +460,7 @@ export function CategoryDialog({
               {/* Hierarchy and Position Preview in Form */}
               <div
                 style={{
-                  background: '#F4F5F3',
+                  background: 'var(--c-surface-2)',
                   borderRadius: 10,
                   padding: '10px 12px',
                   fontSize: 13,
@@ -473,7 +473,7 @@ export function CategoryDialog({
                 {positionPreview.isRoot ? (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span className="muted">Vị trí dự kiến: </span>
-                    <strong style={{ color: '#14655B' }}>{positionPreview.path}</strong>
+                    <strong style={{ color: 'var(--c-primary)' }}>{positionPreview.path}</strong>
                     <span
                       className="chip"
                       style={{
@@ -499,7 +499,7 @@ export function CategoryDialog({
                     </div>
                     <div>
                       <span className="muted">Đường dẫn phân cấp: </span>
-                      <strong style={{ color: '#14655B' }}>{positionPreview.path}</strong>
+                      <strong style={{ color: 'var(--c-primary)' }}>{positionPreview.path}</strong>
                       <span className="muted"> · {positionPreview.level}</span>
                     </div>
                   </>
@@ -544,7 +544,7 @@ export function CategoryDialog({
         ) : isCreatingRoot ? (
           /* Distinct Root Category Confirmation Popup (Administrator only) */
           <>
-            <div style={{ fontWeight: 700, fontSize: 18, color: '#1B1F1D' }}>
+            <div style={{ fontWeight: 700, fontSize: 18, color: 'var(--c-text)' }}>
               Xác nhận tạo danh mục gốc
             </div>
 
@@ -564,7 +564,7 @@ export function CategoryDialog({
 
             <div
               style={{
-                background: '#F4F5F3',
+                background: 'var(--c-surface-2)',
                 borderRadius: 10,
                 padding: '12px 14px',
                 fontSize: 13,
@@ -575,7 +575,7 @@ export function CategoryDialog({
             >
               <div>
                 <span className="muted">Tên danh mục mới: </span>
-                <strong style={{ color: '#14655B' }}>{name.trim()}</strong>
+                <strong style={{ color: 'var(--c-primary)' }}>{name.trim()}</strong>
               </div>
               <div>
                 <span className="muted">Mã danh mục: </span>
@@ -627,7 +627,7 @@ export function CategoryDialog({
         ) : (
           /* Distinct Child Category Confirmation Popup */
           <>
-            <div style={{ fontWeight: 700, fontSize: 18, color: '#1B1F1D' }}>
+            <div style={{ fontWeight: 700, fontSize: 18, color: 'var(--c-text)' }}>
               {isEdit ? 'Xác nhận lưu danh mục ngoài chuẩn FMCG' : 'Xác nhận tạo danh mục con'}
             </div>
 
@@ -647,7 +647,7 @@ export function CategoryDialog({
 
             <div
               style={{
-                background: '#F4F5F3',
+                background: 'var(--c-surface-2)',
                 borderRadius: 10,
                 padding: '12px 14px',
                 fontSize: 13,
@@ -658,7 +658,7 @@ export function CategoryDialog({
             >
               <div>
                 <span className="muted">Tên danh mục mới: </span>
-                <strong style={{ color: '#14655B' }}>{name.trim()}</strong>
+                <strong style={{ color: 'var(--c-primary)' }}>{name.trim()}</strong>
               </div>
               {code.trim() && (
                 <div>
@@ -674,7 +674,7 @@ export function CategoryDialog({
               </div>
               <div>
                 <span className="muted">Đường dẫn phân cấp đầy đủ: </span>
-                <strong style={{ color: '#14655B' }}>{positionPreview.path}</strong>
+                <strong style={{ color: 'var(--c-primary)' }}>{positionPreview.path}</strong>
               </div>
               <div>
                 <span className="muted">Cấp danh mục: </span>

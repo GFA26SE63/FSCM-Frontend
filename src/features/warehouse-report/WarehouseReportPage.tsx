@@ -285,7 +285,7 @@ export function WarehouseReportPage() {
 
             return (
               <>
-                <p className="muted small">
+                <p className="muted small wr-scope">
                   {formatNumber(data.warehouses.length)} kho · {selectedProductId
                     ? comparisons.find(item => item.productId === selectedProductId)?.sku
                     : filters.allSkus ? 'Tất cả SKU' : `Top ${data.top} SKU`}
@@ -294,8 +294,8 @@ export function WarehouseReportPage() {
                 <div className="wr-summary">
                   <Stat label="Tổng tồn khả dụng (Còn hạn)" value={formatNumber(totalValid)} note={totalNear > 0 ? `Cận hạn cần đẩy: ${formatNumber(totalNear)}` : undefined} />
                   <Stat label="Tổng xuất bán trong kỳ" value={formatNumber(totalSales)} />
-                  <Stat label="Kho thiếu hàng / Bán chạy" value={formatNumber(shortageCount)} color={shortageCount > 0 ? 'var(--c-danger, #b42318)' : undefined} note="Ngày tồn ước tính ≤ 7 ngày" />
-                  <Stat label="Kho dư hàng / Gợi ý điều chuyển" value={`${formatNumber(overstockCount)} kho · ${formatNumber(transferOpportunities)} SKU`} color={overstockCount > 0 ? 'var(--c-warn, #8a3b09)' : undefined} />
+                  <Stat label="Kho thiếu hàng / Bán chạy" value={formatNumber(shortageCount)} color={shortageCount > 0 ? 'var(--c-danger)' : undefined} note="Ngày tồn ước tính ≤ 7 ngày" />
+                  <Stat label="Kho dư hàng / Gợi ý điều chuyển" value={`${formatNumber(overstockCount)} kho · ${formatNumber(transferOpportunities)} SKU`} color={overstockCount > 0 ? 'var(--c-warn)' : undefined} />
                 </div>
 
                 <div className="wr-charts">
@@ -311,14 +311,14 @@ export function WarehouseReportPage() {
                     <div className="wr-chart-box">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={warehouseChartData} margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
-                          <CartesianGrid stroke="#e3e9e7" strokeDasharray="3 3" />
-                          <XAxis dataKey="code" />
-                          <YAxis width={56} />
+                          <CartesianGrid vertical={false} stroke="var(--c-border-soft)" strokeDasharray="4 4" />
+                          <XAxis dataKey="code" stroke="var(--c-muted)" tickLine={false} axisLine={false} />
+                          <YAxis width={56} stroke="var(--c-muted)" tickLine={false} axisLine={false} />
                           <Tooltip formatter={(value) => formatNumber(Number(value ?? 0))} />
                           <Legend />
-                          <Bar dataKey="valid" name="Tồn còn hạn" fill="#15703a" radius={[4, 4, 0, 0]} />
-                          <Bar dataKey="nearExpiry" name="Tồn cận hạn" fill="#d97706" radius={[4, 4, 0, 0]} />
-                          <Bar dataKey="salesIssue" name="Xuất bán trong kỳ" fill="#6b2fbf" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="valid" name="Tồn còn hạn" fill="var(--c-success)" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="nearExpiry" name="Tồn cận hạn" fill="var(--c-chart-3)" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="salesIssue" name="Xuất bán trong kỳ" fill="var(--c-violet)" radius={[4, 4, 0, 0]} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -331,13 +331,13 @@ export function WarehouseReportPage() {
                     <div className="wr-chart-box">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={skuChartData} margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
-                          <CartesianGrid stroke="#e3e9e7" strokeDasharray="3 3" />
-                          <XAxis dataKey="sku" />
-                          <YAxis width={56} />
+                          <CartesianGrid vertical={false} stroke="var(--c-border-soft)" strokeDasharray="4 4" />
+                          <XAxis dataKey="sku" stroke="var(--c-muted)" tickLine={false} axisLine={false} />
+                          <YAxis width={56} stroke="var(--c-muted)" tickLine={false} axisLine={false} />
                           <Tooltip formatter={(value) => formatNumber(Number(value ?? 0))} />
                           <Legend />
-                          <Bar dataKey="totalValid" name="Tổng tồn còn hạn" fill="#15703a" radius={[4, 4, 0, 0]} />
-                          <Bar dataKey="totalSales" name="Tổng xuất bán" fill="#6b2fbf" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="totalValid" name="Tổng tồn còn hạn" fill="var(--c-success)" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="totalSales" name="Tổng xuất bán" fill="var(--c-violet)" radius={[4, 4, 0, 0]} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>

@@ -243,7 +243,7 @@ function RetailerView({ r }: { r: Retailer }) {
                       href={mapsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      style={{ color: 'var(--primary, #14655B)', textDecoration: 'underline', fontWeight: 600 }}
+                      style={{ color: 'var(--c-primary)', textDecoration: 'underline', fontWeight: 600 }}
                     >
                       Mở trên Google Maps ↗
                     </a>

@@ -59,7 +59,13 @@ export function NotificationBell() {
   };
 
   return (
-    <div className="bell" ref={ref}>
+    <div className="bell" ref={ref} onKeyDown={event => {
+      if (event.key === 'Escape' && open) {
+        event.stopPropagation();
+        setOpen(false);
+        ref.current?.querySelector('button')?.focus();
+      }
+    }}>
       <Button
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}

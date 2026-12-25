@@ -598,8 +598,8 @@ export function GroupDialog({
                         justifyContent: 'space-between',
                         padding: '7px 10px',
                         borderRadius: 6,
-                        background: isSelected ? '#E6F4EA' : '#FFFFFF',
-                        border: isSelected ? '1px solid #14655B' : '1px solid #E2E8F0',
+                        background: isSelected ? 'var(--c-primary-soft)' : '#FFFFFF',
+                        border: isSelected ? '1px solid var(--c-primary)' : '1px solid #E2E8F0',
                         cursor: 'pointer',
                         transition: 'all 0.15s ease',
                       }}
@@ -621,7 +621,7 @@ export function GroupDialog({
                       </div>
                       <div style={{ fontSize: 12 }}>
                         {isSelected ? (
-                          <span style={{ color: '#14655B', fontWeight: 600 }}>Trong nhóm</span>
+                          <span style={{ color: 'var(--c-primary)', fontWeight: 600 }}>Trong nhóm</span>
                         ) : (
                           <span style={{ color: '#B42318' }}>Sẽ bỏ khỏi nhóm</span>
                         )}
@@ -699,8 +699,8 @@ export function GroupDialog({
                       justifyContent: 'space-between',
                       padding: '7px 10px',
                       borderRadius: 6,
-                      background: isSelected ? '#E6F4EA' : '#FFFFFF',
-                      border: isSelected ? '1px solid #14655B' : '1px solid #E2E8F0',
+                      background: isSelected ? 'var(--c-primary-soft)' : '#FFFFFF',
+                      border: isSelected ? '1px solid var(--c-primary)' : '1px solid #E2E8F0',
                       cursor: 'pointer',
                       transition: 'all 0.15s ease',
                     }}
@@ -722,7 +722,7 @@ export function GroupDialog({
                     </div>
                     <div style={{ fontSize: 12 }}>
                       {isSelected ? (
-                        <span style={{ color: '#14655B', fontWeight: 600 }}>Đã chọn</span>
+                        <span style={{ color: 'var(--c-primary)', fontWeight: 600 }}>Đã chọn</span>
                       ) : (
                         <span className="muted">Chưa có nhóm</span>
                       )}

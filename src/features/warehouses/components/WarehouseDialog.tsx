@@ -463,7 +463,7 @@ export function WarehouseDialog({
                 style={{
                   width: '100%',
                   height: 290,
-                  border: '1px solid #E2E5E0',
+                  border: '1px solid var(--c-border-soft)',
                   borderRadius: 8,
                 }}
               />
@@ -534,7 +534,7 @@ export function WarehouseDialog({
         }
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontSize: 13, color: '#3D4441' }}>
+          <div style={{ fontSize: 13, color: 'var(--c-text-2)' }}>
             Địa chỉ hiện tại: <strong>{form.address}</strong>
           </div>
           <iframe
@@ -543,7 +543,7 @@ export function WarehouseDialog({
             style={{
               width: '100%',
               height: 440,
-              border: '1px solid #E2E5E0',
+              border: '1px solid var(--c-border-soft)',
               borderRadius: 8,
             }}
           />

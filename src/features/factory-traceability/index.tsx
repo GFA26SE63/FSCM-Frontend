@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ExternalLink, ScanLine, Search } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { graphql } from '@/shared/api/graphql';
@@ -7,7 +8,7 @@ import { qrLabelApi } from '@/features/qr-labels/api';
 import { labelStatusText, missingSourceText } from '@/features/qr-labels/types';
 import { receiptApi } from '@/features/receipts/api';
 import type { WarehouseFilterOption } from '@/features/warehouses/components/WarehouseRegionFilters';
-import { Card, Fields, Modal, PageHeader, QueryState, SimpleTable } from '@/shared/ui';
+import { Button, Card, Fields, Input, Modal, PageHeader, QueryState, SimpleTable } from '@/shared/ui';
 import { formatDate, formatInstantDateTime } from '@/shared/lib/dates';
 import { statusLabel } from '@/shared/lib/status';
 
@@ -71,27 +72,45 @@ export function TraceLookup({ warehouses, initialCode = '', title = 'Truy xuất
     return match ? [match.code, match.name].filter(Boolean).join(' · ') : 'Chưa xác định kho';
   };
   return <Card title={title}>
-    <form className="row-wrap" style={{ gap: 12, alignItems: 'end' }} onSubmit={e => { e.preventDefault(); setCode(input.trim()); }}>
-      <label className="lbl" style={{ flex: '1 1 280px', minWidth: 0 }}>Mã lô hàng / thùng / sản phẩm <input className="inp" required value={input} onChange={e => setInput(e.target.value)} placeholder="BID / PID / CID / UID" /></label>
-      <button className="btn" disabled={trace.isFetching}>Tra cứu</button>
+    <form className="row-wrap items-end" onSubmit={e => { e.preventDefault(); setCode(input.trim()); }}>
+      <label className="lbl" style={{ flex: '1 1 260px', minWidth: 0 }}>
+        Mã lô hàng / pallet / thùng / sản phẩm
+        <span className="search-input">
+          <ScanLine size={18} aria-hidden />
+          <Input required value={input} onChange={e => setInput(e.target.value)} placeholder="BID / PID / CID / UID" />
+        </span>
+      </label>
+      <Button type="submit" variant="primary" loading={trace.isFetching}>
+        {!trace.isFetching && <Search size={16} aria-hidden />} Tra cứu
+      </Button>
     </form>
-    {code && <QueryState query={trace}>{t => <>
-      <p>SKU <b>{t.sku}</b> · lô hàng gốc <b>{t.batch.code}</b> · Nhà máy {t.batch.factoryCode} · dây chuyền {t.batch.productionLine}</p>
-      <p>NSX {formatDate(t.batch.productionDate)} · HSD {formatDate(t.batch.expirationDate)} · {t.batch.unitsPerCarton} sản phẩm/thùng</p>
-      <p>Thùng {t.carton?.code ?? '—'} · số sê-ri {t.unit?.code ?? '—'}</p>
-      {t.pallet && <p>Trạng thái chuyến nhà máy: {status[t.pallet.status]}{t.pallet.receivedAt && ` · Nhận ${formatInstantDateTime(t.pallet.receivedAt)}`}</p>}
+    {code && <QueryState query={trace}>{t => <div className="stack" style={{ marginTop: 20 }}>
+      <Fields cols={3} items={[
+        { label: 'SKU', value: t.sku },
+        { label: 'Lô hàng gốc', value: t.batch.code },
+        { label: 'Nhà máy · Dây chuyền', value: `${t.batch.factoryCode} · ${t.batch.productionLine}` },
+        { label: 'Ngày sản xuất', value: formatDate(t.batch.productionDate) },
+        { label: 'Hạn sử dụng', value: formatDate(t.batch.expirationDate) },
+        { label: 'Sản phẩm / Thùng', value: t.batch.unitsPerCarton },
+        { label: 'Pallet gốc', value: t.pallet?.code },
+        { label: 'Thùng', value: t.carton?.code },
+        { label: 'Số sê-ri', value: t.unit?.code },
+      ]} />
+      {t.pallet && <div>Trạng thái chuyến nhà máy · <strong>{status[t.pallet.status] ?? t.pallet.status}</strong>{t.pallet.receivedAt && ` · Nhận ${formatInstantDateTime(t.pallet.receivedAt)}`}</div>}
       {t.units.length > 0 && <details><summary>{t.units.length} số sê-ri sản phẩm trong thùng</summary><SimpleTable rows={t.units} columns={[
         { header: 'Số thứ tự', cell: u => u.sequence }, { header: 'Số sê-ri sản phẩm', cell: u => u.code },
       ]} /></details>}
+      <h3 className="sec">Vị trí hiện tại</h3>
       <SimpleTable rows={t.currentStock} columns={[
         { header: 'Thùng', cell: c => c.cartonId }, { header: 'Kho hiện tại / kho xuất khi đang chuyển', cell: c => warehouseName(c.warehouseId) }, { header: 'Trạng thái hiện tại', cell: c => statusLabel('stock', c.status) },
       ]} />
+      <h3 className="sec">Lịch sử giao dịch kho</h3>
       <SimpleTable rows={t.history} columns={[
         { header: 'Thùng', cell: h => h.cartonId }, { header: 'Phiếu', cell: h => h.code },
         { header: 'Nghiệp vụ', cell: h => `${statusLabel('documentKind', h.kind)} · ${statusLabel('documentReason', h.reason)} · ${statusLabel('warehouseDocument', h.status)}` },
         { header: 'Thời gian quét', cell: h => h.scannedAt ? formatInstantDateTime(h.scannedAt) : 'Chờ quét' },
       ]} empty="Chưa có giao dịch kho trong phạm vi truy cập." />
-    </>}</QueryState>}
+    </div>}</QueryState>}
   </Card>;
 }
 
@@ -101,8 +120,10 @@ export function FactoryTraceabilityPage() {
     <PageHeader title="Hệ thống nhà máy · truy xuất nguồn gốc" subtitle="Nhà máy vận hành trong ứng dụng riêng. FSCM nhận danh sách đóng gói và gửi xác nhận nhập hàng qua API." />
     <Card title="Mở ứng dụng truy xuất nguồn gốc"><QueryState query={application}>{data => <>
       <p>Tạo lô hàng theo số carton, in QR từng thùng và xuất đến kho trên ứng dụng nhà máy.</p>
-      <a className="btn btn-primary" href={data.url} target="_blank" rel="noopener noreferrer">Mở hệ thống truy xuất nguồn gốc</a>
-      <p><Link to="/warehouse-inbound">Mở màn hình nhập kho của FSCM</Link></p>
+      <div className="row-wrap">
+        <a className="btn btn-primary" href={data.url} target="_blank" rel="noopener noreferrer">Mở ứng dụng nhà máy <ExternalLink size={16} aria-hidden /></a>
+        <Link className="btn" to="/warehouse-inbound">Nhập kho FSCM</Link>
+      </div>
     </>}</QueryState></Card>
     <TraceLookup />
   </>;
