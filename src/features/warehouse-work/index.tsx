@@ -32,6 +32,7 @@ import { rememberLocation, useStringParam } from '@/shared/router/listState';
 import { WarehouseOutboundTabs } from './WarehouseOutboundTabs';
 import { TransferRequestBatches, TransferRequestRoute } from './TransferRequestFields';
 import { WarehouseInboundTabs } from './WarehouseInboundTabs';
+import { WarehouseTraceTabs } from './WarehouseTraceTabs';
 import { RedeliveryIssuesPanel, ReplacementIssuesPanel, WarehouseReturnsPanel } from './WarehouseReturnsPanel';
 import { PickingShortagesPanel, type PickingShortage } from './PickingShortagesPanel';
 import { ReplacementDispatchQueue } from '@/features/shipments/components/ReplacementDispatchQueue';
@@ -117,7 +118,6 @@ function WarehouseTraceCenter({ warehouses }: { warehouses: WarehouseFilterOptio
     setFilters(current => ({ ...current, [name]: value, page: 1 }));
 
   return <div className="warehouse-trace-center stack">
-    <TraceLookup warehouses={traceWarehouses} title="Tra cứu nguồn gốc (BID / CID)" />
     <AdvancedFilterCard as="form" onSubmit={e => {
       e.preventDefault();
       const excluded = isExcludedTraceCode(search);
@@ -534,10 +534,11 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
     {inboundTabs}
 
     {outboundTabs}
-    {workflow === 'trace' && <>
-      {hasOperation(user, 'api:ProductionRecalls.List') && <ProductionRecallsPanel />}
-      <WarehouseTraceCenter warehouses={warehouses.data ?? []} />
-    </>}
+    {workflow === 'trace' && <WarehouseTraceTabs
+      cartons={<WarehouseTraceCenter warehouses={warehouses.data ?? []} />}
+      origin={<TraceLookup warehouses={(warehouses.data ?? []).filter(w => user?.role !== 'WarehouseKeeper' || user.scope?.warehouseIds.includes(w.id))} title="Tra cứu nguồn gốc (BID / CID)" />}
+      recalls={hasOperation(user, 'api:ProductionRecalls.List') ? <ProductionRecallsPanel /> : undefined}
+    />}
     {error && <p role="alert" className="danger">{error}</p>}{notice && <p role="status">{notice}</p>}
     {!selected && !creating && isInbound && !factoryRequests && <AdvancedFilterCard>
       <label className="lbl">Tìm kiếm<input className="inp" value={search} onChange={e => setSearch(e.target.value)} placeholder="Mã phiếu, SKU, lô hàng hoặc đơn hàng" /></label>

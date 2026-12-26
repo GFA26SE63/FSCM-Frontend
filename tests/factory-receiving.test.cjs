@@ -68,6 +68,7 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
     './TransferRequestFields': { TransferRequestRoute: 'transfer-route', TransferRequestBatches: 'transfer-batches' },
     './WarehouseOutboundTabs': { WarehouseOutboundTabs: 'outbound-tabs' },
     './WarehouseInboundTabs': { WarehouseInboundTabs: 'inbound-tabs' },
+    './WarehouseTraceTabs': { WarehouseTraceTabs: 'trace-tabs' },
     './WarehouseReturnsPanel': { WarehouseReturnsPanel: 'warehouse-returns', ReplacementIssuesPanel: 'replacement-issues', RedeliveryIssuesPanel: 'redelivery-issues' },
     '@/features/shipments/components/ReplacementDispatchQueue': { ReplacementDispatchQueue: 'replacement-dispatch' },
     '@/shared/api/graphql': { graphql: readGraphql },
