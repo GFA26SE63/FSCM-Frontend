@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Button, SearchSelect } from '@/shared/ui';
+import { Link } from '@/shared/router/compat';
 import { errorMessage } from '@/shared/api/errors';
 import { getAssignmentNames, userApi } from '../api';
-import type { ScopeKind } from '../types';
+import type { ScopeKind, ScopeOption } from '../types';
 
 interface Props {
   kind: ScopeKind;
@@ -13,6 +14,7 @@ interface Props {
   multiple?: boolean;
   disabled?: boolean;
   readOnly?: boolean;
+  detailPath?: (item: ScopeOption) => string;
   error?: string;
 }
 
@@ -24,6 +26,7 @@ export function AssignmentPicker({
   multiple = false,
   disabled = false,
   readOnly = false,
+  detailPath,
   error,
 }: Props) {
   const [search, setSearch] = useState('');
@@ -59,6 +62,8 @@ export function AssignmentPicker({
           const item =
             selected.data?.find((option) => option.id === id) ??
             options.data?.nodes.find((option) => option.id === id);
+          const to = readOnly && item ? detailPath?.(item) : undefined;
+          const label = item ? <><strong>{item.code}</strong> · {item.name}</> : id;
 
           return (
             <div
@@ -67,20 +72,13 @@ export function AssignmentPicker({
                 display: 'flex',
                 gap: 8,
                 alignItems: 'center',
-                padding: '8px 12px',
+                padding: to ? 0 : '8px 12px',
                 borderTop:
                   index === 0 ? undefined : '1px solid var(--c-border-soft)',
               }}
             >
-              <span style={{ flex: 1, overflowWrap: 'anywhere' }}>
-                {item ? (
-                  <>
-                    <strong>{item.code}</strong> · {item.name}
-                  </>
-                ) : (
-                  id
-                )}
-              </span>
+              {to ? <Link to={to} style={{ flex: 1, padding: '8px 12px', overflowWrap: 'anywhere' }}>{label}</Link>
+                : <span style={{ flex: 1, overflowWrap: 'anywhere' }}>{label}</span>}
 
               {!readOnly && (
                 <Button

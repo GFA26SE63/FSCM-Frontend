@@ -50,8 +50,11 @@
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  width: 100%;
 }
 .wr-tab {
+  flex: 1 1 215px;
+  min-height: 40px;
   padding: 8px 14px;
   border: 1px solid var(--c-border);
   border-radius: var(--radius-sm);
@@ -179,11 +182,12 @@
   max-width: 100%;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
+.wr-card-actions > .btn { flex: none; white-space: nowrap; }
 @media (max-width: 640px) {
   .card-hd:has(.wr-card-actions) { flex-wrap: wrap; }
-  .wr-card-actions { flex-basis: 100%; }
+  .wr-card-actions { flex-basis: 100%; flex-wrap: wrap; }
 }
 .wr-sr-only {
   position: absolute;

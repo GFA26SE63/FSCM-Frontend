@@ -15,7 +15,7 @@ export interface WarehouseReturn {
   postedAt?: string | null;
   createdAt?: string | null;
   collectionRetryAt?: string | null;
-  cartons: { labelId: string; qrCode: string; quantity: number; disposition?: string; note?: string; location?: string; inspectedQuantity?: number | null;
+  cartons: { labelId: string; qrCode: string; quantity: number; disposition?: string; note?: string; location?: string; inspectedQuantity?: number | null; quarantineQuantity?: number | null;
     posted?: boolean; sourceQrCode?: string | null }[];
 }
 
@@ -40,7 +40,7 @@ export const warehouseReturnsApi = {
     query WarehouseReturns {
       warehouseReturnReads {
         id code sourceKind sourceId warehouseId status expectedQuantity receivedQuantity version createdAt postedAt collectionRetryAt
-        cartons { labelId qrCode quantity disposition note location inspectedQuantity posted sourceQrCode }
+        cartons { labelId qrCode quantity disposition note location inspectedQuantity quarantineQuantity posted sourceQrCode }
       }
     }`).then(data => data.warehouseReturnReads),
   open: (sourceKind: 'Delivery' | 'Claim', sourceId: string) => post<WarehouseReturn>(base, { sourceKind, sourceId }),

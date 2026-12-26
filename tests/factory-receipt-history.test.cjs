@@ -18,6 +18,7 @@ function all(node, predicate) {
   return [...(predicate(node) ? [node] : []), ...[node.props?.children].flat(Infinity).flatMap(child => all(child, predicate))];
 }
 const model = load('receiptHistoryModel.ts');
+const counts = load('receiptCartons.ts');
 const doc = (id, status = 'Posted', lines = []) => ({ document: { id, code: `PNK-${id}`, status, warehouseId: 'W1', createdAt: '2026-11-22T07:00:00Z' }, lines });
 const line = (sku, batchCode, quantity) => ({ sku, productName: sku, batchCode, sourceLotCode: 'BID-1', quantity, expirationDate: '2026-11-30' });
 const group = (key, ids, code, pallets) => ({ key, dispatchCode: code, dispatchedAt: '2026-11-22T07:16:21Z', documentIds: ids,
@@ -30,6 +31,7 @@ test('older per-pallet PNKs of one dispatch note show as one history row carryin
   assert.deepEqual(rows.map(r => r.docs.map(w => w.document.id)), [['c'], ['a', 'b']]);
   const old = rows[1];
   assert.equal(model.rowCartons(old), 19);
+  assert.deepEqual(counts.factoryReceiptCounts(old.docs, old.group), { expected: 20, received: 19, missing: 1, damaged: 0 });
   assert.equal(model.rowStatus(old), 'Posted');
   assert.equal(model.dispatchLabel(old), 'PXN-F01-20261122-0003 · 2 pallet · 2 PNK');
   assert.equal(model.dispatchLabel(rows[0]), 'PXN-NEW · 2 pallet');
@@ -57,6 +59,7 @@ test('history row opens the PNK directly, or a popup for a note received on seve
     '@/shared/ui': { Fields: 'fields', Modal: 'modal', SimpleTable: 'table' },
     '@/shared/lib/dates': { formatDate: x => x, formatInstantDateTime: x => x },
     './receiptHistoryModel': model,
+    './receiptCartons': counts,
   });
   const single = { key: 'c', docs: [doc('c')], group: null };
   const multi = { key: 'note:1', docs: [doc('a'), doc('b')], group: group('note:1', ['a', 'b'], 'PXN-1', [['PID-1', 'a'], ['PID-2', 'b']]) };

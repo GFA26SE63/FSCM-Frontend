@@ -21,7 +21,7 @@ export function ProductRankingTable({
       key: 'rank',
       header: 'Hạng',
       width: '70px',
-      align: 'right',
+      align: 'left',
     },
     { key: 'sku', header: 'SKU', width: '120px' },
     { key: 'productName', header: 'Sản phẩm' },

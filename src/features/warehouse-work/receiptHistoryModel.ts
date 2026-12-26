@@ -10,6 +10,7 @@ export interface FactoryReceiptGroup {
   dispatchCode: string | null;
   dispatchedAt: string | null;
   documentIds: string[];
+  expectedCartons?: number | null;
   pallets: { palletCode: string; documentId: string; accepted: number; damaged: number; missing: number }[];
 }
 

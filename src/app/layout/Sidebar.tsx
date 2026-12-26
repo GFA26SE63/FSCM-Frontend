@@ -20,9 +20,9 @@ const initials = (name: string) => name.trim().split(/\s+/).slice(-2).map(part =
 const MENU_GROUPS: { key: string; label: string; keys: string[] }[] = [
   { key: 'overview', label: 'Tổng quan', keys: ['dashboard', 'kpi', 'reports', 'warehouse-report'] },
   { key: 'sales', label: 'Kinh doanh', keys: ['orders', 'allocation', 'debts', 'refunds', 'complaints'] },
-  { key: 'warehouse', label: 'Kho vận', keys: ['production-plans', 'warehouse-factory-requests', 'warehouse-inbound', 'warehouse-outbound', 'warehouse-replenishment', 'warehouse-transfers', 'readiness', 'fleet', 'batches', 'stocktakes', 'warehouse-trace', 'batchpromo', 'disposal'] },
+  { key: 'warehouse', label: 'Kho vận', keys: ['production-plans', 'warehouse-factory-requests', 'warehouse-inbound', 'warehouse-outbound', 'warehouse-replenishment', 'warehouse-transfers', 'readiness', 'fleet', 'batches', 'stocktakes', 'warehouse-trace', 'disposal'] },
   { key: 'customer', label: 'Khách hàng', keys: ['retailers', 'promos', 'loyalty', 'redeem', 'gifts'] },
-  { key: 'catalog', label: 'Danh mục', keys: ['regions', 'cats', 'catmlor', 'skus', 'whs'] },
+  { key: 'catalog', label: 'Danh mục', keys: ['regions', 'cats', 'catmlor', 'skus', 'whs', 'batchpromo'] },
   { key: 'system', label: 'Hệ thống', keys: ['notifications', 'users', 'roles', 'config', 'allocation-comparison'] },
 ];
 
