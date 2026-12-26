@@ -10,16 +10,18 @@ import { Button,
   PageHeader,
   Select,
   StatusChip,
+  Tabs,
   type Column,
 } from '@/shared/ui';
 import { formatCases, formatMoney, formatShortDateTime, statusLabel } from '@/shared/lib';
 import type { OrderStatus, OrderSummary } from '@/features/orders/types';
+import '../allocation.css';
 import { fetchAllocationOrdersPage } from '../allocationOrdersApi';
 import { DeliveryPlanningBatches } from '../components/DeliveryPlanningBatches';
 import { PurchaseOrderBatches } from '../components/PurchaseOrderBatches';
 
 /**
- * Per-order allocation history remains available below the batch review.
+ * Batch allocation, delivery planning and per-order history are separate tabs.
  *
  * BACKEND DEPENDENCY — date range filter (from/to) requires Backend to add
  * `from` and `to` query params to GET /api/v1/orders. See allocationOrdersApi.ts.
@@ -54,6 +56,7 @@ export function AllocationRunPage() {
   const { user } = useAuth();
   const canTrace = hasOperation(user, allocationTracePermission);
   const navigate = useNavigate();
+  const [tab, setTab] = useEnumParam('tab', ['batches', 'delivery', 'history'] as const, 'batches');
 
   const [statusFilter, setStatusFilter] = useEnumParam<OrderStatusFilter>(
     'status',
@@ -171,28 +174,40 @@ export function AllocationRunPage() {
   return (
     <>
       <PageHeader title="Phân bổ đơn hàng" />
-      <DeliveryPlanningBatches />
-      <PurchaseOrderBatches />
-      <DataTable
-        title="Lịch sử xử lý đơn hàng"
-        reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
-        rows={rows}
-        loading={query.isLoading || query.isFetching}
-        error={query.error}
-        rowKey={(order) => order.id}
-        columns={columns}
-        searchPlaceholder="Mã yêu cầu, mã PO, mã SO, nhà bán lẻ…"
-        filterExtra={
-          <><Select
-            aria-label="Lọc theo trạng thái"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as OrderStatusFilter)}
-            options={STATUS_OPTIONS}
-          /><Select aria-label="Sắp xếp theo thời gian" value={sort} onChange={e => setSort(e.target.value as 'desc' | 'asc')} options={[{ value: 'desc', label: 'Mới nhất' }, { value: 'asc', label: 'Cũ nhất' }]} /></>
-        }
-        server={pagingProps}
-        onRowClick={(order) => navigate(`/orders/${order.id}`)}
-      />
+      <Tabs value={tab} onChange={setTab} items={[
+        { key: 'batches', label: 'Phân bổ theo đợt' },
+        { key: 'delivery', label: 'Lập lịch giao hàng' },
+        { key: 'history', label: 'Lịch sử xử lý' },
+      ]} />
+      {/* hidden, not unmounted: keeps the selected batch and run results when switching tabs */}
+      <div role="tabpanel" className="allocation-panel" aria-label="Phân bổ theo đợt" hidden={tab !== 'batches'}>
+        <PurchaseOrderBatches />
+      </div>
+      <div role="tabpanel" aria-label="Lập lịch giao hàng" hidden={tab !== 'delivery'}>
+        <DeliveryPlanningBatches />
+      </div>
+      <div role="tabpanel" className="allocation-panel" aria-label="Lịch sử xử lý" hidden={tab !== 'history'}>
+        <DataTable
+          title="Lịch sử xử lý đơn hàng"
+          reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
+          rows={rows}
+          loading={query.isLoading || query.isFetching}
+          error={query.error}
+          rowKey={(order) => order.id}
+          columns={columns}
+          searchPlaceholder="Mã yêu cầu, mã PO, mã SO, nhà bán lẻ…"
+          filterExtra={
+            <><Select
+              aria-label="Lọc theo trạng thái"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as OrderStatusFilter)}
+              options={STATUS_OPTIONS}
+            /><Select aria-label="Sắp xếp theo thời gian" value={sort} onChange={e => setSort(e.target.value as 'desc' | 'asc')} options={[{ value: 'desc', label: 'Mới nhất' }, { value: 'asc', label: 'Cũ nhất' }]} /></>
+          }
+          server={pagingProps}
+          onRowClick={(order) => navigate(`/orders/${order.id}`)}
+        />
+      </div>
     </>
   );
 }

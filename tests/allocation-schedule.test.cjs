@@ -29,8 +29,8 @@ function render(queryKeys) {
     '@tanstack/react-query': { useQuery: options => { queryKeys.push(options.queryKey); return { data: { items: [] } }; } },
     '@/shared/api/http': { http: {} }, '@/shared/router/compat': router, '@/shared/router/listState': listState,
     '@/shared/pagination': { useRestPagination: () => ({ page: 1, pageSize: 20, search: '', pagingProps: {} }), paginationQueryKeys: { restPage: () => ['orders'] } },
-    '@/shared/ui': { PageHeader, DataTable: () => null, Select: () => null, StatusChip: () => null },
-    '@/shared/lib': {}, '../allocationOrdersApi': {}, '../components/DeliveryPlanningBatches': { DeliveryPlanningBatches: () => null }, '../components/PurchaseOrderBatches': { PurchaseOrderBatches: () => null },
+    '@/shared/ui': { PageHeader, DataTable: () => null, Select: () => null, StatusChip: () => null, Tabs: () => null },
+    '@/shared/lib': {}, '../allocationOrdersApi': {}, '../allocation.css': {}, '../components/DeliveryPlanningBatches': { DeliveryPlanningBatches: () => null }, '../components/PurchaseOrderBatches': { PurchaseOrderBatches: () => null },
   });
   return renderToStaticMarkup(React.createElement(AllocationRunPage));
 }
