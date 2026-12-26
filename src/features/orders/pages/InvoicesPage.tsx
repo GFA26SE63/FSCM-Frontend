@@ -1,8 +1,8 @@
 import { OrderListTabs } from '../components/OrderListTabs';
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@/shared/router/compat';
 import { graphql } from '@/shared/api/graphql';
+import { useRestPagination } from '@/shared/pagination';
 import { Button, DataTable, PageHeader, StatusChip, type Column } from '@/shared/ui';
 import { formatDateTime, formatMoney } from '@/shared/lib';
 import { billingPaymentLabel } from '../delivery-waves/billing';
@@ -17,9 +17,7 @@ interface InvoiceRow {
 
 export function InvoicesPage() {
   const navigate = useNavigate();
-  const [page, setPage] = useState(1);
-  const [size, setSize] = useState(10);
-  const [search, setSearch] = useState('');
+  const { page, pageSize: size, search, pagingProps } = useRestPagination();
   const query = useQuery({
     queryKey: ['receipt-invoices', page, size, search],
     queryFn: async () => {
@@ -46,12 +44,10 @@ export function InvoicesPage() {
     <OrderListTabs value="invoices" />
     <DataTable title="Danh sách hóa đơn" columns={columns} rows={query.data?.items}
       loading={query.isLoading} error={query.error} rowKey={r => r.id} excelFileName={null}
-      onRowClick={r => navigate(`/orders/${r.executionOrderId}`)}
+      onRowClick={r => navigate(`/orders/${encodeURIComponent(r.executionOrderId)}?${new URLSearchParams({ invoice: r.id })}`)}
       rowActions={r => <InvoicePrintButton invoice={r} />}
       searchPlaceholder="Tìm hóa đơn, SO, PO, DO hoặc nhà bán lẻ"
       reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
-      server={{ page, size, total: query.data?.totalCount ?? 0, search,
-        onPageChange: setPage, onPageSizeChange: value => { setSize(value); setPage(1); },
-        onSearchChange: value => { setSearch(value); setPage(1); } }} />
+      server={{ ...pagingProps, total: query.data?.totalCount ?? 0 }} />
   </>;
 }

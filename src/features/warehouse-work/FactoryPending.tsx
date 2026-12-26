@@ -1,5 +1,6 @@
 import { WarehouseRegionFilters, type WarehouseFilterOption } from '@/features/warehouses/components/WarehouseRegionFilters';
 import { useState } from 'react';
+import { receiptCartonColumns } from './receiptCartons';
 import { AdvancedFilterCard, Button, Card, ConfirmDialog, QueryState, SearchSelect, SimpleTable } from '@/shared/ui';
 import { downloadExcel } from '@/shared/lib/excel';
 import { errorMessage } from '@/shared/api/errors';
@@ -83,10 +84,9 @@ export function FactoryPending({ query, warehouses, admin, busy, onOpen, refresh
     <QueryState query={query}>{() => <SimpleTable paginate resetPageKey={[search, warehouseFilter, regionFilter, sort].join('|')} rows={sorted} columns={[
       { header: 'Phiếu xuất / ngày xuất', width: '260px', cell: d => <><b className="warehouse-pallet-code">{d.dispatchCode}</b><div className="muted">{d.dispatchedAt ? formatInstantDateTime(d.dispatchedAt) : '—'}</div></> },
       { header: 'Xe / tài xế', width: '180px', cell: d => [d.vehicleNumber, d.driverName].filter(Boolean).join(' · ') || '—' },
-      { header: 'Thùng dự kiến', width: '300px', cell: d => <>
-        <b>{`${cartons(d)} thùng carton`}</b>
-        {d.pallets.map(p => <div key={p.palletId} className="muted"><span className="warehouse-pallet-code">{p.batchCode}</span> · {p.sku} · {p.cartonCount} thùng · HSD {formatDate(p.expirationDate)}</div>)}
-      </> },
+      { header: 'Hàng cần nhận', width: '300px', cell: d =>
+        d.pallets.map(p => <div key={p.palletId}><span className="warehouse-pallet-code">{p.batchCode}</span> · {p.sku} · {p.cartonCount} thùng · HSD {formatDate(p.expirationDate)}</div>) },
+      ...receiptCartonColumns<FactoryInboundDispatch>(d => ({ expected: cartons(d), received: 0, missing: 0, damaged: 0 })),
       { header: 'Kho nhận cố định', width: '180px', cell: d => warehouseName(d.destinationWarehouseId) },
       { header: 'Thao tác', width: '210px', cell: d => admin ? 'Chờ thủ kho kiểm đếm'
         : <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => setConfirming(d)}>Bắt đầu kiểm đếm</button> },

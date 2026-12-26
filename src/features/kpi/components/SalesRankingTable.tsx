@@ -33,7 +33,7 @@ export function SalesRankingTable({ rows, filters, actions }: Props) {
       key: 'rank',
       header: 'Hạng',
       width: '70px',
-      align: 'right',
+      align: 'left',
     },
     {
       key: 'salesUserName',

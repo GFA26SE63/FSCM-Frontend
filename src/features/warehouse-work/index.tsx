@@ -10,6 +10,7 @@ import { FactoryReceiptHistory } from './FactoryReceiptHistory';
 import { FactorySupplementAction } from './FactorySupplementPanel';
 import { DocumentQuarantinePanel } from './DocumentQuarantinePanel';
 import { groupHistoryRows, type FactoryReceiptGroup } from './receiptHistoryModel';
+import { factoryReceiptCounts, plannedCartons, receiptCartonColumns, transferReceiptCounts } from './receiptCartons';
 import './warehouse-work.css';
 import { useRef, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -23,7 +24,7 @@ import { receiptApi } from '@/features/receipts/api';
 import { fetchPickingListPage, PAGE_SIZES, type PageSize } from '@/features/runpicking/pickingGraphql';
 import type { BatchInventoryItem } from '@/features/batches/types';
 import { Link, Redirect, useHistory, useLocation, useParams } from 'react-router-dom';
-import { CartonDetailsDialog, TraceLookup } from '@/features/factory-traceability';
+import { CartonDetailsDialog, isExcludedTraceCode, TraceLookup } from '@/features/factory-traceability';
 import { ProductionRecallsPanel } from './ProductionRecallsPanel';
 import { formatDate, formatInstantDateTime } from '@/shared/lib/dates';
 import { belongsToWorkflow, warehouseDocumentPath, warehouseScreens, type WarehouseWorkflow } from './workflow';
@@ -102,6 +103,7 @@ const qrStatusLabels: Record<string, string> = {
 function WarehouseTraceCenter({ warehouses }: { warehouses: WarehouseFilterOption[] }) {
   const [filters, setFilters] = useState({ warehouseId: '', regionId: '', status: '', syncStatus: '', search: '', page: 1, pageSize: 10 });
   const [search, setSearch] = useState('');
+  const [invalidSearch, setInvalidSearch] = useState(false);
   const [selectedRow, setSelectedRow] = useState<QrStock | null>(null);
   const { user } = useAuth();
   const traceWarehouses = warehouses
@@ -115,9 +117,15 @@ function WarehouseTraceCenter({ warehouses }: { warehouses: WarehouseFilterOptio
     setFilters(current => ({ ...current, [name]: value, page: 1 }));
 
   return <div className="warehouse-trace-center stack">
-    <TraceLookup warehouses={traceWarehouses} title="Tra cứu nguồn gốc theo mã bất kỳ (BID / PID / CID / UID)" />
-    <AdvancedFilterCard as="form" onSubmit={e => { e.preventDefault(); setFilters(current => ({ ...current, search: search.trim(), page: 1 })); }}>
-      <label className="lbl warehouse-trace-search">Tìm CID / PID / BID / SKU <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Quét hoặc nhập mã để tra cứu" /></label>
+    <TraceLookup warehouses={traceWarehouses} title="Tra cứu nguồn gốc (BID / CID)" />
+    <AdvancedFilterCard as="form" onSubmit={e => {
+      e.preventDefault();
+      const excluded = isExcludedTraceCode(search);
+      setInvalidSearch(excluded);
+      if (!excluded) setFilters(current => ({ ...current, search: search.trim(), page: 1 }));
+    }}>
+      <label className="lbl warehouse-trace-search">Tìm CID / BID / SKU <Input value={search}
+        onChange={e => { setSearch(e.target.value); setInvalidSearch(false); }} placeholder="Quét hoặc nhập mã để tra cứu" /></label>
       <WarehouseRegionFilters warehouses={traceWarehouses}
         warehouseId={filters.warehouseId} regionId={filters.regionId}
         onWarehouseChange={id => changeFilter('warehouseId', id)} onRegionChange={id => changeFilter('regionId', id)} />
@@ -127,6 +135,7 @@ function WarehouseTraceCenter({ warehouses }: { warehouses: WarehouseFilterOptio
         <button className="btn btn-primary" type="submit">Tìm kiếm</button>
       </div>
     </AdvancedFilterCard>
+    {invalidSearch && <p role="alert" className="danger">Vui lòng nhập mã lô (BID), mã thùng (CID) hoặc SKU.</p>}
     <Card title="Danh sách thùng carton trong kho" actions={<Button loading={inventory.isFetching} onClick={() => void inventory.refetch()}>Tải lại</Button>}>
       <p className="muted">Tra cứu toàn diện từng thùng carton đã nhận vào hệ thống FSCM. Tìm kiếm nhanh theo mã Thùng (CID), mã Lô sản xuất (BID), SKU hoặc HSD.</p>
 
@@ -243,7 +252,14 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
   // One row per factory dispatch note (PXN) with all its pallets; the PNK opened from it receives them all.
   const incoming = useQuery({ queryKey: ['factory-pending'], queryFn: () => graphql<{ factoryPendingDispatches: FactoryInboundDispatch[] }>(`query FactoryPendingDispatches { factoryPendingDispatches { key dispatchNoteId dispatchCode destinationWarehouseId dispatchedAt vehicleNumber driverName receiptDocumentId pallets { palletId palletCode destinationWarehouseId dispatchedAt batchCode sku productName cartonCount expirationDate receiptDocumentId dispatchNoteId dispatchCode vehicleNumber driverName } } }`).then(data => data.factoryPendingDispatches), enabled: factoryRequests && !selected && !creating });
   // PNK history: factory receipts grouped by dispatch note (read-only display grouping).
-  const receiptGroups = useQuery({ queryKey: ['warehouse-documents', 'factory-receipt-groups'], queryFn: () => graphql<{ factoryReceiptGroups: FactoryReceiptGroup[] }>(`query FactoryReceiptGroups { factoryReceiptGroups { key dispatchCode dispatchedAt documentIds pallets { palletCode documentId accepted damaged missing } } }`).then(data => data.factoryReceiptGroups), enabled: isInbound && !showReturns && operationReason === 'Factory' && activeTab === 'history' && !selected && !creating });
+  const hasOpenFactoryReceipt = docs.data?.some(({ document }) =>
+    document.kind === 'Receipt' && document.reason === 'Factory' && document.status === 'Open');
+  const receiptGroups = useQuery({
+    queryKey: ['warehouse-documents', 'factory-receipt-groups'],
+    queryFn: () => graphql<{ factoryReceiptGroups: FactoryReceiptGroup[] }>(`query FactoryReceiptGroups { factoryReceiptGroups { key dispatchCode dispatchedAt documentIds expectedCartons pallets { palletCode documentId accepted damaged missing } } }`).then(data => data.factoryReceiptGroups),
+    enabled: isInbound && !factoryRequests && !showReturns && operationReason === 'Factory' && !selected && !creating
+      && (activeTab === 'history' || hasOpenFactoryReceipt === true) && hasOperation(user, 'api:WarehouseDocuments.FactoryReceiptGroups'),
+  });
   /** Pallet code for receipts opened from a single pallet (before dispatch notes existed); '' for dispatch-note PNKs. */
   const legacyPalletOf = (documentId: string) => {
     const group = incoming.data?.find(g => g.receiptDocumentId === documentId);
@@ -535,7 +551,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
       <QueryState query={docs}>{() => <SimpleTable paginate resetPageKey={filterPageKey} rows={pendingInboundRows} onRowClick={w => { setSelected(w.document.id); setError(''); }} columns={[
         { header: 'Mã phiếu', width: '320px', cell: w => <b className="warehouse-document-code">{w.document.code}</b> },
         { header: 'Kho nhận', width: '220px', cell: w => whName(w.document.warehouseId) },
-        { header: 'Số thùng', width: '130px', cell: w => `${w.lines.reduce((s, l) => s + l.quantity, 0)} carton` },
+        ...receiptCartonColumns<Work>(w => factoryReceiptCounts([w], receiptGroups.data?.find(group => group.documentIds.includes(w.document.id)))),
         { header: 'Trạng thái', width: '150px', cell: () => <span className="chip chip-warn">Đang kiểm đếm</span> },
         { header: 'Thao tác', width: '180px', cell: w => <button className="btn btn-sm btn-primary" onClick={() => { setSelected(w.document.id); setError(''); }}>Tiếp tục kiểm đếm</button> },
       ]} empty="Chưa có phiếu nhập kho chờ kiểm đếm phù hợp." />}</QueryState>
@@ -572,7 +588,9 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
           onRowClick={row => { if (row.receipt) setSelected(row.receipt.document.id); else setPreviewIssueId(row.issue.document.id); }} columns={[
             { header: 'Phiếu xuất / ngày xuất', width: '260px', cell: row => <><b className="warehouse-pallet-code">{row.issue.document.code}</b><div className="muted">{formatInstantDateTime(transportDetails.data?.find(t => t.sourceIssueDocumentId === row.issue.document.id)?.dispatchedAt ?? null)}</div></> },
             { header: 'Xe / tài xế', width: '180px', cell: row => { const t = transportDetails.data?.find(x => x.sourceIssueDocumentId === row.issue.document.id); return [t?.plateNumberSnapshot, t?.driverNameSnapshot].filter(Boolean).join(' · ') || (transportDetails.isLoading ? 'Đang tải...' : '—'); } },
-            { header: 'Hàng cần nhận', width: '300px', cell: row => <><b>{row.issue.lines.reduce((sum, line) => sum + line.quantity, 0)} thùng</b>{row.issue.lines.map(line => <div key={line.id} className="muted">{line.sku} · {line.productName} · HSD {formatDate(line.expirationDate)}</div>)}</> },
+            { header: 'Hàng cần nhận', width: '300px', cell: row => row.issue.lines.map(line => <div key={line.id}>{line.sku} · {line.productName} · HSD {formatDate(line.expirationDate)}</div>) },
+            ...receiptCartonColumns((row: (typeof transferIncomingRows)[number]) => row.receipt ? transferReceiptCounts(row.receipt)
+              : { expected: plannedCartons(row.issue), received: 0, missing: 0, damaged: 0 }),
             { header: 'Kho nhận', width: '180px', cell: row => whName(row.receipt?.document.warehouseId ?? row.issue.document.destinationWarehouseId) },
             { header: 'Thao tác', width: '210px', cell: row => row.receipt ? <button className="btn btn-sm btn-primary" onClick={e => { e.stopPropagation(); setSelected(row.receipt!.document.id); }}>Tiếp tục kiểm đếm</button> : admin ? 'Chờ thủ kho kiểm đếm' : <button className="btn btn-sm btn-primary" disabled={busy} onClick={e => { e.stopPropagation(); void act(`${base}/${row.issue.document.id}/create-document`, undefined, true); }}>Bắt đầu kiểm đếm</button> },
           ]} empty="Không có hàng luân chuyển chờ nhận tại kho của bạn." />}</QueryState>
@@ -636,8 +654,7 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
               { header: 'Phiếu nhập / ngày lập', width: '320px', cell: w => <div><b className="warehouse-pallet-code">{w.document.code}</b><div className="muted">{formatInstantDateTime(w.document.createdAt)}</div></div> },
               { header: 'Loại chứng từ', width: '250px', cell: w => documentTypeLabel(w.document.kind, w.document.reason) },
               { header: 'Kho nhận', width: '220px', cell: w => `${whName(w.document.warehouseId)}${w.document.destinationWarehouseId && w.document.destinationWarehouseId !== w.document.warehouseId ? ' → ' + whName(w.document.destinationWarehouseId) : ''}` },
-              // Receipts are not tied to sales orders, so only the carton count is shown.
-              { header: 'Số thùng', width: '130px', cell: w => `${w.lines.reduce((s, l) => s + l.quantity, 0)} carton` },
+              ...receiptCartonColumns(transferReceiptCounts),
               { header: 'Trạng thái', width: '150px', cell: w => <span className={`chip ${w.document.status === 'Posted' ? 'chip-ok' : ''}`}>{filterStatuses[w.document.status] ?? statuses[w.document.status] ?? w.document.status}</span> },
             ]} empty="Không có chứng từ phù hợp." />}</QueryState>}
         </Card>

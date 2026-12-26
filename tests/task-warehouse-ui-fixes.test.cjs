@@ -24,7 +24,8 @@ test('factory receipts never mount the retired pallet scanner', () => {
 test('receipt, outbound and transfer lists show carton counts without an order count', () => {
   const src = read('features/warehouse-work/index.tsx');
   const pnk = src.slice(src.indexOf("'Danh sách Phiếu Nhập Kho (PNK)'"), src.indexOf("'Danh sách Phiếu Xuất Luân Chuyển (PXK)'"));
-  assert.ok(pnk.includes("header: 'Số thùng'"));
+  assert.ok(pnk.includes('receiptCartonColumns(transferReceiptCounts)'));
+  assert.ok(read('features/warehouse-work/receiptCartons.ts').includes("headerGroup: 'Số thùng'"));
   assert.ok(!pnk.includes('đơn ·'));
   assert.ok(src.includes("...(d.kind === 'Receipt' ? [] : [{ header: 'Đơn hàng'"));
   // Outbound and transfer lists do not show a zero order count for non-order documents.

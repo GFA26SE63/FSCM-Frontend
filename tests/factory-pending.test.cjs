@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
+const receiptCartons = require('../src/features/warehouse-work/receiptCartons.ts');
 function all(node, predicate) {
   if (!node || typeof node !== 'object') return [];
   return [...(predicate(node) ? [node] : []), ...[node.props?.children].flat(Infinity).flatMap(child => all(child, predicate))];
@@ -14,7 +15,7 @@ function load(mocks) {
   }).outputText;
   new Function('require', 'exports', code)(name => name === '@/features/warehouses/components/WarehouseRegionFilters'
     ? { WarehouseRegionFilters: 'warehouse-region-filters' }
-    : mocks[name] ?? { '@/shared/lib/excel': {}, '@/shared/api/errors': {} }[name] ?? require(name), mod.exports);
+    : mocks[name] ?? { '@/shared/lib/excel': {}, '@/shared/api/errors': {}, './receiptCartons': receiptCartons }[name] ?? require(name), mod.exports);
   return mod.exports;
 }
 function render(warehouses, items, filter = '', admin = false, region = '', sort = '', downloadExcel) {
@@ -56,10 +57,9 @@ test('a dispatch note with two pallets is one row listing both pallets, vehicle 
   const row = dispatch('PXN-1', 'W1', [pallet('PID-1', 10), pallet('PID-2', 12)]);
   const { table } = render([{ id: 'W1', name: 'Kho A' }], [row]);
   assert.equal(table.props.rows.length, 1);
-  const palletCell = table.props.columns.find(c => c.header === 'Thùng dự kiến').cell(row);
-  const text = JSON.stringify(palletCell);
-  assert.ok(text.includes('22 thùng carton'));
-  assert.ok(text.includes('PID-1') && text.includes('PID-2'));
+  const counts = table.props.columns.filter(c => c.headerGroup === 'Số thùng');
+  assert.deepEqual(counts.map(c => c.header), ['Dự kiến', 'Đã nhận', 'Thiếu', 'Hỏng']);
+  assert.deepEqual(counts.map(c => c.cell(row)), [22, 0, 0, 0]);
   assert.equal(table.props.columns.find(c => c.header === 'Xe / tài xế').cell(row), '59C-123.45 · Tài xế Ba');
 });
 test('search matches any pallet code of a dispatch note', () => {

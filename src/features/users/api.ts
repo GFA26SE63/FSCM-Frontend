@@ -114,7 +114,7 @@ export const userApi = {
   get: async (id: string): Promise<UserDetail> => {
     const data = await graphql<{ entities: { userRead: UserDetail & { roleCode?: string } } }>(
       `query User($id: UUID!) { entities { userRead(id: $id) {
-        id email fullName role roleCode roleDefinitionId mustChangePassword lockedUntil
+        id email fullName role roleCode roleDefinitionId isActive mustChangePassword lockedUntil
         scope { warehouseIds regionIds salesGroupIds retailerIds }
       } } }`, { id });
     const user = data.entities.userRead;

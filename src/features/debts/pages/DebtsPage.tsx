@@ -12,6 +12,7 @@ import {
   PageHeader,
   SearchSelect,
   StatusChip,
+  Tabs,
   type Column,
 } from '@/shared/ui';
 import { formatDate, formatMoney, statusLabels } from '@/shared/lib';
@@ -32,6 +33,21 @@ function canRecordTransfer(row: Receivable) {
 
 /** Staff monitoring and alternate confirmed-collection workflow. Retailer PayOS settlement lives on Mobile. */
 export function DebtsPage() {
+  const { user } = useAuth();
+  const [tab, setTab] = useEnumParam('tab', ['debts', 'payos'] as const, 'debts');
+  const mayListPayOs = hasOperation(user, 'api:Payments.ListPayOsReconciliations');
+  return <>
+    <PageHeader title="Công nợ" />
+    {mayListPayOs && <Tabs value={tab} onChange={setTab} items={[
+      { key: 'debts', label: 'Công nợ' }, { key: 'payos', label: 'Giao dịch PayOS' },
+    ]} />}
+    {mayListPayOs && tab === 'payos'
+      ? <PayOsReconciliationTable mayResolve={can(user, 'payments.reconcilePayOs')} />
+      : <ReceivablesTab />}
+  </>;
+}
+
+function ReceivablesTab() {
   const { user } = useAuth();
   const mayCollect = can(user, 'payments.collect');
   const navigate = useNavigate();
@@ -84,7 +100,6 @@ export function DebtsPage() {
 
   return (
     <>
-      <PageHeader title="Công nợ" subtitle="Theo dõi số dư sau đối trừ. Mở từng đơn để đối chiếu hóa đơn theo lô thực nhận. Nhà bán lẻ thanh toán qua PayOS trên ứng dụng." />
       {(totals?.overdueCount ?? 0) > 0 && <Callout tone="danger">Có đơn quá hạn thanh toán – lọc "Quá hạn" để xem và liên hệ nhân viên bán hàng phụ trách.</Callout>}
       <DataTable
         title="Danh sách công nợ"
@@ -165,10 +180,6 @@ export function DebtsPage() {
           setTarget(null);
         }}
       />
-
-      {hasOperation(user, 'api:Payments.ListPayOsReconciliations') && (
-        <PayOsReconciliationTable mayResolve={can(user, 'payments.reconcilePayOs')} />
-      )}
 
     </>
   );

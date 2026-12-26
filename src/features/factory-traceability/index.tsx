@@ -54,6 +54,8 @@ export function CartonDetailsDialog({ row, warehouses, onClose }: {
   </Modal>;
 }
 
+export const isExcludedTraceCode = (code: string) => /^(?:PID|UID)(?:[-\s]|$)/i.test(code.trim());
+
 export function TraceLookup({ warehouses, initialCode = '', title = 'Truy xuất nguồn gốc nhà máy' }: {
   warehouses?: WarehouseFilterOption[];
   initialCode?: string;
@@ -61,6 +63,7 @@ export function TraceLookup({ warehouses, initialCode = '', title = 'Truy xuất
 }) {
   const [input, setInput] = useState(initialCode);
   const [code, setCode] = useState(initialCode);
+  const [invalidCode, setInvalidCode] = useState(false);
   const trace = useQuery({ queryKey: ['factory-trace', code], queryFn: () => graphql<{ factoryTrace: Trace }>(`query FactoryTrace($code: String!) { factoryTrace(code: $code) { sku batch { id code factoryCode productionLine productionDate expirationDate unitsPerCarton } pallet { id code status destinationWarehouseId receivedAt } carton { id code sequence } unit { id code sequence } units { id code sequence } history { cartonId code kind reason status warehouseId scannedAt } currentStock { cartonId warehouseId status stockBatchId } } }`, { code }).then(data => data.factoryTrace), enabled: !!code, retry: false });
   const directory = useQuery({
     queryKey: ['qr-inventory', 'warehouses'],
@@ -72,18 +75,24 @@ export function TraceLookup({ warehouses, initialCode = '', title = 'Truy xuất
     return match ? [match.code, match.name].filter(Boolean).join(' · ') : 'Chưa xác định kho';
   };
   return <Card title={title}>
-    <form className="row-wrap items-end" onSubmit={e => { e.preventDefault(); setCode(input.trim()); }}>
+    <form className="row-wrap items-end" onSubmit={e => {
+      e.preventDefault();
+      const excluded = isExcludedTraceCode(input);
+      setInvalidCode(excluded);
+      setCode(excluded ? '' : input.trim());
+    }}>
       <label className="lbl" style={{ flex: '1 1 260px', minWidth: 0 }}>
-        Mã lô hàng / pallet / thùng / sản phẩm
+        Mã lô hàng / mã thùng
         <span className="search-input">
           <ScanLine size={18} aria-hidden />
-          <Input required value={input} onChange={e => setInput(e.target.value)} placeholder="BID / PID / CID / UID" />
+          <Input required value={input} onChange={e => { setInput(e.target.value); setInvalidCode(false); }} placeholder="BID / CID" />
         </span>
       </label>
       <Button type="submit" variant="primary" loading={trace.isFetching}>
         {!trace.isFetching && <Search size={16} aria-hidden />} Tra cứu
       </Button>
     </form>
+    {invalidCode && <p role="alert" className="danger">Vui lòng nhập mã lô (BID) hoặc mã thùng (CID).</p>}
     {code && <QueryState query={trace}>{t => <div className="stack" style={{ marginTop: 20 }}>
       <Fields cols={3} items={[
         { label: 'SKU', value: t.sku },

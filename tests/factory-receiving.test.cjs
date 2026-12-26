@@ -74,6 +74,7 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
     './FactoryPending': { FactoryPending: 'pending' },
     './FactoryReceiptHistory': { FactoryReceiptHistory: 'receipt-history' },
     './receiptHistoryModel': historyModel,
+    './receiptCartons': require('../src/features/warehouse-work/receiptCartons.ts'),
     './FactorySupplementPanel': { FactorySupplementAction: 'factory-supplement' },
     './DocumentQuarantinePanel': { DocumentQuarantinePanel: 'document-quarantine' },
     './workflow': workflowModule.exports,
@@ -90,7 +91,7 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
       useQueryClient: () => ({ invalidateQueries: async () => {}, setQueryData }),
     },
     '@/shared/auth/permissions': { hasOperation: (user, key) => user?.role === 'Admin' || user?.permissions?.includes(key) === true, hasScreen: (user, key) => user?.role === 'Admin' || user?.permissions?.includes(key) === true },
-    '@/shared/auth/AuthContext': { useAuth: () => ({ user: { role, permissions: role === 'WarehouseKeeper' ? ['api:WarehouseDocuments.Post', 'warehouse-inbound', 'warehouse-outbound', 'warehouse-transfers', 'warehouse-factory-requests'] : [], scope: { warehouseIds: scope } } }) },
+    '@/shared/auth/AuthContext': { useAuth: () => ({ user: { role, permissions: role === 'WarehouseKeeper' ? ['api:WarehouseDocuments.Post', 'api:WarehouseDocuments.FactoryReceiptGroups', 'warehouse-inbound', 'warehouse-outbound', 'warehouse-transfers', 'warehouse-factory-requests'] : [], scope: { warehouseIds: scope } } }) },
     '@/shared/api/http': { get() {}, http: { post } },
     '@/shared/api/errors': { errorMessage: e => e.message },
     '@/shared/ui': { Button: 'button', Card: 'section', Modal: 'modal', ConfirmDialog: 'confirm-dialog', PageHeader: 'header', QueryState: 'query', SimpleTable: 'table', SearchSelect: 'search-select' },
@@ -486,13 +487,18 @@ for (const scenario of [
   });
 }
 
-test('only the factory request queue loads pending dispatches; factory history loads only grouping', () => {
+test('the factory queue loads pending dispatches and both inbound tabs load receipt totals', () => {
   for (const scenario of [
     { factoryRequests: true, tab: 'factory', pending: true, groups: false },
     { factoryRequests: false, tab: 'history', pending: false, groups: true },
+    { factoryRequests: false, tab: 'todo', pending: false, groups: true },
   ]) {
     const queries = [];
-    page(states('', scenario.tab), [], undefined, { search: '', queries, factoryRequests: scenario.factoryRequests });
+    const docs = scenario.tab === 'todo' ? [{
+      document: { id: 'open', code: 'PNK-OPEN', kind: 'Receipt', reason: 'Factory', status: 'Open', warehouseId: 'warehouse' },
+      lines: [], cartons: [],
+    }] : [];
+    page(states('', scenario.tab), docs, undefined, { search: '', queries, factoryRequests: scenario.factoryRequests });
     assert.equal(queries.find(q => q.queryKey[0] === 'factory-pending').enabled, scenario.pending);
     assert.equal(queries.find(q => q.queryKey[1] === 'factory-receipt-groups').enabled, scenario.groups);
   }

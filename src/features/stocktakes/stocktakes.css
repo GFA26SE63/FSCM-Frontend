@@ -3,8 +3,7 @@
 .stocktake-form p { margin: 0; line-height: 1.6; }
 .stocktake-metadata summary { cursor: pointer; font-weight: 600; }
 .stocktake-metadata[open] summary { margin-bottom: 14px; }
-.stocktake-filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; padding: 16px; border: 1px solid var(--c-border-soft); border-radius: var(--radius); background: var(--c-surface); box-shadow: var(--shadow-card); }
-.stocktake-filters .lbl { min-width: 200px; flex: 1; }
+.stocktake-filters .filter-grid > :first-child { flex-grow: 2; }
 /* Long stocktake codes wrap inside the fixed-layout table instead of spilling over the next column. */
 .stocktakes-page .tbl td .btn { max-width: 100%; height: auto; min-height: 32px; padding: 4px 0; white-space: normal; overflow-wrap: anywhere; text-align: left; justify-content: flex-start; }
 .stocktake-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; width: 100%; }
@@ -22,7 +21,6 @@
 .stocktake-scanner .row { align-items: flex-end; flex-wrap: wrap; gap: 10px; }
 .stocktake-scanner .row .lbl { flex: 1; min-width: min(220px, 100%); }
 @media (max-width: 640px) {
-  .stocktake-filters .lbl { min-width: 100%; }
   .stocktake-line, .stocktake-scanner { padding: 12px; }
   .stocktake-actions .btn { flex: 1 1 auto; }
 }

@@ -13,6 +13,7 @@ import { useWarehouseListFilters, WarehouseListFilters } from '@/features/wareho
 import { warehouseReturnsApi, type ReplacementIssue, type WarehouseReturn } from './returns';
 import { useReceivingReasonOptions, useDisposalReasonOptions } from '@/shared/hooks/useInventoryReasonOptions';
 import { ReasonSelect } from './ReasonSelect';
+import { receiptCartonColumns } from './receiptCartons';
 
 const dispositions = [
   { value: 'Accepted', label: 'Đạt, nhập tồn' },
@@ -159,6 +160,16 @@ function receivedCount(receipt: WarehouseReturn) {
     .reduce((sum, row) => sum + (row.inspectedQuantity ?? row.quantity), 0);
 }
 
+function returnCartonCounts(receipt: WarehouseReturn) {
+  const inspected = receivedCount(receipt);
+  const damaged = receipt.cartons.reduce((sum, row) => sum +
+    (['Quarantined', 'Disposed', 'Released'].includes(row.disposition ?? '')
+      ? row.inspectedQuantity ?? row.quantity : row.quarantineQuantity ?? 0), 0);
+  const missing = receipt.status === 'Posted' ? Math.max(0, receipt.expectedQuantity - inspected)
+    : receipt.cartons.filter(row => row.disposition === 'Missing').reduce((sum, row) => sum + row.quantity, 0);
+  return { expected: receipt.expectedQuantity, received: inspected - damaged, missing, damaged };
+}
+
 function returnSourceLabel(receipt: WarehouseReturn) {
   return receipt.sourceKind === 'Delivery' ? 'Giao không thành công' : 'Trả hoặc thu hồi';
 }
@@ -224,8 +235,7 @@ export function WarehouseReturnsPanel({ basePath, receiptId, warehouseName, show
           { header: 'Mã phiếu', cell: receipt => <b className="warehouse-document-code">{receipt.code}</b> },
           { header: 'Kho nhận', cell: receipt => warehouseName(receipt.warehouseId) },
           { header: 'Nguồn hàng về', cell: returnSourceLabel },
-          { header: 'Thùng dự kiến', align: 'right', cell: receipt => receipt.expectedQuantity },
-          { header: 'Thùng thực nhận', align: 'right', cell: receivedCount },
+          ...receiptCartonColumns(returnCartonCounts),
           { header: 'Trạng thái', cell: returnStatus },
           ...(showHistory ? [{ header: 'Thời điểm ghi sổ', cell: (receipt: WarehouseReturn) => formatInstantDateTime(receipt.postedAt) }] : []),
           { header: 'Thao tác', cell: receipt => <Link className="btn btn-sm" to={detailPath(receipt)}

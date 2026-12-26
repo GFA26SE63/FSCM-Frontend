@@ -8,8 +8,10 @@ import type { User } from '../types';
 
 export function UserStatusButton({
   user,
+  size = 'sm',
 }: {
-  user: User;
+  user: Pick<User, 'id' | 'role' | 'isActive' | 'fullName' | 'email'>;
+  size?: 'sm' | 'md';
 }) {
   const auth = useAuth();
   const mutation = useSetUserStatus();
@@ -27,7 +29,7 @@ export function UserStatusButton({
   return (
     <>
       <Button
-        size="sm"
+        size={size}
         variant={user.isActive ? 'danger' : 'primary'}
         onClick={() => {
           setReason('');

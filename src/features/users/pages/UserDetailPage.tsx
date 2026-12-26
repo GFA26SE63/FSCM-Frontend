@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation, useNavigate, useParams } from '@/shared/router/compat';
+import { useLocation, useParams } from '@/shared/router/compat';
 import {
   Button,
   Card,
@@ -17,12 +17,19 @@ import { UserDialog } from '../components/UserDialog';
 import { RoleAssignmentDialog } from '../components/RoleAssignmentDialog';
 import { AssignmentPicker } from '../components/AssignmentPicker';
 import { UserAuditPanel } from '../components/UserAuditPanel';
-import type { ScopeKind } from '../types';
+import { UserStatusButton } from '../components/UserStatusButton';
+import type { ScopeKind, ScopeOption } from '../types';
+
+const scopeDetailPath: Record<ScopeKind, (item: ScopeOption) => string> = {
+  warehouses: item => `/whs/${encodeURIComponent(item.code)}`,
+  regions: item => `/whs/regions/${encodeURIComponent(item.id)}`,
+  'sales-groups': item => `/regions/${encodeURIComponent(item.code)}`,
+  retailers: item => `/retailers/${encodeURIComponent(item.id)}`,
+};
 
 export function UserDetailPage() {
   const { id = '' } = useParams();
   const { state } = useLocation<{ fromStaffTable?: boolean }>();
-  const navigate = useNavigate();
   const auth = useAuth();
   const now = useCurrentTime();
   const query = useUser(id);
@@ -69,7 +76,7 @@ export function UserDetailPage() {
               title={user.fullName}
               subtitle={user.email}
               actions={
-                (can(auth.user, 'users.edit') || can(auth.user, 'users.assignRole')) &&
+                (can(auth.user, 'users.edit') || can(auth.user, 'users.assignRole') || can(auth.user, 'users.status')) &&
                 user.role !== 'Admin' ? (
                   <div style={{ display: 'flex', gap: 8 }}>
                   {can(auth.user, 'users.edit') && <Button
@@ -78,6 +85,7 @@ export function UserDetailPage() {
                     Sửa tài khoản
                   </Button>}
                   {can(auth.user, 'users.assignRole') && <Button onClick={() => setAssigningRole(true)}>Đổi vai trò</Button>}
+                  <UserStatusButton user={user} size="md" />
                   </div>
                 ) : undefined
               }
@@ -125,6 +133,7 @@ export function UserDetailPage() {
                       value={scope.ids}
                       onChange={() => undefined}
                       readOnly
+                      detailPath={scopeDetailPath[scope.kind]}
                     />
                   ))}
 
@@ -137,18 +146,6 @@ export function UserDetailPage() {
                 )}
               </div>
             </Card>
-
-            {(user.businessRole ?? user.role) === 'Retailer' && user.scope.retailerIds.length > 0 && (
-              <Card title="Hồ sơ nhà bán lẻ liên kết">
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {user.scope.retailerIds.map((retailerId) => (
-                    <Button key={retailerId} size="sm" onClick={() => navigate(`/retailers/${retailerId}`)}>
-                      Mở chi tiết nhà bán lẻ
-                    </Button>
-                  ))}
-                </div>
-              </Card>
-            )}
 
             {hasOperation(auth.user, 'api:Users.List') && (
               <>

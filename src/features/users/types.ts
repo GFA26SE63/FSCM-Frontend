@@ -30,7 +30,7 @@ export interface UserScope {
 }
 
 /**
- * Query user(id) chưa trả trạng thái, provider hoặc ngày tạo.
+ * Query userRead(id) trả trạng thái hoạt động và phạm vi của tài khoản.
  * Không dùng kiểu User thay cho response này.
  */
 export interface UserDetail {
@@ -38,6 +38,7 @@ export interface UserDetail {
   email: string;
   fullName: string;
   role: UserRole;
+  isActive: boolean;
   businessRole?: string;
   roleDefinitionId?: string;
   mustChangePassword: boolean;

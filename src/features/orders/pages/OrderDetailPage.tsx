@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import {
   Link,
+  useLocation,
   useParams,
 } from '@/shared/router/compat';
 import { allocationTracePath, allocationTracePermission } from '@/features/allocation/allocationTraceApi';
@@ -36,6 +37,7 @@ import {
 import { useOrder } from '../hooks';
 import { OrderTotals } from '../components/OrderTotals';
 import { DeliveryPlanPanel } from '../delivery-waves/DeliveryPlanPanel';
+import { InvoicePrintButton } from '../delivery-waves/InvoicePrintButton';
 import { OrderCartons } from '../components/OrderCartons';
 import { useOrderSales } from '../orderSales';
 import {
@@ -279,8 +281,10 @@ function PriceBreakdown({
 
 function OrderBody({
   order,
+  invoiceId,
 }: {
   order: OrderDetail;
+  invoiceId: string | null;
 }) {
   const { user } = useAuth();
   const { salesNameOf } = useOrderSales([order.createdByUserId]);
@@ -320,7 +324,7 @@ function OrderBody({
       }) => (
         <>
           <PageHeader
-            back="/orders"
+            back={invoiceId ? '/orders/invoices' : '/orders'}
             title={
               `${order.parentSalesOrderId ? 'Phiếu giao hàng' : 'Đơn'} ${order.orderCode}`
             }
@@ -332,6 +336,7 @@ function OrderBody({
             }
             actions={
               <div className="row-wrap">
+                {invoiceId && <InvoicePrintButton invoice={{ id: invoiceId, executionOrderId: order.id }} />}
                 {canViewTrace && (
                   <Button
                     onClick={() =>
@@ -753,6 +758,8 @@ export function OrderDetailPage() {
   const {
     orderId = '',
   } = useParams();
+  const { search } = useLocation();
+  const invoiceId = new URLSearchParams(search).get('invoice');
 
   const query =
     useOrder(orderId);
@@ -762,6 +769,7 @@ export function OrderDetailPage() {
       {(order) => (
         <OrderBody
           order={order}
+          invoiceId={invoiceId}
         />
       )}
     </QueryState>

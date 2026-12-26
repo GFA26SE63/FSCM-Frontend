@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Fields, Modal, SimpleTable } from '@/shared/ui';
 import { formatDate, formatInstantDateTime } from '@/shared/lib/dates';
-import { combinedLines, dispatchLabel, rowCartons, rowStatus, type HistoryDoc, type HistoryRow } from './receiptHistoryModel';
+import { combinedLines, dispatchLabel, rowStatus, type HistoryDoc, type HistoryRow } from './receiptHistoryModel';
+import { factoryReceiptCounts, receiptCartonColumns } from './receiptCartons';
 
 /**
  * PNK history for factory receipts: one row per dispatch note. A note received on several older per-pallet PNKs
@@ -25,7 +26,7 @@ export function FactoryReceiptHistory<T extends HistoryDoc>({ rows, whName, stat
       </div> },
       { header: 'Phiếu xuất nhà máy', width: '280px', cell: r => dispatchLabel(r) },
       { header: 'Kho nhận', width: '200px', cell: r => whName(r.docs[0].document.warehouseId) },
-      { header: 'Số thùng', width: '120px', cell: r => `${rowCartons(r)} carton` },
+      ...receiptCartonColumns<HistoryRow<T>>(r => factoryReceiptCounts(r.docs, r.group)),
       { header: 'Trạng thái', width: '150px', cell: r => chip(rowStatus(r)) },
     ]} empty="Không có chứng từ phù hợp." />
     <Modal
@@ -48,7 +49,9 @@ export function FactoryReceiptHistory<T extends HistoryDoc>({ rows, whName, stat
           <SimpleTable rows={shown.docs} columns={[
             { header: 'Mã PNK', cell: w => w.document.code },
             { header: 'Lập lúc', cell: w => formatInstantDateTime(w.document.createdAt) },
-            { header: 'Số thùng', align: 'right', cell: w => `${w.lines.reduce((s, l) => s + l.quantity, 0)} carton` },
+            ...receiptCartonColumns<T>(w => factoryReceiptCounts([w], shown.group && {
+              ...shown.group, expectedCartons: null, pallets: shown.group.pallets.filter(p => p.documentId === w.document.id),
+            })),
             { header: 'Trạng thái', cell: w => chip(w.document.status) },
             { header: '', align: 'right', cell: w => <button className="btn btn-sm" onClick={() => { setShown(null); onOpen(w.document.id); }}>Xem & in phiếu</button> },
           ]} />
