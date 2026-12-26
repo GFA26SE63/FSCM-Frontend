@@ -1,0 +1,2 @@
+/* Panels keep the page's own spacing between filter card and table (.page gap). */
+.allocation-panel:not([hidden]) { display: flex; flex-direction: column; gap: inherit; }
