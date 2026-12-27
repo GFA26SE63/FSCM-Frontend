@@ -6,6 +6,7 @@ export interface SystemSettings {
   allocationCutoffTimes: string[];
   dmaxRetailerKm: number;
   orderStepCartons: number;
+  maxComplaintImages?: number;
   defaultMlorRatio: number;
   orderCompletionGraceDays: number;
   quoteResponseWindowMinutes?: number;

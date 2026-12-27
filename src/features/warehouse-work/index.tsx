@@ -615,7 +615,21 @@ export function WarehouseOperationsPage({ workflow, factoryRequests = false }: {
         {reason === 'Order' && <><p>Chọn các đơn có đơn thực hiện tại kho để phát hành một yêu cầu xuất tổng.{orderIds.length > 0 && <> Đã chọn <b>{orderIds.length}</b> đơn.</>}</p>{pickings.isError && <p role="alert">{errorMessage(pickings.error)}</p>}<SimpleTable paginate={false} rows={pickings.data?.rows ?? []} columns={[
           { header: 'Chọn', cell: p => <input type="checkbox" aria-label={`Chọn đơn ${p.orderCode}`} disabled={!!pickingBlock(p) || !p.orderId} checked={orderIds.includes(p.orderId)} onChange={e => setOrderIds(e.target.checked ? [...orderIds, p.orderId] : orderIds.filter(id => id !== p.orderId))} /> },
           { header: 'Đơn / khách hàng', cell: p => <>{p.orderCode} · {p.retailerName}{pickingBlock(p) && <div className="muted small">{pickingBlock(p)}</div>}</> },
-          { header: 'Lô hàng theo phân bổ', cell: p => p.items.map(i => `${i.sku}: ${i.batchCode} (${i.requestedQuantity} carton)`).join('; ') },
+          { header: 'Lô hàng theo phân bổ', cell: p => {
+            const warehouseCode = executionWarehouses?.find(w => w.id === wh)?.code;
+            return <details>
+              <summary style={{ cursor: 'pointer', minHeight: 32, alignContent: 'center' }}>{new Set(p.items.map(i => i.sku)).size} SKU · <b>{p.items.reduce((sum, i) => sum + i.requestedQuantity, 0)}</b> carton</summary>
+              <div role="table" style={{ display: 'grid', gridTemplateColumns: 'auto auto auto', justifyContent: 'start', gap: '4px 24px', marginTop: 8 }}>
+                {['SKU', 'Mã lô', 'Số carton'].map((h, col) => <span key={h} role="columnheader" className="muted small" style={col === 2 ? { textAlign: 'right' } : undefined}>{h}</span>)}
+                {p.items.map((i, n) => <div key={n} role="row" style={{ display: 'contents' }}>
+                  <span role="cell">{i.sku}</span>
+                  {/* Kho và SKU đã hiển thị nên bỏ tiền tố trùng; di chuột để xem mã đầy đủ. */}
+                  <span role="cell" title={i.batchCode}>{i.batchCode.replace(`${warehouseCode}-${i.sku}-`, '')}</span>
+                  <span role="cell" style={{ textAlign: 'right' }}>{i.requestedQuantity}</span>
+                </div>)}
+              </div>
+            </details>;
+          } },
         ]} empty={!wh ? 'Chọn kho xuất để xem đơn.' : pickings.isLoading ? 'Đang tải đơn…' : 'Kho chưa có đơn thực hiện chờ soạn.'} />
           {pickings.data && pickings.data.totalCount > 0 && <Pagination currentPage={pickCursors.length} totalCount={pickings.data.totalCount} pageSize={pickPaging.size} itemCount={pickings.data.rows.length}
             totalPages={Math.max(1, Math.ceil(pickings.data.totalCount / pickPaging.size))} loading={pickings.isFetching}
