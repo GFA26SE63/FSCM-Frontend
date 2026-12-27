@@ -1,0 +1,13 @@
+.complaint-detail-tabs {
+  min-width: 0;
+}
+
+.complaint-detail-tabs .tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+.complaint-detail-tabs .tab {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
