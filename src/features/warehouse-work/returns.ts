@@ -44,10 +44,11 @@ export const warehouseReturnsApi = {
       }
     }`).then(data => data.warehouseReturnReads),
   open: (sourceKind: 'Delivery' | 'Claim', sourceId: string) => post<WarehouseReturn>(base, { sourceKind, sourceId }),
-  collect: ({ id, version, file }: { id: string; version: number; file: File }) => {
+  collect: ({ id, version, file, replacePhoto = false }: { id: string; version: number; file: File; replacePhoto?: boolean }) => {
     const form = new FormData();
     form.append('expectedVersion', String(version));
     form.append('file', file);
+    if (replacePhoto) form.append('replacePhoto', 'true');
     return http.post<WarehouseReturn>(`${base}/${id}/collect`, form, {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 60_000,

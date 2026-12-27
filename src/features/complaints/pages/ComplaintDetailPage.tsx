@@ -134,7 +134,8 @@ export function ComplaintDetailPage() {
               </div>}
             <PickupPhoto key={c.warehouseReturnId} receiptId={c.warehouseReturnId}
               canRead={hasOperation(user, 'api:WarehouseDocuments.CollectionPhoto')}
-              version={c.warehouseReturnStatus === 'Open' && hasOperation(user, 'api:WarehouseDocuments.CollectReturn')
+              collected={c.warehouseReturnStatus === 'Collected'}
+              version={['Open', 'Collected'].includes(c.warehouseReturnStatus ?? '') && hasOperation(user, 'api:WarehouseDocuments.CollectReturn')
                 ? c.warehouseReturnVersion ?? undefined : undefined} />
           </Card>}
           {c.documents && c.documents.length > 0 && <Card title="Phiếu trả hàng / thu hồi">
