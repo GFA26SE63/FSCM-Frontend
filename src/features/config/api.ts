@@ -21,6 +21,7 @@ export const configApi = {
       allocationCutoffTimes: values.get('allocation.cutoff_times') as string[] ?? [],
       dmaxRetailerKm: Number(values.get('allocation.service_radius_meters')) / 1000,
       orderStepCartons: Number(values.get('order.order_step_cartons') ?? 1),
+      maxComplaintImages: Number(values.get('complaint.max_evidence_images') ?? 5),
       defaultMlorRatio: Number(values.get('mlor.default_ratio') ?? 0.25),
       orderCompletionGraceDays: Number(values.get('order.completion_grace_days') ?? 0),
       ...(typeof quoteResponseWindowMinutes === 'number' ? { quoteResponseWindowMinutes } : {}),
