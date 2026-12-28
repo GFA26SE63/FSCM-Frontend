@@ -5,7 +5,7 @@ import type { Shipment } from '@/features/shipments/types';
 export interface WarehouseReturn {
   id: string;
   code: string;
-  sourceKind: 'Delivery' | 'Claim' | 'DeliveryLoss';
+  sourceKind: 'Delivery' | 'Claim' | 'ClaimSupplement' | 'DeliveryLoss';
   sourceId: string;
   warehouseId: string;
   status: string;
@@ -15,6 +15,12 @@ export interface WarehouseReturn {
   postedAt?: string | null;
   createdAt?: string | null;
   collectionRetryAt?: string | null;
+  discrepancyReason?: string | null;
+  firstPostedAt?: string | null;
+  /** Set on a supplement: the receipt it adds to. */
+  original?: { receiptId: string; code: string; claimId: string; number: number } | null;
+  supplements: { receiptId: string; code: string; number: number; status: string; receivedQuantity: number;
+    discrepancyReason?: string | null; postedAt?: string | null }[];
   cartons: { labelId: string; qrCode: string; quantity: number; disposition?: string; note?: string; location?: string; inspectedQuantity?: number | null; quarantineQuantity?: number | null;
     posted?: boolean; sourceQrCode?: string | null }[];
 }
@@ -39,7 +45,9 @@ export const warehouseReturnsApi = {
   list: () => graphql<{ warehouseReturnReads: WarehouseReturn[] }>(`
     query WarehouseReturns {
       warehouseReturnReads {
-        id code sourceKind sourceId warehouseId status expectedQuantity receivedQuantity version createdAt postedAt collectionRetryAt
+        id code sourceKind sourceId warehouseId status expectedQuantity receivedQuantity version createdAt postedAt collectionRetryAt discrepancyReason firstPostedAt
+        original { receiptId code claimId number }
+        supplements { receiptId code number status receivedQuantity discrepancyReason postedAt }
         cartons { labelId qrCode quantity disposition note location inspectedQuantity quarantineQuantity posted sourceQrCode }
       }
     }`).then(data => data.warehouseReturnReads),
@@ -60,8 +68,10 @@ export const warehouseReturnsApi = {
     receipt: WarehouseReturn; qrCode: string; disposition: string; note: string; location: string;
     quantity?: number; quarantineQuantity?: number;
   }) => post<WarehouseReturn>(`${base}/${receipt.id}/inspect`, { expectedVersion: receipt.version, ...body }),
-  post: ({ receipt, discrepancyReason, retryAt }: { receipt: WarehouseReturn; discrepancyReason: string; retryAt?: string }) =>
-    post<WarehouseReturn>(`${base}/${receipt.id}/post`, { expectedVersion: receipt.version, discrepancyReason, retryAt }),
+  post: ({ receipt, discrepancyReason }: { receipt: WarehouseReturn; discrepancyReason: string }) =>
+    post<WarehouseReturn>(`${base}/${receipt.id}/post`, { expectedVersion: receipt.version, discrepancyReason }),
+  openSupplement: (receipt: WarehouseReturn) =>
+    post<WarehouseReturn>(`${base}/${receipt.id}/supplements`, { expectedVersion: receipt.version }),
   reportDeliveryLoss: ({ id, version, reason, evidence }: { id: string; version: number; reason: string; evidence: string }) =>
     post<WarehouseReturn>(`/warehouse-documents/delivery-loss/${id}`, { expectedVersion: version, reason, evidence }),
   confirmDeliveryLoss: ({ id, version, vehicleEmpty }: { id: string; version: number; vehicleEmpty: boolean }) =>

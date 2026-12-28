@@ -10,6 +10,7 @@ import { useComplaint, useComplaintEvidence } from '../hooks';
 import { ResolveDialog } from '../components/ResolveDialog';
 import { CompleteHandlingDialog } from '../components/CompleteHandlingDialog';
 import { PickupPhoto } from '../components/PickupPhoto';
+import { ReturnProgress } from '../components/ReturnProgress';
 import { complaintRefundStatus, requestTypeLabel, settlementLabel } from '../types';
 import './complaint-detail.css';
 
@@ -106,7 +107,9 @@ export function ComplaintDetailPage() {
               { label: 'Kho nhận hàng trả', value: [c.returnWarehouseName, c.returnWarehouseCode].filter(Boolean).join(' · ') || 'Chưa có thông tin kho' },
             ]} />
             <p>Hàng được thu hồi về kho của chuyến giao liên quan.</p>
-            <p>{c.warehouseReturnCode} · {c.warehouseReturnStatus === 'Posted' ? 'Kho đã ghi sổ' : c.warehouseReturnStatus === 'Collected' ? 'Đã lấy hàng, chờ kho nhận' : 'Chờ lấy hàng hoặc giao tại kho'}</p>
+            <p>{c.warehouseReturnCode} · {c.warehouseReturnStatus === 'Posted' ? 'Kho đã ghi sổ' : c.warehouseReturnStatus === 'AwaitingSupplement' ? 'Còn thiếu hàng, chờ kho nhận bổ sung' : c.warehouseReturnStatus === 'Collected' ? 'Đã lấy hàng, chờ kho nhận' : 'Chờ lấy hàng hoặc giao tại kho'}</p>
+            <ReturnProgress receiptId={c.warehouseReturnId} waiting={c.warehouseReturnStatus === 'AwaitingSupplement'}
+              approved={c.approvedQuantity ?? 0} received={c.warehouseReturnReceivedQuantity ?? 0} />
             {c.collectionRetryAt && c.warehouseReturnStatus === 'Open' && <p>Hẹn lấy lại {formatDateTime(c.collectionRetryAt)}</p>}
             {c.zeroCollectionWaived && <Callout tone="info">Kho ghi nhận thu hồi thực tế 0 thùng. Quản trị viên đã duyệt miễn thu hồi để xuất hàng đổi.</Callout>}
             {c.status === 'Approved' && c.resolutionType === 'Replacement' && c.replacementStatus === 'Approved' &&
@@ -153,7 +156,7 @@ export function ComplaintDetailPage() {
           <section role="tabpanel" aria-label="Giao bù / đổi" className="stack"
             hidden={tab !== 'replacement'} style={tab !== 'replacement' ? { display: 'none' } : undefined}>
           {c.resolutionType === 'Replacement' && <Card title="Giao bù hoặc đổi hàng">
-            <p>{c.replacementStatus === 'Cancelled' ? 'Đã đóng hồ sơ, dừng đổi hàng' : c.replacementStatus === 'Received' ? 'Đã nhận hàng thay thế' : c.replacementStatus === 'Shipped' ? 'Đang giao hàng thay thế' : c.replacementStatus === 'Preparing' ? 'Đã soạn hàng, chờ điều phối' : !c.physicalHandlingCompleted ? 'Chờ kho xử lý hàng trả' : 'Chờ kho soạn hàng thay thế'}</p>
+            <p>{c.replacementStatus === 'Cancelled' ? 'Đã đóng hồ sơ, dừng đổi hàng' : c.replacementStatus === 'Received' ? 'Đã nhận hàng thay thế' : c.replacementStatus === 'Shipped' ? 'Đang giao hàng thay thế' : c.replacementStatus === 'Preparing' ? 'Đã soạn hàng, chờ điều phối' : c.warehouseReturnStatus === 'AwaitingSupplement' ? 'Chờ thu hồi đủ hoặc chốt thu hồi. Chưa thể soạn hàng đổi.' : !c.physicalHandlingCompleted ? 'Chờ kho xử lý hàng trả' : 'Chờ kho soạn hàng thay thế'}</p>
             {c.replacementShipmentId && hasScreen(user, 'readiness') &&
               <Button onClick={() => navigate(`/readiness?transport=replacement&replacementShipment=${encodeURIComponent(c.replacementShipmentId!)}`)}>
                 Xem phiếu giao hàng thay thế
