@@ -20,6 +20,8 @@
 .config-page .config-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px 0 8px; border-top: 1px solid var(--c-border-soft); }
 .config-page .config-subtabs { padding: 16px; background: var(--c-surface); border: 1px solid var(--c-border-soft); border-radius: var(--radius); }
 .config-page .config-subtabs .pills { gap: 10px; flex-wrap: wrap; }
+.config-page .config-subtabs--scroll .pills { flex-wrap: nowrap; overflow-x: auto; padding: 4px 4px 10px; scrollbar-width: thin; }
+.config-page .config-subtabs--scroll .pill { flex: 0 0 auto; white-space: nowrap; scroll-margin-inline: 12px; }
 .config-page .tabs { flex-wrap: wrap; }
 @container (max-width: 900px) {
   .config-page .config-fields--four { grid-template-columns: repeat(2, minmax(0, 1fr)); }

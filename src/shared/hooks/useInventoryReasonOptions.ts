@@ -56,9 +56,12 @@ export interface ReceivingReasonLists {
   quarantineLocations: ReasonSetting[];
   discrepancyReasons: ReasonSetting[];
 }
+export interface ReceivingReasonSettings extends ReceivingReasonLists {
+  returnDiscrepancyReasons: ReasonSetting[];
+}
 const receivingFields = 'quarantineReasons { label enabled } quarantineLocations { label enabled } discrepancyReasons { label enabled }';
 
-/** Mục đang dùng, cho form nhận hàng từ nhà máy. */
+/** Mục đang dùng, cho form nhận hàng từ nhà máy; `forReturns` lấy lý do chênh lệch nhập trả. */
 export const useReceivingReasonOptions = (forReturns = false) => useQuery({
   queryKey: ['inventory-reasons', 'receiving-options', forReturns],
   queryFn: async () => (await graphql<{ receivingReasonOptions: ReceivingReasonLists }>(
@@ -69,7 +72,7 @@ export const useReceivingReasonOptions = (forReturns = false) => useQuery({
 /** Toàn bộ mục kèm công tắc, cho trang cấu hình. */
 export const useReceivingReasonSettings = () => useQuery({
   queryKey: ['inventory-reasons', 'receiving-settings'],
-  queryFn: async () => (await graphql<{ receivingReasonSettingsRead: ReceivingReasonLists }>(
-    `query { receivingReasonSettingsRead { ${receivingFields} } }`,
+  queryFn: async () => (await graphql<{ receivingReasonSettingsRead: ReceivingReasonSettings }>(
+    `query { receivingReasonSettingsRead { ${receivingFields} returnDiscrepancyReasons { label enabled } } }`,
   )).receivingReasonSettingsRead,
 });

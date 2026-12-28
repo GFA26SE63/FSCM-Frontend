@@ -138,14 +138,14 @@ function ComplaintImageLimitForm({ initial }: { initial: number }) {
 }
 
 export function InventoryReasonSettingsSection() {
-  const [tab, setTab] = useState<'lock' | 'disposal' | 'returns' | 'replenishment' | 'quarantineReason' | 'quarantineLocation' | 'discrepancy' | 'evidenceLimit'>('lock');
+  const [tab, setTab] = useState<'lock' | 'disposal' | 'returns' | 'replenishment' | 'quarantineReason' | 'quarantineLocation' | 'discrepancy' | 'returnDiscrepancy' | 'evidenceLimit'>('lock');
   const settings = useSettings();
   const receiving = useReceivingReasonSettings();
   const replenishment = useReplenishmentReasonSettings();
   const locks = useInventoryLockReasonOptions();
   const disposal = useDisposalReasonSettings();
   return <>
-    <div className="config-subtabs">
+    <div className="config-subtabs config-subtabs--scroll">
       <Tabs variant="pills" items={[
         { key: 'lock', label: 'Lý do khóa hàng' },
         { key: 'disposal', label: 'Lý do hủy hàng' },
@@ -154,6 +154,7 @@ export function InventoryReasonSettingsSection() {
         { key: 'quarantineReason', label: 'Lý do cách ly' },
         { key: 'quarantineLocation', label: 'Vị trí cách ly' },
         { key: 'discrepancy', label: 'Lý do chênh lệch nhận hàng' },
+        { key: 'returnDiscrepancy', label: 'Lý do chênh lệch nhập trả' },
         { key: 'evidenceLimit', label: 'Ảnh bằng chứng' },
       ]} value={tab} onChange={setTab} />
     </div>
@@ -177,6 +178,7 @@ export function InventoryReasonSettingsSection() {
       ['quarantineReason', 'Lý do cách ly', 'receiving.quarantine_reasons', 'cách ly', 'quarantineReasons'],
       ['quarantineLocation', 'Vị trí cách ly', 'receiving.quarantine_locations', 'vị trí cách ly', 'quarantineLocations'],
       ['discrepancy', 'Lý do chênh lệch nhận hàng', 'receiving.discrepancy_reasons', 'chênh lệch', 'discrepancyReasons'],
+      ['returnDiscrepancy', 'Lý do chênh lệch nhập trả', 'receiving.return_discrepancy_reasons', 'chênh lệch nhập trả', 'returnDiscrepancyReasons'],
     ] as const).map(([key, title, configKey, noun, field]) =>
       <div key={key} role="tabpanel" aria-label={title} hidden={tab !== key} className="config-subpanel">
         <QueryState query={receiving}>{lists => <SimpleReasonsForm key={JSON.stringify(lists[field])} initial={lists[field]}
