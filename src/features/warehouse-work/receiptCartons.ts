@@ -13,9 +13,9 @@ const fields = [
   ['expected', 'Dự kiến'], ['received', 'Đã nhận'], ['missing', 'Thiếu'], ['damaged', 'Hỏng'],
 ] as const;
 
-export function receiptCartonColumns<T>(counts: (row: T) => ReceiptCartonCounts): SimpleColumn<T>[] {
+export function receiptCartonColumns<T>(counts: (row: T) => ReceiptCartonCounts, damagedHeader = 'Hỏng'): SimpleColumn<T>[] {
   return fields.map(([key, header]) => ({
-    header,
+    header: key === 'damaged' ? damagedHeader : header,
     headerGroup: 'Số thùng',
     align: 'center',
     width: '76px',

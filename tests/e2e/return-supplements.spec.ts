@@ -68,7 +68,7 @@ for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     const writes = await mockWarehouse(page, [openSupplement]);
     await page.goto('/warehouse-inbound/original?source=Return&tab=todo');
-    await expect(page.getByText('Đã nhận 2/4 thùng.', { exact: false })).toBeVisible();
+    await expect(page.getByText('2/4 thùng', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Quét hoặc nhập tem')).toHaveCount(0);
     await page.getByRole('button', { name: 'Nhận bổ sung hàng thu hồi' }).click();
 
@@ -85,7 +85,10 @@ for (const width of [375, 1280]) {
 
     expect(writes[0]).toEqual({ path: 'original/supplements', body: { expectedVersion: 3 } });
     expect(writes[2]).toEqual({ path: 'extra/post', body: { expectedVersion: 2, discrepancyReason: reason } });
-    await expect(page.getByText('Đã nhận 3/4 thùng.', { exact: false })).toBeVisible();
+    // The original keeps its own numbers and cartons.
+    await expect(page.getByText('Còn 1 thùng chờ nhận bổ sung.', { exact: false })).toBeVisible();
+    await expect(page.getByText('2/4 thùng', { exact: true })).toBeVisible();
+    await expect(page.getByText('C3', { exact: true })).toHaveCount(0);
     const history = page.getByRole('row').filter({ hasText: 'Bổ sung lần 1' });
     await expect(history).toContainText('28/12/2026');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBeTruthy();
@@ -93,15 +96,18 @@ for (const width of [375, 1280]) {
 
     await history.getByRole('link', { name: 'PNK-TRA-1-BS1' }).click();
     await expect(page.getByText('Phiếu nhận bổ sung · PNK-TRA-1-BS1')).toBeVisible();
+    await expect(page.getByText('1/2 thùng', { exact: true })).toBeVisible();
+    await expect(page.getByText('C3', { exact: true })).toBeVisible();
+    if (process.env.E2E_CAPTURE_RETURNS) await page.screenshot({ path: `${process.env.E2E_CAPTURE_RETURNS}/child-${width}.png`, fullPage: true });
     await page.getByRole('link', { name: 'PNK-TRA-1', exact: true }).click();
-    await expect(page.getByText('Tổng hợp thu hồi')).toBeVisible();
+    await expect(page.getByText('Thu hồi và nhận bổ sung')).toBeVisible();
   });
 }
 
 test('the supplement action needs its permission', async ({ page }) => {
   await mockWarehouse(page, [], 'WarehouseKeeper');
   await page.goto('/warehouse-inbound/original?source=Return&tab=todo');
-  await expect(page.getByText('Tổng hợp thu hồi')).toBeVisible();
+  await expect(page.getByText('Thu hồi và nhận bổ sung')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Nhận bổ sung hàng thu hồi' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Chốt thu hồi' })).toHaveCount(0);
 });
@@ -177,4 +183,36 @@ test('exchanging goods that never came back needs evidence', async ({ page }) =>
   await expect(dialog.getByRole('button', { name: 'Xác nhận chốt' })).toBeDisabled();
   await dialog.getByRole('radio', { name: 'Không đổi và đóng hồ sơ, vì khách không trả hàng' }).check();
   await expect(dialog.getByRole('button', { name: 'Xác nhận chốt' })).toBeEnabled();
+});
+
+test('the lists show each receipt on its own and link both ways', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockWarehouse(page, [openSupplement]);
+  const cell = (disposition: string, qrCode: string) => ({ ...carton(qrCode, disposition, true), location: 'Khu cách ly' });
+  const complete = [
+    { ...base, id: 'original', code: 'PNK-TRA-1', sourceKind: 'Claim', sourceId: 'claim', closure: null, status: 'Posted', version: 4,
+      expectedQuantity: 2, receivedQuantity: 2, createdAt: '2026-12-28T01:00:00Z', firstPostedAt: '2026-12-28T02:00:00Z', postedAt: '2026-12-28T03:00:00Z',
+      discrepancyReason: reason, cartons: [cell('Quarantined', 'C1')],
+      supplements: [{ receiptId: 'extra', code: 'PNK-TRA-2', number: 1, status: 'Posted', receivedQuantity: 1, discrepancyReason: null, postedAt: '2026-12-28T03:00:00Z' }] },
+    { ...base, id: 'extra', code: 'PNK-TRA-2', sourceKind: 'ClaimSupplement', sourceId: 'link', closure: null, status: 'Posted', version: 3,
+      expectedQuantity: 1, receivedQuantity: 1, createdAt: '2026-12-28T02:30:00Z', firstPostedAt: '2026-12-28T03:00:00Z', postedAt: '2026-12-28T03:00:00Z',
+      original: { receiptId: 'original', code: 'PNK-TRA-1', claimId: 'claim', number: 1 }, cartons: [cell('Quarantined', 'C2')] },
+  ];
+  await page.route('**/graphql', async route => {
+    if (!route.request().postData()?.includes('warehouseReturnReads')) return route.fallback();
+    return route.fulfill({ json: { data: { warehouseReturnReads: complete } } });
+  });
+  await page.goto('/warehouse-inbound?source=Return&tab=history');
+  const numbers = async (source: RegExp) => (await page.locator('tbody tr').filter({ hasText: source }).getByRole('cell').allInnerTexts()).slice(3, 7);
+  await expect(page.locator('tbody tr').filter({ hasText: /Trả hoặc thu hồi/ })).toBeVisible();
+  expect(await numbers(/Trả hoặc thu hồi/)).toEqual(['2', '1', '1', '1']);
+  expect(await numbers(/Bổ sung lần 1 cho/)).toEqual(['1', '1', '0', '1']);
+  await expect(page.locator('tbody tr').filter({ hasText: /Trả hoặc thu hồi/ })).toContainText('09:00 28/12/2026');
+  if (process.env.E2E_CAPTURE_RETURNS) await page.screenshot({ path: `${process.env.E2E_CAPTURE_RETURNS}/list.png` });
+  await page.locator('tbody tr').filter({ hasText: /Trả hoặc thu hồi/ }).getByRole('link', { name: 'PNK-TRA-2' }).click();
+  await expect(page.getByText('Phiếu nhận bổ sung · PNK-TRA-2')).toBeVisible();
+  await expect(page.getByText('1/1 thùng', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'PNK-TRA-1', exact: true }).click();
+  await expect(page.getByText('1/2 thùng', { exact: true })).toBeVisible();
+  await expect(page.getByText(reason)).toBeVisible();
 });
