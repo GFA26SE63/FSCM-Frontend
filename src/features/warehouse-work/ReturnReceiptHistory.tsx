@@ -4,8 +4,8 @@ import { SimpleTable } from '@/shared/ui';
 import type { WarehouseReturn } from './returns';
 
 /** Every collection of one return: the original receipt, then its supplements in order. */
-export function ReturnReceiptHistory({ receipt, receiptPath }: {
-  receipt: WarehouseReturn; receiptPath: (id: string, posted: boolean) => string;
+export function ReturnReceiptHistory({ receipt, receiptPath, supplementsOnly = false }: {
+  receipt: WarehouseReturn; receiptPath: (id: string, posted: boolean) => string; supplementsOnly?: boolean;
 }) {
   const later = receipt.supplements.reduce((sum, row) => sum + row.receivedQuantity, 0);
   let remaining = receipt.expectedQuantity;
@@ -14,7 +14,7 @@ export function ReturnReceiptHistory({ receipt, receiptPath }: {
       at: receipt.firstPostedAt, quantity: receipt.receivedQuantity - later, reason: receipt.discrepancyReason },
     ...receipt.supplements.map(row => ({ id: row.receiptId, code: row.code, kind: `Bổ sung lần ${row.number}`,
       posted: row.status === 'Posted', counting: row.status !== 'Posted', at: row.postedAt, quantity: row.receivedQuantity, reason: row.discrepancyReason })),
-  ].map(row => ({ ...row, remaining: remaining -= row.quantity }));
+  ].map(row => ({ ...row, remaining: remaining -= row.quantity })).slice(supplementsOnly ? 1 : 0);
   return <SimpleTable rows={rows} columns={[
     { header: 'Mã phiếu', cell: row => <Link className="warehouse-document-code" to={receiptPath(row.id, row.posted)}>{row.code}</Link> },
     { header: 'Loại phiếu', cell: row => row.kind },
