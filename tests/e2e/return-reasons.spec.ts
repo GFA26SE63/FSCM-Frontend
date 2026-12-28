@@ -12,7 +12,8 @@ test.beforeEach(async ({ page }) => {
     viewer: { id: 'test', email: 'test@test.local', fullName: 'Nguyễn An', role: 'Admin', permissions: ['config', 'complaints'] },
     businessConfigurations: [], currentTransitTable: { bands: [] }, transitTableHistory: [],
     deliverySchedule: { dispatchSlotsLocalTime: [], preparationMinutes: 1, bufferMinutes: 1 },
-    receivingReasonSettingsRead: { quarantineReasons: [], quarantineLocations: [], discrepancyReasons: [] },
+    receivingReasonSettingsRead: { quarantineReasons: [], quarantineLocations: [], discrepancyReasons: [{ label: 'Nhà máy giao thiếu', enabled: true }],
+      returnDiscrepancyReasons: [{ label: 'Nhà bán lẻ chưa bàn giao đủ', enabled: true }] },
     inventoryLockReasonOptions: [], disposalReasonSettings: [], replenishmentReasonSettings: [],
     entities: { complaintReads: [{ id: 'id', code: 'KN-1', requestType: 'Return', issueType: 'Return',
       orderCode: 'SO-1', retailerName: 'Đại lý', retailerCode: 'DL-1', productName: 'Sữa', sku: 'SKU-1',
@@ -96,4 +97,39 @@ test('admin edits the reason tree and handles stale versions without overwriting
   await panel.getByRole('button', { name: 'Tải lại cấu hình' }).click();
   await expect(row.getByRole('switch')).toBeChecked();
   await expect(save).toBeDisabled();
+});
+
+test('admin edits return discrepancy reasons separately and the reason tabs stay on one scrolling row', async ({ page }) => {
+  const saves: unknown[] = [];
+  await page.route('**/api/v1/configurations/batch', route => {
+    saves.push(route.request().postDataJSON());
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/config');
+  await page.getByRole('tab', { name: 'Xử lý hàng' }).click();
+  const tab = page.getByRole('tab', { name: 'Lý do chênh lệch nhập trả' });
+  const factoryTab = page.getByRole('tab', { name: 'Lý do chênh lệch nhận hàng' });
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 960 });
+    const row = await tab.evaluate(el => {
+      const list = el.parentElement!;
+      const tabs = [...list.children] as HTMLElement[];
+      return { oneRow: new Set(tabs.map(item => item.offsetTop)).size === 1, previous: el.previousElementSibling?.textContent,
+        scrolls: list.scrollWidth > list.clientWidth, pageFits: document.documentElement.scrollWidth <= document.documentElement.clientWidth };
+    });
+    expect(row).toEqual({ oneRow: true, previous: 'Lý do chênh lệch nhận hàng', scrolls: true, pageFits: true });
+  }
+  await tab.click();
+  const panel = page.getByRole('tabpanel', { name: 'Lý do chênh lệch nhập trả' });
+  const reasons = panel.getByRole('textbox', { name: 'Lý do chênh lệch nhập trả' });
+  await expect(reasons).toHaveValue('Nhà bán lẻ chưa bàn giao đủ');
+  await panel.getByRole('button', { name: 'Thêm lý do' }).click();
+  await reasons.last().fill('Thất lạc khi thu hồi');
+  await panel.getByRole('button', { name: 'Lưu', exact: true }).click();
+  await expect.poll(() => saves).toEqual([{ entries: [{ key: 'receiving.return_discrepancy_reasons', value: [
+    { label: 'Nhà bán lẻ chưa bàn giao đủ', enabled: true }, { label: 'Thất lạc khi thu hồi', enabled: true },
+  ] }] }]);
+  if (process.env.E2E_CAPTURE_REASONS === '1') await page.screenshot({ path: 'test-results/return-discrepancy-reasons.png' });
+  await factoryTab.click();
+  await expect(page.getByRole('textbox', { name: 'Lý do chênh lệch nhận hàng' })).toHaveValue('Nhà máy giao thiếu');
 });
