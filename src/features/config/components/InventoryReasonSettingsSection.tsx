@@ -1,9 +1,9 @@
 import { useBulkDelete } from '../useBulkDelete';
 import { useSaveValidation } from '../useSaveValidation';
 import { useState } from 'react';
-import { Button, Callout, Card, Input, QueryState, SimpleTable, Tabs, ToggleSwitch } from '@/shared/ui';
+import { Button, Callout, Card, FormField, Input, QueryState, SimpleTable, Tabs, ToggleSwitch } from '@/shared/ui';
 import { useDisposalReasonSettings, useInventoryLockReasonOptions, useReceivingReasonSettings, useReplenishmentReasonSettings, type ReasonSetting, type StockLockReasonOption } from '@/shared/hooks/useInventoryReasonOptions';
-import { useSaveConfigurationEntries } from '../hooks';
+import { useSaveConfigurationEntries, useSettings } from '../hooks';
 import { ReturnReasonSettings } from './ReturnReasonSettings';
 
 
@@ -117,8 +117,29 @@ function SimpleReasonsForm({ initial, title, configKey, noun, reserveOther = tru
   </Card>;
 }
 
+function ComplaintImageLimitForm({ initial }: { initial: number }) {
+  const [value, setValue] = useState(String(initial));
+  const save = useSaveConfigurationEntries();
+  const limit = Number(value);
+  const valid = Number.isInteger(limit) && limit >= 1;
+  return <Card title="Số ảnh bằng chứng tối đa">
+    <div className="stack">
+      <FormField label="Áp dụng cho khiếu nại và kiểm hàng khi nhận">
+        <Input type="number" min={1} value={value} onChange={e => setValue(e.target.value)} />
+      </FormField>
+      {!valid && <Callout tone="danger">Nhập số nguyên từ 1 trở lên.</Callout>}
+      {save.error && <Callout tone="danger">{save.error.message}</Callout>}
+      <div className="config-actions">
+        <Button variant="primary" loading={save.isPending} disabled={!valid}
+          onClick={() => save.mutate([{ key: 'complaint.max_evidence_images', value: limit }])}>Lưu</Button>
+      </div>
+    </div>
+  </Card>;
+}
+
 export function InventoryReasonSettingsSection() {
-  const [tab, setTab] = useState<'lock' | 'disposal' | 'returns' | 'replenishment' | 'quarantineReason' | 'quarantineLocation' | 'discrepancy'>('lock');
+  const [tab, setTab] = useState<'lock' | 'disposal' | 'returns' | 'replenishment' | 'quarantineReason' | 'quarantineLocation' | 'discrepancy' | 'evidenceLimit'>('lock');
+  const settings = useSettings();
   const receiving = useReceivingReasonSettings();
   const replenishment = useReplenishmentReasonSettings();
   const locks = useInventoryLockReasonOptions();
@@ -133,6 +154,7 @@ export function InventoryReasonSettingsSection() {
         { key: 'quarantineReason', label: 'Lý do cách ly' },
         { key: 'quarantineLocation', label: 'Vị trí cách ly' },
         { key: 'discrepancy', label: 'Lý do chênh lệch nhận hàng' },
+        { key: 'evidenceLimit', label: 'Ảnh bằng chứng' },
       ]} value={tab} onChange={setTab} />
     </div>
     <div role="tabpanel" aria-label="Lý do khóa hàng" hidden={tab !== 'lock'} className="config-subpanel">
@@ -147,6 +169,9 @@ export function InventoryReasonSettingsSection() {
     <div role="tabpanel" aria-label="Lý do sản xuất bù" hidden={tab !== 'replenishment'} className="config-subpanel">
       <QueryState query={replenishment}>{reasons => <SimpleReasonsForm key={JSON.stringify(reasons)}
         initial={reasons} title="Lý do sản xuất bù" configKey="replenishment.reasons" noun="sản xuất bù" />}</QueryState>
+    </div>
+    <div role="tabpanel" aria-label="Ảnh bằng chứng" hidden={tab !== 'evidenceLimit'} className="config-subpanel">
+      {tab === 'evidenceLimit' && <QueryState query={settings}>{s => <ComplaintImageLimitForm key={s.maxComplaintImages} initial={s.maxComplaintImages ?? 5} />}</QueryState>}
     </div>
     {([
       ['quarantineReason', 'Lý do cách ly', 'receiving.quarantine_reasons', 'cách ly', 'quarantineReasons'],
