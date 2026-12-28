@@ -17,6 +17,8 @@ export interface WarehouseReturn {
   collectionRetryAt?: string | null;
   discrepancyReason?: string | null;
   firstPostedAt?: string | null;
+  /** Set when an administrator ended a collection that never became complete. */
+  closure?: { decision: CloseDecision; reason: string; evidence?: string | null; closedAt: string } | null;
   /** Set on a supplement: the receipt it adds to. */
   original?: { receiptId: string; code: string; claimId: string; number: number } | null;
   supplements: { receiptId: string; code: string; number: number; status: string; receivedQuantity: number;
@@ -39,6 +41,9 @@ export interface ReplacementIssue extends ReplacementPicking {
   version: number;
 }
 
+/** Exchange or credit everything approved, or only what the warehouse received. */
+export type CloseDecision = 'ApprovedQuantity' | 'ReceivedQuantity';
+
 const base = '/warehouse-documents/returns';
 const replacementBase = '/warehouse-documents/replacement-issues';
 export const warehouseReturnsApi = {
@@ -47,6 +52,7 @@ export const warehouseReturnsApi = {
       warehouseReturnReads {
         id code sourceKind sourceId warehouseId status expectedQuantity receivedQuantity version createdAt postedAt collectionRetryAt discrepancyReason firstPostedAt
         original { receiptId code claimId number }
+        closure { decision reason evidence closedAt }
         supplements { receiptId code number status receivedQuantity discrepancyReason postedAt }
         cartons { labelId qrCode quantity disposition note location inspectedQuantity quarantineQuantity posted sourceQrCode }
       }
@@ -86,6 +92,8 @@ export const warehouseReturnsApi = {
     `).then(data => data.redeliveryIssueReads),
   issueRedelivery: ({ id, version, qrCodes }: { id: string; version: number; qrCodes: string[] }) =>
     post<Shipment>(`/warehouse-documents/redelivery-issues/${id}`, { expectedVersion: version, qrCodes }),
+  closeCollection: ({ id, version, ...body }: { id: string; version: number; decision: CloseDecision; reason: string; evidence?: string }) =>
+    post<WarehouseReturn>(`${base}/${id}/close-collection`, { expectedVersion: version, ...body }),
   resolveZeroCollection: ({ id, version, ...body }: {
     id: string; version: number; decision: 'Retry' | 'Close' | 'Waive'; reason: string; evidence?: string; retryAt?: string;
   }) => post<WarehouseReturn>(`${base}/${id}/zero-collection`, { expectedVersion: version, ...body }),

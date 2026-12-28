@@ -14,6 +14,8 @@ import { warehouseReturnsApi, type ReplacementIssue, type WarehouseReturn } from
 import { useReceivingReasonOptions, useDisposalReasonOptions } from '@/shared/hooks/useInventoryReasonOptions';
 import { ReasonSelect } from './ReasonSelect';
 import { ReturnReceiptHistory } from './ReturnReceiptHistory';
+import { CloseCollectionDialog, CollectionClosureNote } from './CloseCollectionDialog';
+import { complaintApi } from '@/features/complaints/api';
 import { receiptCartonColumns } from './receiptCartons';
 
 const dispositions = [
@@ -191,6 +193,7 @@ function returnSourceLabel(receipt: WarehouseReturn) {
 
 function returnStatus(receipt: WarehouseReturn) {
   if (isWaiting(receipt)) return <Chip tone="warn">Còn thiếu {remainingCount(receipt)} thùng, chờ nhận bổ sung</Chip>;
+  if (receipt.closure) return <Chip>Đã chốt thu hồi, thiếu {remainingCount(receipt)} thùng</Chip>;
   const posted = receipt.status === 'Posted';
   return <Chip tone={posted ? 'ok' : 'warn'}>{posted ? 'Đã ghi sổ' : 'Chờ kiểm đếm'}</Chip>;
 }
@@ -232,8 +235,8 @@ export function WarehouseReturnsPanel({ basePath, receiptId, warehouseName, show
       {!canList ? <Callout tone="warn">Bạn không có quyền xem phiếu nhập trả.</Callout>
         : <QueryState query={query}>{receipts => receipt
           ? <>
-              {(isWaiting(receipt) || receipt.supplements.length > 0) && <ReturnCollection receipt={receipt} receipts={receipts}
-                receiptPath={receiptPath} mayInspect={mayInspect} mayPost={mayPost} maySupplement={maySupplement} />}
+              {(isWaiting(receipt) || receipt.supplements.length > 0 || receipt.closure) && <ReturnCollection receipt={receipt} receipts={receipts}
+                receiptPath={receiptPath} mayInspect={mayInspect} mayPost={mayPost} maySupplement={maySupplement} mayClose={user?.role === 'Admin'} />}
               <Card title={isPosted(receipt) ? 'Chi tiết từng thùng' : 'Kiểm đếm hàng về'}>
                 <ReturnInspection key={receipt.id} receipt={receipt} receipts={receipts} receiptPath={receiptPath}
                   mayInspect={mayInspect} mayPost={mayPost} mayDispose={mayDispose} />
@@ -276,9 +279,9 @@ export function WarehouseReturnsPanel({ basePath, receiptId, warehouseName, show
   </>;
 }
 
-function ReturnCollection({ receipt, receipts, receiptPath, mayInspect, mayPost, maySupplement }: {
+function ReturnCollection({ receipt, receipts, receiptPath, mayInspect, mayPost, maySupplement, mayClose }: {
   receipt: WarehouseReturn; receipts: WarehouseReturn[]; receiptPath: (id: string, posted: boolean) => string;
-  mayInspect: boolean; mayPost: boolean; maySupplement: boolean;
+  mayInspect: boolean; mayPost: boolean; maySupplement: boolean; mayClose: boolean;
 }) {
   const [opened, setOpened] = useState<WarehouseReturn>();
   const open = useApiMutation(warehouseReturnsApi.openSupplement, { notify: false, onSuccess: setOpened });
@@ -286,11 +289,16 @@ function ReturnCollection({ receipt, receipts, receiptPath, mayInspect, mayPost,
   const latest = opened && receipts.find(row => row.id === opened.id);
   const supplement = latest && latest.version >= opened.version ? latest : opened;
   const remaining = remainingCount(receipt);
+  const [closing, setClosing] = useState(false);
+  const requests = useQuery({ queryKey: ['complaints', 'list'], queryFn: complaintApi.list, enabled: mayClose && isWaiting(receipt) });
+  const request = requests.data?.find(row => row.id === receipt.sourceId);
   return <>
-    <Card title="Tổng hợp thu hồi" actions={isWaiting(receipt) && maySupplement &&
-      <Button variant="primary" loading={open.isPending} onClick={() => open.mutate(receipt)}>
+    <Card title="Tổng hợp thu hồi" actions={isWaiting(receipt) && <>
+      {maySupplement && <Button variant="primary" loading={open.isPending} onClick={() => open.mutate(receipt)}>
         {pending ? 'Tiếp tục nhận bổ sung' : 'Nhận bổ sung hàng thu hồi'}
-      </Button>}>
+      </Button>}
+      {mayClose && <Button loading={requests.isLoading} disabled={!request} onClick={() => setClosing(true)}>Chốt thu hồi</Button>}
+    </>}>
       <div className="stack">
         <Fields cols={3} items={[
           { label: 'Được duyệt', value: `${receipt.expectedQuantity} thùng` },
@@ -300,10 +308,14 @@ function ReturnCollection({ receipt, receipts, receiptPath, mayInspect, mayPost,
         {isWaiting(receipt)
           ? <Callout tone="warn">Đã nhận {receipt.receivedQuantity}/{receipt.expectedQuantity} thùng. Yêu cầu chỉ được xử lý tiếp khi kho nhận đủ hàng hoặc quản trị viên chốt thu hồi.</Callout>
           : remaining === 0 && <Callout tone="ok">Đã nhận đủ {receipt.expectedQuantity} thùng.</Callout>}
+        <CollectionClosureNote receipt={receipt} />
+        {requests.isError && <Callout tone="danger">Không tải được yêu cầu của phiếu này nên chưa chốt thu hồi được: {errorMessage(requests.error)} <Button size="sm" onClick={() => { void requests.refetch(); }}>Thử lại</Button></Callout>}
         {open.isError && <Callout tone="danger">Không mở được phiếu nhận bổ sung: {errorMessage(open.error)}</Callout>}
       </div>
     </Card>
     <Card title="Các lần nhận hàng"><ReturnReceiptHistory receipt={receipt} receiptPath={receiptPath} /></Card>
+    {closing && request && isWaiting(receipt) && <CloseCollectionDialog receipt={receipt} onClose={() => setClosing(false)}
+      settlement={{ replacement: request.resolutionType === 'Replacement', unbilled: request.approvedSettlementMethod === 'None', amount: request.adjustmentAmount }} />}
     {supplement && <Modal open width={960} title="Nhận bổ sung hàng thu hồi" onClose={() => setOpened(undefined)}
       subtitle={`${supplement.code} · Bổ sung lần ${supplement.original?.number ?? ''} cho phiếu gốc ${receipt.code}`}>
       <ReturnInspection receipt={supplement} receipts={receipts} receiptPath={receiptPath}
@@ -358,7 +370,7 @@ function ReturnInspection({ receipt, receipts, receiptPath, mayInspect, mayPost,
       { header: 'Kết quả', cell: row => {
         if (row.disposition === 'Disposed') return 'Đã tiêu hủy';
         if (row.disposition === 'Released') return 'Kiểm lại đạt, đã nhập tồn';
-        return dispositions.find(option => option.value === row.disposition)?.label ?? 'Chưa kiểm';
+        return dispositions.find(option => option.value === row.disposition)?.label ?? (isPosted(receipt) ? 'Chưa nhận' : 'Chưa kiểm');
       } },
       { header: 'Vị trí cách ly', cell: row => row.location || '—' },
       { header: 'Ghi chú', cell: row => [
@@ -389,7 +401,7 @@ function ReturnInspection({ receipt, receipts, receiptPath, mayInspect, mayPost,
     {!isPosted(receipt) && mayPost && partial && missing > 0 && <Callout tone="warn">
       {counted > 0 ? <>Còn {missing} thùng chưa nhận. Ghi sổ sẽ nhập kho phần đã nhận, phần còn thiếu nhận sau bằng nút <b>Nhận bổ sung hàng thu hồi</b>.</>
         : supplement ? 'Quét ít nhất một thùng để ghi sổ phiếu bổ sung.'
-          : 'Chưa nhận thùng nào. Nếu còn thu hồi sau thì chưa cần ghi sổ, phiếu vẫn chờ kho kiểm đếm. Chỉ ghi sổ 0 thùng khi không thu hồi được.'}
+          : 'Chưa nhận thùng nào. Nếu khách không trả hàng, ghi sổ 0 thùng kèm lý do để quản trị viên chốt thu hồi.'}
     </Callout>}
     {!isPosted(receipt) && mayPost && <div className="row-wrap">
       {missing > 0 && (!supplement || counted > 0) && <label>{supplement ? 'Lý do vẫn còn thiếu' : 'Lý do chênh lệch'} <ReasonSelect value={discrepancyReason}

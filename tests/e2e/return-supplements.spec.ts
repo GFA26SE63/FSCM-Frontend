@@ -9,12 +9,13 @@ const carton = (qrCode: string, disposition: string | null, posted: boolean) => 
 const base = { warehouseId: 'wh', collectionRetryAt: null, postedAt: null, original: null, supplements: [] as object[] };
 
 /** One return of four cartons, two already received; writes move it forward like the Backend does. */
-async function mockWarehouse(page: Page, operations: string[], role = 'Admin') {
+async function mockWarehouse(page: Page, operations: string[], role = 'Admin', request: object = {}) {
   const writes: { path: string; body: unknown }[] = [];
+  let closure: object | null = null;
   let extra: Record<string, unknown> | undefined;
   const receipts = () => {
     const posted = extra?.status === 'Posted';
-    return [{ ...base, id: 'original', code: 'PNK-TRA-1', sourceKind: 'Claim', status: 'AwaitingSupplement', version: posted ? 4 : 3,
+    return [{ ...base, id: 'original', code: 'PNK-TRA-1', sourceKind: 'Claim', sourceId: 'claim', closure, status: closure ? 'Posted' : 'AwaitingSupplement', version: posted ? 4 : 3,
       expectedQuantity: 4, receivedQuantity: posted ? 3 : 2, createdAt: '2026-12-20T01:00:00Z', firstPostedAt: '2026-12-20T02:00:00Z',
       discrepancyReason: reason, cartons: [carton('C1', 'Accepted', true), carton('C2', 'Accepted', true)],
       supplements: extra ? [{ receiptId: 'extra', code: extra.code, number: 1, status: extra.status, receivedQuantity: extra.receivedQuantity,
@@ -37,12 +38,17 @@ async function mockWarehouse(page: Page, operations: string[], role = 'Admin') {
         retailerCode: 'DL-1', productName: 'Sữa', sku: 'SKU-1', requestedQuantity: 4, approvedQuantity: 4, adjustmentAmount: 100000,
         createdAt: '2026-12-19T00:00:00Z', status: 'Approved', resolutionType: 'Replacement', replacementStatus: 'Approved',
         warehouseReceiptRequired: true, warehouseReturnId: 'original', warehouseReturnCode: 'PNK-TRA-1',
-        warehouseReturnStatus: 'AwaitingSupplement', warehouseReturnReceivedQuantity: 2, warehouseReturnVersion: 3 }] },
+        warehouseReturnStatus: 'AwaitingSupplement', warehouseReturnReceivedQuantity: 2, warehouseReturnVersion: 3, ...request }] },
     complaintEvidenceReads: [],
   } } }));
   await page.route('**/api/v1/warehouse-documents/returns/**', route => {
     const path = new URL(route.request().url()).pathname.split('/returns/')[1];
+    if (path.endsWith('/collection-photo')) return route.fulfill({ json: { url: null } });
     writes.push({ path, body: route.request().postDataJSON() });
+    if (path.endsWith('/close-collection')) {
+      closure = { evidence: null, ...route.request().postDataJSON(), closedAt: '2026-12-28T03:00:00Z' };
+      return route.fulfill({ json: receipts()[0] });
+    }
     if (path.endsWith('/supplements')) extra ??= { ...base, id: 'extra', code: 'PNK-TRA-1-BS1', sourceKind: 'ClaimSupplement', status: 'Open',
       version: 1, expectedQuantity: 2, receivedQuantity: 0, createdAt: '2026-12-28T01:00:00Z',
       original: { receiptId: 'original', code: 'PNK-TRA-1', claimId: 'claim', number: 1 },
@@ -97,6 +103,7 @@ test('the supplement action needs its permission', async ({ page }) => {
   await page.goto('/warehouse-inbound/original?source=Return&tab=todo');
   await expect(page.getByText('Tổng hợp thu hồi')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Nhận bổ sung hàng thu hồi' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Chốt thu hồi' })).toHaveCount(0);
 });
 
 test('the request shows how much was collected and why the replacement waits', async ({ page }) => {
@@ -109,4 +116,65 @@ test('the request shows how much was collected and why the replacement waits', a
   if (process.env.E2E_CAPTURE_RETURNS) await page.screenshot({ path: `${process.env.E2E_CAPTURE_RETURNS}/request.png`, fullPage: true });
   await page.getByRole('tab', { name: 'Giao bù / đổi' }).click();
   await expect(page.getByText('Chờ thu hồi đủ hoặc chốt thu hồi. Chưa thể soạn hàng đổi.')).toBeVisible();
+});
+
+for (const width of [375, 1280]) {
+  test(`an administrator closes a short exchange for the full quantity at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const writes = await mockWarehouse(page, [openSupplement]);
+    await page.goto('/warehouse-inbound/original?source=Return&tab=todo');
+    await page.getByRole('button', { name: 'Chốt thu hồi' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Chốt thu hồi' });
+    await expect(dialog.getByRole('radio', { name: 'Đổi đủ 4 thùng' })).toBeChecked();
+    await expect(dialog.getByLabel(/Bằng chứng/)).toHaveCount(0);
+    const confirm = dialog.getByRole('button', { name: 'Xác nhận chốt' });
+    await expect(confirm).toBeDisabled();
+    await dialog.getByLabel('Lý do chốt').fill('Thất lạc khi vận chuyển');
+    if (process.env.E2E_CAPTURE_RETURNS) await page.screenshot({ path: `${process.env.E2E_CAPTURE_RETURNS}/close-${width}.png` });
+    await confirm.click();
+    await expect(dialog).toBeHidden();
+    expect(writes).toEqual([{ path: 'original/close-collection',
+      body: { expectedVersion: 3, decision: 'ApprovedQuantity', reason: 'Thất lạc khi vận chuyển' } }]);
+    await expect(page.getByText('Xử lý theo đủ 4 thùng được duyệt.')).toBeVisible();
+    await expect(page.getByText('Đã chốt thu hồi, thiếu 2 thùng')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Nhận bổ sung hàng thu hồi' })).toHaveCount(0);
+    if (process.env.E2E_CAPTURE_RETURNS) await page.screenshot({ path: `${process.env.E2E_CAPTURE_RETURNS}/closed-${width}.png`, fullPage: true });
+  });
+}
+
+test('money needs an explicit cause, and paying for uncollected goods needs evidence', async ({ page }) => {
+  const writes = await mockWarehouse(page, [openSupplement], 'Admin',
+    { resolutionType: 'FinancialAdjustment', replacementStatus: null, approvedSettlementMethod: 'DebtOffset' });
+  await page.goto('/complaints/KN-1');
+  await page.getByRole('tab', { name: 'Thu hồi & nhập trả' }).click();
+  await page.getByRole('button', { name: 'Chốt thu hồi' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Chốt thu hồi' });
+  const lost = dialog.getByRole('radio', { name: /thất lạc sau đó: tính tiền 4 thùng, 100.000 VND/ });
+  const kept = dialog.getByRole('radio', { name: /Khách không trả phần còn lại: tính tiền 2 thùng, khoảng 50.000 VND/ });
+  await expect(lost).not.toBeChecked();
+  await expect(kept).not.toBeChecked();
+  const confirm = dialog.getByRole('button', { name: 'Xác nhận chốt' });
+  await dialog.getByLabel('Lý do chốt').fill('Đã đối chiếu biên bản');
+  await expect(confirm).toBeDisabled();
+  await kept.check();
+  await expect(confirm).toBeEnabled();
+  await lost.check();
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel('Bằng chứng khách đã giao đủ').fill('BBBG-01');
+  if (process.env.E2E_CAPTURE_RETURNS) await page.screenshot({ path: `${process.env.E2E_CAPTURE_RETURNS}/close-money.png` });
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  expect(writes[0].body).toEqual({ expectedVersion: 3, decision: 'ApprovedQuantity', reason: 'Đã đối chiếu biên bản', evidence: 'BBBG-01' });
+});
+
+test('exchanging goods that never came back needs evidence', async ({ page }) => {
+  await mockWarehouse(page, [], 'Admin', { warehouseReturnReceivedQuantity: 0 });
+  await page.goto('/complaints/KN-1');
+  await page.getByRole('tab', { name: 'Thu hồi & nhập trả' }).click();
+  await page.getByRole('button', { name: 'Chốt thu hồi' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Chốt thu hồi' });
+  await dialog.getByLabel('Lý do chốt').fill('Hàng hỏng, đã hủy tại cửa hàng');
+  await expect(dialog.getByRole('button', { name: 'Xác nhận chốt' })).toBeDisabled();
+  await dialog.getByRole('radio', { name: 'Không đổi và đóng hồ sơ, vì khách không trả hàng' }).check();
+  await expect(dialog.getByRole('button', { name: 'Xác nhận chốt' })).toBeEnabled();
 });

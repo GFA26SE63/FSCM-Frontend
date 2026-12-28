@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { CollectionClosureNote } from '@/features/warehouse-work/CloseCollectionDialog';
 import { ReturnReceiptHistory } from '@/features/warehouse-work/ReturnReceiptHistory';
 import { warehouseReturnsApi } from '@/features/warehouse-work/returns';
 import { errorMessage } from '@/shared/api/errors';
@@ -22,6 +23,7 @@ export function ReturnProgress({ receiptId, waiting, approved, received }: {
       { label: 'Còn thiếu', value: `${Math.max(0, approved - received)} thùng` },
     ]} />}
     {waiting && mayList && query.isError && <Callout tone="danger">Không tải được các lần nhận hàng: {errorMessage(query.error)} <Button size="sm" onClick={() => { void query.refetch(); }}>Thử lại</Button></Callout>}
+    {receipt && <CollectionClosureNote receipt={receipt} />}
     {receipt && (waiting || several) && <ReturnReceiptHistory receipt={receipt}
       receiptPath={(id, posted) => `/warehouse-inbound/${encodeURIComponent(id)}?source=Return&tab=${posted ? 'history' : 'todo'}`} />}
   </>;

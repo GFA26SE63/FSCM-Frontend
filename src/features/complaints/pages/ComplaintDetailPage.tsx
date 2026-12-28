@@ -5,6 +5,7 @@ import { formatDateTime } from '@/shared/lib';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can, hasOperation, hasScreen } from '@/shared/auth/permissions';
 import { useApiMutation } from '@/shared/hooks/useApiMutation';
+import { CloseCollectionDialog } from '@/features/warehouse-work/CloseCollectionDialog';
 import { warehouseReturnsApi } from '@/features/warehouse-work/returns';
 import { useComplaint, useComplaintEvidence } from '../hooks';
 import { ResolveDialog } from '../components/ResolveDialog';
@@ -23,6 +24,7 @@ export function ComplaintDetailPage() {
   const [tab, setTab] = useState<DetailTab>('overview');
   const [resolving, setResolving] = useState(false);
   const [handling, setHandling] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [zeroDecision, setZeroDecision] = useState<'Retry' | 'Close' | 'Waive'>('Retry');
   const [zeroReason, setZeroReason] = useState('');
   const [zeroEvidence, setZeroEvidence] = useState('');
@@ -111,7 +113,9 @@ export function ComplaintDetailPage() {
             <ReturnProgress receiptId={c.warehouseReturnId} waiting={c.warehouseReturnStatus === 'AwaitingSupplement'}
               approved={c.approvedQuantity ?? 0} received={c.warehouseReturnReceivedQuantity ?? 0} />
             {c.collectionRetryAt && c.warehouseReturnStatus === 'Open' && <p>Hẹn lấy lại {formatDateTime(c.collectionRetryAt)}</p>}
-            {c.zeroCollectionWaived && <Callout tone="info">Kho ghi nhận thu hồi thực tế 0 thùng. Quản trị viên đã duyệt miễn thu hồi để xuất hàng đổi.</Callout>}
+            {c.warehouseReturnStatus === 'AwaitingSupplement' && c.warehouseReturnVersion != null && user?.role === 'Admin' &&
+              <div><Button onClick={() => setClosing(true)}>Chốt thu hồi</Button></div>}
+            {c.zeroCollectionWaived && c.resolutionType === 'Replacement' && c.warehouseReturnReceivedQuantity === 0 && <Callout tone="info">Kho ghi nhận thu hồi thực tế 0 thùng. Quản trị viên đã duyệt miễn thu hồi để xuất hàng đổi.</Callout>}
             {c.status === 'Approved' && c.resolutionType === 'Replacement' && c.replacementStatus === 'Approved' &&
               c.warehouseReturnStatus === 'Posted' && c.warehouseReturnReceivedQuantity === 0 && !c.zeroCollectionWaived &&
               c.warehouseReturnVersion != null && hasOperation(user, 'api:WarehouseDocuments.ResolveZeroCollection') &&
@@ -187,6 +191,10 @@ export function ComplaintDetailPage() {
           )}
           </section>
           <ResolveDialog code={resolving ? c.code : null} onClose={() => setResolving(false)} />
+          {closing && c.warehouseReturnStatus === 'AwaitingSupplement' && <CloseCollectionDialog onClose={() => setClosing(false)}
+            receipt={{ id: c.warehouseReturnId!, code: c.warehouseReturnCode ?? '', version: c.warehouseReturnVersion!,
+              expectedQuantity: c.approvedQuantity ?? 0, receivedQuantity: c.warehouseReturnReceivedQuantity ?? 0 }}
+            settlement={{ replacement: c.resolutionType === 'Replacement', unbilled: c.approvedSettlementMethod === 'None', amount: c.adjustmentAmount }} />}
           {handling && <CompleteHandlingDialog claim={c} onClose={() => setHandling(false)} />}
         </>
       )}
