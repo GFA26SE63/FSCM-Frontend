@@ -39,6 +39,8 @@ export interface Complaint {
   resolutionType?: 'FinancialAdjustment' | 'Replacement' | null;
   /** Latest reason Admin/Operator asked the retailer for more evidence. */
   evidenceRequestReason?: string | null;
+  /** When the retailer answered the latest evidence request; empty while still waiting. */
+  evidenceSuppliedAt?: string | null;
   labelCode: string | null;
   note: string | null;
   evidenceUrl: string | null;
@@ -74,6 +76,10 @@ export interface Complaint {
   documents?: {id: string; code: string; kind: 'ReturnOrder' | 'CollectionOrder'; status: 'Pending' | 'Completed' | 'Waived';
     approvedQuantity: number; actualQuantity: number | null; completedAt: string | null; note: string | null; evidenceReference: string | null}[];
 }
+
+/** Status code shown to staff; an open claim under review is split by whose turn it is. */
+export const complaintStatusCode = (c: Pick<Complaint, 'status' | 'reviewStatus' | 'evidenceSuppliedAt'>) =>
+  c.reviewStatus !== 'UnderReview' ? c.status : c.evidenceSuppliedAt ? 'EvidenceSupplied' : 'UnderReview';
 
 export const requestTypeLabel = (type?: string) => type === 'Return' ? 'Trả hàng' : type === 'DamagedCollection' ? 'Thu hồi hàng hỏng' : 'Khiếu nại đơn hàng';
 export const settlementLabel = (method?: string | null) => method === 'CashRefund' ? 'Hoàn tiền' : method === 'None' ? 'Thu hồi, không bồi hoàn' : 'Cấn trừ công nợ';

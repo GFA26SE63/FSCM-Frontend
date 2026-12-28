@@ -15,7 +15,7 @@ export const statusLabels = {
   expiry: { Normal: 'Còn hạn', 'Near-date': 'Cận hạn', NearExpiry: 'Cận hạn', Expired: 'Hết hạn', Disposed: 'Đã tiêu hủy' },
   picking: { NotPicked: 'Chưa soạn hàng', Picking: 'Đang soạn hàng', Shipped: 'Đã xuất' },
   pickingLine: { Pending: 'Chưa soạn', InProgress: 'Đang soạn', Completed: 'Đã soạn xong', Cancelled: 'Đã hủy' },
-  complaint: { Open: 'Chờ xử lý', Submitted: 'Chờ xử lý', UnderReview: 'Cần bổ sung / đang xem xét', Approved: 'Đã chấp nhận', Rejected: 'Đã từ chối', Resolved: 'Đã xử lý', Cancelled: 'Nhà bán lẻ đã hủy' },
+  complaint: { Open: 'Chờ xử lý', Submitted: 'Chờ xử lý', UnderReview: 'Chờ bổ sung bằng chứng', EvidenceSupplied: 'Đã bổ sung, chờ xem lại', Approved: 'Đã chấp nhận', Rejected: 'Đã từ chối', Resolved: 'Đã xử lý', Cancelled: 'Nhà bán lẻ đã hủy' },
   registration: { Pending: 'Chờ duyệt', Approved: 'Đã duyệt', Rejected: 'Bị từ chối' },
   receipt: { Pending: 'Chờ duyệt', Received: 'Đã nhập kho', Posted: 'Đã nhập kho' },
   disposal: { Disposed: 'Đã tiêu hủy' },

@@ -12,7 +12,7 @@ import { ResolveDialog } from '../components/ResolveDialog';
 import { CompleteHandlingDialog } from '../components/CompleteHandlingDialog';
 import { PickupPhoto } from '../components/PickupPhoto';
 import { ReturnProgress } from '../components/ReturnProgress';
-import { complaintRefundStatus, requestTypeLabel, settlementLabel } from '../types';
+import { complaintRefundStatus, complaintStatusCode, requestTypeLabel, settlementLabel } from '../types';
 import './complaint-detail.css';
 
 type DetailTab = 'overview' | 'returns' | 'replacement' | 'finance';
@@ -39,7 +39,7 @@ export function ComplaintDetailPage() {
     <QueryState query={query}>
       {(c) => (
         <>
-          <PageHeader back="/complaints" title={`Yêu cầu ${c.code}`} subtitle={`${requestTypeLabel(c.requestType)} · ${c.retailerName}`} chips={<StatusChip domain="complaint" value={c.reviewStatus === 'UnderReview' ? 'UnderReview' : c.status} />} actions={<>
+          <PageHeader back="/complaints" title={`Yêu cầu ${c.code}`} subtitle={`${requestTypeLabel(c.requestType)} · ${c.retailerName}`} chips={<StatusChip domain="complaint" value={complaintStatusCode(c)} />} actions={<>
             {c.status === 'Open' && can(user, 'complaints.resolve') && <Button variant="primary" onClick={() => setResolving(true)}>Xử lý</Button>}
             {c.status === 'Approved' && c.resolutionType !== 'Replacement' && c.physicalHandlingCompleted && !c.financialAdjustmentApplied && can(user, 'complaints.decide') && <Button variant="primary" onClick={() => setResolving(true)}>{c.origin === 'POD' ? 'Chốt xử lý POD' : 'Chốt tài chính'}</Button>}
             {c.status === 'Approved' && !c.physicalHandlingCompleted && c.warehouseReceiptRequired && !c.warehouseReturnId && hasOperation(user, 'api:WarehouseDocuments.OpenReturn') &&
@@ -58,7 +58,9 @@ export function ComplaintDetailPage() {
             {c.goodsCustody && <p>Hàng hỏng: {c.goodsCustody === 'Driver' ? 'bên giao mang về' : 'tạm giữ tại nhà bán lẻ'}.</p>}
             {c.rootSalesOrderId && <p><a href={`/orders/${c.rootSalesOrderId}`} onClick={e => { e.preventDefault(); navigate(`/orders/${c.rootSalesOrderId}`); }}>Mở SO gốc để lập / duyệt lịch DO giao tiếp</a>. Phần giao tiếp giữ giá đã chốt và chỉ tính tiền khi được chấp nhận.</p>}
           </Callout>}
-          {c.reviewStatus === 'UnderReview' && <Callout tone="warn"><b>Đã yêu cầu bổ sung bằng chứng:</b> {c.evidenceRequestReason ?? '—'}</Callout>}
+          {c.reviewStatus === 'UnderReview' && (c.evidenceSuppliedAt
+            ? <Callout tone="info"><b>Nhà bán lẻ đã bổ sung bằng chứng lúc {formatDateTime(c.evidenceSuppliedAt)}.</b> Nội dung đã yêu cầu: {c.evidenceRequestReason ?? '—'}</Callout>
+            : <Callout tone="warn"><b>Đã yêu cầu bổ sung bằng chứng:</b> {c.evidenceRequestReason ?? '—'}</Callout>)}
           {c.status === 'Approved' && !c.physicalHandlingCompleted && <Callout tone="warn">Đã duyệt phương án, đang chờ xử lý hàng thực tế. Chưa điều chỉnh công nợ hoặc tạo phiếu hoàn tiền.</Callout>}
           {c.status === 'Approved' && c.resolutionType !== 'Replacement' && c.physicalHandlingCompleted && !c.financialAdjustmentApplied && <Callout tone="warn">{c.origin === 'POD' ? 'Đã xử lý hàng chưa tính tiền. Quản trị viên có thể chạy lại bằng nút Chốt xử lý POD.' : 'Đã xác nhận xử lý hàng. Hệ thống sẽ đối soát khi đơn đủ điều kiện. Quản trị viên có thể chạy lại bằng nút Chốt tài chính.'}</Callout>}
           {c.status === 'Cancelled' && <Callout tone="neutral">Nhà bán lẻ đã hủy khiếu nại này.</Callout>}

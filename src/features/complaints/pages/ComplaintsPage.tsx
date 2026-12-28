@@ -5,7 +5,7 @@ import { DATE_SORT_OPTIONS, formatDateTime, sortByDate, statusLabel, statusLabel
 import { useComplaints } from '../hooks';
 import { ResolveDialog } from '../components/ResolveDialog';
 import type { Complaint } from '../types';
-import { requestTypeLabel } from '../types';
+import { complaintStatusCode, requestTypeLabel } from '../types';
 
 export function ComplaintsPage() {
   const navigate = useNavigate();
@@ -22,7 +22,7 @@ export function ComplaintsPage() {
       `${c.requestedQuantity ?? c.expectedQuantity - c.actualQuantity} thùng`, c.sku, c.requestedHandlingName, c.note,
     ].filter(Boolean).join(' · ') },
     { key: 'at', header: 'Thời gian', width: '140px', text: (c) => formatDateTime(c.createdAt) },
-    { key: 'status', header: 'Trạng thái', width: '110px', render: (c) => <StatusChip domain="complaint" value={c.reviewStatus === 'UnderReview' ? 'UnderReview' : c.status} /> },
+    { key: 'status', header: 'Trạng thái', width: '110px', render: (c) => <StatusChip domain="complaint" value={complaintStatusCode(c)} /> },
     { key: 'handling', header: 'Tiến độ xử lý', width: '170px', text: c => c.documents?.some(d => d.status === 'Pending') ? 'Chờ xử lý hàng thực tế' : c.financialAdjustmentApplied ? 'Đã chốt tài chính' : c.status === 'Resolved' ? 'Đã hoàn tất' : c.status === 'Approved' && c.physicalHandlingCompleted ? 'Chờ chốt tài chính' : '—' },
   ];
   return (
@@ -39,7 +39,7 @@ export function ComplaintsPage() {
         summaryColumns={['code', 'type', 'retailer', 'at', 'status', 'handling']}
         searchPlaceholder="Mã, đơn hàng, nhà bán lẻ, nội dung…"
         filterExtra={<label className="lbl">Thời gian<SearchSelect searchable={false} value={dateSort} options={DATE_SORT_OPTIONS} onChange={value => setDateSort(value as DateSortOrder)} /></label>}
-        filters={[{ label: 'Trạng thái', options: [...new Set(Object.values(statusLabels.complaint))], value: (c) => statusLabel('complaint', c.reviewStatus === 'UnderReview' ? 'UnderReview' : c.status) },
+        filters={[{ label: 'Trạng thái', options: [...new Set(Object.values(statusLabels.complaint))], value: (c) => statusLabel('complaint', complaintStatusCode(c)) },
           {label:'Loại yêu cầu',options:['Khiếu nại đơn hàng','Trả hàng','Thu hồi hàng hỏng'],value:c=>requestTypeLabel(c.requestType)}]}
         onRowClick={(c) => navigate(`/complaints/${c.code}`)}
         rowActionsWidth="110px"
