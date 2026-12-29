@@ -174,6 +174,7 @@ const route = (id: string) => base + '/' + encodeURIComponent(id);
 
 export const productionPlans = {
   list: async () => (await http.get<PlanRun[]>(base)).data,
+  settings: async () => (await http.get<{ fiscalYearStartMonth?: number }>(base + '/settings')).data,
   get: async (id: string) => (await http.get<PlanDetail>(route(id))).data,
   analysis: async (id: string, productId: string, signal: AbortSignal) =>
     (await http.get<SkuAnalysis>(route(id) + '/analysis', { params: { productId }, signal })).data,

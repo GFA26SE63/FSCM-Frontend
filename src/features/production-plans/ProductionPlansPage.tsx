@@ -23,10 +23,16 @@ function QueryNotice({ query }: { query: UseQueryResult<unknown> }) {
 
 function GenerateForm() {
   const today = vietnamDate();
-  const [dates, setDates] = useState(() => defaultDates('month', today));
+  const settings = useQuery({ queryKey: ['production-plans', 'settings'], queryFn: productionPlans.settings, staleTime: 0 });
+  const rawFiscal = settings.data?.fiscalYearStartMonth;
+  const fiscalMonth = typeof rawFiscal === 'number' && rawFiscal >= 1 && rawFiscal <= 12 ? rawFiscal : 1;
+  const padFiscal = String(fiscalMonth).padStart(2, '0');
+  const [rawDates, setDates] = useState(() => defaultDates('month', today));
   const [confirming, setConfirming] = useState(false);
+  const dates = rawDates.period === 'year' && rawDates.startDate.slice(5, 7) !== padFiscal
+    ? defaultDates('year', today, fiscalMonth) : rawDates;
   const { period, startDate, endDate } = dates;
-  const bounds = defaultDates(period, today);
+  const bounds = defaultDates(period, today, fiscalMonth);
   const isYear = period === 'year';
   const isRange = period === 'range';
   const historyMax = isRange ? latestHistoryStart(dates, today) : bounds.historyStart;
@@ -37,7 +43,7 @@ function GenerateForm() {
     : rangeDays < 1 ? 'Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.'
     : rangeDays > 366 ? 'Khoảng sản xuất tối đa là 366 ngày.' : null;
   const display = (iso: string) => isYear ? iso.split('-')[0] : iso.slice(0, 7);
-  const first = (raw: string) => raw && raw + (isYear ? '-01-01' : '-01');
+  const first = (raw: string) => raw && raw + (isYear ? `-${padFiscal}-01` : '-01');
   function updateRange(change: Partial<PlanDates>) {
     const next = { ...dates, ...change };
     const latest = latestHistoryStart(next, today);
@@ -48,9 +54,10 @@ function GenerateForm() {
   return <Card title="Lập kế hoạch tự động">
     <form className="plan-fields" onSubmit={e => { e.preventDefault(); setConfirming(true); }}>
       <FormField label="Kỳ sản xuất">
-        <Select value={period} options={[{ value: 'month', label: 'Theo tháng' }, { value: 'year', label: 'Theo năm' },
+        <Select value={period} options={[{ value: 'month', label: 'Theo tháng' },
+          { value: 'year', label: fiscalMonth === 1 ? 'Theo năm' : `Theo năm tài chính (T${fiscalMonth})` },
           { value: 'range', label: 'Khoảng ngày tùy chọn' }]}
-          onChange={e => setDates(defaultDates(e.target.value as PlanDates['period'], today))} />
+          onChange={e => setDates(defaultDates(e.target.value as PlanDates['period'], today, fiscalMonth))} />
       </FormField>
       {isRange ? <>
         <FormField label="Từ ngày">
@@ -61,18 +68,21 @@ function GenerateForm() {
           <Input type="date" required value={endDate} min={startDate || bounds.startDate} max={endMax}
             onChange={e => updateRange({ endDate: e.target.value })} />
         </FormField>
-      </> : <FormField label={isYear ? 'Năm sản xuất' : 'Tháng sản xuất'}>
+      </> : <FormField label={isYear ? (fiscalMonth === 1 ? 'Năm sản xuất' : 'Năm bắt đầu kỳ tài chính') : 'Tháng sản xuất'}>
         <Input type={isYear ? 'number' : 'month'} required value={display(dates.startDate)}
-          min={display(bounds.startDate)} max={isYear ? 9998 : '9998-12'}
+          min={display(bounds.startDate)} max={isYear ? (fiscalMonth > 1 ? 9997 : 9998) : '9998-12'}
           onChange={e => setDates({ ...dates, startDate: first(e.target.value) })} />
       </FormField>}
-      <FormField label={isRange ? 'Tháng tham chiếu đầu tiên' : isYear ? 'Năm tham chiếu' : 'Tháng tham chiếu'}>
+      <FormField label={isRange ? 'Tháng tham chiếu đầu tiên' : isYear ? (fiscalMonth === 1 ? 'Năm tham chiếu' : 'Năm tài chính tham chiếu') : 'Tháng tham chiếu'}>
         <Input type={isYear ? 'number' : 'month'} required value={display(dates.historyStart)}
           min={isYear ? 1000 : '1000-01'} max={display(historyMax)}
           onChange={e => setDates({ ...dates, historyStart: first(e.target.value) })} />
       </FormField>
       <Button type="submit" variant="primary">Chạy lập kế hoạch</Button>
     </form>
+    {isYear && fiscalMonth !== 1 && startDate && dates.historyStart && <p className="plan-note" aria-live="polite">
+      <strong>{periodLabel(dates)}</strong> · Đối chiếu {historyLabel(dates).toLowerCase()} (năm tài chính bắt đầu từ tháng {padFiscal}).
+    </p>}
     {isRange && <p className="plan-note" aria-live="polite">
       {rangeError ? <strong className="text-danger">{rangeError}</strong> : <>
         {rangeDays > 0 && dates.historyStart && <><strong>{periodLabel(dates)} · {rangeDays} ngày</strong> · Đối chiếu {historyLabel(dates).toLowerCase()}. </>}
