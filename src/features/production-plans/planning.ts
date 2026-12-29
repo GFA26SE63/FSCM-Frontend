@@ -1,5 +1,5 @@
 import { addDays, daysBetween, formatDate, parseIso, toIsoDate } from '@/shared/lib/dates';
-import type { PlanDates, PlanDetail, PlanLine, PlanRun } from './api';
+import type { FiscalYearOption, PlanDates, PlanDetail, PlanLine, PlanRun } from './api';
 
 export const statusLabels = {
   Published: 'Đã công bố',
@@ -81,13 +81,25 @@ export function historyLabel(dates: PlanDates) {
   return 'Tháng ' + monthLabel(dates.historyStart) + (count > 1 ? ' – ' + monthLabel(shiftMonth(dates.historyStart, count - 1)) : '');
 }
 
+export function fiscalYearForRun(run: Pick<PlanRun, 'period' | 'startDate' | 'endDate'>,
+  years?: FiscalYearOption[]) {
+  if (run.period !== 'year' || !years?.length) return undefined;
+  return years.find(y => y.startDate <= run.endDate && y.endDate >= run.startDate);
+}
+
+export function runLabel(run: Pick<PlanRun, 'period' | 'startDate' | 'endDate'>, years?: FiscalYearOption[]) {
+  const fy = fiscalYearForRun(run, years);
+  if (!fy) return periodLabel(run);
+  return `${fy.code} (${formatDate(run.startDate)} – ${formatDate(run.endDate)})`;
+}
+
 export function coverageLabel(run: PlanRun) {
   if (run.status !== 'Published') return null;
   if (run.overriddenDates?.length) {
     const days = daysBetween(run.startDate, run.endDate) + 1;
     return 'Đang áp dụng ' + (days - run.overriddenDates.length) + '/' + days + ' ngày';
   }
-  return run.period === 'year' ? 'Đang áp dụng ' + run.activeMonths.length + '/12 tháng' : null;
+  return run.period === 'year' ? 'Đang áp dụng ' + run.activeMonths.length + '/' + monthCount(run) + ' tháng' : null;
 }
 
 export function overrideNote(run: PlanRun, month: string) {
@@ -125,7 +137,7 @@ export function factorySchedule({ run, lines }: PlanDetail, runs: PlanRun[]) {
     if (!current || candidate.revision > current.revision) published.set(candidate.startDate, candidate);
   }
   // A concurrent publish can leave the two query results out of sync. Avoid showing a false total.
-  if (published.size + active.size !== 12 || [...published.keys()].some(month => active.has(month))) {
+  if (published.size + active.size !== monthCount(run) || [...published.keys()].some(month => active.has(month))) {
     return { total: null, substitutions: [] };
   }
   const original = new Map<string, number>();

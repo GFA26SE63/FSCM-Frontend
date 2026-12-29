@@ -3,7 +3,7 @@ import { formatDate, parseIso, toIsoDate } from '@/shared/lib/dates';
 import { formatNumber } from '@/shared/lib/format';
 import { Button, Card, SimpleTable } from '@/shared/ui';
 import type { PlanDetail, PlanLine, PlanRun } from './api';
-import { dayBounds, monthCount, monthLabel, totals } from './planning';
+import { dayBounds, monthCount, monthLabel, periodLabel, totals } from './planning';
 
 const weekdays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
@@ -30,7 +30,7 @@ function MonthCalendar({ month, lines, run }: { month: string; lines: PlanLine[]
   const monthStart = parseIso(month);
   const daysInMonth = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0).getDate();
   const schedule = dailySchedule(lines, month, daysInMonth);
-  const { from, until } = run.period === 'range' ? dayBounds(run, month, daysInMonth) : { from: 0, until: daysInMonth };
+  const { from, until } = dayBounds(run, month, daysInMonth);
   const firstProductionDay = schedule.findIndex((entry, index) => index >= from && index < until && entry.total > 0) + 1;
   const selected = day ?? (firstProductionDay || from + 1);
   const { rows, total } = schedule[selected - 1];
@@ -69,7 +69,7 @@ function YearCalendar({ run, lines, total }: { run: PlanRun; lines: PlanLine[]; 
   })), 'sku', run).filter(row => row.cartons > 0);
 
   return <>
-    <strong>Cả năm {run.startDate.slice(0, 4)} · {skuTotals.length} SKU · {formatNumber(total)} thùng</strong>
+    <strong>{periodLabel(run)} · {skuTotals.length} SKU · {formatNumber(total)} thùng</strong>
     <SimpleTable rows={skuTotals} empty="Kế hoạch năm chưa có sản lượng." columns={[
       { header: 'SKU · Sản phẩm', cell: row => row.name },
       { header: 'Tổng số thùng cả năm', align: 'right', cell: row => formatNumber(row.cartons) },
@@ -79,9 +79,9 @@ function YearCalendar({ run, lines, total }: { run: PlanRun; lines: PlanLine[]; 
 
 export function PlanCalendar({ detail: { run, lines } }: { detail: PlanDetail }) {
   const yearly = run.period === 'year';
-  const months = Array.from({ length: yearly ? 12 : monthCount(run) }, (_, index) => {
+  const months = Array.from({ length: monthCount(run) }, (_, index) => {
     const date = parseIso(run.startDate);
-    date.setMonth(yearly ? index : date.getMonth() + index, 1);
+    date.setMonth(date.getMonth() + index, 1);
     return toIsoDate(date);
   });
   const [selectedMonth, setMonth] = useState('');

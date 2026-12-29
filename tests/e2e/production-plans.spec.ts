@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import type { PlanDetail, PlanRun, PlanLine, PlanOrder, SkuAnalysis } from '../../src/features/production-plans/api';
+import type { PlanDetail, PlanRun, PlanLine, PlanOrder, PlanSettings, SkuAnalysis } from '../../src/features/production-plans/api';
 
 test.use({ video: 'off', locale: 'vi-VN' });
 
@@ -43,7 +43,19 @@ const fixture = (): PlanDetail => {
   }] };
 };
 
-async function setup(page: Page, role: 'Admin' | 'Operator', plan = fixture(), grants = ['api:ProductionPlans.Orders', 'orders']) {
+const defaultSettings = (): PlanSettings => ({
+  enabled: true,
+  fiscalYears: [
+    { code: 'FY2026', startDate: '2026-01-01', endDate: '2026-12-31', closingAt: '2026-12-10T17:00:00+07:00',
+      closed: true, previousCode: null, previousEndDate: null, previousClosingAt: null,
+      planStartDate: null, canPlan: false, blocker: 'Năm tài chính FY2026 đã kết thúc.' },
+    { code: 'FY2027', startDate: '2027-01-01', endDate: '2027-12-31', closingAt: '2028-01-05T17:00:00+07:00',
+      closed: false, previousCode: 'FY2026', previousEndDate: '2026-12-31', previousClosingAt: '2026-12-10T17:00:00+07:00',
+      planStartDate: '2027-01-01', canPlan: true, blocker: null },
+  ],
+});
+
+async function setup(page: Page, role: 'Admin' | 'Operator', plan = fixture(), grants = ['api:ProductionPlans.Orders', 'orders'], settings = defaultSettings()) {
   await page.clock.setFixedTime(new Date('2026-12-14T12:00:00+07:00'));
   await page.addInitScript(() => sessionStorage.setItem('fscm.portal.session.v1', JSON.stringify({
     id: 'plans', remember: false, accessToken: 'test', accessTokenExpiresAt: '2099-01-01',
@@ -58,6 +70,7 @@ async function setup(page: Page, role: 'Admin' | 'Operator', plan = fixture(), g
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (!path.includes('/production-plans')) return route.fulfill({ json: [] });
+    if (path.endsWith('/production-plans/settings')) return route.fulfill({ json: settings });
     if (request.method() === 'GET') return route.fulfill({ json: path.endsWith('/production-plans') ? [plan.run] : plan });
     actions.push({ path, body: request.postDataJSON() });
     if (path.endsWith('/adjust')) {
@@ -241,17 +254,16 @@ test('operator inspects actual monthly figures and proposes a change without pub
     body: { changes: [{ month: '2027-01-01', productId: 'p1', warehouseId: 'wh1', plannedCartons: 62 }], reason: 'Tăng đơn' } }]);
 });
 
-test('admin confirms generation of next year with a completed reference year', async ({ page }) => {
+test('admin confirms generation of a configured fiscal year after predecessor closing', async ({ page }) => {
   const actions = await setup(page, 'Admin');
   await page.goto('/production-plans');
-  await page.getByLabel('Kỳ sản xuất').selectOption('year');
-  await page.getByRole('button', { name: 'Chạy lập kế hoạch' }).click();
-  await expect(page.getByRole('dialog')).toContainText('Năm 2027');
+  await page.getByLabel('Năm tài chính').selectOption('FY2027');
+  await page.getByRole('button', { name: 'Lập kế hoạch năm' }).click();
+  await expect(page.getByRole('dialog')).toContainText('FY2027 (01/01/2027 – 31/12/2027)');
   expect(actions).toHaveLength(0);
   await page.getByRole('button', { name: 'Công bố cho nhà máy' }).click();
   await expect.poll(() => actions.length).toBe(1);
-  expect(actions[0]).toEqual({ path: '/api/v1/production-plans',
-    body: { period: 'year', startDate: '2027-01-01', historyStart: '2025-01-01' } });
+  expect(actions[0]).toEqual({ path: '/api/v1/production-plans', body: { fiscalYearCode: 'FY2027' } });
 });
 
 function rangeFixture(): PlanDetail {
@@ -266,48 +278,14 @@ function rangeFixture(): PlanDetail {
   return plan;
 }
 
-test('custom dates validate inclusive limits and keep the same bounds on rerun', async ({ page }) => {
-  const actions = await setup(page, 'Admin', rangeFixture());
+test('fiscal year selector shows blocker when previous year is not closed and prevents duplicate runs', async ({ page }) => {
+  const blocked = defaultSettings();
+  blocked.fiscalYears[1] = { ...blocked.fiscalYears[1], canPlan: false, planStartDate: null,
+    blocker: 'FY2026 chưa chốt sổ. Lập lịch FY2027 sau 05/01/2027 17:00.' };
+  await setup(page, 'Admin', fixture(), undefined, blocked);
   await page.goto('/production-plans');
-  await page.getByLabel('Kỳ sản xuất').selectOption('range');
-  const start = page.getByLabel('Từ ngày');
-  const end = page.getByLabel('Đến ngày');
-  const history = page.getByLabel('Tháng tham chiếu đầu');
-  const submit = page.getByRole('button', { name: 'Chạy lập kế hoạch' });
-  await expect(start).toHaveAttribute('min', '2026-12-15');
-  await end.fill('2026-12-15');
-  await submit.click();
-  await expect(page.getByRole('dialog')).toContainText('15/12/2026 – 15/12/2026');
-  await page.keyboard.press('Escape');
-  await start.fill('2026-12-30');
-  await submit.click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(end).toHaveAttribute('max', '2027-12-30');
-  await end.fill('2027-12-31');
-  await submit.click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await end.fill('2027-12-30');
-  await expect(history).toHaveValue('2025-11');
-  await end.fill('2027-01-02');
-  await expect(history).toHaveValue('2026-10');
-  await expect(history).toHaveAttribute('max', '2026-10');
-  await expect(page.getByRole('link', { name: '30/12/2026 – 02/01/2027 · Bản 1' })).toBeVisible();
-  for (const width of [320, 768, 1280]) {
-    await page.setViewportSize({ width, height: 900 });
-    expect(await page.locator('.page').evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
-  }
-  await preview(page, 'range');
-  await submit.click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('30/12/2026 – 02/01/2027');
-  await expect(dialog).toContainText('Tháng 10/2026 – 11/2026');
-  await dialog.getByRole('button', { name: 'Công bố cho nhà máy' }).click();
-  await expect(page.getByRole('heading', { name: '30/12/2026 – 02/01/2027 · Bản 1' })).toBeVisible();
-  await page.getByRole('button', { name: 'Chạy lại' }).click();
-  await dialog.getByRole('button', { name: 'Công bố cho nhà máy' }).click();
-  await expect.poll(() => actions.length).toBe(2);
-  for (const request of actions) expect(request).toEqual({ path: '/api/v1/production-plans',
-    body: { period: 'range', startDate: '2026-12-30', endDate: '2027-01-02', historyStart: '2026-10-01' } });
+  await expect(page.getByText('FY2026 chưa chốt sổ. Lập lịch FY2027 sau 05/01/2027 17:00.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lập kế hoạch năm' })).toBeDisabled();
 });
 
 test('custom dates trim padding, retain zero days, and allow edits this month before the range starts', async ({ page }) => {
@@ -354,7 +332,7 @@ test('overlapping published ranges retain historical quantities and prevent acci
   await expect(page.locator('dt', { hasText: 'Lịch nhà máy' }).locator('..')).toContainText('7 thùng');
   await expect(page.getByText(/Tổng theo bộ lọc/)).toContainText('4 thùng');
   await expect(page.getByRole('button', { name: 'Điều chỉnh' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Chạy lại' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lập lại kế hoạch' })).toHaveCount(0);
 });
 
 test('factory totals include a partial range replacement even when it reduces a whole month to zero', async ({ page }) => {
@@ -529,8 +507,10 @@ test('annual breakdown keeps order counts separate by warehouse and locks overri
   await expect(tableByHeader(page, 'So với mức cao nhất').getByRole('row').nth(1)).toContainText('365 thùng');
 });
 
-test('admin can reject with a reason and rerun the same period and reference dates', async ({ page }) => {
+test('admin can reject an annual plan and recreate it for the same fiscal year', async ({ page }) => {
   const plan = fixture();
+  plan.run.period = 'year';
+  plan.run.endDate = '2027-12-31';
   plan.run.status = 'Pending';
   plan.run.publishedAt = null;
   plan.run.activeMonths = [];
@@ -541,24 +521,25 @@ test('admin can reject with a reason and rerun the same period and reference dat
   await page.getByRole('dialog').getByRole('button', { name: 'Từ chối' }).click();
   await expect(page.getByText('Bị từ chối', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Điều chỉnh' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Chạy lại' }).click();
+  await page.getByRole('button', { name: 'Lập lại kế hoạch' }).click();
   await page.getByRole('button', { name: 'Công bố cho nhà máy' }).click();
   await expect.poll(() => actions.length).toBe(2);
   expect(actions).toEqual([
     { path: '/api/v1/production-plans/r1/reject', body: { reason: 'Cần cập nhật dữ liệu' } },
-    { path: '/api/v1/production-plans', body: { period: 'month', startDate: '2027-01-01', historyStart: '2026-11-01' } },
+    { path: '/api/v1/production-plans', body: { fiscalYearCode: 'FY2027' } },
   ]);
 });
 
 for (const role of ['Admin', 'Operator'] as const) {
   test(role + ' saves only permitted background job settings', async ({ page }) => {
     await setup(page, role);
+    const fy2026 = { code: 'FY2026', startDate: '2026-01-01', endDate: '2026-12-31', closingAt: '2026-12-10T17:00:00+07:00' };
     const config = [
       { key: 'jobs.date_tracker', value: { enabled: true, timeZone: 'Asia/Ho_Chi_Minh', runAtLocalTime: '08:00' } },
       { key: 'jobs.inventory_outbox', value: { enabled: true, pollIntervalSeconds: 15, batchSize: 4 } },
       { key: 'jobs.order_deadline', value: { enabled: true, pollIntervalMinutes: 2, prepaidPaymentWindowDays: 3 } },
       { key: 'jobs.allocation_recovery', value: { enabled: true } },
-      { key: 'jobs.production_planning', value: { enabled: true, period: 'month' } },
+      { key: 'jobs.production_planning', value: { enabled: true, fiscalYears: [fy2026] } },
     ];
     await page.route('**/graphql', route => route.fulfill({ json: { data: {
       viewer: { id: 'user', fullName: 'Nguyễn An', role, email: 'plan@test.local', permissions: ['config'] },
@@ -575,18 +556,22 @@ for (const role of ['Admin', 'Operator'] as const) {
     const toggle = page.getByRole('switch', { name: /Tự động lập/ });
     if (role === 'Admin') {
       await expect(toggle).toBeChecked();
-      const period = page.getByLabel('Kỳ lập kế hoạch tự động');
-      await expect(period).toHaveValue('month');
-      await period.selectOption('year');
-      await expect(page.getByText(/FSCM lập kế hoạch năm tới/)).toBeVisible();
+      await expect(page.getByText('Đã chốt')).toBeVisible();
+      await page.getByRole('button', { name: '+ Thêm năm tài chính' }).click();
+      await expect(page.getByText('Đang mở')).toBeVisible();
       await preview(page, 'config');
       await toggle.click();
-      await expect(period).toBeDisabled();
     } else await expect(toggle).toHaveCount(0);
     await page.getByRole('button', { name: 'Lưu cấu hình tác vụ nền' }).click();
     await expect.poll(() => writes.length).toBe(1);
-    expect(writes[0].filter(s => s.key === 'jobs.production_planning')).toEqual(role === 'Admin'
-      ? [{ key: 'jobs.production_planning', value: { enabled: false, period: 'year' } }] : []);
+    const savedPlanning = writes[0].find(s => s.key === 'jobs.production_planning');
+    if (role === 'Admin') {
+      expect(savedPlanning).toBeTruthy();
+      expect((savedPlanning!.value as { enabled: boolean; fiscalYears: unknown[] }).enabled).toBe(false);
+      expect((savedPlanning!.value as { enabled: boolean; fiscalYears: unknown[] }).fiscalYears).toHaveLength(2);
+    } else {
+      expect(savedPlanning).toBeUndefined();
+    }
     expect(writes[0]).toContainEqual(config[0]);
     expect(writes[0]).not.toContainEqual(config[2]);
   });

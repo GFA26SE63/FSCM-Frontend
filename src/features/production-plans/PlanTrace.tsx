@@ -92,7 +92,7 @@ function DailySchedule({ run, line, analysis }: Selection) {
     {schedule && !missingLoads && <>
       <dl className="plan-metrics">
         <div><dt>Kế hoạch</dt><dd>{formatCases(line.plannedCartons)}</dd></div>
-        <div><dt>{run.period === 'range' ? 'Ngày làm việc trong kỳ' : 'Ngày làm việc kịp giao'}</dt><dd>{schedule.workingDays}</dd></div>
+        <div><dt>{until - from < line.dailyCartons.length ? 'Ngày làm việc trong kỳ' : 'Ngày làm việc kịp giao'}</dt><dd>{schedule.workingDays}</dd></div>
         <div><dt>Vận chuyển đến kho</dt><dd>{schedule.transitDays} ngày</dd></div>
         <div><dt>Đã xếp lên dây chuyền</dt><dd>{formatCases(schedule.lines.reduce((n, l) => n + l.cartons, 0))}</dd></div>
       </dl>

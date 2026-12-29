@@ -83,12 +83,24 @@ export interface RunSchedulePayload {
   dispatchSlotsLocalTime: string[];
 }
 
+export interface FiscalYearConfig {
+  code: string;
+  startDate: string;
+  endDate: string;
+  closingAt: string;
+}
+
 export interface BackgroundJobs {
   dateTracker: { enabled: boolean; timeZone: string; runAtLocalTime: string };
   inventoryOutbox: { enabled: boolean; pollIntervalSeconds: number; batchSize: number };
   orderDeadline: { enabled: boolean; pollIntervalMinutes: number; prepaidPaymentWindowDays: number };
   allocationRecovery: { enabled: boolean };
-  productionPlanning?: { enabled: boolean; period: 'month' | 'year'; fiscalYearStartMonth?: number };
+  productionPlanning?: {
+    enabled: boolean;
+    period?: 'month' | 'year';
+    fiscalYearStartMonth?: number;
+    fiscalYears?: FiscalYearConfig[];
+  };
 }
 
 export interface EmailTemplate { subject: string; body: string }

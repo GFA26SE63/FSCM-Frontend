@@ -5,11 +5,11 @@ import { formatDate, formatDateTime, vietnamDate } from '@/shared/lib/dates';
 import { formatCases, formatNumber } from '@/shared/lib/format';
 import { Link } from '@/shared/router/compat';
 import { Button, Callout, Card, PageHeader, StatusChip } from '@/shared/ui';
-import type { PlanDetail, PlanRun } from './api';
+import type { FiscalYearOption, PlanDetail, PlanRun } from './api';
 import { PlanDialog, type PlanAction } from './PlanDialog';
 import { RunBreakdown } from './RunBreakdown';
 import { PlanCalendar } from './PlanCalendar';
-import { changed, coverageLabel, factorySchedule, historyLabel, monthLabel, periodLabel, publicationDate, statusLabels } from './planning';
+import { changed, coverageLabel, factorySchedule, fiscalYearForRun, historyLabel, monthLabel, publicationDate, runLabel, statusLabels } from './planning';
 
 function RunSummary({ detail, runs }: { detail: PlanDetail; runs: PlanRun[] }) {
   const { run } = detail;
@@ -89,12 +89,13 @@ function RunSummary({ detail, runs }: { detail: PlanDetail; runs: PlanRun[] }) {
   </Card>;
 }
 
-export function RunDetail({ detail, runs }: { detail: PlanDetail; runs: PlanRun[] }) {
+export function RunDetail({ detail, runs, fiscalYears }: { detail: PlanDetail; runs: PlanRun[]; fiscalYears?: FiscalYearOption[] }) {
   const { user } = useAuth();
   const { run, lines } = detail;
   const [action, setAction] = useState<PlanAction | null>(null);
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
   const today = vietnamDate();
+  const matchedYear = fiscalYearForRun(run, fiscalYears);
   const samePeriod = runs.filter(r => r.period === run.period && r.startDate === run.startDate && r.endDate === run.endDate);
   const pending = samePeriod.find(r => r.status === 'Pending' && r.revision > run.revision);
   const overrides = new Set(runs.filter(r => run.period === 'year' && r.period === 'month' &&
@@ -114,13 +115,13 @@ export function RunDetail({ detail, runs }: { detail: PlanDetail; runs: PlanRun[
         (reviewable || (run.status === 'Published' && run.activeMonths.includes(line.month)))) editableMonths.add(line.month);
     }
   }
-  const mayRerun = !pending && run.startDate > today && hasOperation(user, 'api:ProductionPlans.Generate');
+  const mayRerun = run.status === 'Rejected' && !!matchedYear?.canPlan && hasOperation(user, 'api:ProductionPlans.Generate');
   const mayDecide = run.status === 'Pending' && user?.role === 'Admin';
   return <div className="plan-stack">
-    <PageHeader back="/production-plans" title={<h1>{periodLabel(run)} · Bản {run.revision}</h1>}
+    <PageHeader back="/production-plans" title={<h1>{runLabel(run, fiscalYears)} · Bản {run.revision}</h1>}
       chips={<StatusChip value={statusLabels[run.status]} />} actions={!draft && <div className="plan-actions">
         <Link className="btn" to={'/production-plans/' + run.id + '/trace'}>Xem các bước lập kế hoạch</Link>
-        {mayRerun && <Button onClick={() => setAction({ type: 'generate', dates: run, rerun: true })}>Chạy lại</Button>}
+        {mayRerun && matchedYear && <Button onClick={() => setAction({ type: 'generate', fiscalYear: matchedYear, rerun: true })}>Lập lại kế hoạch</Button>}
         {mayDecide && <>
           <Button variant="danger" onClick={() => setAction({ type: 'reject', run })}>Từ chối</Button>
           {reviewable && !run.blocked && <Button variant="primary" onClick={() =>

@@ -169,20 +169,38 @@ export interface SkuAnalysis {
   lines: AnalysisLine[];
 }
 
+export interface FiscalYearOption {
+  code: string;
+  startDate: string;
+  endDate: string;
+  closingAt: string;
+  closed: boolean;
+  previousCode: string | null;
+  previousEndDate: string | null;
+  previousClosingAt: string | null;
+  planStartDate: string | null;
+  canPlan: boolean;
+  blocker: string | null;
+}
+
+export interface PlanSettings {
+  enabled: boolean;
+  fiscalYears: FiscalYearOption[];
+}
+
 const base = '/production-plans';
 const route = (id: string) => base + '/' + encodeURIComponent(id);
 
 export const productionPlans = {
   list: async () => (await http.get<PlanRun[]>(base)).data,
-  settings: async () => (await http.get<{ fiscalYearStartMonth?: number }>(base + '/settings')).data,
+  settings: async () => (await http.get<PlanSettings>(base + '/settings')).data,
   get: async (id: string) => (await http.get<PlanDetail>(route(id))).data,
   analysis: async (id: string, productId: string, signal: AbortSignal) =>
     (await http.get<SkuAnalysis>(route(id) + '/analysis', { params: { productId }, signal })).data,
   orders: async (id: string, params: { productId: string; warehouseId: string; month?: string }, signal: AbortSignal) =>
     (await http.get<PlanOrders>(route(id) + '/orders', { params, signal })).data,
-  generate: ({ period, startDate, endDate, historyStart }: PlanDates) =>
-    http.post<PlanDetail>(base, { period, startDate, historyStart, ...(period === 'range' && { endDate }) },
-      { timeout: 90_000 }).then(r => r.data),
+  generate: (fiscalYearCode: string) =>
+    http.post<PlanDetail>(base, { fiscalYearCode }, { timeout: 90_000 }).then(r => r.data),
   adjust: (id: string, changes: PlanChange[], reason: string) =>
     post<PlanDetail>(route(id) + '/adjust', { changes, reason }),
   approve: (id: string) => post<PlanDetail>(route(id) + '/approve', {}),

@@ -3,16 +3,16 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { errorMessage } from '@/shared/api/errors';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { hasOperation } from '@/shared/auth/permissions';
-import { addDays, daysBetween, formatDate, formatDateTime, vietnamDate } from '@/shared/lib/dates';
+import { formatDate, formatDateTime } from '@/shared/lib/dates';
 import { formatCases } from '@/shared/lib/format';
 import { Link, useParams } from '@/shared/router/compat';
 import { useDateParam, useQueryParams, useStringParam } from '@/shared/router/listState';
-import { AdvancedFilterCard, Button, Card, EmptyState, FormField, Input, PageHeader, Select, SimpleTable, StatusChip } from '@/shared/ui';
-import { productionPlans, type PlanDates, type PlanRun } from './api';
+import { AdvancedFilterCard, Button, Callout, Card, EmptyState, FormField, Input, PageHeader, Select, SimpleTable, StatusChip } from '@/shared/ui';
+import { productionPlans, type FiscalYearOption, type PlanRun, type PlanSettings } from './api';
 import { PlanDialog } from './PlanDialog';
 import { RunDetail } from './RunDetail';
 import { PlanTrace } from './PlanTrace';
-import { coverageLabel, defaultDates, historyLabel, latestHistoryStart, periodLabel, publicationDate, statusLabels } from './planning';
+import { coverageLabel, historyLabel, publicationDate, runLabel, statusLabels } from './planning';
 import './production-plans.css';
 
 function QueryNotice({ query }: { query: UseQueryResult<unknown> }) {
@@ -21,79 +21,46 @@ function QueryNotice({ query }: { query: UseQueryResult<unknown> }) {
   return <div role="status" aria-busy="true" className="plan-loading">Đang tải kế hoạch…</div>;
 }
 
-function GenerateForm() {
-  const today = vietnamDate();
-  const settings = useQuery({ queryKey: ['production-plans', 'settings'], queryFn: productionPlans.settings, staleTime: 0 });
-  const rawFiscal = settings.data?.fiscalYearStartMonth;
-  const fiscalMonth = typeof rawFiscal === 'number' && rawFiscal >= 1 && rawFiscal <= 12 ? rawFiscal : 1;
-  const padFiscal = String(fiscalMonth).padStart(2, '0');
-  const [rawDates, setDates] = useState(() => defaultDates('month', today));
-  const [confirming, setConfirming] = useState(false);
-  const dates = rawDates.period === 'year' && rawDates.startDate.slice(5, 7) !== padFiscal
-    ? defaultDates('year', today, fiscalMonth) : rawDates;
-  const { period, startDate, endDate } = dates;
-  const bounds = defaultDates(period, today, fiscalMonth);
-  const isYear = period === 'year';
-  const isRange = period === 'range';
-  const historyMax = isRange ? latestHistoryStart(dates, today) : bounds.historyStart;
-  const endMax = startDate && startDate < '9998-01-01' ? addDays(startDate, 365) : '9998-12-31';
-  const rangeDays = isRange && startDate && endDate ? daysBetween(startDate, endDate) + 1 : 0;
-  const rangeError = !isRange || !startDate || !endDate ? null
-    : startDate < bounds.startDate ? 'Chọn ngày bắt đầu từ ngày mai.'
-    : rangeDays < 1 ? 'Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.'
-    : rangeDays > 366 ? 'Khoảng sản xuất tối đa là 366 ngày.' : null;
-  const display = (iso: string) => isYear ? iso.split('-')[0] : iso.slice(0, 7);
-  const first = (raw: string) => raw && raw + (isYear ? `-${padFiscal}-01` : '-01');
-  function updateRange(change: Partial<PlanDates>) {
-    const next = { ...dates, ...change };
-    const latest = latestHistoryStart(next, today);
-    if (dates.historyStart === historyMax || dates.historyStart > latest) next.historyStart = latest;
-    setDates(next);
-  }
+function formatYearOption(year: FiscalYearOption) {
+  const status = year.canPlan ? 'Sẵn sàng lập' : year.closed ? 'Đã kết thúc' : 'Chưa thể lập';
+  return `${year.code} (${formatDate(year.startDate)} – ${formatDate(year.endDate)}) · ${status}`;
+}
 
-  return <Card title="Lập kế hoạch tự động">
-    <form className="plan-fields" onSubmit={e => { e.preventDefault(); setConfirming(true); }}>
-      <FormField label="Kỳ sản xuất">
-        <Select value={period} options={[{ value: 'month', label: 'Theo tháng' },
-          { value: 'year', label: fiscalMonth === 1 ? 'Theo năm' : `Theo năm tài chính (T${fiscalMonth})` },
-          { value: 'range', label: 'Khoảng ngày tùy chọn' }]}
-          onChange={e => setDates(defaultDates(e.target.value as PlanDates['period'], today, fiscalMonth))} />
-      </FormField>
-      {isRange ? <>
-        <FormField label="Từ ngày">
-          <Input type="date" required value={startDate} min={bounds.startDate} max="9998-12-31"
-            onChange={e => updateRange({ startDate: e.target.value })} />
-        </FormField>
-        <FormField label="Đến ngày">
-          <Input type="date" required value={endDate} min={startDate || bounds.startDate} max={endMax}
-            onChange={e => updateRange({ endDate: e.target.value })} />
-        </FormField>
-      </> : <FormField label={isYear ? (fiscalMonth === 1 ? 'Năm sản xuất' : 'Năm bắt đầu kỳ tài chính') : 'Tháng sản xuất'}>
-        <Input type={isYear ? 'number' : 'month'} required value={display(dates.startDate)}
-          min={display(bounds.startDate)} max={isYear ? (fiscalMonth > 1 ? 9997 : 9998) : '9998-12'}
-          onChange={e => setDates({ ...dates, startDate: first(e.target.value) })} />
-      </FormField>}
-      <FormField label={isRange ? 'Tháng tham chiếu đầu tiên' : isYear ? (fiscalMonth === 1 ? 'Năm tham chiếu' : 'Năm tài chính tham chiếu') : 'Tháng tham chiếu'}>
-        <Input type={isYear ? 'number' : 'month'} required value={display(dates.historyStart)}
-          min={isYear ? 1000 : '1000-01'} max={display(historyMax)}
-          onChange={e => setDates({ ...dates, historyStart: first(e.target.value) })} />
-      </FormField>
-      <Button type="submit" variant="primary">Chạy lập kế hoạch</Button>
-    </form>
-    {isYear && fiscalMonth !== 1 && startDate && dates.historyStart && <p className="plan-note" aria-live="polite">
-      <strong>{periodLabel(dates)}</strong> · Đối chiếu {historyLabel(dates).toLowerCase()} (năm tài chính bắt đầu từ tháng {padFiscal}).
-    </p>}
-    {isRange && <p className="plan-note" aria-live="polite">
-      {rangeError ? <strong className="text-danger">{rangeError}</strong> : <>
-        {rangeDays > 0 && dates.historyStart && <><strong>{periodLabel(dates)} · {rangeDays} ngày</strong> · Đối chiếu {historyLabel(dates).toLowerCase()}. </>}
-        Chọn từ ngày mai, tối đa 366 ngày tính cả hai đầu. Hàng có thể đến kho sau ngày kết thúc.
-      </>}
-    </p>}
-    {confirming && <PlanDialog action={{ type: 'generate', dates }} onClose={() => setConfirming(false)} />}
+function GenerateForm({ settings }: { settings: UseQueryResult<PlanSettings> }) {
+  const years = settings.data?.fiscalYears ?? [];
+  const preferred = years.find(y => y.canPlan)?.code ?? years[years.length - 1]?.code ?? '';
+  const [pickedCode, setPickedCode] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const code = years.some(y => y.code === pickedCode) ? pickedCode : preferred;
+  const selected = years.find(y => y.code === code);
+
+  return <Card title="Lập kế hoạch theo năm tài chính">
+    {settings.isPending ? <div role="status" aria-busy="true" className="plan-loading">Đang tải cấu hình năm tài chính…</div>
+      : settings.isError ? <Callout tone="danger">{errorMessage(settings.error)}</Callout>
+      : years.length === 0 ? <Callout tone="warn">
+          Chưa có năm tài chính nào được cấu hình. Quản trị viên cần thiết lập danh sách năm tài chính tại trang{' '}
+          <Link to="/config">Cấu hình hệ thống</Link> trước khi lập kế hoạch.
+        </Callout>
+      : <>
+          <form className="plan-fields" onSubmit={e => { e.preventDefault(); if (selected?.canPlan) setConfirming(true); }}>
+            <FormField label="Năm tài chính">
+              <Select value={code} options={years.map(y => ({ value: y.code, label: formatYearOption(y) }))}
+                onChange={e => setPickedCode(e.target.value)} />
+            </FormField>
+            <Button type="submit" variant="primary" disabled={!selected?.canPlan}>Lập kế hoạch năm</Button>
+          </form>
+          {selected && (selected.canPlan ? <p className="plan-note" aria-live="polite">
+            <strong>Kỳ sản xuất {formatDate(selected.planStartDate ?? selected.startDate)} – {formatDate(selected.endDate)}</strong>
+            {selected.previousCode && selected.previousClosingAt && <> · Khóa dữ liệu theo {selected.previousCode} lúc {formatDateTime(selected.previousClosingAt)}
+              {' '}(tính đến hết {formatDate(selected.previousEndDate)})</>}
+            . Mỗi năm chỉ có một kế hoạch hiệu lực; nếu bị từ chối mới có thể lập lại.
+          </p> : <div style={{ marginTop: 12 }}><Callout tone="warn">{selected.blocker}</Callout></div>)}
+          {confirming && selected?.canPlan && <PlanDialog action={{ type: 'generate', fiscalYear: selected }} onClose={() => setConfirming(false)} />}
+        </>}
   </Card>;
 }
 
-function RunHistory({ query }: { query: UseQueryResult<PlanRun[]> }) {
+function RunHistory({ query, fiscalYears }: { query: UseQueryResult<PlanRun[]>; fiscalYears?: FiscalYearOption[] }) {
   const runs = query.data ?? [];
   const [status, setStatus] = useStringParam('status');
   const [period, setPeriod] = useStringParam('period');
@@ -106,7 +73,9 @@ function RunHistory({ query }: { query: UseQueryResult<PlanRun[]> }) {
   return <>
     <AdvancedFilterCard>
       <FormField label="Loại kế hoạch"><Select value={period} placeholder="Tất cả" options={[
-        { value: 'month', label: 'Theo tháng' }, { value: 'year', label: 'Theo năm' }, { value: 'range', label: 'Khoảng ngày' },
+        { value: 'year', label: 'Theo năm tài chính' },
+        { value: 'month', label: 'Theo tháng (cũ)' },
+        { value: 'range', label: 'Khoảng ngày (cũ)' },
       ]} onChange={event => setPeriod(event.target.value)} /></FormField>
       <FormField label="Trạng thái"><Select value={status} options={options} placeholder="Tất cả trạng thái"
         onChange={event => setStatus(event.target.value)} /></FormField>
@@ -119,7 +88,7 @@ function RunHistory({ query }: { query: UseQueryResult<PlanRun[]> }) {
       <div className="plan-wide plan-history"><SimpleTable rows={rows} resetPageKey={[status, period, from, to].join('|')} empty="Không có kế hoạch phù hợp."
         columns={[
           { header: 'Kỳ sản xuất', cell: r => <><Link to={'/production-plans/' + r.id} className="bold"
-            aria-label={periodLabel(r) + ' · Bản ' + r.revision}>{periodLabel(r)}</Link>
+            aria-label={runLabel(r, fiscalYears) + ' · Bản ' + r.revision}>{runLabel(r, fiscalYears)}</Link>
             <div className="small"><Link to={'/production-plans/' + r.id + '/trace'}>Xem các bước</Link></div></> },
           { header: 'Phiên bản', cell: r => <strong className="plan-revision">Bản {r.revision}</strong> },
           {
@@ -154,13 +123,18 @@ function useRuns() {
   return useQuery({ queryKey: ['production-plans'], queryFn: productionPlans.list, staleTime: 0 });
 }
 
+function usePlanSettings() {
+  return useQuery({ queryKey: ['production-plans', 'settings'], queryFn: productionPlans.settings, staleTime: 0 });
+}
+
 export function ProductionPlansPage() {
   const { user } = useAuth();
   const runs = useRuns();
+  const settings = usePlanSettings();
   return <div className="plan-stack">
     <PageHeader title={<h1>Kế hoạch sản xuất</h1>} />
-    {hasOperation(user, 'api:ProductionPlans.Generate') && <GenerateForm />}
-    <RunHistory query={runs} />
+    {hasOperation(user, 'api:ProductionPlans.Generate') && <GenerateForm settings={settings} />}
+    <RunHistory query={runs} fiscalYears={settings.data?.fiscalYears} />
   </div>;
 }
 
@@ -178,7 +152,8 @@ export function ProductionPlanTracePage() {
 export function ProductionPlanDetailPage() {
   const detail = usePlanDetail();
   const runs = useRuns();
+  const settings = usePlanSettings();
   if (!detail.isSuccess) return <><PageHeader title="Chi tiết kế hoạch" back="/production-plans" /><QueryNotice query={detail} /></>;
   if (!runs.isSuccess) return <><PageHeader title="Chi tiết kế hoạch" back="/production-plans" /><QueryNotice query={runs} /></>;
-  return <RunDetail key={detail.data.run.id} detail={detail.data} runs={runs.data} />;
+  return <RunDetail key={detail.data.run.id} detail={detail.data} runs={runs.data} fiscalYears={settings.data?.fiscalYears} />;
 }

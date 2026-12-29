@@ -87,3 +87,9 @@
 .config-select-column { display: flex; align-items: center; gap: 6px; text-transform: none; white-space: nowrap; }
 .config-select-column .btn { padding-inline: 6px; }
 .config-list-toolbar { align-items: center; margin-bottom: 12px; }
+.config-fiscal-years { border: 1px solid var(--c-border-soft); border-radius: var(--radius-sm); }
+.config-fiscal-years .tbl { min-width: 820px; }
+.config-fiscal-years .tbl th:first-child { width: 110px; }
+.config-fiscal-years .tbl th:nth-child(2),
+.config-fiscal-years .tbl th:nth-child(3) { width: 150px; }
+.config-fiscal-years .tbl .inp { min-width: 0; }
