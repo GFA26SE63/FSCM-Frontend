@@ -23,6 +23,16 @@ const timeZones = [
   { value: 'America/Los_Angeles', label: 'Los Angeles — America/Los_Angeles' },
 ];
 
+const fiscalYearEndLabels = ['', '31/12', '31/01', '28/02', '31/03', '30/04', '31/05', '30/06', '31/07', '31/08', '30/09', '31/10', '30/11'];
+const fiscalYearMonths = Array.from({ length: 12 }, (_, idx) => {
+  const m = idx + 1;
+  const pad = String(m).padStart(2, '0');
+  return {
+    value: String(m),
+    label: m === 1 ? 'Tháng 1 (01/01 – 31/12)' : `Tháng ${m} (01/${pad} – ${fiscalYearEndLabels[m]} năm sau)`,
+  };
+});
+
 export function BackgroundJobsSection({ current }: { current: BackgroundJobs }) {
   const { user } = useAuth();
   const isAdmin = user?.role === 'Admin';
@@ -51,6 +61,12 @@ export function BackgroundJobsSection({ current }: { current: BackgroundJobs }) 
               value={planning.period} disabled={!planning.enabled}
               onChange={e => setDraft({ ...draft, productionPlanning: { ...planning,
                 period: e.target.value === 'year' ? 'year' : 'month' } })} />
+          </FormField>
+          <FormField label="Tháng bắt đầu năm tài chính" hint="Áp dụng cho cả lập kế hoạch năm tự động và thủ công.">
+            <Select options={fiscalYearMonths}
+              value={String(planning.fiscalYearStartMonth ?? 1)}
+              onChange={e => setDraft({ ...draft, productionPlanning: { ...planning,
+                fiscalYearStartMonth: Number(e.target.value) } })} />
           </FormField>
         </div>
         <p className="muted small">

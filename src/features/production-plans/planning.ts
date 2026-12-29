@@ -42,26 +42,41 @@ export function latestHistoryStart(dates: Pick<PlanDates, 'startDate' | 'endDate
   return shiftMonth(today, count <= 13 ? -count : -1);
 }
 
-export function defaultDates(period: PlanDates['period'], today: string): PlanDates {
+export function fiscalYearStart(iso: string, fiscalMonth = 1) {
+  const date = parseIso(iso);
+  const month = fiscalMonth >= 1 && fiscalMonth <= 12 ? fiscalMonth : 1;
+  const year = date.getMonth() + 1 >= month ? date.getFullYear() : date.getFullYear() - 1;
+  return `${year}-${String(month).padStart(2, '0')}-01`;
+}
+
+export function defaultDates(period: PlanDates['period'], today: string, fiscalMonth = 1): PlanDates {
   if (period === 'range') {
     const range = { startDate: addDays(today, 1), endDate: addDays(today, 7) };
     return { period, ...range, historyStart: latestHistoryStart(range, today) };
   }
   if (period === 'year') {
-    const year = parseIso(today).getFullYear();
-    return { period, startDate: (year + 1) + '-01-01', historyStart: (year - 1) + '-01-01' };
+    const currentFy = fiscalYearStart(today, fiscalMonth);
+    const currentMonth = today.slice(0, 7) + '-01';
+    return {
+      period,
+      startDate: shiftMonth(currentFy, 12),
+      historyStart: fiscalYearStart(shiftMonth(currentMonth, -12), fiscalMonth),
+    };
   }
   return { period, startDate: shiftMonth(today, 1), historyStart: shiftMonth(today, -1) };
 }
 
 export const monthLabel = (first: string) => formatDate(first).slice(3);
-export function periodLabel({ period, startDate, endDate }: PlanDates) {
+export function periodLabel({ period, startDate, endDate }: Pick<PlanDates, 'period' | 'startDate' | 'endDate'>) {
   if (period === 'range') return formatDate(startDate) + ' – ' + formatDate(endDate);
-  return period === 'month' ? 'Tháng ' + monthLabel(startDate) : 'Năm ' + startDate.slice(0, 4);
+  if (period === 'month') return 'Tháng ' + monthLabel(startDate);
+  if (startDate.slice(5, 7) === '01') return 'Năm ' + startDate.slice(0, 4);
+  const end = endDate ? monthLabel(endDate) : monthLabel(shiftMonth(startDate, 11));
+  return 'Năm tài chính ' + monthLabel(startDate) + ' – ' + end;
 }
 
 export function historyLabel(dates: PlanDates) {
-  if (dates.period !== 'range') return periodLabel({ ...dates, startDate: dates.historyStart });
+  if (dates.period !== 'range') return periodLabel({ period: dates.period, startDate: dates.historyStart });
   const count = monthCount(dates);
   return 'Tháng ' + monthLabel(dates.historyStart) + (count > 1 ? ' – ' + monthLabel(shiftMonth(dates.historyStart, count - 1)) : '');
 }
@@ -105,7 +120,7 @@ export function factorySchedule({ run, lines }: PlanDetail, runs: PlanRun[]) {
   const published = new Map<string, PlanRun>();
   for (const candidate of runs) {
     if (candidate.period !== 'month' || candidate.status !== 'Published' ||
-        candidate.startDate.slice(0, 4) !== run.startDate.slice(0, 4)) continue;
+        candidate.startDate < run.startDate || candidate.startDate > run.endDate) continue;
     const current = published.get(candidate.startDate);
     if (!current || candidate.revision > current.revision) published.set(candidate.startDate, candidate);
   }

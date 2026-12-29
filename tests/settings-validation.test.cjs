@@ -59,14 +59,35 @@ test('production planning preserves explicit off/year values and does not leak i
   });
   const current = await backgroundJobsApi.current();
   assert.deepEqual(current.productionPlanning, { enabled: false, period: 'year' });
-  await backgroundJobsApi.save({ productionPlanning: { enabled: true, period: 'month' } });
+  await backgroundJobsApi.save({ productionPlanning: { enabled: true, period: 'month', fiscalYearStartMonth: 4 } });
   await backgroundJobsApi.save({ allocationRecovery: current.allocationRecovery });
   assert.deepEqual(writes, [
-    { path: '/configurations/batch', entries: [{ key: 'jobs.production_planning', value: { enabled: true, period: 'month' } }] },
+    { path: '/configurations/batch', entries: [{ key: 'jobs.production_planning', value: { enabled: true, period: 'month', fiscalYearStartMonth: 4 } }] },
     { path: '/configurations/batch', entries: [{ key: 'jobs.allocation_recovery', value: { enabled: true } }] },
   ]);
   businessConfigurations.pop();
   assert.deepEqual((await backgroundJobsApi.current()).orderDeadline, current.orderDeadline);
+});
+
+test('fiscal year helpers align annual planning windows, labels and cross-year monthly overrides', () => {
+  const planning = load('features/production-plans/planning.ts', { '@/shared/lib/dates': dates });
+  assert.deepEqual(planning.defaultDates('year', '2026-12-28', 1), {
+    period: 'year', startDate: '2027-01-01', historyStart: '2025-01-01',
+  });
+  assert.deepEqual(planning.defaultDates('year', '2026-12-28', 4), {
+    period: 'year', startDate: '2027-04-01', historyStart: '2025-04-01',
+  });
+  assert.deepEqual(planning.defaultDates('year', '2027-02-15', 4), {
+    period: 'year', startDate: '2027-04-01', historyStart: '2025-04-01',
+  });
+  assert.deepEqual(planning.defaultDates('year', '2027-04-01', 4), {
+    period: 'year', startDate: '2028-04-01', historyStart: '2026-04-01',
+  });
+  assert.equal(planning.periodLabel({ period: 'year', startDate: '2027-01-01', historyStart: '2025-01-01' }), 'Năm 2027');
+  assert.equal(planning.periodLabel({ period: 'year', startDate: '2027-04-01', endDate: '2028-03-31', historyStart: '2025-04-01' }),
+    'Năm tài chính 04/2027 – 03/2028');
+  assert.equal(planning.historyLabel({ period: 'year', startDate: '2027-04-01', endDate: '2028-03-31', historyStart: '2025-04-01' }),
+    'Năm tài chính 04/2025 – 03/2026');
 });
 
 test('effective-date minimum changes at Vietnam midnight, including year boundaries', () => {
