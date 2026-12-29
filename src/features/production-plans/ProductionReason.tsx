@@ -62,7 +62,8 @@ export function StockReason({ line, run, inTrace }: { line: AnalysisLine; run: P
     s.usableStock, s.forecast, s.netRequirement, s.closingStock].some(n => n !== Number(n.toFixed(3)));
   const amount = (n: number) => formatNumber(n, precise ? 10 : 3);
   const first = parseIso(line.month);
-  const { from, until } = dayBounds(run, line.month, new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate());
+  const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const { from, until } = dayBounds(run, line.month, daysInMonth);
   const preceding = addDays(line.month, from - 1);
   const rolled = !from && line.stockAsOf === line.month;
   return <section>
@@ -85,7 +86,7 @@ export function StockReason({ line, run, inTrace }: { line: AnalysisLine; run: P
     <div className="muted small">Ưu tiên dùng lô hết hạn trước. Hạn dùng {s.shelfLifeDays == null ? 'chưa cấu hình' : s.shelfLifeDays + ' ngày'},
       {' '}cần còn tối thiểu {s.minimumRemainingDays} ngày. Hàng đến muộn được chuyển sang kỳ sau.</div>
     <h3>{!inTrace && '3. '}Bù thiếu và dự trữ · {formatCases(s.suggestedCartons)} đề xuất</h3>
-    <div>Tồn an toàn = {amount(s.forecast)} × {s.safetyDays} ngày / {until - from} ngày {run.period === 'range' ? 'đã chọn trong tháng' : 'trong tháng'}
+    <div>Tồn an toàn = {amount(s.forecast)} × {s.safetyDays} ngày / {until - from} ngày {until - from < daysInMonth ? 'đã chọn trong tháng' : 'trong tháng'}
       {' '}→ <strong>{formatCases(s.safetyCartons)}</strong> sau làm tròn lên.
       {s.safetyDays === 0 && ' Khi chưa cấu hình, số ngày an toàn mặc định là 0.'}</div>
     <div>Nhu cầu cần bù = {amount(s.forecast)} + {amount(s.safetyCartons)} − {amount(s.usableStock)}

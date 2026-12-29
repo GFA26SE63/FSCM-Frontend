@@ -44,50 +44,60 @@ test('holiday ranges include both endpoints, leap days and only missing dates', 
   assert.deepEqual(existing, ['01/03', '31/12']);
 });
 
-test('production planning preserves explicit off/year values and does not leak into unrelated job updates', async () => {
+test('production planning validates fiscal years, saves closing cutoffs, and isolates unrelated job updates', async () => {
+  const { fiscalYearsError, nextFiscalYearSuggestion } = validation;
+  const fy2026 = { code: 'FY2026', startDate: '2026-01-01', endDate: '2026-12-31', closingAt: '2027-01-05T17:00:00+07:00' };
+  const fy2027 = { code: 'FY2027', startDate: '2027-01-01', endDate: '2027-12-31', closingAt: '2028-01-05T17:00:00+07:00' };
+  assert.equal(fiscalYearsError([fy2026, fy2027]), undefined);
+  assert.ok(fiscalYearsError([{ ...fy2026, startDate: '2026-01-02' }]));
+  assert.ok(fiscalYearsError([{ ...fy2026, endDate: '2026-12-30' }]));
+  assert.ok(fiscalYearsError([{ ...fy2026, closingAt: '2026-12-30T17:00:00+07:00' }]));
+  assert.ok(fiscalYearsError([fy2026, { ...fy2027, startDate: '2026-12-01' }]));
+  assert.ok(fiscalYearsError([fy2026, { ...fy2027, code: 'fy2026' }]));
+  assert.deepEqual(nextFiscalYearSuggestion([fy2026], new Date('2026-12-29T05:00:00Z')), fy2027);
+
   const writes = [];
   const businessConfigurations = [
     { key: 'jobs.date_tracker', value: { enabled: true, timeZone: 'Asia/Ho_Chi_Minh', runAtLocalTime: '08:00' } },
     { key: 'jobs.inventory_outbox', value: { enabled: true, pollIntervalSeconds: 15, batchSize: 4 } },
     { key: 'jobs.order_deadline', value: { enabled: true, pollIntervalMinutes: 2, prepaidPaymentWindowDays: 3 } },
     { key: 'jobs.allocation_recovery', value: { enabled: true } },
-    { key: 'jobs.production_planning', value: { enabled: false, period: 'year' } },
+    { key: 'jobs.production_planning', value: { enabled: false, fiscalYears: [fy2026] } },
   ];
   const { backgroundJobsApi } = load('features/config/api.ts', {
     '@/shared/api/graphql': { graphql: async () => ({ businessConfigurations }) },
     '@/shared/api/http': { put: (path, body) => writes.push({ path, ...body }) },
   });
   const current = await backgroundJobsApi.current();
-  assert.deepEqual(current.productionPlanning, { enabled: false, period: 'year' });
-  await backgroundJobsApi.save({ productionPlanning: { enabled: true, period: 'month', fiscalYearStartMonth: 4 } });
+  assert.deepEqual(current.productionPlanning, { enabled: false, fiscalYears: [fy2026] });
+  await backgroundJobsApi.save({ productionPlanning: { enabled: true, fiscalYears: [fy2026, fy2027] } });
   await backgroundJobsApi.save({ allocationRecovery: current.allocationRecovery });
   assert.deepEqual(writes, [
-    { path: '/configurations/batch', entries: [{ key: 'jobs.production_planning', value: { enabled: true, period: 'month', fiscalYearStartMonth: 4 } }] },
+    { path: '/configurations/batch', entries: [{ key: 'jobs.production_planning', value: { enabled: true, fiscalYears: [fy2026, fy2027] } }] },
     { path: '/configurations/batch', entries: [{ key: 'jobs.allocation_recovery', value: { enabled: true } }] },
   ]);
   businessConfigurations.pop();
   assert.deepEqual((await backgroundJobsApi.current()).orderDeadline, current.orderDeadline);
 });
 
-test('fiscal year helpers align annual planning windows, labels and cross-year monthly overrides', () => {
+test('fiscal year helpers match annual planning windows, partial coverage, and run labels', () => {
   const planning = load('features/production-plans/planning.ts', { '@/shared/lib/dates': dates });
-  assert.deepEqual(planning.defaultDates('year', '2026-12-28', 1), {
-    period: 'year', startDate: '2027-01-01', historyStart: '2025-01-01',
-  });
-  assert.deepEqual(planning.defaultDates('year', '2026-12-28', 4), {
-    period: 'year', startDate: '2027-04-01', historyStart: '2025-04-01',
-  });
-  assert.deepEqual(planning.defaultDates('year', '2027-02-15', 4), {
-    period: 'year', startDate: '2027-04-01', historyStart: '2025-04-01',
-  });
-  assert.deepEqual(planning.defaultDates('year', '2027-04-01', 4), {
-    period: 'year', startDate: '2028-04-01', historyStart: '2026-04-01',
-  });
+  const years = [
+    { code: 'FY2027', startDate: '2027-01-01', endDate: '2027-12-31', closingAt: '2028-01-05T17:00:00+07:00',
+      closed: false, previousCode: 'FY2026', previousEndDate: '2026-12-31', previousClosingAt: '2027-01-05T17:00:00+07:00',
+      planStartDate: '2027-01-06', canPlan: true, blocker: null },
+  ];
+  assert.equal(planning.runLabel({ period: 'year', startDate: '2027-01-06', endDate: '2027-12-31' }, years),
+    'FY2027 (06/01/2027 – 31/12/2027)');
   assert.equal(planning.periodLabel({ period: 'year', startDate: '2027-01-01', historyStart: '2025-01-01' }), 'Năm 2027');
   assert.equal(planning.periodLabel({ period: 'year', startDate: '2027-04-01', endDate: '2028-03-31', historyStart: '2025-04-01' }),
     'Năm tài chính 04/2027 – 03/2028');
   assert.equal(planning.historyLabel({ period: 'year', startDate: '2027-04-01', endDate: '2028-03-31', historyStart: '2025-04-01' }),
     'Năm tài chính 04/2025 – 03/2026');
+  assert.equal(planning.coverageLabel({
+    status: 'Published', period: 'year', startDate: '2027-02-01', endDate: '2027-12-31',
+    activeMonths: ['2027-02-01', '2027-03-01'],
+  }), 'Đang áp dụng 2/11 tháng');
 });
 
 test('effective-date minimum changes at Vietnam midnight, including year boundaries', () => {
