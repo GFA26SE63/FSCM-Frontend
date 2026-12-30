@@ -54,7 +54,8 @@ test('report Excel keeps Vietnamese text, numbers as numbers, formulas as plain 
 test('all overhauled report views export Excel (.xlsx) instead of CSV', () => {
   const views = [
     'FinancialReportView.tsx', 'ReceivablesReportView.tsx', 'PromotionsReportView.tsx',
-    'LoyaltyReportView.tsx', 'ClaimsReportView.tsx', 'FulfillmentReportView.tsx', 'InventoryRiskReportView.tsx',
+    'LoyaltyReportView.tsx', 'ClaimsReportView.tsx', 'FulfillmentReportView.tsx',
+    'InventoryRiskReportView.tsx', 'ProductionVarianceReportView.tsx',
   ];
   for (const v of views) {
     const src = fs.readFileSync(path.resolve(__dirname, '../src/features/reports', v), 'utf8');
@@ -78,7 +79,7 @@ test('report layout preserves legacy tabs and picks an available default report'
   assert.equal(summaryColumns(6), 6);
   assert.equal(summaryColumns(7), 4);
   assert.equal(summaryColumns(0), 1);
-  assert.deepEqual(Object.keys(REPORT_TITLES), ['financial', 'picking-lot-differences', 'receivables', 'promotions', 'loyalty', 'claims', 'fulfillment', 'inventory-risk']);
+  assert.deepEqual(Object.keys(REPORT_TITLES), ['financial', 'picking-lot-differences', 'receivables', 'promotions', 'loyalty', 'claims', 'fulfillment', 'inventory-risk', 'production-variance']);
 
   const warehouse = { role: 'WarehouseKeeper', permissions: ['api:BusinessReports.Fulfillment', 'api:BusinessReports.InventoryRisk'] };
   const limited = { role: 'Operator', permissions: ['api:BusinessReports.Loyalty'] };
