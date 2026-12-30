@@ -91,6 +91,7 @@ export const APP_ROUTES: AppRoute[] = [
       { key: 'report-claims', label: 'Báo cáo khiếu nại', to: '/reports?kind=claims', kind: 'claims' },
       { key: 'report-fulfillment', label: 'Báo cáo vận tải', to: '/reports?kind=fulfillment', kind: 'fulfillment' },
       { key: 'report-inventory-risk', label: 'Báo cáo hủy hàng', to: '/reports?kind=inventory-risk', kind: 'inventory-risk' },
+      { key: 'report-production-variance', label: 'Đối chiếu kế hoạch sản xuất', to: '/reports?kind=production-variance', kind: 'production-variance' },
     ]
   },
   { key: 'warehouse-report', label: 'Báo cáo kho vận', roles: [A, OP, WK], list: page(warehouseReport, 'WarehouseReportPage') },
