@@ -1,9 +1,10 @@
+import { Download, RotateCcw } from 'lucide-react';
 import { can } from '@/shared/auth/permissions';
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from '@/shared/router/compat';
 import { useEnumParam, useStringParam } from '@/shared/router/listState';
 import { useAuth } from '@/shared/auth/AuthContext';
-import { AdvancedFilterCard, ConfirmDialog, Modal, Button, Input, SearchSelect } from '@/shared/ui';
+import { AdvancedFilterCard, ConfirmDialog, Modal, Button, Input, SearchSelect, PageHeader } from '@/shared/ui';
 import { formatMoney, statusLabel } from '@/shared/lib';
 import { downloadExcel } from '@/shared/lib/excel';
 import { useToast } from '@/shared/ui/Toast';
@@ -285,6 +286,8 @@ export function CategoriesPage() {
 
   return (
     <>
+      <PageHeader title="Danh mục sản phẩm" />
+      {isAdmin && <FmcgCatalogManager />}
       {/* Category Tree Layout matching Prototype HTML */}
       <div className="category-workspace"
         style={{
@@ -308,6 +311,7 @@ export function CategoriesPage() {
                 onChange={value => setTreeStatus(value as typeof treeStatus)}
                 options={[{ value: '', label: 'Tất cả trạng thái' }, { value: 'Active', label: 'Hoạt động' }, { value: 'Inactive', label: 'Ngừng hoạt động' }]} />
             </label>
+            <Button type="button" onClick={() => { setSearchTree(''); setTreeStatus(''); }}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
           </AdvancedFilterCard>
           <section
             className="card category-tree-card"
@@ -330,7 +334,7 @@ export function CategoriesPage() {
                   </span>
                 </span>
                 <Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>
-                <Button size="sm" loading={exporting} disabled={query.isLoading || categories.length === 0} onClick={() => void exportExcel()}>Xuất Excel</Button>
+                <Button size="sm" loading={exporting} disabled={query.isLoading || categories.length === 0} onClick={() => void exportExcel()}><Download size={16} aria-hidden /> Xuất Excel</Button>
                 {canManage && (
                   <button
                     type="button"
@@ -696,7 +700,6 @@ export function CategoriesPage() {
         </div>
       </div>
 
-      {isAdmin && <div style={{ padding: '0 24px 20px' }}><FmcgCatalogManager /></div>}
 
       {/* Category Create/Edit Modal matching Prototype */}
       <CategoryDialog

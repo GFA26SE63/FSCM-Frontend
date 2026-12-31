@@ -1,3 +1,4 @@
+import { Download, RotateCcw } from 'lucide-react';
 import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
 import { listRegionReads } from '@/shared/api/directoryReads';
 import { useEffect, useState } from 'react';
@@ -162,7 +163,7 @@ export function LoyaltyReportView({ initialTab = 'redemptions' }: { initialTab?:
             options={[{ value: '', label: 'Tất cả' }, ...STATUS_OPTIONS[tab].map(s => ({ value: s, label: labelOf(s) }))]} />
           </label>
         )}
-        <Button onClick={clearFilters}>Xóa lọc</Button>
+        <Button onClick={clearFilters}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
       </AdvancedFilterCard>
 
       <ExportErrorCallout message={exportError} />
@@ -194,7 +195,7 @@ export function LoyaltyReportView({ initialTab = 'redemptions' }: { initialTab?:
 
                 <Card title={tab === 'redemptions' ? 'Danh sách yêu cầu đổi quà' : tab === 'ledger' ? 'Sổ chi tiết giao dịch điểm thưởng' : 'Số dư thẻ tích điểm theo Nhà bán lẻ'} actions={<div className="row-wrap">
                     <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Tải lại</Button>
-                    <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>Xuất Excel</Button>
+                    <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}><Download size={16} aria-hidden /> Xuất Excel</Button>
                   </div>}>
                   <div className="report-table">
                     {tab === 'redemptions' ? (
@@ -276,7 +277,7 @@ export function LoyaltyReportView({ initialTab = 'redemptions' }: { initialTab?:
         </QueryState>
       )}
 
-      <Modal open={!!selectedRedemption} width={780} title={selectedRedemption ? `Chi tiết đổi quà · ${selectedRedemption.rewardName}` : ''} onClose={() => setSelectedRedemption(null)} footer={<Button onClick={() => setSelectedRedemption(null)}>Đóng</Button>}>
+      <Modal open={!!selectedRedemption} width={780} title={selectedRedemption ? `Chi tiết đổi quà · ${selectedRedemption.rewardName}` : ''} onClose={() => setSelectedRedemption(null)} footer={<Button onClick={() => setSelectedRedemption(null)} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>}>
         {selectedRedemption && (
           <Fields cols={3} items={[
             { label: 'Nhà bán lẻ', value: `${selectedRedemption.retailerCode} · ${selectedRedemption.retailerName}` },

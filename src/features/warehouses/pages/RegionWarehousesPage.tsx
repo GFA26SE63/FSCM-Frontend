@@ -387,7 +387,7 @@ export function RegionWarehousesPage() {
         subtitle="Vòng tròn = bán kính phục vụ 20 km quanh từng kho"
         width={1120}
         onClose={() => setNetMapOpen(false)}
-        footer={<Button onClick={() => setNetMapOpen(false)}>Đóng</Button>}
+        footer={<Button onClick={() => setNetMapOpen(false)} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {/* Controls Bar */}

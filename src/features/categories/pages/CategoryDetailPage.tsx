@@ -1,3 +1,4 @@
+import { ListExcelButton } from '@/shared/ui/ListExcelButton';
 import { can } from '@/shared/auth/permissions';
 import { useState } from 'react';
 import { useNavigate, useParams } from '@/shared/router/compat';
@@ -13,6 +14,7 @@ export function CategoryDetailPage() {
   const { user } = useAuth();
   const isAdmin = can(user, 'categories.manage');
   const query = useCategory(code);
+  const products = [...(query.data?.products ?? [])].sort((a, b) => a.sku.localeCompare(b.sku, 'vi', { numeric: true }));
   const [edit, setEdit] = useState(false);
 
   return (
@@ -35,9 +37,14 @@ export function CategoryDetailPage() {
               ]}
             />
           </Card>
-          <Card title="Sản phẩm trong danh mục" flush actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
+          <Card title="Sản phẩm trong danh mục" flush actions={<div className="row-wrap">
+            <Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>
+            <ListExcelButton title="Sản phẩm trong danh mục" disabled={!products.length}
+              headers={['SKU', 'Tên', 'Quy cách', 'Giá', 'Trạng thái']}
+              rows={() => products.map(p => [p.sku, p.name, p.packSpec, p.basePrice, p.status])} />
+          </div>}>
             <SimpleTable
-              rows={[...(c.products ?? [])].sort((a, b) => a.sku.localeCompare(b.sku, 'vi', { numeric: true }))}
+              rows={products}
               empty="Danh mục chưa có sản phẩm."
               columns={[
                 {

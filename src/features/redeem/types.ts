@@ -1,6 +1,6 @@
 export type RedemptionStatus = 'Requested' | 'Approved' | 'Delivered' | 'Done' | 'Rejected';
 export interface Redemption {
-  code: string; retailerCode: string; retailerName: string; giftCode: string; giftName: string; points: number; requestedAt: string;
+  code: string; displayCode?: string; retailerCode: string; retailerName: string; giftCode: string; giftName: string; points: number; requestedAt: string;
   status: RedemptionStatus; handledNote: string; balance: number; held: number | null; available: number; quantity: number | null; updatedAt: string;
   regionId?: string | null; salesGroupIds?: string[];
 }
@@ -13,6 +13,7 @@ export type RedeemStep = 'approve' | 'reject' | 'deliver';
  */
 export interface RedemptionApi {
   id: string;
+  code?: string | null;
   retailerId: string;
   rewardId: string;
   rewardCode: string;

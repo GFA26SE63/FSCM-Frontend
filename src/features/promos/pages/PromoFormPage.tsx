@@ -89,7 +89,7 @@ export function PromoFormPage({ draft }: { draft?: PromoDetail } = {}) {
     } catch { /* Keep the form and show the server error. */ }
   };
   return <>
-    <PageHeader back={draft ? `/promos/${draft.id}` : "/promos"} title={draft ? `Chỉnh sửa bản nháp · ${draft.code}` : "Tạo khuyến mãi"} subtitle="Mỗi dòng sản phẩm nhận một chương trình đủ điều kiện có mức giảm cao nhất. Giảm HSD được tính sau khi chọn lô hàng." />
+    <PageHeader back={draft ? `/promos/${draft.id}` : "/promos"} title={draft ? `Chỉnh sửa bản nháp · ${draft.code}` : "Tạo khuyến mãi"} />
     <Card title="Thông tin chung"><div className="form-grid cols-2">
       <FormField label="Tên chương trình" required><Input maxLength={200} value={name} onChange={(e) => setName(e.target.value)} /></FormField>
       <FormField label="Loại chương trình"><Select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)} options={[{ value: 'PerSku', label: 'Loại 1 · Theo từng SKU' }, { value: 'ProductGroup', label: 'Loại 2 · Theo nhóm sản phẩm' }]} /></FormField>
@@ -149,7 +149,6 @@ export function PromoFormPage({ draft }: { draft?: PromoDetail } = {}) {
       selectedIds={retailerIds} rowLabel={r => `${r.code} · ${r.name}`}
       searchPlaceholder="Tìm mã, tên, số điện thoại hoặc địa chỉ cửa hàng…" loading={retailers.isLoading} error={retailers.error}
       onApply={ids => { setRetailerIds(ids); setPicker(null); }} onCancel={() => setPicker(null)} />}
-    <Callout>Nhập phần trăm được giảm: giảm 10% thì nhập 10. “Mua 10 giảm tiền tương đương 1” tương đương giảm 10%, không phải 90%.</Callout>
     {tried && invalid && <Callout tone="danger">Nhập tên từ 3–200 ký tự, ngày hiệu lực hợp lệ và đầy đủ sản phẩm, số thùng nguyên dương, phần trăm giảm từ 1–100. Không chọn trùng SKU.</Callout>}
     {create.error && <Callout tone="danger">{errorMessage(create.error)}</Callout>}
     <div className="row" style={{ justifyContent: 'flex-end' }}><Button onClick={() => navigate(draft ? `/promos/${draft.id}` : '/promos')}>Hủy</Button><Button disabled={create.isPending} onClick={() => submit(false)}>Lưu nháp</Button><Button variant="primary" loading={create.isPending} onClick={() => submit(true)}>Lưu và kích hoạt</Button></div>

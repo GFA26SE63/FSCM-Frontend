@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from '@/shared/router/compat';
-import { Button, Chip, DataTable, PageHeader, Select, type Column, type Tone } from '@/shared/ui';
+import { Button, Chip, DataTable, PageHeader, SearchSelect, type Column, type Tone } from '@/shared/ui';
 import { DATE_SORT_OPTIONS, formatDateTime, formatMoney, sortByDate, type DateSortOrder } from '@/shared/lib';
 import { useRefunds } from '../hooks';
 import { REFUND_STATUS_LABEL, type Refund, type RefundStatus } from '../types';
@@ -49,7 +49,8 @@ export function RefundsPage() {
         rowKey={(refund) => refund.id}
         columns={columns}
         searchPlaceholder="Mã hồ sơ, mã đơn, người nhận…"
-        filterExtra={<label className="lbl">Ngày tạo<Select value={dateSort} options={DATE_SORT_OPTIONS} onChange={e => setDateSort(e.target.value as DateSortOrder)} /></label>}
+        filterExtra={<label className="lbl">Ngày tạo<SearchSelect searchable={false} ariaLabel="Ngày tạo" value={dateSort} options={DATE_SORT_OPTIONS} onChange={value => setDateSort(value as DateSortOrder)} /></label>}
+        onClear={() => setDateSort('newest')}
         filters={[{ label: 'Trạng thái', options: Object.values(REFUND_STATUS_LABEL), value: (r) => REFUND_STATUS_LABEL[r.status] }]}
         onRowClick={(refund) => navigate(`/refunds/${refund.id}`)}
       />

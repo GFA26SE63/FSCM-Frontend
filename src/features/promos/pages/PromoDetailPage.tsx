@@ -1,9 +1,11 @@
+import { useAuth } from '@/shared/auth/AuthContext';
+import { hasScreen } from '@/shared/auth/permissions';
+import { canAccessReport } from '@/features/reports/reportLayout';
 import { useRestPagination } from '@/shared/pagination';
-import { paramName, useStringParam } from '@/shared/router/listState';
 import { useNavigate, useParams } from '@/shared/router/compat';
-import { Button, Callout, Card, DataTable, Fields, PageHeader, QueryState, SearchSelect, Stat, StatusChip, type Column, type FilterDef } from '@/shared/ui';
-import { formatInstantDate, formatInstantDateTime, formatNumber, formatPercent, statusLabel, statusLabels } from '@/shared/lib';
-import { useActivatePromo, usePausePromo, usePromo, usePromoTargets, usePromoUsage } from '../hooks';
+import { Button, Callout, Card, DataTable, Fields, PageHeader, QueryState, StatusChip, type Column, type FilterDef } from '@/shared/ui';
+import { formatInstantDate, formatNumber, formatPercent, statusLabel } from '@/shared/lib';
+import { useActivatePromo, usePausePromo, usePromo, usePromoTargets } from '../hooks';
 import { promoStatus } from '../status';
 import type { ProductOption, RetailerOption } from '../types';
 import './promoDetail.css';
@@ -46,14 +48,9 @@ const retailerSort = {
   salesGroupCode: (row: RetailerOption) => row.salesGroupCode ?? '',
   creditTermDays: (row: RetailerOption) => row.creditTermDays ?? -1,
 };
-const orderStatusOptions = [
-  { value: '', label: 'Tất cả' },
-  ...Object.entries(statusLabels.order).map(([value, label]) => ({ value, label: value === 'Withdrawn' ? 'Đã rút đơn' : label })),
-];
-const usageSortFields = ['at', 'orderCode', 'retailerName', 'itemName', 'quantity', 'discountAmount'];
-
 export function PromoDetailPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { id = '' } = useParams();
   const query = usePromo(id);
   const { products, categories, retailers } = usePromoTargets(query.data);
@@ -61,21 +58,6 @@ export function PromoDetailPage() {
   const activate = useActivatePromo();
   const skuPaging = useRestPagination({ stateKey: 'promoSku', initialSort: { field: 'sku' } });
   const customerPaging = useRestPagination({ stateKey: 'promoCustomers', initialSort: { field: 'code' } });
-  const usagePaging = useRestPagination({ stateKey: 'promoUsage', initialSort: { field: 'at', direction: 'desc' } });
-  const [orderStatus, setOrderStatus] = useStringParam(paramName('promoUsage', 'status'), {
-    resets: [paramName('promoUsage', 'page')],
-  });
-  const itemOrderStatus = orderStatusOptions.some(option => option.value === orderStatus) ? orderStatus : '';
-  const itemSort = usageSortFields.includes(usagePaging.sort?.field ?? '') ? usagePaging.sort?.field : 'at';
-  const usageQuery = usePromoUsage(query.data?.code, {
-    page: usagePaging.page,
-    pageSize: usagePaging.pageSize,
-    itemSearch: usagePaging.search || undefined,
-    itemOrderStatus: itemOrderStatus || undefined,
-    itemSort,
-    itemSortDescending: usagePaging.sort?.direction !== 'asc',
-  });
-
   const productFilters = [
     optionsFor('Danh mục', products.data, row => row.categoryCode || productCategory(row), productCategory),
     optionsFor('Trạng thái', products.data, row => row.status, row => statusLabel('product', row.status)),
@@ -128,6 +110,7 @@ export function PromoDetailPage() {
               chips={<StatusChip domain="promotion" value={status} />}
               actions={
                 <>
+                  {hasScreen(user, 'reports') && canAccessReport('promotions', user) && <Button onClick={() => navigate('/reports?kind=promotions&program=' + encodeURIComponent(p.code))}>Báo cáo khuyến mãi</Button>}
                   {(status === 'Running' || status === 'Scheduled') && <Button variant="danger" loading={pause.isPending} onClick={() => pause.mutate(p.id)}>Tạm dừng</Button>}
                   {status === 'Draft' && <Button variant="primary" onClick={() => navigate(`/promos/${p.id}/edit`)}>Chỉnh sửa bản nháp</Button>}
                   {status === 'Paused'  && <Button variant="primary" loading={activate.isPending} onClick={() => activate.mutate(p.id)}>Kích hoạt lại</Button>}
@@ -150,7 +133,7 @@ export function PromoDetailPage() {
                 { label: 'Loại', value: 'Loại 2 · Theo nhóm sản phẩm' },
               ]} />
             </Card>}
-            <DataTable title={perSku ? 'SKU áp dụng · điều kiện từng sản phẩm' : 'SKU áp dụng'} reloadAction={<Button size="sm" loading={products.isFetching} onClick={() => void products.refetch()}>Tải lại</Button>} key={p.id} stateKey="promoSku"
+            <DataTable title="Danh sách SKU áp dụng" reloadAction={<Button size="sm" loading={products.isFetching} onClick={() => void products.refetch()}>Tải lại</Button>} key={`sku-${p.id}`} stateKey="promoSku"
                 showSortDropdown hideDefaultSortOption
                 serverSort={{ ...skuPaging.sortProps, sortableFields: Object.keys(productSort) }}
                 onClear={() => skuPaging.setSort('sku', 'asc')}
@@ -159,11 +142,11 @@ export function PromoDetailPage() {
                 columns={appliedProductColumns} rows={products.error ? undefined : sortRows(products.data, skuPaging.sort, productSort)} loading={products.isLoading} error={products.error}
                 rowKey={product => product.id} pageSize={5} searchPlaceholder="Tìm mã SKU, tên sản phẩm hoặc nhóm hàng…"
                 emptyText={products.data?.length ? undefined : p.categoryIds.length ? 'Phạm vi SKU được xác định theo các nhóm hàng áp dụng bên dưới.' : 'Chương trình chưa có sản phẩm áp dụng.'} />
-            {!!p.categoryIds.length && <DataTable title="Nhóm hàng áp dụng" reloadAction={<Button size="sm" loading={categories.isFetching} onClick={() => void categories.refetch()}>Tải lại</Button>} key={p.id} urlState={false} columns={[
+            {!!p.categoryIds.length && <DataTable title="Nhóm hàng áp dụng" reloadAction={<Button size="sm" loading={categories.isFetching} onClick={() => void categories.refetch()}>Tải lại</Button>} key={`categories-${p.id}`} urlState={false} columns={[
                 { key: 'code', header: 'Mã nhóm hàng' }, { key: 'name', header: 'Tên nhóm hàng' },
               ]} rows={categories.error ? undefined : categories.data} loading={categories.isLoading} error={categories.error}
                 rowKey={category => category.id} pageSize={5} searchPlaceholder="Tìm mã hoặc tên nhóm hàng…" />}
-            <DataTable title="Khách hàng được hưởng ưu đãi" reloadAction={<Button size="sm" loading={retailers.isFetching} onClick={() => void retailers.refetch()}>Tải lại</Button>} key={p.id} stateKey="promoCustomers"
+            <DataTable title="Khách hàng được hưởng ưu đãi" reloadAction={<Button size="sm" loading={retailers.isFetching} onClick={() => void retailers.refetch()}>Tải lại</Button>} key={`customers-${p.id}`} stateKey="promoCustomers"
                 showSortDropdown hideDefaultSortOption
                 serverSort={{ ...customerPaging.sortProps, sortableFields: Object.keys(retailerSort) }}
                 onClear={() => customerPaging.setSort('code', 'asc')}
@@ -172,66 +155,7 @@ export function PromoDetailPage() {
                 columns={retailerColumns} rows={retailers.error ? undefined : sortRows(retailers.data, customerPaging.sort, retailerSort)} loading={retailers.isLoading} error={retailers.error}
                 rowKey={retailer => retailer.id} pageSize={5} searchPlaceholder="Tìm mã, tên, liên hệ, điện thoại, email hoặc địa chỉ…"
                 emptyText={retailers.data?.length ? undefined : p.retailerIds.length ? 'Không có dữ liệu khách hàng áp dụng.' : 'Chưa có cửa hàng đang hoạt động.'} />
-            <Card
-              title="Đơn hàng đã sử dụng & Hiệu quả khuyến mãi"
-              actions={
-                <Button
-                  size="sm"
-                  onClick={() => navigate(`/reports?kind=promotions&program=${encodeURIComponent(p.code)}`)}
-                >
-                  Mở báo cáo đầy đủ
-                </Button>
-              }
-            >
-              {usageQuery.data && (
-                <div className="stats-grid promo-usage-stats" aria-label="Thống kê toàn chương trình">
-                  <Stat label="Số đơn hàng áp dụng" value={formatNumber(usageQuery.data.summary.appliedOrderCount)} />
-                  <Stat label="Tổng giá trị khuyến mãi đã dùng" value={formatNumber(usageQuery.data.summary.totalDiscountAmount) + ' VND'} />
-                  <Stat label="Tổng sản lượng tiêu thụ" value={formatNumber(usageQuery.data.summary.totalQuantity) + ' thùng'} />
-                </div>
-              )}
-              <DataTable title="Danh sách đơn đã sử dụng khuyến mãi"
-                reloadAction={<Button loading={usageQuery.isFetching} onClick={() => void usageQuery.refetch()}>Tải lại</Button>}
-                stateKey="promoUsage"
-                rows={usageQuery.data?.items}
-                rowKey={row => row.id}
-                loading={usageQuery.isLoading}
-                error={usageQuery.error}
-                excelFileName={null}
-                server={{ ...usagePaging.pagingProps, total: usageQuery.data?.totalCount ?? 0 }}
-                showSortDropdown hideDefaultSortOption
-                serverSort={{ ...usagePaging.sortProps, sortableFields: usageSortFields }}
-                searchPlaceholder="Tìm mã đơn, nhà bán lẻ, mã SKU hoặc tên sản phẩm…"
-                emptyText={usageQuery.data?.summary.appliedOrderCount
-                  ? 'Không có đơn hàng phù hợp bộ lọc.'
-                  : 'Chưa có đơn hàng nào áp dụng chương trình khuyến mãi này.'}
-                filterExtra={
-                  <label className="lbl">Trạng thái đơn hàng
-                    <SearchSelect searchable={false} ariaLabel="Trạng thái đơn hàng" value={itemOrderStatus}
-                      options={orderStatusOptions} onChange={setOrderStatus} />
-                  </label>
-                }
-                onClear={() => {
-                  setOrderStatus('');
-                  usagePaging.setSort('at', 'desc');
-                }}
-                columns={[
-                  { key: 'at', header: 'Thời gian', text: row => formatInstantDateTime(row.at) },
-                  {
-                    key: 'orderCode',
-                    header: 'Đơn hàng',
-                    render: row => row.orderId
-                      ? <Button size="sm" onClick={() => navigate('/orders/' + row.orderId)}>{row.orderCode || row.orderId}</Button>
-                      : row.orderCode || '—',
-                  },
-                  { key: 'retailerName', header: 'Nhà bán lẻ', text: row => row.retailerName || row.retailerCode },
-                  { key: 'itemName', header: 'Sản phẩm', text: row => row.itemName + ' (' + row.itemCode + ')' },
-                  { key: 'quantity', header: 'Số lượng', align: 'right', text: row => formatNumber(row.quantity) },
-                  { key: 'discountAmount', header: 'Tiền giảm', align: 'right', text: row => formatNumber(row.discountAmount) + ' VND' },
-                  { key: 'status', header: 'Trạng thái', render: row => <StatusChip domain="order" value={row.status} /> },
-                ]}
-              />
-            </Card>
+
           </div>
         );
       }}

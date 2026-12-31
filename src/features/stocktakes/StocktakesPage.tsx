@@ -1,3 +1,5 @@
+import { RotateCcw } from 'lucide-react';
+import { exportPages } from '@/shared/lib/exportPages';
 import { WarehouseRegionFilters } from '@/features/warehouses/components/WarehouseRegionFilters';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -26,8 +28,9 @@ export function StocktakesPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const warehouses = useQuery({ queryKey: ['stocktakes', 'warehouses'], queryFn: stocktakesApi.warehouses,
     enabled: access.warehouses, retry: false });
+  const loadPage = (page: number, pageSize: number) => stocktakesApi.list({ warehouseId: warehouseId || undefined, regionId: regionId || undefined, search: search.trim() || undefined, status: status || undefined, page, pageSize });
   const documents = useQuery({ queryKey: ['stocktakes', 'list', warehouseId, regionId, search.trim(), status, page, pageSize],
-    queryFn: () => stocktakesApi.list({ warehouseId: warehouseId || undefined, regionId: regionId || undefined, search: search.trim() || undefined, status: status || undefined, page, pageSize }),
+    queryFn: () => loadPage(page, pageSize),
     enabled: access.list, retry: false });
   const changed = () => { void client.invalidateQueries({ queryKey: ['stocktakes', 'list'] }); };
   const columns: Column<Stocktake>[] = [
@@ -61,10 +64,11 @@ export function StocktakesPage() {
         <FormField label="Trạng thái"><SearchSelect ariaLabel="Lọc theo trạng thái" placeholder="Gõ để tìm trạng thái…" value={status}
           options={[{ value: '', label: 'Tất cả trạng thái' }, ...Object.entries(stocktakeStatusLabels).map(([value, label]) => ({ value, label }))]}
           onChange={value => { setStatus(value as StocktakeStatus | ''); setPage(1); }} /></FormField>
+        <Button type="button" onClick={() => { setSearch(''); setWarehouseId(''); setRegionId(''); setStatus(''); setPage(1); }}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
       </AdvancedFilterCard>
       <DataTable title="Danh sách phiếu kiểm kê" actions={createAction}
         reloadAction={<Button disabled={documents.isFetching} onClick={() => void documents.refetch()}>Tải lại</Button>} columns={columns} summaryColumns={columns.map(column => column.key)} rows={documents.data?.items}
-        rowKey={row => row.id} loading={documents.isFetching} error={documents.error} searchable={false} excelFileName={null}
+        rowKey={row => row.id} loading={documents.isFetching} error={documents.error} searchable={false} loadExportRows={() => exportPages(loadPage)}
         emptyText="Chưa có phiếu kiểm kê phù hợp." onRowClick={access.get ? row => setSelected(row.id) : undefined}
         server={{ page, size: pageSize, total: documents.data?.totalCount ?? 0, onPageChange: setPage,
           onPageSizeChange: size => { setPageSize(size); setPage(1); } }} />

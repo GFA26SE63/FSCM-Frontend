@@ -8,14 +8,16 @@ import type { ReceiptInvoice } from './billingTypes';
 import { deliveryPlanApi } from './api';
 import { InvoicePrintButton } from './InvoicePrintButton';
 
-function InvoiceDetail({ invoice, expanded, link }: { invoice: ReceiptInvoice; expanded: boolean; link: boolean }) {
-  return <details className="billing-detail" open={expanded}>
-    <summary><span className="billing-row">
+function InvoiceDetail({ invoice, expanded, link, flat }: { invoice: ReceiptInvoice; expanded: boolean; link: boolean; flat: boolean }) {
+  const Container = flat ? 'section' : 'details';
+  const Heading = flat ? 'header' : 'summary';
+  return <Container className="billing-detail" {...(flat ? {} : { open: expanded })}>
+    <Heading className={flat ? 'billing-detail-header' : undefined}><span className="billing-row">
       <span><strong>{invoice.invoiceCode}</strong> · {invoice.documentCode}</span>
       <StatusChip value={billingPaymentLabel(invoice.paymentStatus)} />
       <strong>{formatMoney(invoice.amount)}</strong>
-    </span></summary>
-    <InvoicePrintButton invoice={invoice} />
+    </span></Heading>
+    <div className="row-wrap" style={{ justifyContent: 'flex-end', padding: '16px 16px 0' }}><InvoicePrintButton invoice={invoice} /></div>
     <Fields cols={3} items={[
       { label: 'Đơn giao hàng', value: link ? <Link to={`/orders/${invoice.executionOrderId}`}>{invoice.documentCode}</Link> : invoice.documentCode },
       { label: 'Phát hành lúc', value: formatDateTime(invoice.issuedAt) },
@@ -43,17 +45,16 @@ function InvoiceDetail({ invoice, expanded, link }: { invoice: ReceiptInvoice; e
         </tr>)}</tbody>
       </table>
     </div>
-  </details>;
+  </Container>;
 }
 
 export function ReceiptInvoices({ invoices, link = true }: { invoices: ReceiptInvoice[]; link?: boolean }) {
   const [search, setSearch] = useState('');
   const filtered = matchingInvoices(invoices, search);
   return <div className="billing-list">
-    <p className="muted small">Mỗi lô tính theo số thùng thực nhận nhân với giá thấp hơn giữa trần PO và giá sau giảm HSD khi nhà bán lẻ xác nhận thực nhận (POD).</p>
     {invoices.length > 1 && <Input type="search" aria-label="Tìm hóa đơn, DO, SKU hoặc mã lô" placeholder="Tìm hóa đơn, DO, SKU hoặc mã lô"
       value={search} onChange={e => setSearch(e.target.value)} />}
-    {filtered.map(invoice => <InvoiceDetail key={invoice.id} invoice={invoice} expanded={filtered.length === 1} link={link} />)}
+    {filtered.map(invoice => <InvoiceDetail key={invoice.id} invoice={invoice} expanded={filtered.length === 1} flat={invoices.length === 1} link={link} />)}
     {!filtered.length && <p className="muted">{invoices.length ? 'Không tìm thấy hóa đơn phù hợp.' : 'Chưa có hóa đơn nội bộ.'}</p>}
   </div>;
 }

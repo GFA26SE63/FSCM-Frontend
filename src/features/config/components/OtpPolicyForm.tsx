@@ -17,6 +17,7 @@ const fields: { key: keyof RetailerOtpPolicy; label: string; min: number; max: n
 
 export function OtpPolicyForm({ initial }: { initial: RetailerOtpPolicy }) {
   const [draft, setDraft] = useState(() => Object.fromEntries(fields.map(field => [field.key, String(initial[field.key])])));
+  const dirty = fields.some(field => draft[field.key] !== String(initial[field.key]));
   const save = useSaveConfigurationEntries();
   const valid = fields.every(field => integerInRange(draft[field.key], field.min, field.max));
   const { showErrors, validate } = useSaveValidation(valid, draft);
@@ -29,10 +30,10 @@ export function OtpPolicyForm({ initial }: { initial: RetailerOtpPolicy }) {
       </div>
       {showErrors && <Callout tone="danger">Kiểm tra các giới hạn trước khi lưu.</Callout>}
       {save.error && <Callout tone="danger">{save.error.message}</Callout>}
-      <div className="config-actions"><Button variant="primary" loading={save.isPending} onClick={() => {
+      <div className="config-actions"><Button variant="primary" disabled={!dirty} loading={save.isPending} onClick={() => {
         if (save.isPending || !validate()) return;
         save.mutate([{ key: 'auth.retailer_otp', value: Object.fromEntries(fields.map(field => [field.key, Number(draft[field.key])])) }]);
-      }}>Lưu quy tắc OTP</Button></div>
+      }}>Lưu</Button></div>
     </div>
   </Card>;
 }

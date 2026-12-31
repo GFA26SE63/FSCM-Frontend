@@ -4,7 +4,7 @@ import type { SelectOption } from './FormField';
 const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLocaleLowerCase();
 
 /** Search labels while keeping only a known option's identifier in form state. */
-export function SearchSelect({ value, options, onChange, placeholder = 'Tìm mã hoặc tên sản phẩm…', disabled, invalid, onQueryChange, ariaLabel, singlePick, retainSelection, searchable = true }: {
+export function SearchSelect({ value, options, onChange, placeholder = 'Tìm mã hoặc tên sản phẩm…', disabled, invalid, onQueryChange, ariaLabel, singlePick, retainSelection, searchable = true, menuMaxHeight = 260 }: {
   value: string; options: (SelectOption | string)[]; onChange: (value: string) => void;
   placeholder?: string; disabled?: boolean; invalid?: boolean;
   /** When set, the caller searches server-side, so options are shown as given. */
@@ -13,6 +13,7 @@ export function SearchSelect({ value, options, onChange, placeholder = 'Tìm mã
   singlePick?: boolean;
   retainSelection?: boolean;
   searchable?: boolean;
+  menuMaxHeight?: number;
 }) {
   const id = useId();
   const [query, setQueryState] = useState('');
@@ -61,7 +62,7 @@ export function SearchSelect({ value, options, onChange, placeholder = 'Tìm mã
         setOpen(!open);
       }}>{selected?.label ?? placeholder}</button>}
     {open && <div id={id} role="listbox" style={{ position: 'absolute', zIndex: 50, top: '100%', left: 0, right: 0,
-      maxHeight: 260, overflowY: 'auto', background: 'white', border: '1px solid var(--c-border)', borderRadius: 8, boxShadow: '0 4px 16px #0002' }}>
+      maxHeight: menuMaxHeight, overflowY: 'auto', background: 'white', border: '1px solid var(--c-border)', borderRadius: 8, boxShadow: '0 4px 16px #0002' }}>
       {matches.length ? matches.map((o, i) => <div key={o.value} id={`${id}-${i}`} role="option" aria-selected={o.value === value}
         onMouseDown={(e) => { e.preventDefault(); choose(o); }} onMouseEnter={() => setActive(i)}
         style={{ padding: '10px 12px', cursor: 'pointer', background: i === active ? 'var(--c-primary-soft)' : undefined, overflowWrap: 'anywhere' }}>{o.label}</div>)

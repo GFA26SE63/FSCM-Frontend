@@ -16,10 +16,12 @@ export function RetailerFormDialog({
   open,
   retailer,
   onClose,
+  inline = false,
 }: {
   open: boolean;
   retailer?: Retailer | null;
   onClose: () => void;
+  inline?: boolean;
 }) {
   const { areas, groups } = useRetailerLookups(open);
   const create = useCreateRetailer();
@@ -30,12 +32,14 @@ export function RetailerFormDialog({
   const models = useRetailerModelTypes(open);
 
   if (!open) return null;
+  if (inline && (terms.error || models.error)) return <div className="callout callout-danger">Không tải được dữ liệu biểu mẫu. Vui lòng tải lại trang.</div>;
   if (terms.error) return <Modal open title="Không tải được kỳ hạn công nợ" onClose={onClose}><p>Không thể tải danh sách kỳ hạn. Vui lòng đóng và thử lại.</p></Modal>;
   if (models.error) return <Modal open title="Không tải được loại mô hình" onClose={onClose}><p>Không thể tải danh sách loại mô hình. Vui lòng đóng và thử lại.</p></Modal>;
 
   const edit = Boolean(retailer);
 
   if (areas.isLoading || groups.isLoading || terms.isLoading || models.isLoading) {
+    if (inline) return <div className="card"><div className="card-bd loading"><span className="spinner" /> Đang tải dữ liệu biểu mẫu…</div></div>;
     return (
       <Modal
         open
@@ -273,11 +277,11 @@ export function RetailerFormDialog({
   return (
     <FormDialog
       open
+      inline={inline}
       width={860}
       columns={3}
       title={edit ? `Sửa thông tin hồ sơ ${retailer!.code}` : 'Tạo mới nhà bán lẻ'}
       submitLabel={edit ? 'Lưu thay đổi' : 'Tạo nhà bán lẻ'}
-      note={edit ? undefined : 'Mã nhà bán lẻ do hệ thống tự cấp. Nhà bán lẻ mới ở trạng thái Chờ duyệt như khai báo của nhân viên bán hàng; kỳ hạn công nợ và tài khoản nhà bán lẻ được tạo khi duyệt. Cần khai báo ít nhất 1 yêu cầu HSD tối thiểu ở tab Yêu cầu hạn sử dụng trước khi duyệt.'}
       initial={initialValues}
       fields={fields}
       onClose={onClose}

@@ -93,7 +93,7 @@ export function StocktakeDetail({ id, onClose, onChanged }: { id: string; onClos
   return <>
     <Modal open title={document ? `Phiếu kiểm kê ${document.code}` : 'Phiếu kiểm kê'} width={1150} onClose={close}
       footer={<div className="stocktake-actions">
-        <Button disabled={busy} onClick={close}>Đóng</Button>
+        <Button disabled={busy} onClick={close} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>
         {access.refresh && <Button disabled={blocked} onClick={() => ask('refresh')}>Làm mới và kiểm đếm lại</Button>}
         {access.cancel && <Button variant="danger" disabled={blocked} onClick={() => ask('cancel')}>Hủy phiếu</Button>}
         {access.save && <Button disabled={!editable} loading={busy} onClick={() => void execute('save')}>Lưu kiểm đếm</Button>}

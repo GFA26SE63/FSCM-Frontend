@@ -1,3 +1,4 @@
+import { RotateCcw } from 'lucide-react';
 import { AdvancedFilterCard, Button, Input, SearchSelect } from '@/shared/ui';
 import { DATE_SORT_OPTIONS, type DateSortOrder } from '@/shared/lib/dateSort';
 import { PAGINATION_RESETS } from '@/shared/pagination';
@@ -55,7 +56,6 @@ export function WarehouseListFilters({ filters, warehouses, statusOptions = [], 
       <SearchSelect searchable={false} ariaLabel="Sắp xếp" value={filters.date} options={DATE_SORT_OPTIONS}
         onChange={value => filters.update('date', value === 'oldest' ? 'oldest' : '')} />
     </label>
-    {(filters.search || filters.status || filters.warehouse || filters.region || filters.date === 'oldest') &&
-      <Button onClick={filters.clear}>Xóa bộ lọc</Button>}
+    <Button type="button" onClick={filters.clear}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
   </AdvancedFilterCard>;
 }

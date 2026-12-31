@@ -552,9 +552,11 @@ for (const role of ['Admin', 'Operator'] as const) {
       return route.fulfill({ status: 204 });
     });
     await page.goto('/config');
-    await page.getByRole('tab', { name: 'Lô hàng & sản xuất' }).click();
+    await page.getByRole('tab', { name: 'Lô hàng', exact: true }).click();
     const toggle = page.getByRole('switch', { name: /Tự động lập/ });
     if (role === 'Admin') {
+      await page.getByRole('tab', { name: 'Kế hoạch sản xuất' }).click();
+      await page.getByRole('tab', { name: 'Năm tài chính' }).click();
       await expect(toggle).toBeChecked();
       await expect(page.getByText('Đã chốt')).toBeVisible();
       await page.getByRole('button', { name: '+ Thêm năm tài chính' }).click();
@@ -562,7 +564,7 @@ for (const role of ['Admin', 'Operator'] as const) {
       await preview(page, 'config');
       await toggle.click();
     } else await expect(toggle).toHaveCount(0);
-    await page.getByRole('button', { name: 'Lưu cấu hình tác vụ nền' }).click();
+    await page.getByRole('button', { name: 'Lưu', exact: true }).click();
     await expect.poll(() => writes.length).toBe(1);
     const savedPlanning = writes[0].find(s => s.key === 'jobs.production_planning');
     if (role === 'Admin') {
@@ -572,7 +574,8 @@ for (const role of ['Admin', 'Operator'] as const) {
     } else {
       expect(savedPlanning).toBeUndefined();
     }
-    expect(writes[0]).toContainEqual(config[0]);
+    if (role === 'Admin') expect(writes[0]).toHaveLength(1);
+    else expect(writes[0]).toContainEqual(config[0]);
     expect(writes[0]).not.toContainEqual(config[2]);
   });
 }

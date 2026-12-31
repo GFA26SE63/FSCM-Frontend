@@ -20,6 +20,7 @@ function render(queryKeys) {
   const router = { useNavigate: () => () => {} };
   const listState = { useReturnToList: () => () => {}, useEnumParam: (_, __, initial) => [initial, () => {}] };
   const { PageHeader } = load('shared/ui/PageHeader.tsx', {
+    './PageReportContext': { PageReportContext: require('react').createContext(null) },
     '@/shared/router/compat': router, '@/shared/router/listState': listState, './Button': { Button: () => null },
   });
   const { AllocationRunPage } = load('features/allocation/pages/AllocationRunPage.tsx', {
@@ -30,6 +31,7 @@ function render(queryKeys) {
     '@/shared/api/http': { http: {} }, '@/shared/router/compat': router, '@/shared/router/listState': listState,
     '@/shared/pagination': { useRestPagination: () => ({ page: 1, pageSize: 20, search: '', pagingProps: {} }), paginationQueryKeys: { restPage: () => ['orders'] } },
     '@/shared/ui': { PageHeader, DataTable: () => null, Select: () => null, StatusChip: () => null, Tabs: () => null },
+    '@/shared/lib/exportPages': {},
     '@/shared/lib': {}, '../allocationOrdersApi': {}, '../allocation.css': {}, '../components/DeliveryPlanningBatches': { DeliveryPlanningBatches: () => null }, '../components/PurchaseOrderBatches': { PurchaseOrderBatches: () => null },
   });
   return renderToStaticMarkup(React.createElement(AllocationRunPage));

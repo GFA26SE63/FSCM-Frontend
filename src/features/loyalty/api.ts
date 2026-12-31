@@ -124,7 +124,7 @@ export const loyaltyApi = {
       loadRedemptionReads(),
     ]);
     return { ...toRetailerLoyalty(card), redemptions: redemptions.filter(x => x.retailerId === card.retailerId).map(x => ({
-      code: x.id, giftCode: x.rewardCode, giftName: x.rewardName, points: x.redeemedPoints, requestedAt: x.createdAt,
+      code: x.id, displayCode: x.code || x.id, giftCode: x.rewardCode, giftName: x.rewardName, points: x.redeemedPoints, requestedAt: x.createdAt,
       status: (x.status === 'Pending' ? 'Requested' : x.status === 'Completed' ? 'Done' : x.status) as RetailerLoyalty['redemptions'][number]['status'],
     })) };
   },

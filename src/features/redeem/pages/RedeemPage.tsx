@@ -63,6 +63,7 @@ export function RedeemPage() {
       agedBeforeIso: aged ? agedBeforeIso : undefined,
       retailerIdIn: scope.scopeRetailerIds,
       searching: !!search,
+      searchCode: search || undefined,
       searchId: search && isUuid(search) ? search : undefined,
       searchRetailerIds: scope.searchRetailerIds,
       rewardId: reward && isUuid(reward) ? reward : undefined,
@@ -83,7 +84,7 @@ export function RedeemPage() {
   const rows = useMemo(() => query.data?.rows.map(normalizeRedemption), [query.data?.rows]);
 
   const columns: Column<Redemption>[] = [
-    { key: 'code', header: 'Mã yêu cầu', width: '130px', sortable: true, render: (x) => <span className="bold">{x.code}</span> },
+    { key: 'code', header: 'Mã yêu cầu', width: '180px', sortable: true, text: x => x.displayCode ?? x.code, render: (x) => <span className="bold">{x.displayCode ?? x.code}</span> },
     { key: 'retailer', header: 'Điểm bán', text: (x) => `${x.retailerName} ${x.retailerCode}`, render: (x) => (<><div className="strong">{x.retailerName}</div><div className="muted small">{x.retailerCode}</div></>) },
     { key: 'gift', header: 'Quà', text: (x) => `${x.giftCode} ${x.giftName}`,
       render: x => <>{x.giftName}<div className="muted small">{x.giftCode} · SL: {x.quantity == null ? 'Chưa xác định' : formatNumber(x.quantity)}</div></> },
@@ -95,7 +96,7 @@ export function RedeemPage() {
   ];
   return (
     <>
-      <PageHeader title="Yêu cầu đổi quà" subtitle="Điểm được giữ đến khi hoàn tất hoặc từ chối yêu cầu."
+      <PageHeader title="Đổi quà" subtitle="Điểm được giữ đến khi hoàn tất hoặc từ chối yêu cầu."
         actions={<>{(status || aged || regionId || salesGroupId) && <Button onClick={() => navigate('/redeem')}>Bỏ lọc dashboard</Button>}</>} />
       <DataTable
         title="Yêu cầu đổi quà"

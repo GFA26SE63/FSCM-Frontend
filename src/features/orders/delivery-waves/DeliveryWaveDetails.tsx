@@ -1,20 +1,19 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Callout, ConfirmDialog, Modal } from '@/shared/ui';
+import { Button, Callout, ConfirmDialog, Modal, SimpleTable } from '@/shared/ui';
 import { formatDate, formatMoney, formatShortDateTime } from '@/shared/lib';
 import { orderApi } from '../api';
 import { deliveryPlanApi } from './api';
 import { canPrepareWave } from './planEditing';
 import { deliveryWaveStatus } from './DeliveryWaveTable';
-import { QuoteBreakdown } from './QuoteBreakdown';
 import { ReceiptInvoices } from './ReceiptInvoices';
 import type { DeliveryPlan, DeliveryWave } from './types';
 
 export type DeliveryOperation = (operation: () => Promise<DeliveryPlan>) => void;
 
-export function DeliveryWaveDetails({ plan, wave, orderId, staff, busy, onClose, perform, onWithdrawn }: {
+export function DeliveryWaveDetails({ plan, wave, orderId, staff, busy, onClose, perform, onWithdrawn, inline = false }: {
   plan: DeliveryPlan; wave: DeliveryWave; orderId: string; staff: boolean; busy: boolean;
-  onClose: () => void; perform: DeliveryOperation; onWithdrawn: (code: string | null) => void;
+  inline?: boolean; onClose: () => void; perform: DeliveryOperation; onWithdrawn: (code: string | null) => void;
 }) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const target = staff && wave.executionOrderId && wave.status !== 'Cancelled' &&
@@ -22,20 +21,23 @@ export function DeliveryWaveDetails({ plan, wave, orderId, staff, busy, onClose,
     ? wave.executionOrderId : null;
   const locked = Boolean(wave.executionOrderId) || wave.status === 'Cancelled';
   const prices = plan.billing?.lines.filter(line => line.waveId === wave.id);
+  const rows = prices?.length ? prices.map(line => ({ ...line, productName: plan.demandLines?.find(item => item.productId === line.productId)?.productName ?? '—' }))
+    : wave.lines.map(line => ({ ...line, productName: plan.demandLines?.find(item => item.productId === line.productId)?.productName ?? '—', ceilingUnitPrice: undefined, projectedAmount: undefined }));
   const invoices = plan.billing?.invoices.filter(i => i.executionOrderId === wave.executionOrderId);
   const eligibleState = plan.status === 'Confirmed' || Boolean(wave.executionOrderId && ['Allocating', 'OutOfStock', 'AllocationFailed', 'AllocationConflict'].includes(wave.executionStatus ?? ''));
-  return <>
-    <Modal open title={`Chi tiết đợt giao ${wave.sequence}`} subtitle={deliveryWaveStatus(plan, wave)} onClose={onClose} width={plan.billing ? 1120 : 820}>
+  const content = <>
     <div className="delivery-wave-details stack">
       <p><strong>{wave.deliveryDate ? formatDate(wave.deliveryDate) : 'Chưa có lịch'}</strong> · {wave.warehouseCode ?? 'Chưa xác định kho'}</p>
       {locked && <Callout tone="info">{wave.status === 'Cancelled' ? wave.cancellationReason ?? 'Đợt đã hủy, giữ lại để tra cứu lịch sử.' : 'Đợt đã tạo DO. Các xử lý tiếp theo thực hiện tại DO liên quan.'}</Callout>}
-      {prices?.length ? <QuoteBreakdown lines={prices} plan={plan} /> :
-      <div className="tbl-wrap" tabIndex={0} role="region" aria-label="SKU trong đợt giao"><table className="tbl">
-        <thead><tr><th scope="col">SKU</th><th scope="col">Sản phẩm</th><th scope="col">Số thùng</th><th scope="col">Nguồn</th></tr></thead>
-        <tbody>{wave.lines.map((line, i) => <tr key={`${line.productId}-${line.sourceKey}-${i}`}><td>{line.sku}</td>
-          <td>{plan.demandLines?.find(l => l.productId === line.productId)?.productName ?? '—'}</td><td>{line.quantity}</td>
-          <td>{line.sourceKind === 'Inventory' ? 'Lô tồn kho đã giữ' : line.sourceKind === 'Production' ? 'Kế hoạch sản xuất dự kiến' : 'Chưa có nguồn'}</td></tr>)}</tbody>
-      </table></div>}
+      <SimpleTable rows={rows} columns={[
+        { header: 'SKU', cell: line => line.sku }, { header: 'Sản phẩm', cell: line => line.productName },
+        { header: 'Số thùng', align: 'right', cell: line => line.quantity },
+        { header: 'Nguồn', cell: line => line.sourceKind === 'Inventory' ? 'Lô tồn kho đã giữ' : line.sourceKind === 'Production' ? 'Kế hoạch sản xuất dự kiến' : 'Chưa có nguồn' },
+        ...(prices?.length ? [
+          { header: 'Giá trần PO', cell: (line: typeof rows[number]) => line.ceilingUnitPrice == null ? '—' : formatMoney(line.ceilingUnitPrice) },
+          { header: 'Giá trị dự kiến', cell: (line: typeof rows[number]) => line.projectedAmount == null ? '—' : formatMoney(line.projectedAmount) },
+        ] : []),
+      ]} />
       <section className="delivery-terms-summary" aria-label="Booking đợt giao"><strong>Booking / slot nhận</strong>
         <p>{wave.booking?.status === 'Confirmed' ? `Đã xác nhận · ${wave.booking.reference}` : plan.terms?.bookingRequired ? 'Bắt buộc; đang chờ xác nhận' : 'Không yêu cầu'}</p>
         {wave.booking?.slotStart && <p>{formatShortDateTime(wave.booking.slotStart)} – {wave.booking.slotEnd ? formatShortDateTime(wave.booking.slotEnd) : '—'} (giờ Việt Nam)</p>}
@@ -63,13 +65,15 @@ export function DeliveryWaveDetails({ plan, wave, orderId, staff, busy, onClose,
             {plan.billing ? 'Duyệt lô và gửi DO để nhà bán lẻ xác nhận thanh toán' : 'Duyệt lô và giá, gửi retailer'}</Button>}
       </div>
     </div>
-    </Modal>
+  </>;
+  return <>
+    {inline ? content : <Modal open title={`Chi tiết đợt giao ${wave.sequence}`} subtitle={deliveryWaveStatus(plan, wave)} onClose={onClose} width={plan.billing ? 1120 : 820}>{content}</Modal>}
     {target && confirming === target && <ConfirmDialog open danger title={`Hủy DO ${wave.documentCode ?? target}?`}
       message={`Đơn giao hàng của đợt ${wave.sequence} sẽ bị hủy. Hệ thống sẽ đề xuất lại lịch giao cho SO tổng. Nếu lập lịch thất bại, DO vẫn bị hủy.`}
       confirmLabel="Hủy DO và lập lại lịch" onClose={() => setConfirming(null)}
       onConfirm={() => {
         if (busy) return;
-        onClose();
+        if (!inline) onClose();
         perform(async () => {
           const current = await orderApi.get(target);
           if (current.status !== wave.executionStatus) throw new Error('Trạng thái DO đã thay đổi. Vui lòng kiểm tra lại đợt giao.');

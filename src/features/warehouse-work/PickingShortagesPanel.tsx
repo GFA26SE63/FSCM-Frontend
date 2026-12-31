@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, FormField, Input, Select, TextArea } from '@/shared/ui';
+import { Button, DataTable, FormField, Input, Select, TextArea } from '@/shared/ui';
 import { formatInstantDateTime } from '@/shared/lib/dates';
 import { pickingShortageDecisionOptions, pickingShortageDecisions, type PickingShortageDecision } from './pickingShortageDecisions';
 
@@ -43,7 +43,7 @@ export function PickingShortagesPanel({
     line ? [line.orderCode, line.sku, line.batchCode].filter(Boolean).join(' · ') : 'Dòng soạn hàng';
 
   if (!shortages.length && (!editable || !availableLines.length)) return null;
-  return <section aria-label="Báo thiếu khi soạn hàng">
+  return <section className="picking-shortages stack" aria-label="Báo thiếu khi soạn hàng">
     <h3>Báo thiếu khi soạn hàng</h3>
     {shortages.length > 0 && <ul>{shortages.map(shortage => <li key={shortage.id}>
       <strong>{label(lines.find(line => line.id === shortage.lineId))}</strong>
@@ -55,7 +55,7 @@ export function PickingShortagesPanel({
       </p>}
       {editable && canAcknowledge && !shortage.isRecovered &&
         (acknowledging === shortage.id
-          ? <form onSubmit={event => {
+          ? <form className="stack" onSubmit={event => {
             event.preventDefault();
             if (note.trim()) void onAcknowledge(shortage.id, decision, note.trim());
           }}>
@@ -76,18 +76,22 @@ export function PickingShortagesPanel({
             setNote(shortage.recoveryNote ?? '');
           }}>{shortage.acknowledgedAt ? 'Cập nhật hướng xử lý' : 'Chọn hướng xử lý'}</Button>)}
     </li>)}</ul>}
-    {editable && availableLines.length > 0 && (reporting ? <form onSubmit={event => {
+    {editable && availableLines.length > 0 && (reporting ? <form className="stack" onSubmit={event => {
       event.preventDefault();
       if (selectedLine && Number(quantity) > 0 && reason.trim()) void onReport(lineId, Number(quantity), reason.trim());
     }}>
-      <FormField label="Dòng thiếu hàng">
-        <Select required value={lineId} placeholder="Chọn dòng"
-          options={availableLines.map(line => ({ value: line.id, label: label(line) }))} onChange={event => {
-          const next = availableLines.find(line => line.id === event.target.value);
-          setLineId(event.target.value);
-          setQuantity(next ? String(next.remaining) : '');
-        }} />
-      </FormField>
+      <DataTable title="Chọn dòng thiếu hàng" rows={availableLines} rowKey={line => line.id} selectedKey={lineId} urlState={false}
+        searchPlaceholder="Tìm mã đơn hàng, SKU hoặc lô hàng…" pageSize={5} excelFileName={null}
+        onRowClick={line => { setLineId(line.id); setQuantity(String(line.remaining)); }}
+        filters={[{ label: 'SKU', value: line => line.sku, options: [...new Set(availableLines.map(line => line.sku))] }]}
+        columns={[
+          { key: 'select', header: 'Chọn', width: '64px', render: line => <input type="radio" checked={lineId === line.id}
+            aria-label={`Chọn dòng ${label(line)}`} onChange={() => { setLineId(line.id); setQuantity(String(line.remaining)); }} /> },
+          { key: 'orderCode', header: 'Đơn hàng', text: line => line.orderCode ?? '—' },
+          { key: 'sku', header: 'SKU', text: line => line.sku },
+          { key: 'batchCode', header: 'Lô hàng', text: line => line.batchCode ?? '—' },
+          { key: 'remaining', header: 'Còn cần soạn', text: line => String(line.remaining) },
+        ]} />
       <FormField label="Số thùng thiếu">
         <Input required type="number" min={1} max={selectedLine?.remaining} step={1}
           value={quantity} onChange={event => setQuantity(event.target.value)} disabled={!selectedLine} />

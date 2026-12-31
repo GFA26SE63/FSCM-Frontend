@@ -14,7 +14,7 @@ export interface LedgerEntry {
   balanceAfter?: number; salesOrderId?: string | null; orderCode?: string | null;
   redemptionId?: string | null; redemptionStatus?: string | null;
 }
-export interface RedemptionRow { code: string; giftCode: string; giftName: string; points: number; requestedAt: string; status: 'Requested' | 'Approved' | 'Delivered' | 'Done' | 'Rejected' }
+export interface RedemptionRow { code: string; displayCode?: string; giftCode: string; giftName: string; points: number; requestedAt: string; status: 'Requested' | 'Approved' | 'Delivered' | 'Done' | 'Rejected' }
 export type CardProgram = Pick<LoyaltyProgram, 'id' | 'code' | 'name' | 'spendAmountPerPoint' | 'isActive' | 'startAt' | 'endAt' | 'pointsExpireAt'>;
 export interface RetailerLoyalty extends BalanceRow { programCode: string; programName: string; pointsExpireOn: string; programs?: CardProgram[]; ledger: LedgerEntry[]; redemptions: RedemptionRow[] }
 export interface LoyaltyCardApi {

@@ -38,7 +38,7 @@ export function GiftImagePicker({ file, imageUrl, onFile, onUrl }: Props) {
         onChange={event => { const selected = event.target.files?.[0]; if (selected) choose(selected); event.target.value = ''; }} />
       {file && <button className="btn btn-sm" type="button" onClick={() => choose(null)}>Bỏ ảnh đã chọn</button>}
     </div>
-    <span className="muted small">JPG, PNG hoặc WebP · tối đa 10 MB. Ảnh được tải lên khi bấm Lưu quà.</span>
+    <span className="muted small">JPG, PNG hoặc WebP · tối đa 10 MB.</span>
     {file && <span className="small">{file.name}</span>}
     {error && <p role="alert" className="danger">{error}</p>}
     <details><summary>Dùng đường dẫn ảnh có sẵn</summary>

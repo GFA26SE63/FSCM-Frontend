@@ -185,7 +185,6 @@ export function ProductionRecallsPanel() {
           { key: 'bid', label: 'Mã BID chính xác', required: true, placeholder: 'BID-…' },
           { key: 'reason', label: 'Lý do thu hồi', type: 'textarea', required: true },
         ]}
-        note="Khi mở hồ sơ, FSCM giữ toàn bộ lô khỏi phân bổ và xuất kho. Tem chưa vào kho vẫn được theo dõi."
         submitLabel="Mở hồ sơ"
         onClose={() => setOpening(false)}
         onSubmit={async values => {

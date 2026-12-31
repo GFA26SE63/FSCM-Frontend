@@ -1,3 +1,4 @@
+import { ListExcelButton } from '@/shared/ui/ListExcelButton';
 import { useState } from 'react';
 import { Link, useHistory, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -31,20 +32,38 @@ export function ReplacementIssuesPanel() {
   const mayIssue = hasOperation(user, 'api:WarehouseDocuments.IssueReplacement');
   const query = useQuery({ queryKey: ['replacement-issues'], queryFn: warehouseReturnsApi.replacementIssues, enabled: mayList });
   const [selected, setSelected] = useState('');
+  const { data: warehouses = [] } = useWarehouseFilterOptions();
+  const statusOptions = [{ value: 'pending', label: 'Chưa soạn' }, { value: 'picking', label: 'Đã lưu hàng soạn' }];
+  const filters = useWarehouseListFilters('replacement-issues', warehouses, statusOptions);
+  const rows = sortByDate((query.data ?? []).filter(row => filters.matchesWarehouse(row.warehouseId) &&
+    (!filters.status || (row.pickedCartons.length ? 'picking' : 'pending') === filters.status) &&
+    [row.orderCode, row.sku].join(' ').toLocaleLowerCase('vi').includes(filters.search.trim().toLocaleLowerCase('vi'))),
+    row => row.createdAt ?? '', filters.date);
   if (!mayList) return null;
   const candidate = query.data?.find(row => row.claimId === selected);
-  return <Card title="Hàng thay thế chờ soạn" actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
+  return <><WarehouseListFilters filters={filters} warehouses={warehouses} statusOptions={statusOptions} warehouseLabel="Kho xuất"
+    searchPlaceholder="Tìm mã đơn hàng hoặc SKU…" /><Card title="Hàng thay thế chờ soạn" actions={<div className="row-wrap">
+      <Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>
+      <ListExcelButton title="Hàng thay thế chờ soạn" disabled={query.isFetching || !query.data?.length}
+      headers={['Đơn hàng', 'SKU', 'Số thùng']} rows={() => (query.data ?? []).map(r => [r.orderCode, r.sku, r.outstandingQuantity])} />
+    </div>}>
     {query.isError && <Callout tone="danger">{errorMessage(query.error)}</Callout>}
     {query.isPending && <p>Đang tải danh sách…</p>}
     {query.data?.length === 0 && <p>Chưa có yêu cầu giao bù hoặc đổi hàng chờ soạn.</p>}
-    {!!query.data?.length && <div className="stack">
-      <label>Yêu cầu <Select value={selected} placeholder="Chọn yêu cầu"
-        options={query.data.map(row => ({ value: row.claimId, label: `${row.orderCode} · ${row.sku} · ${row.outstandingQuantity} thùng` }))}
-        onChange={event => setSelected(event.target.value)} /></label>
-      {candidate && <ReplacementPickingForm key={candidate.claimId} candidate={candidate}
-        maySave={maySave} mayIssue={mayIssue} onComplete={() => setSelected('')} />}
-    </div>}
-  </Card>;
+    <SimpleTable paginate resetPageKey={filters.resetPageKey} rows={rows} onRowClick={row => setSelected(row.claimId)}
+      empty="Không có yêu cầu thay thế phù hợp." columns={[
+        { header: 'Đơn hàng', cell: row => row.orderId ? <Link to={`/orders/${row.orderId}`}>{row.orderCode}</Link> : row.orderCode },
+        { header: 'SKU', cell: row => row.sku },
+        { header: 'Kho', cell: row => { const warehouse = warehouses.find(item => item.id === row.warehouseId); return warehouse?.name ?? 'Chưa xác định kho'; } },
+        { header: 'Số thùng cần soạn', cell: row => row.outstandingQuantity },
+        { header: 'Đã soạn', cell: row => row.pickedCartons.reduce((sum, carton) => sum + carton.quantity, 0) },
+        { header: 'Trạng thái', cell: row => row.pickedCartons.length ? 'Đã lưu hàng soạn' : 'Chưa soạn' },
+      ]} />
+    {candidate && <Modal open title={`Soạn hàng thay thế · ${candidate.orderCode}`} width={1000} onClose={() => setSelected('')}>
+      <ReplacementPickingForm key={candidate.claimId} candidate={candidate}
+        maySave={maySave} mayIssue={mayIssue} onComplete={() => setSelected('')} />
+    </Modal>}
+  </Card></>;
 }
 
 function ReplacementPickingForm({ candidate, maySave, mayIssue, onComplete }: {
@@ -135,7 +154,11 @@ export function RedeliveryIssuesPanel() {
   return <>
     <WarehouseListFilters filters={filters} warehouses={warehouses} statusOptions={statusOptions}
       searchPlaceholder="Mã đơn hoặc phiếu giao gốc" warehouseLabel="Kho xuất" />
-    <Card title="Hàng chờ xuất giao lại" actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
+    <Card title="Hàng chờ xuất giao lại" actions={<div className="row-wrap">
+      <Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>
+      <ListExcelButton title="Hàng chờ xuất giao lại" disabled={query.isFetching || !rows.length}
+      headers={['Đơn hàng', 'Phiếu giao', 'Kho', 'Số thùng']} rows={() => rows.map(r => [r.orderCode, r.shipmentCode, r.warehouseCode, r.outstandingQuantity])} />
+    </div>}>
       {query.isError && <Callout tone="danger">{errorMessage(query.error)}</Callout>}
       {query.isPending && <p>Đang tải danh sách…</p>}
       {query.data?.length === 0 && <p>Chưa có đơn chờ xuất giao lại.</p>}
@@ -256,7 +279,15 @@ export function WarehouseReturnsPanel({ basePath, receiptId, warehouseName, show
   return <>
     <WarehouseListFilters filters={filters} warehouses={warehouses}
       searchPlaceholder="Mã phiếu nhập trả" warehouseLabel="Kho nhận" />
-    <Card title={showHistory ? 'Lịch sử nhập trả' : 'Yêu cầu nhập trả'} actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
+    <Card title={showHistory ? 'Lịch sử nhập trả' : 'Yêu cầu nhập trả'} actions={<div className="row-wrap">
+      <Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>
+      <ListExcelButton title={showHistory ? 'Lịch sử nhập trả' : 'Yêu cầu nhập trả'} disabled={query.isFetching || !visibleReceipts(query.data ?? []).length}
+      headers={['Mã phiếu', 'Kho', 'Nguồn hàng', 'Dự kiến', 'Đã nhận', 'Thiếu', 'Hỏng', 'Thời điểm ghi sổ']}
+      rows={() => visibleReceipts(query.data ?? []).map(r => {
+        const counts = returnCartonCounts(r);
+        return [r.code, warehouseName(r.warehouseId), returnSourceLabel(r), counts.expected, counts.received, counts.missing, counts.damaged, formatInstantDateTime(r.postedAt)];
+      })} />
+    </div>}>
       <QueryState query={query}>{receipts => <SimpleTable
         rows={visibleReceipts(receipts)} resetPageKey={filters.resetPageKey}
         empty={showHistory ? 'Chưa có phiếu nhập trả đã ghi sổ.' : 'Chưa có yêu cầu nhập trả.'}

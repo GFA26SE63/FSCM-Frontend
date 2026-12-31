@@ -1,3 +1,4 @@
+import { ListExcelButton } from '@/shared/ui/ListExcelButton';
 import { can, hasOperation } from '@/shared/auth/permissions';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from '@/shared/router/compat';
@@ -211,7 +212,11 @@ export function WarehouseDetailPage() {
             )}
           </Card>
 
-          <Card title={`Thủ kho (${whData.keepers.length})`} actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
+          <Card title={`Thủ kho (${whData.keepers.length})`} actions={<div className="row-wrap">
+            <Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>
+            <ListExcelButton title="Danh sách thủ kho" disabled={!whData.keepers.length} headers={['Họ và tên', 'Email']}
+              rows={() => whData.keepers.map(k => [k.name, k.email])} />
+          </div>}>
             <SimpleTable
               rows={whData.keepers}
               columns={[
@@ -283,7 +288,12 @@ export function WarehouseDetailPage() {
           </Card>
 
           {canViewInventory && (
-            <Card title="Tồn kho theo lô hàng (lô hàng)" actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
+            <Card title="Tồn kho theo lô hàng (lô hàng)" actions={<div className="row-wrap">
+            <Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>
+            <ListExcelButton title="Tồn kho theo lô hàng" disabled={!whData.inventory?.length}
+              headers={['Mã lô', 'SKU', 'Sản phẩm', 'HSD', 'Tồn thực tế', 'Đã giữ', 'Có thể cấp']}
+              rows={() => (whData.inventory ?? []).map(b => [b.code, b.sku, b.productName, b.expiry, b.onHand, b.held, b.available])} />
+          </div>}>
               <SimpleTable
                 columns={[
                   { header: 'Mã lô hàng', cell: (b) => <b>{b.code}</b> },

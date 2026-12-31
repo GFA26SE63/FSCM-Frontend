@@ -89,7 +89,7 @@ function OrderDialog({ run, line, months, period, onClose }: Scope & { period: s
           <h2 className="modal-title" id={title}>Đơn hàng đối chiếu · {period}</h2>
           <div className="muted">{line.sku} · {line.warehouseCode} · {totals(line.orderCount, line.orderedCartons)}</div>
         </div>
-        <Button onClick={onClose}>Đóng</Button>
+        <Button onClick={onClose} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>
       </div>
       <div className="modal-bd">
         {query.isPending ? <div className="plan-loading" role="status" aria-busy="true">Đang tải đơn hàng…</div>

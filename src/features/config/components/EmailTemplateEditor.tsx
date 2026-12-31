@@ -31,6 +31,7 @@ export function EmailTemplateEditor({ title, initial, variables, requiredVariabl
   pending: boolean; footer?: string; onSave: (value: EmailTemplate) => void;
 }) {
   const [value, setValue] = useState(initial);
+  const dirty = value.subject !== initial.subject || value.body !== initial.body;
   const preview = (text: string) => text.replace(/\{\{([A-Za-z][A-Za-z0-9]*)\}\}/g,
     (match, name: string) => variables[name as TemplateVariable] ?? match);
   const valid = value.subject.trim().length > 0 && value.subject.length <= 200 &&
@@ -38,23 +39,6 @@ export function EmailTemplateEditor({ title, initial, variables, requiredVariabl
   const { showErrors, validate } = useSaveValidation(valid, value);
   return <Card title={title}>
     <div className="config-section-body">
-      <FormField label="Tiêu đề email" required hint="Tối đa 200 ký tự.">
-        <Input value={value.subject} maxLength={200} onChange={e => setValue({ ...value, subject: e.target.value })} />
-      </FormField>
-      <FormField label="Nội dung email" required hint={`Văn bản thuần, tối đa 10000 ký tự. Giữ biến ${requiredVariable} trong nội dung.`}>
-        <TextArea rows={12} value={value.body} maxLength={10000} onChange={e => setValue({ ...value, body: e.target.value })} />
-      </FormField>
-      <details>
-        <summary>Xem trước với dữ liệu minh họa</summary>
-        <p><strong>{preview(value.subject)}</strong></p>
-        <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{preview(value.body)}{footer && <p>{footer}</p>}</div>
-      </details>
-      {showErrors && <Callout tone="danger">Nhập tiêu đề và nội dung trong giới hạn cho phép.</Callout>}
-      <div className="config-actions">
-        <Button variant="primary" loading={pending} onClick={() => {
-          if (!pending && validate()) onSave(value);
-        }}>Lưu mẫu email</Button>
-      </div>
       <section className="config-template-notes" aria-label="Ghi chú">
         <strong>Ghi chú</strong>
         <p className="muted small">Chép nguyên cụm có dấu ngoặc vào tiêu đề hoặc nội dung. Khi gửi email, hệ thống sẽ thay cụm đó bằng thông tin tương ứng.</p>
@@ -64,6 +48,28 @@ export function EmailTemplateEditor({ title, initial, variables, requiredVariabl
           </li>)}
         </ul>
       </section>
+      <div className="config-email-columns">
+      <section className="config-section-body" aria-label="Bản sửa email">
+      <h3>Bản sửa</h3>
+      <FormField label="Tiêu đề email" required hint="Tối đa 200 ký tự.">
+        <Input value={value.subject} maxLength={200} onChange={e => setValue({ ...value, subject: e.target.value })} />
+      </FormField>
+      <FormField label="Nội dung email" required hint={`Văn bản thuần, tối đa 10000 ký tự. Giữ biến ${requiredVariable} trong nội dung.`}>
+        <TextArea rows={12} value={value.body} maxLength={10000} onChange={e => setValue({ ...value, body: e.target.value })} />
+      </FormField>
+      </section>
+      <section className="config-email-preview" aria-label="Xem trước với dữ liệu minh họa">
+        <h3>Bản xem trước</h3>
+        <p><strong>{preview(value.subject)}</strong></p>
+        <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{preview(value.body)}{footer && <p>{footer}</p>}</div>
+      </section>
+      </div>
+      {showErrors && <Callout tone="danger">Nhập tiêu đề và nội dung trong giới hạn cho phép.</Callout>}
+      <div className="config-actions">
+        <Button variant="primary" disabled={!dirty} loading={pending} onClick={() => {
+          if (!pending && validate()) onSave(value);
+        }}>Lưu</Button>
+      </div>
     </div>
   </Card>;
 }

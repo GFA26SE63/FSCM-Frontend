@@ -1,9 +1,10 @@
+import { RotateCcw } from 'lucide-react';
 import { useWarehouseFilterOptions } from '@/features/warehouses/hooks';
 import { WarehouseRegionFilters } from '@/features/warehouses/components/WarehouseRegionFilters';
 import { useState } from 'react';
 import { useLocation, useNavigate } from '@/shared/router/compat';
 import { ApiError } from '@/shared/api/errors';
-import { Button, Callout, Card, Checkbox, ConfirmDialog, FormField, Input, PageHeader, QueryState, Select, SimpleTable, TextArea } from '@/shared/ui';
+import { AdvancedFilterCard, SearchSelect, Button, Callout, Card, Checkbox, ConfirmDialog, FormField, Input, PageHeader, QueryState, Select, SimpleTable, TextArea } from '@/shared/ui';
 import { formatCases, formatDate, formatMoney } from '@/shared/lib';
 import { useDisposalReasonOptions } from '@/shared/hooks/useInventoryReasonOptions';
 import { useCreateDisposal, useDisposalCandidates, useLockedDisposalTargets } from '../hooks';
@@ -88,8 +89,35 @@ export function DisposalFormPage() {
       {reviewing ? (
         <PageHeader title="Kiểm tra phiếu hủy" actions={<Button disabled={busy} onClick={() => setReviewing(false)}>Quay lại chọn hàng</Button>} />
       ) : (
-        <PageHeader back="/disposal" title="Lập phiếu hủy hàng hết hạn" subtitle="Có thể chọn nhiều loại hàng. Mỗi kho lập một phiếu hủy." />
+        <PageHeader back="/disposal" title="Lập phiếu hủy hàng hết hạn" />
       )}
+      {!reviewing && <AdvancedFilterCard>
+              <FormField label="Tìm kiếm">
+                <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Mã lô, thùng, SKU hoặc kho" />
+              </FormField>
+              <FormField label="Tình trạng">
+                <SearchSelect searchable={false} value={source} onChange={setSource}
+                  options={[{ value: '', label: 'Tất cả' }, { value: 'expired', label: 'Hết hạn' }, { value: 'locked', label: 'Đang khóa' }]} />
+              </FormField>
+              {source === 'expired' && <FormField label="Thời gian quá hạn">
+                <SearchSelect searchable={false} value={overdue} onChange={setOverdue}
+                  options={[{ value: '', label: 'Tất cả' }, ...[30, 60, 90].map(days => ({ value: String(days), label: `Trên ${days} ngày` }))]} />
+              </FormField>}
+              {source === 'locked' && <FormField label="Đối tượng">
+                <SearchSelect searchable={false} value={kind} onChange={setKind}
+                  options={[{ value: '', label: 'Tất cả' }, ...Object.entries(disposalTargetNames).map(([value, label]) => ({ value, label }))]} />
+              </FormField>}
+              <WarehouseRegionFilters warehouses={[...warehousesByCode.values()]}
+                warehouseId={warehouse} regionId={region} onWarehouseChange={setWarehouse} onRegionChange={setRegion} />
+              <FormField label="Hình thức xử lý">
+                <SearchSelect searchable={false} value={method} disabled={busy} options={['Tiêu hủy tại kho', 'Trả nhà cung cấp']}
+                  onChange={value => {
+                    if (busy) return;
+                    setMethod(value as Disposal['method']);
+                    setOperationId(crypto.randomUUID());
+                  }} />
+              </FormField>
+            <Button onClick={() => { setSearch(''); setSource(''); setOverdue(''); setKind(''); setWarehouse(''); setRegion(''); }}><RotateCcw size={16} aria-hidden />Xóa lọc</Button></AdvancedFilterCard>}
       <QueryState query={{ isLoading: expired.isLoading || locked.isLoading, error: expired.error ?? locked.error, data: rows }}>
         {() => (
           <Card title={reviewing ? 'Danh sách hàng đã chọn' : 'Chọn hàng cần hủy'}
@@ -123,33 +151,7 @@ export function DisposalFormPage() {
                 </FormField>}
                 <FormField label="Hình thức xử lý"><span>{method}</span></FormField>
               </div>
-            ) : <div className="row-wrap" style={{ gap: 12, marginBottom: 16 }}>
-              <FormField label="Tìm kiếm">
-                <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Mã lô, thùng, SKU hoặc kho" />
-              </FormField>
-              <FormField label="Tình trạng">
-                <Select value={source} onChange={event => setSource(event.target.value)}
-                  options={[{ value: '', label: 'Tất cả' }, { value: 'expired', label: 'Hết hạn' }, { value: 'locked', label: 'Đang khóa' }]} />
-              </FormField>
-              {source === 'expired' && <FormField label="Thời gian quá hạn">
-                <Select value={overdue} onChange={event => setOverdue(event.target.value)}
-                  options={[{ value: '', label: 'Tất cả' }, ...[30, 60, 90].map(days => ({ value: String(days), label: `Trên ${days} ngày` }))]} />
-              </FormField>}
-              {source === 'locked' && <FormField label="Đối tượng">
-                <Select value={kind} onChange={event => setKind(event.target.value)}
-                  options={[{ value: '', label: 'Tất cả' }, ...Object.entries(disposalTargetNames).map(([value, label]) => ({ value, label }))]} />
-              </FormField>}
-              <WarehouseRegionFilters warehouses={[...warehousesByCode.values()]}
-                warehouseId={warehouse} regionId={region} onWarehouseChange={setWarehouse} onRegionChange={setRegion} />
-              <FormField label="Hình thức xử lý">
-                <Select value={method} disabled={busy} options={['Tiêu hủy tại kho', 'Trả nhà cung cấp']}
-                  onChange={event => {
-                    if (busy) return;
-                    setMethod(event.target.value as Disposal['method']);
-                    setOperationId(crypto.randomUUID());
-                  }} />
-              </FormField>
-            </div>}
+            ) : null}
 
             {!reviewing && source === 'expired' && visibleExpired.length > 0 && <div className="row-wrap" style={{ marginBottom: 12 }}>
               <Button size="sm" disabled={busy || picked.length + unselectedVisible.length > maxSelection}

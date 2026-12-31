@@ -1,7 +1,15 @@
 import type { Complaint } from '@/features/complaints/types';
 
 export interface Weights { wE: number; wD: number; wQ: number }
+export interface DeliveryPreparationSettings {
+  enabled: boolean;
+  leadHours: number;
+  retryMinutes: number;
+}
+
 export interface SystemSettings {
+  deliveryPreparation?: DeliveryPreparationSettings;
+  allocationRecovery?: BackgroundJobs['allocationRecovery'];
   allocation: Weights;
   allocationCutoffTimes: string[];
   dmaxRetailerKm: number;

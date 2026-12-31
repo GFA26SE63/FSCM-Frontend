@@ -1,3 +1,4 @@
+import { Download, RotateCcw } from 'lucide-react';
 import { WarehouseRegionFilters, type WarehouseFilterOption } from '@/features/warehouses/components/WarehouseRegionFilters';
 import { useState } from 'react';
 import { receiptCartonColumns } from './receiptCartons';
@@ -74,11 +75,12 @@ export function FactoryPending({ query, warehouses, admin, busy, onOpen, refresh
         regionId={regionFilter} onWarehouseChange={setWarehouseFilter} onRegionChange={setRegionFilter} />
       <label className="lbl">Sắp xếp<SearchSelect searchable={false} ariaLabel="Sắp xếp" value={sort === 'oldest' ? 'oldest' : ''} onChange={setSort}
         options={[{ value: '', label: 'Mới nhất' }, { value: 'oldest', label: 'Cũ nhất' }]} /></label>
+      <Button type="button" onClick={() => { setSearch(''); setWarehouseFilter(''); setRegionFilter(''); setSort(''); }}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
     </AdvancedFilterCard>
   <Card title={title} actions={<div className="row-wrap">
     <Button disabled={busy || query.isLoading} onClick={refresh}>Tải lại</Button>
     <Button loading={exporting} disabled={query.isLoading || sorted.length === 0}
-      onClick={() => void exportExcel()}>Xuất Excel</Button>
+      onClick={() => void exportExcel()}><Download size={16} aria-hidden /> Xuất Excel</Button>
   </div>}>
     {!!exportError && <p role="alert">{errorMessage(exportError)}</p>}
     <QueryState query={query}>{() => <SimpleTable paginate resetPageKey={[search, warehouseFilter, regionFilter, sort].join('|')} rows={sorted} columns={[

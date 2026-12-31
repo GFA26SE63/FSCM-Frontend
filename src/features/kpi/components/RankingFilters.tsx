@@ -1,3 +1,4 @@
+import { RotateCcw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   Button,
@@ -116,7 +117,7 @@ export function RankingFilters({
             />
           </FormField>
         )}
-      <Button onClick={() => { setLocalError(undefined); onChange(defaultReportFilters()); }}>Xóa lọc</Button>
+      <Button onClick={() => { setLocalError(undefined); onChange(defaultReportFilters()); }}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
       {(localError || error) && (
         <div style={{ marginTop: 12 }}>
           <Callout tone="danger">{localError || error}</Callout>

@@ -44,6 +44,11 @@ export function PaymentSettingsForm({ deadline, linkLifetime, quoteResponseWindo
   const save = useSaveConfigurationEntries();
   const bulk = useBulkDelete(list, indexes => editTerms(rows => rows.filter((_, index) => !indexes.has(index))),
     { pending: save.isPending || !termsLoaded, inHeader: true, canDelete: row => !isPrepaid(row.value) });
+  const originalDays = termConfig.data?.days ?? terms.data ?? [];
+  const dirty = enabled !== deadline.enabled || pollMinutes !== String(deadline.pollIntervalMinutes)
+    || windowDays !== String(deadline.prepaidPaymentWindowDays) || linkMinutes !== String(linkLifetime)
+    || quoteMinutes !== (quoteResponseWindow?.toString() ?? '')
+    || list.length !== originalDays.length || list.some((row, index) => row.value !== String(originalDays[index]) || row.enabled !== !termConfig.data?.disabled.includes(originalDays[index]));
   const quoteWindowAvailable = quoteResponseWindow !== undefined;
   const quoteWindowValid = !quoteWindowAvailable || integerInRange(quoteMinutes, 1, 43200);
   const validTiming = integerInRange(pollMinutes, 1, 60) && integerInRange(windowDays, 1, 30) && integerInRange(linkMinutes, 0, 10080);
@@ -81,14 +86,14 @@ export function PaymentSettingsForm({ deadline, linkLifetime, quoteResponseWindo
             </div>
             <SimpleTable paginate={false} rows={list} empty="Chưa có kỳ hạn nào." columns={[
               bulk.column,
-              { header: '#', width: '48px', cell: (_row, index) => index + 1 },
+              { header: 'STT', cell: (_row, index) => index + 1 },
               { header: 'Số ngày', cell: row => <Input inputMode="numeric" aria-label="Số ngày công nợ" value={row.value} disabled={save.isPending}
                 invalid={showErrors && (row.value.trim() === '' || !Number.isInteger(Number(row.value)) || Number(row.value) < 0 || Number(row.value) > 3650)}
                 onChange={e => editTerms(rows => rows.map(item => item.id === row.id ? { ...item, value: e.target.value } : item))} /> },
-              { header: 'Đang dùng', cell: (row, index) => <ToggleSwitch hideLabel hideState label={`Áp dụng kỳ hạn dòng ${index + 1}`}
+              { header: 'Đang dùng', cell: (row, index) => <ToggleSwitch hideLabel label={`Áp dụng kỳ hạn dòng ${index + 1}`}
                 checked={isPrepaid(row.value) || row.enabled} disabled={save.isPending || !termsLoaded || isPrepaid(row.value)}
                 onChange={enabled => editTerms(rows => rows.map(item => item.id === row.id ? { ...item, enabled } : item))} /> },
-              { header: '', width: '80px', cell: (row, index) => <Button size="sm" variant="danger" disabled={save.isPending || !termsLoaded || isPrepaid(row.value)}
+              { header: 'Thao tác', width: '100px', cell: (row, index) => <Button size="sm" variant="danger" disabled={save.isPending || !termsLoaded || isPrepaid(row.value)}
                 onClick={() => bulk.remove([index])}>Xóa</Button> },
             ]} />
             {bulk.actions}
@@ -97,7 +102,7 @@ export function PaymentSettingsForm({ deadline, linkLifetime, quoteResponseWindo
         {(termConfig.error || (!termsLoaded && terms.error)) && <Callout tone="danger">Không tải được cấu hình kỳ hạn công nợ.</Callout>}
         <div className="config-actions config-save-actions">
           {bulk.footerDelete}
-          <Button variant="primary" disabled={!termsLoaded} loading={save.isPending} onClick={submit}>Lưu cấu hình báo giá và thanh toán</Button>
+          <Button variant="primary" disabled={!termsLoaded || !dirty} loading={save.isPending} onClick={submit}>Lưu</Button>
         </div>
       </div>
     </Card>

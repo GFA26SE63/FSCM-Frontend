@@ -1,3 +1,6 @@
+import { ListExcelButton } from '@/shared/ui/ListExcelButton';
+import { exportCursorPages } from '@/shared/lib/exportPages';
+import { userApi } from '../api';
 import { hasOperation } from '@/shared/auth/permissions';
 import { useState } from 'react';
 import { Button, Card, Pagination, QueryState, SimpleTable } from '@/shared/ui';
@@ -34,9 +37,18 @@ export function UserAuditPanel({ userId }: { userId: string }) {
 
   return (
     <Card title="Lịch sử tài khoản" actions={
-      <Button size="sm" loading={query.isFetching} onClick={() => void query.refetch()}>
-        Tải lại
-      </Button>
+      <div className="row-wrap">
+        <Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>
+        <ListExcelButton title="Lịch sử tài khoản" headers={['Thời gian', 'Thao tác', 'Người thực hiện', 'Lý do']}
+          disabled={query.isFetching || !query.data?.totalCount} rows={async () => {
+            const rows = await exportCursorPages(async cursor => {
+              const page = await userApi.audit(userId, cursor, 50);
+              return { rows: page.nodes, pageInfo: page.pageInfo };
+            });
+            return rows.map(entry => [formatDateTime(entry.createdAt), actionLabels[entry.action] ?? entry.action,
+              entry.userAccountId ? entry.actorName?.trim() || 'Không xác định' : 'Hệ thống', entry.reason]);
+          }} />
+      </div>
     }>
       <p className="muted small">
         Nhật ký thao tác trên tài khoản. Nội dung dữ liệu trước/sau thay đổi được ẩn để bảo vệ thông tin nhạy cảm.

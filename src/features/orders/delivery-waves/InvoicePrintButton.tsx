@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { Printer } from 'lucide-react';
 import { http } from '@/shared/api/http';
 import { Button, Callout } from '@/shared/ui';
+import { formatInvoicePrintDocument } from './invoicePrintDocument';
 
 export function InvoicePrintButton({ invoice }: { invoice: { id: string; executionOrderId: string } }) {
   const [busy, setBusy] = useState(false);
@@ -15,7 +17,7 @@ export function InvoicePrintButton({ invoice }: { invoice: { id: string; executi
       const { data } = await http.get<string>(`/orders/${encodeURIComponent(invoice.executionOrderId)}/delivery-plan/invoices/${encodeURIComponent(invoice.id)}/print`, { responseType: 'text' });
       if (typeof data !== 'string' || !data.toLowerCase().includes('<html')) throw new Error('Bản in từ máy chủ không hợp lệ.');
       win.document.open();
-      win.document.write(data);
+      win.document.write(formatInvoicePrintDocument(data));
       win.document.close();
     } catch (e) {
       win.close();
@@ -23,7 +25,7 @@ export function InvoicePrintButton({ invoice }: { invoice: { id: string; executi
     } finally { setBusy(false); }
   }
   return <>
-    <Button loading={busy} onClick={() => void print()}>In / Lưu PDF hóa đơn</Button>
+    <Button loading={busy} onClick={() => void print()}><Printer size={16} aria-hidden /> In / Lưu PDF hóa đơn</Button>
     {error && <Callout tone="warn">{error}</Callout>}
   </>;
 }

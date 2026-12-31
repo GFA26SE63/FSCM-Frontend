@@ -20,7 +20,7 @@ export function MlorTargetPicker({ scope, targets, selectedId, onPick, onClose }
   return <Modal open width={720} onClose={onClose}
     title={product ? 'Chọn SKU' : 'Chọn danh mục sản phẩm'}
     subtitle={product ? 'Chỉ hiện SKU chưa có yêu cầu HSD riêng.' : 'Chỉ hiện danh mục chưa có yêu cầu HSD.'}
-    footer={<Button onClick={onClose}>Đóng</Button>}>
+    footer={<Button onClick={onClose} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>}>
     <div className="stack-sm">
       <Input autoFocus value={query} onChange={e => setQuery(e.target.value)}
         placeholder={product ? 'Tìm theo mã SKU hoặc tên sản phẩm…' : 'Tìm theo mã hoặc tên danh mục…'} />

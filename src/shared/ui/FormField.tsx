@@ -10,7 +10,7 @@ interface FormFieldProps {
 }
 
 /** Label + control + error/hint – same look as the prototype "lbl" fields. */
-export function FormField({ label, error, hint, children, span = 1, required }: FormFieldProps) {
+export function FormField({ label, error, children, span = 1, required }: FormFieldProps) {
   return (
     <label className={`lbl${span > 1 ? ` span-${span}` : ''}`}>
       <span>
@@ -18,7 +18,7 @@ export function FormField({ label, error, hint, children, span = 1, required }: 
         {required && ' *'}
       </span>
       {children}
-      {error ? <span className="field-err">{error}</span> : hint ? <span className="field-hint">{hint}</span> : null}
+      {error ? <span className="field-err">{error}</span> : null}
     </label>
   );
 }

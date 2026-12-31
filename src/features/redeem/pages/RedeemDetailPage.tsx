@@ -13,7 +13,7 @@ export function RedeemDetailPage() {
     <QueryState query={query}>
       {(x) => (
         <>
-          <PageHeader back="/redeem" title={`Yêu cầu ${x.code}`} subtitle={`${x.retailerName} · ${x.giftName}`} chips={<StatusChip domain="gift" value={x.status} />} actions={<RedeemActions x={x} size="md" />} />
+          <PageHeader back="/redeem" title={`Yêu cầu ${x.displayCode ?? x.code}`} subtitle={`${x.retailerName} · ${x.giftName}`} chips={<StatusChip domain="gift" value={x.status} />} actions={<RedeemActions x={x} size="md" />} />
           <Card title="Thông tin">
             <Fields cols={3} items={[
               { label: 'Nhà bán lẻ', value: `${x.retailerName} (${x.retailerCode})` },

@@ -91,7 +91,7 @@ export function DeliveryRetryDialog({ shipmentId, onClose }: { shipmentId: strin
     } catch { /* The mutation reports the server error. */ }
   };
   return <Modal open title="Xử lý phần giao còn lại" onClose={onClose}
-    footer={<Button onClick={onClose}>Đóng</Button>}>
+    footer={<Button onClick={onClose} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>}>
     {query.isPending && <p>Đang tải kết quả giao hàng…</p>}
     {query.isError && <Callout tone="danger">{errorMessage(query.error)}</Callout>}
     {shipment && outcome &&

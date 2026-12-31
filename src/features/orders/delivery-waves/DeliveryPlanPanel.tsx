@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import { CalendarClock, ListChecks } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can, hasOperation } from '@/shared/auth/permissions';
 import { errorMessage } from '@/shared/api/errors';
-import { Button, Callout, Card, ConfirmDialog, QueryState } from '@/shared/ui';
-import { formatShortDateTime } from '@/shared/lib';
+import { Button, Callout, Card, ConfirmDialog, Fields, StatusChip, QueryState } from '@/shared/ui';
+import { formatDateTime, formatShortDateTime } from '@/shared/lib';
 import { deliveryPlanApi } from './api';
 import { deliveryPlanningApi } from '@/features/allocation/deliveryPlanningApi';
 import { orderApi } from '../api';
@@ -15,13 +16,9 @@ import { DeliveryPlanApproval } from './DeliveryPlanApproval';
 import { DeliveryBillingPanel } from './DeliveryBillingPanel';
 import { hasInvalidShelfLife } from './billing';
 import type { DeliveryPlan } from './types';
+import { deliveryPlanLabels } from './planLabels';
 import './deliveryPlan.css';
 
-const planLabels: Record<string, string> = {
-  Queued: 'Chờ giờ chốt tiếp theo', AwaitingPlanning: 'Chờ lập kế hoạch', AwaitingApproval: 'Chờ Admin/Operator duyệt lịch',
-  Approved: 'Chờ retailer xác nhận lịch', Confirmed: 'Retailer đã xác nhận lịch',
-  Completed: 'Kế hoạch giao đã đóng', Withdrawn: 'SO đã rút', Cancelled: 'SO đã hủy',
-};
 export function DeliveryPlanPanel({ orderId, orderCode, waveId }: { orderId: string; orderCode: string; waveId?: string | null }) {
   const { user } = useAuth();
   const client = useQueryClient();
@@ -49,23 +46,26 @@ export function DeliveryPlanPanel({ orderId, orderCode, waveId }: { orderId: str
     if (!plan.isDemandOrder) return plan.parentSalesOrderId
       ? plan.billing ? <Card title="Đối chiếu giao nhận và thanh toán">
           <div className="delivery-plan">
-            <Link to={`/orders/${plan.parentSalesOrderId}`}>Về SO tổng</Link>
             <DeliveryBillingPanel billing={plan.billing} plan={plan} executionOrderId={orderId} waveId={waveId} />
           </div>
-        </Card> : <Callout tone="info"><Link to={`/orders/${plan.parentSalesOrderId}`}>Về SO tổng</Link> · Đây là một DO. Thanh toán trọn khoản phải thu của DO.</Callout>
+        </Card> : <Callout tone="info">Đây là một DO. Thanh toán trọn khoản phải thu của DO.</Callout>
       : null;
     return <Card title="Kế hoạch giao nhiều đợt">
       <div className="delivery-plan">
-        <p><strong>{planLabels[plan.status] ?? plan.status}</strong> · Phiên bản {plan.version}</p>
-        <p>Đặt {plan.orderedQuantity} thùng · Đã nhận {plan.receivedQuantity} · Còn {plan.remainingQuantity}.</p>
+        <dl className="delivery-plan-dashboard" aria-label="Tổng quan kế hoạch giao hàng">
+          <div className="delivery-plan-stat delivery-plan-stat-ordered"><dt>Đặt</dt><dd>{plan.orderedQuantity} <span>thùng</span></dd></div>
+          <div className="delivery-plan-stat delivery-plan-stat-received"><dt>Đã nhận</dt><dd>{plan.receivedQuantity} <span>thùng</span></dd></div>
+          <div className="delivery-plan-stat delivery-plan-stat-remaining"><dt>Còn lại</dt><dd>{plan.remainingQuantity} <span>thùng</span></dd></div>
+        </dl>
         {plan.billing ? <DeliveryBillingPanel billing={plan.billing} plan={plan} />
-          : <Callout tone="info">Lịch sản xuất là dự kiến. Giá HSD chỉ được chốt khi có lô thực tế, được duyệt và retailer xác nhận từng DO. Mỗi DO thanh toán trọn khoản phải thu.</Callout>}
-        {plan.plannedAt && <p className="muted">Lập lịch lúc {formatShortDateTime(plan.plannedAt)} (giờ Việt Nam).{' '}
+          : <><Fields cols={3} items={[{ label: 'Trạng thái lịch', value: <StatusChip value={deliveryPlanLabels[plan.status] ?? plan.status} /> }, { label: 'Phiên bản', value: plan.version }]} /><Callout tone="info">Lịch sản xuất là dự kiến. Giá HSD chỉ được chốt khi có lô thực tế, được duyệt và retailer xác nhận từng DO. Mỗi DO thanh toán trọn khoản phải thu.</Callout></>}
+        {plan.plannedAt && <section className="delivery-plan-scheduled" aria-label="Thông tin lập lịch">
+          <div className="delivery-plan-scheduled-time"><CalendarClock size={22} aria-hidden /><div><span>Lập lịch lúc</span>
+            <strong><time dateTime={plan.plannedAt}>{formatDateTime(plan.plannedAt)}</time></strong><small>Giờ Việt Nam</small></div></div>
           {staff && can(user, 'allocation.view') && hasOperation(user, 'api:DeliveryPlanning.Trace') &&
-            <Link to={`/allocation/delivery/${orderId}/trace`}>Các bước lập lịch</Link>}
-        </p>}
+            <Link className="btn" to={`/allocation/delivery/${orderId}/trace`}><ListChecks size={16} aria-hidden />Các bước lập lịch</Link>}
+        </section>}
         {plan.status === 'Queued' && <Callout tone="info">Đơn đang chờ giờ chốt{plan.cutoffAt ? ` ${formatShortDateTime(plan.cutoffAt)} (giờ Việt Nam)` : ' tiếp theo'}. Chưa phân bổ tồn kho hoặc cam kết lịch giao.</Callout>}
-        {plan.impactReason && <Callout tone="warn">Kế hoạch nguồn hàng thay đổi: {plan.impactReason}. {plan.status === 'AwaitingApproval' ? plan.customerConfirmationValid ? 'Chỉ cần duyệt nội bộ; xác nhận của retailer vẫn còn hiệu lực.' : 'Chờ nhân viên duyệt trước khi gửi retailer xác nhận.' : plan.requiresReconfirmation ? 'Retailer cần xác nhận lại lịch giao sau khi được duyệt.' : 'Vui lòng kiểm tra lịch giao hiện tại.'} Các DO và giá đã chốt được giữ nguyên.</Callout>}
         {plan.terms && <section className="delivery-terms-summary" aria-label="Điều kiện và giữ hàng">
           <p>Hạn nhận / xử lý phần thiếu: <strong>{plan.terms.latestArrivalDate ?? 'Chưa đặt'}</strong> · MOQ {plan.terms.minimumDeliveryCartons} thùng/đợt · Tối đa {plan.terms.maximumDeliveries} đợt.</p>
           <p>{plan.terms.bookingRequired ? 'Bắt buộc booking trước khi tạo DO.' : 'Không bắt buộc booking.'} {plan.terms.customerPickup ? 'Retailer tự lấy tại kho.' : 'Giao đến retailer.'}</p>
@@ -77,7 +77,7 @@ export function DeliveryPlanPanel({ orderId, orderCode, waveId }: { orderId: str
           {plan.demandLines?.filter(l => l.proposedCancelledQuantity > 0).map(l => <p key={l.productId}>{l.sku}: đề xuất hủy {l.proposedCancelledQuantity} thùng.</p>)}
         </section>}
         {plan.issues?.map(issue => <Callout key={`${issue.code}-${issue.waveId}`} tone="warn">{issue.message}</Callout>)}
-        {plan.note && <p className="muted">{plan.note}</p>}
+        {plan.note && plan.note.trim() !== 'Giữ lại nguồn theo yêu cầu nhân viên.' && <p className="muted">{plan.note}</p>}
         {mutation.error && <Callout tone="danger">{errorMessage(mutation.error)}</Callout>}
         {preparationResult && <p role="status">{preparationResult}</p>}
         {<div className="row-wrap">
@@ -126,10 +126,9 @@ export function DeliveryPlanPanel({ orderId, orderCode, waveId }: { orderId: str
               }} />}
           </>}
         </div>}
-        {user?.role === 'Admin' && plan.planId && plan.status === 'Queued' && <p className="muted">Chạy toàn bộ SO đang chờ trên hệ thống, kể cả các đơn đến sau đơn này, theo tồn kho và lịch sản xuất. Đơn đến trước được ưu tiên. Lô hàng được chấm điểm theo hạn sử dụng, khoảng cách và khả năng đáp ứng. Phương án vẫn cần duyệt trước khi gửi retailer xác nhận.</p>}
         <DeliveryWaveWorkspace plan={plan} orderId={orderId} staff={staff} busy={mutation.isPending} perform={run} onWithdrawn={setWithdrawnDO} />
         {staff && plan.status === 'Confirmed' && <p className="muted">Hệ thống tự tạo DO và phân bổ khi đến thời điểm chuẩn bị, có hàng thực tế và đủ booking. Nút chuẩn bị xử lý các đợt đủ điều kiện trong SO này; lô và giá vẫn cần nhân viên duyệt.</p>}
-        {!plan.waves.length && <p className="muted">{['Withdrawn', 'Cancelled'].includes(plan.status) ? 'SO đã rút; các đợt chưa thực hiện đã hủy.' : plan.status === 'Queued' ? user?.role === 'Admin' ? 'Có thể phân bổ ngay hoặc chờ đến giờ chốt.' : 'Phương án giao được lập khi đến giờ chốt.' : plan.status === 'AwaitingApproval' ? 'Đang chờ phương án được duyệt.' : 'Chưa có đợt giao. Đề xuất lại sau khi cập nhật nguồn hàng.'}</p>}
+        {!plan.waves.length && !(plan.status === 'Queued' && user?.role === 'Admin') && <p className="muted">{['Withdrawn', 'Cancelled'].includes(plan.status) ? 'SO đã rút; các đợt chưa thực hiện đã hủy.' : plan.status === 'Queued' ? 'Phương án giao được lập khi đến giờ chốt.' : plan.status === 'AwaitingApproval' ? 'Đang chờ phương án được duyệt.' : 'Chưa có đợt giao. Đề xuất lại sau khi cập nhật nguồn hàng.'}</p>}
       </div>
     </Card>;
   }}</QueryState>;

@@ -33,6 +33,8 @@ interface ReplacementPicking {
 }
 
 export interface ReplacementIssue extends ReplacementPicking {
+  createdAt?: string;
+  orderId?: string;
   claimId: string;
   orderCode: string;
   sku: string;
@@ -107,6 +109,6 @@ export const warehouseReturnsApi = {
     put<ReplacementPicking>(`${replacementBase}/${claimId}/picking`, { expectedVersion: version, qrCodes }),
   replacementIssues: () => graphql<{ replacementIssueReads: ReplacementIssue[] }>(`
     query ReplacementIssues {
-      replacementIssueReads { claimId orderCode sku warehouseId outstandingQuantity version pickingVersion pickedCartons { qrCode quantity } }
+      replacementIssueReads { claimId orderCode orderId createdAt sku warehouseId outstandingQuantity version pickingVersion pickedCartons { qrCode quantity } }
     }`).then(data => data.replacementIssueReads),
 };

@@ -487,7 +487,4 @@
   }
 }
 .portal-home-link { font-weight: 700; }
-.topbar-report-link { flex: none; white-space: nowrap; }
-@media (max-width: 600px) {
-  .topbar-report-link.btn { padding: 3px 6px; line-height: 1.2; font-size: 12px; white-space: normal; text-align: center; max-width: 120px; }
-}
+.page-report-link { margin-left: auto; flex: none; }

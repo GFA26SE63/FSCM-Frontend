@@ -15,6 +15,7 @@ function load(mocks) {
   }).outputText;
   new Function('require', 'exports', code)(name => name === '@/features/warehouses/components/WarehouseRegionFilters'
     ? { WarehouseRegionFilters: 'warehouse-region-filters' }
+    : name === 'lucide-react' ? { Download: 'download-icon' }
     : mocks[name] ?? { '@/shared/lib/excel': {}, '@/shared/api/errors': {}, './receiptCartons': receiptCartons }[name] ?? require(name), mod.exports);
   return mod.exports;
 }
@@ -160,7 +161,7 @@ test('factory Excel exports the filtered queue from the list header', async () =
     dispatch('PXN-1', 'W1', [pallet('P1')]), dispatch('PXN-2', 'W2', [pallet('P2')]),
   ], 'W2', false, '', '', async (file, sheets) => calls.push({ file, sheets }));
   const card = all(tree, node => node.type === 'card')[0];
-  const download = all(card.props.actions, node => node.props?.children === 'Xuất Excel')[0];
+  const download = all(card.props.actions, node => node.type === 'button' && node.props.children?.includes(' Xuất Excel'))[0];
   await download.props.onClick();
   assert.equal(calls[0].file, 'hang-cho-nhan-tu-nha-may.xlsx');
   assert.deepEqual(calls[0].sheets[0].blocks[0].rows.map(row => row[0]), ['PXN-2']);

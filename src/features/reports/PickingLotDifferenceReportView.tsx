@@ -1,3 +1,4 @@
+import { RotateCcw } from 'lucide-react';
 import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
 import { addDays } from '@/shared/lib/dates';
 import { useState } from 'react';
@@ -61,7 +62,7 @@ export function PickingLotDifferenceReportView() {
         <FormField label="Mã đơn, SKU hoặc mã lô"><Input value={filters.search}
           onChange={event => setFilters({ ...filters, search: event.target.value })} /></FormField>
         <Button type="submit" disabled={!!invalid}>Áp dụng</Button>
-        <Button onClick={() => { clearFilters(); setFilters(defaults()); setPage(1); }}>Xóa lọc</Button>
+        <Button onClick={() => { clearFilters(); setFilters(defaults()); setPage(1); }}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
     </AdvancedFilterCard>
     {invalid && <Callout tone="danger">{invalid}</Callout>}
     <QueryState query={query}>{report => <>

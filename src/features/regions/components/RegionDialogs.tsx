@@ -6,6 +6,7 @@ import {
   Button,
   Callout,
   Checkbox,
+  DataTable,
   FormField,
   Input,
   Modal,
@@ -24,6 +25,7 @@ import {
   useUpdateGroup,
 } from '../hooks';
 import type { Area, AreaInput, GroupInput, SalesGroup } from '../types';
+import { staffTransferDestinations, transferStaffBatch } from '../staffTransfer';
 
 /* -------------------------------------------------------------------------- */
 /*                               Area Dialog                                  */
@@ -141,7 +143,7 @@ export function AreaDialog({
     <Modal
       open={open}
       title={readOnly ? `Chi tiết vùng ${area?.code}` : edit ? `Sửa vùng ${area?.code}` : 'Thêm vùng'}
-      subtitle={readOnly ? 'Thông tin chi tiết vùng hoạt động' : edit ? 'Cập nhật thông tin vùng hoạt động' : 'Khai báo vùng phụ trách'}
+      subtitle={readOnly ? 'Thông tin chi tiết vùng hoạt động' : undefined}
       width={580}
       onClose={onClose}
       footer={
@@ -151,7 +153,6 @@ export function AreaDialog({
           </Button>
         ) : (
           <>
-            <span className="muted small spacer">* Bắt buộc nhập</span>
             <Button onClick={onClose} disabled={busy}>
               Hủy
             </Button>
@@ -171,7 +172,7 @@ export function AreaDialog({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 8 }}>
         <FormField label="Mã vùng" required={!edit && !readOnly} error={errors.code?.[0]} hint={edit || readOnly ? undefined : "Ví dụ: Q12, HM, GV, TD, CC"}>
           {edit || readOnly ? (
-            <div className="inp readonly">{code}</div>
+            <div className="inp readonly" style={{ display: 'flex', alignItems: 'center' }}>{code}</div>
           ) : (
             <Input
               invalid={!!errors.code?.[0]}
@@ -184,7 +185,7 @@ export function AreaDialog({
 
         <FormField label="Tên vùng" required={!readOnly} error={errors.name?.[0]} hint={readOnly ? undefined : "Ví dụ: Quận 12, Hóc Môn, Gò Vấp"}>
           {readOnly ? (
-            <div className="inp readonly">{name}</div>
+            <div className="inp readonly" style={{ display: 'flex', alignItems: 'center' }}>{name}</div>
           ) : (
             <Input
               invalid={!!errors.name?.[0]}
@@ -197,7 +198,7 @@ export function AreaDialog({
 
         <FormField label="Quản lý bán hàng phụ trách">
           {readOnly ? (
-            <div className="inp readonly">
+            <div className="inp readonly" style={{ display: 'flex', alignItems: 'center' }}>
               {managerOptions.find((m) => m.value === managerId)?.label || (managerId ? managerId : '— Chưa phân công —')}
             </div>
           ) : (
@@ -215,7 +216,7 @@ export function AreaDialog({
           hint={readOnly ? undefined : "Mô tả các phường, xã hoặc đặc thù khu vực này"}
         >
           {readOnly ? (
-            <div className="inp readonly">{description || '—'}</div>
+            <div className="inp readonly" style={{ display: 'flex', alignItems: 'center' }}>{description || '—'}</div>
           ) : (
             <Input
               value={description}
@@ -520,7 +521,7 @@ export function GroupDialog({
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <FormField label="Mã nhóm" required={!edit} error={errors.code?.[0]} hint="Ví dụ: Q12-C, HM-A, GV-B">
             {edit ? (
-              <div className="inp readonly">{code}</div>
+              <div className="inp readonly" style={{ display: 'flex', alignItems: 'center' }}>{code}</div>
             ) : (
               <Input
                 invalid={!!errors.code?.[0]}
@@ -757,43 +758,26 @@ export function TransferStaffDialog({
   const transfer = useTransferStaff();
   const toast = useToast();
   const saving = useRef(false);
-  const [userId, setUserId] = useState('');
+  const [userIds, setUserIds] = useState<string[]>([]);
+  const [processing, setProcessing] = useState(false);
+  const initialized = useRef(false);
   const [groupId, setGroupId] = useState('');
   const [error, setError] = useState('');
 
   const staff = useMemo(() => staffQuery.data ?? [], [staffQuery.data]);
 
   useEffect(() => {
-    if (open) {
-      setError('');
-      setGroupId('');
-      if (initialStaffName && staff.length > 0) {
-        const found = staff.find((s) => s.name === initialStaffName);
-        setUserId(found?.userId ?? '');
-      } else {
-        setUserId('');
-      }
-    }
-  }, [open, initialStaffName, staff]);
+    if (!open) { initialized.current = false; return; }
+    if (initialized.current || (initialStaffName && staffQuery.isLoading)) return;
+    initialized.current = true;
+    setError('');
+    setGroupId('');
+    const found = initialStaffName ? staff.find(member => member.name === initialStaffName) : undefined;
+    setUserIds(found ? [found.userId] : []);
+  }, [open, initialStaffName, staff, staffQuery.isLoading]);
 
-  // Current selected staff member (strictly based on explicit userId; never auto-selects first staff)
-  const current = useMemo(() => {
-    if (!userId) return undefined;
-    return staff.find((s) => s.userId === userId);
-  }, [staff, userId]);
-
-  // Destination groups are only available once current staff is chosen
-  // Excludes staff's current group and inactive groups
-  const destinations = useMemo(() => {
-    if (!current) return [];
-    return (groupsQuery.data ?? []).filter(
-      (g) =>
-        g.isActive !== false &&
-        g.id &&
-        g.id !== current.groupId &&
-        g.code.toUpperCase() !== (current.groupCode || '').toUpperCase(),
-    );
-  }, [groupsQuery.data, current]);
+  const selectedStaff = useMemo(() => staff.filter(member => userIds.includes(member.userId)), [staff, userIds]);
+  const destinations = useMemo(() => staffTransferDestinations(groupsQuery.data ?? [], selectedStaff), [groupsQuery.data, selectedStaff]);
 
   // Destination group (strictly based on explicit groupId; never auto-selects first destination)
   const destination = useMemo(() => {
@@ -810,7 +794,7 @@ export function TransferStaffDialog({
     if (saving.current || loading || loadError) return;
     setError('');
 
-    if (!current) {
+    if (!selectedStaff.length || selectedStaff.length !== userIds.length) {
       setError('Vui lòng chọn nhân viên bán hàng.');
       return;
     }
@@ -822,82 +806,73 @@ export function TransferStaffDialog({
     try {
       assertPermission(user, 'territory.assign');
       saving.current = true;
-      await transfer.mutateAsync({
-        name: current.name,
-        userId: current.userId,
-        toGroup: destination.code,
-        destinationSalesGroupId: destination.id,
-      });
-      toast.show('Đã chuyển nhân viên ' + current.name + ' sang nhóm ' + destination.code + '.');
+      setProcessing(true);
+      const result = await transferStaffBatch(selectedStaff, destination, input => transfer.mutateAsync(input));
+      if (result.succeeded.length) toast.show('Đã chuyển ' + result.succeeded.length + '/' + selectedStaff.length + ' nhân viên sang nhóm ' + destination.code + '.');
+      if (result.failed.length) {
+        setUserIds(result.failed.map(item => item.member.userId));
+        setError('Chưa chuyển được ' + result.failed.length + ' nhân viên. Các nhân viên này vẫn được chọn để thử lại. ' +
+          result.failed.map(item => item.member.name + ': ' + errorMessage(item.error)).join('; '));
+        return;
+      }
       onClose();
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
       saving.current = false;
+      setProcessing(false);
     }
   };
 
   if (!mayAssign) return null;
   return (
-    <Modal open={open} title="Điều chuyển nhân viên bán hàng" width={560} onClose={close}
+    <Modal open={open} title="Điều chuyển nhân viên bán hàng" width={1100} onClose={close}
       footer={<>
-        <Button onClick={close} disabled={transfer.isPending}>Hủy</Button>
-        <Button variant="primary" loading={transfer.isPending}
-          disabled={loading || Boolean(loadError) || !current || !destination}
+        <Button onClick={close} disabled={processing}>Hủy</Button>
+        <Button variant="primary" loading={processing}
+          disabled={loading || Boolean(loadError) || !selectedStaff.length || !destination || processing}
           onClick={() => void submit()}>Xác nhận chuyển</Button>
       </>}
     >
-      <Callout tone="info">
-        Điều chuyển có hiệu lực ngay.
-        {user?.role === 'SalesManager' && ' Chỉ điều chuyển giữa các nhóm bạn được phân công.'}
-      </Callout>
       {loading && <p>Đang tải thông tin nhân viên và nhóm bán hàng…</p>}
       {loadError && <Callout tone="danger">{errorMessage(loadError)}</Callout>}
       {error && <Callout tone="danger">{error}</Callout>}
       {!loading && !loadError && staff.length === 0 && <Callout tone="info">
         Chưa có nhân viên bán hàng trong phạm vi được phân công.
       </Callout>}
-      {!loading && !loadError && current && destinations.length === 0 && <Callout tone="info">
+      {!loading && !loadError && selectedStaff.length > 0 && destinations.length === 0 && <Callout tone="info">
         Chưa có nhóm đích khác được phép điều chuyển. Liên hệ quản trị viên để kiểm tra phân công.
       </Callout>}
-      <fieldset disabled={loading || Boolean(loadError) || transfer.isPending}
+      <fieldset disabled={loading || Boolean(loadError) || processing}
         style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: 14, minWidth: 0 }}>
-        <FormField label="Nhân viên bán hàng" required>
-          <Select
-            placeholder="Chọn nhân viên bán hàng..."
-            value={userId}
-            options={staff.map((s) => ({
-              value: s.userId,
-              label: s.name + ' (' + (s.groupCode ?? 'Chưa phân nhóm') + ')',
-            }))}
-            onChange={(e) => {
-              setUserId(e.target.value);
-              setGroupId('');
-              setError('');
-            }}
-          />
-        </FormField>
-        <FormField label="Nhóm hiện tại">
-          {/* Read-only value centred vertically in the 38px box like the inputs around it. */}
-          <div className="inp readonly" style={{ display: 'flex', alignItems: 'center', background: 'var(--c-surface-2)' }}>
-            {current ? (current.groupCode ?? 'Chưa phân nhóm') : '—'}
-          </div>
-        </FormField>
-        <FormField label="Nhóm đích" required>
-          <Select
-            placeholder="Chọn nhóm bán hàng..."
-            disabled={!current || destinations.length === 0}
-            value={groupId}
-            options={destinations.map((g) => ({
-              value: g.id!,
-              label: g.code + ' (' + g.areaName + ')',
-            }))}
-            onChange={(e) => {
-              setGroupId(e.target.value);
-              setError('');
-            }}
-          />
-        </FormField>
+        <DataTable title="Nhân viên bán hàng" rows={staff} rowKey={row => row.userId} urlState={false}
+          pageSize={5} searchPlaceholder="Tìm tên, email, số điện thoại nhân viên…"
+          onRowClick={row => { if (!saving.current) { setUserIds(ids => ids.includes(row.userId) ? ids.filter(id => id !== row.userId) : [...ids, row.userId]); setGroupId(''); setError(''); } }}
+          actions={<><span className="muted">Đã chọn {userIds.length} nhân viên</span><Button disabled={processing || !userIds.length}
+            onClick={() => { setUserIds([]); setGroupId(''); setError(''); }}>Bỏ chọn tất cả</Button></>}
+          filters={[{ label: 'Nhóm hiện tại', value: row => row.groupCode ?? 'Chưa phân nhóm',
+            options: [...new Set(staff.map(row => row.groupCode ?? 'Chưa phân nhóm'))] }]}
+          columns={[
+            { key: 'selected', header: 'Chọn', width: '64px', render: row => <input type="checkbox" aria-label={`Chọn nhân viên ${row.name}`} checked={userIds.includes(row.userId)}
+              onChange={event => { setUserIds(ids => event.target.checked ? [...ids, row.userId] : ids.filter(id => id !== row.userId)); setGroupId(''); setError(''); }} /> },
+            { key: 'name', header: 'Nhân viên', text: row => row.name, sortable: true },
+            { key: 'email', header: 'Email', text: row => row.email ?? '—' },
+            { key: 'phone', header: 'Số điện thoại', text: row => row.phone ?? '—' },
+            { key: 'groupCode', header: 'Nhóm', text: row => row.groupCode ?? 'Chưa phân nhóm' },
+          ]} />
+        <DataTable key={userIds.join(',')} title="Nhóm đích" rows={destinations} rowKey={row => row.id!} urlState={false}
+          pageSize={5} selectedKey={groupId} searchPlaceholder="Tìm mã, tên nhóm hoặc khu vực…"
+          onRowClick={row => { if (!saving.current) { setGroupId(row.id!); setError(''); } }}
+          filters={[{ label: 'Khu vực', value: row => row.areaName, options: [...new Set(destinations.map(row => row.areaName))] }]}
+          emptyText={selectedStaff.length ? 'Chưa có nhóm đích phù hợp.' : 'Chọn nhân viên bán hàng trước.'}
+          columns={[
+            { key: 'selected', header: 'Chọn', width: '64px', render: row => <input type="radio" aria-label={`Chọn nhóm ${row.code}`} checked={groupId === row.id}
+              onChange={() => { setGroupId(row.id!); setError(''); }} /> },
+            { key: 'code', header: 'Mã nhóm', text: row => row.code, sortable: true },
+            { key: 'name', header: 'Tên nhóm', text: row => row.name ?? row.code },
+            { key: 'areaName', header: 'Khu vực', text: row => row.areaName },
+            { key: 'managerName', header: 'Quản lý', text: row => row.managerName },
+          ]} />
       </fieldset>
     </Modal>
   );

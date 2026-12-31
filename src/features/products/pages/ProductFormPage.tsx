@@ -127,7 +127,7 @@ function ProductEditor({ mode, product, categories }: {
   };
 
   return <>
-    <PageHeader back={back} title={title} subtitle="Sản phẩm (SKU) · Lưu ở trạng thái Nháp" />
+    <PageHeader back={back} title={title} />
     {blocked ? <Callout tone="danger">Không thể mở form này với trạng thái hiện tại. Thông tin và giá đã đăng bán được khóa trên Portal.</Callout> : (
       <form onSubmit={(event) => void submit(event)} noValidate className="stack">
         {failure && <div className="callout callout-danger" role="alert">{failure}</div>}

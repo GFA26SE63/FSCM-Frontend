@@ -1,3 +1,4 @@
+import { exportPages } from '@/shared/lib/exportPages';
 import { getRegionOptions } from '@/features/warehouses/components/WarehouseRegionFilters';
 import { hasOperation } from '@/shared/auth/permissions';
 import { useState } from 'react';
@@ -132,30 +133,34 @@ function DeliveryDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
   const regionOptions = getRegionOptions(warehouses);
   const [selected, setSelected] = useState<DeliveryDispatchRow | null>(null);
   const statusOptions = tab === 'history' ? deliveryHistoryStatusOptions : deliveryStatusOptions;
-  const input = {
+  const deliveryFilters = {
     history: tab === 'history', page: pagination.page, size: pagination.pageSize, oldest,
     search: pagination.search.trim().slice(0, 200) || undefined,
     status: filter('status', statusOptions.map(option => option.value)),
     warehouseId: filter('wh', warehouseOptions.map(option => option.value)),
     regionId: filter('region', regionOptions.map(option => option.value)),
   };
+  const loadPage = async (input: typeof deliveryFilters) => {
+    const data = await graphql<{ entities: { deliveryDispatchPage: DispatchPage<DeliveryDispatchRow> } }>(`
+      query DeliveryDispatchPage($input: DeliveryDispatchPageInput!) {
+        entities { deliveryDispatchPage(input: $input) {
+          totalCount page rows { shipmentId shipmentCode orderId orderCode orderCreatedAt warehouseName status assignedAt }
+        } }
+      }`, { input });
+    return data.entities.deliveryDispatchPage;
+  };
   const dispatch = useQuery({
-    queryKey: ['shipments', 'delivery-dispatch-page', input],
+    queryKey: ['shipments', 'delivery-dispatch-page', deliveryFilters],
     refetchInterval: tab === 'requests' ? 15000 : false,
-    queryFn: async () => {
-      const data = await graphql<{ entities: { deliveryDispatchPage: DispatchPage<DeliveryDispatchRow> } }>(`
-        query DeliveryDispatchPage($input: DeliveryDispatchPageInput!) {
-          entities { deliveryDispatchPage(input: $input) {
-            totalCount page rows { shipmentId shipmentCode orderId orderCode orderCreatedAt warehouseName status assignedAt }
-          } }
-        }`, { input });
-      return data.entities.deliveryDispatchPage;
-    },
+    queryFn: () => loadPage(deliveryFilters),
   });
   return <>
     <DataTable title={tab === 'history' ? 'Lịch sử điều phối giao hàng' : 'Yêu cầu điều phối giao hàng'}
       rows={dispatch.data?.rows} rowKey={row => row.shipmentId} stateKey={tableKey}
-      loading={dispatch.isPending} error={dispatch.error} excelFileName={null} serverFilters
+      loading={dispatch.isPending} error={dispatch.error} loadExportRows={() => exportPages(async (page, size) => {
+        const result = await loadPage({ ...deliveryFilters, page, size });
+        return { ...result, items: result.rows };
+      })} serverFilters
       server={{ ...pagination.pagingProps, total: dispatch.data?.totalCount ?? 0, page: dispatch.data?.page ?? pagination.page }}
       searchPlaceholder="Mã đơn, kho hoặc phiếu giao hàng" sortSlot={sortSlot} onClear={clearSort}
       filterClassName="delivery-filter-card"
@@ -168,11 +173,11 @@ function DeliveryDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
       ]}
       emptyText={tab === 'history' ? 'Chưa có shipment điều phối giao hàng trong lịch sử.' : 'Không có shipment phù hợp với bộ lọc.'}
       columns={[
-        { key: 'shipment', header: 'Mã shipment', render: row => <b>{row.shipmentCode}</b> },
+        { key: 'shipment', header: 'Mã shipment', text: row => row.shipmentCode, render: row => <b>{row.shipmentCode}</b> },
         { key: 'order', header: 'Mã đơn hàng', text: row => row.orderCode },
         { key: 'warehouse', header: 'Tên kho', text: row => row.warehouseName },
-        { key: 'status', header: 'Trạng thái điều phối', render: row => <Chip tone={PART_STATUS[row.status]?.tone ?? 'neutral'}>{PART_STATUS[row.status]?.label ?? row.status}</Chip> },
-        { key: 'time', header: 'Thời gian', render: row => row.assignedAt ? formatInstantDateTime(row.assignedAt) : <span className="muted">Chưa điều phối</span> },
+        { key: 'status', header: 'Trạng thái điều phối', text: row => PART_STATUS[row.status]?.label ?? row.status, render: row => <Chip tone={PART_STATUS[row.status]?.tone ?? 'neutral'}>{PART_STATUS[row.status]?.label ?? row.status}</Chip> },
+        { key: 'time', header: 'Thời gian', text: row => row.assignedAt ? formatInstantDateTime(row.assignedAt) : 'Chưa điều phối', render: row => row.assignedAt ? formatInstantDateTime(row.assignedAt) : <span className="muted">Chưa điều phối</span> },
       ]} />
     {selected && <DeliveryDispatchDetail key={selected.shipmentId} row={selected} onClose={() => setSelected(null)} />}
   </>;
@@ -305,17 +310,10 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
     queryKey: ['transport-dispatch', 'transfers', input],
     queryFn: () => loadPage(input),
   });
-  const loadExportRows = async () => {
-    const first = await loadPage({ ...input, page: 1, size: 50 });
-    const rows = [...first.rows];
-    const pages = Math.ceil(first.totalCount / 50);
-    for (let page = 2; page <= pages; page += 1) {
-      const next = await loadPage({ ...input, page, size: 50 });
-      if (next.page !== page) break;
-      rows.push(...next.rows);
-    }
-    return rows;
-  };
+  const loadExportRows = () => exportPages(async (page, size) => {
+    const result = await loadPage({ ...input, page, size });
+    return { ...result, items: result.rows };
+  });
   const selected = transfers.data?.rows.find(row => row.id === selectedId);
   const retrying = selected?.status === 'DeliveryFailed';
   const loadTransport = mayAssign && (selected?.status === 'Approved' || retrying);
@@ -355,7 +353,7 @@ function TransferDispatchPanel({ tab }: { tab: 'requests' | 'history' }) {
         { key: 'time', header: tab === 'history' ? 'Hoàn tất lúc' : 'Điều phối lúc', text: row => formatInstantDateTime(tab === 'history' ? row.receivedAt : row.assignedAt) },
       ]} />
     {selected && <Modal open width={1100} title="Chi tiết điều phối luân chuyển" subtitle={selected.transferCode} onClose={close}
-      footer={<><Button onClick={close} disabled={assign.isPending}>Đóng</Button>
+      footer={<><Button onClick={close} disabled={assign.isPending} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>
       {canRecordFailure && <Button variant="danger" onClick={() => { fail.reset(); setFailureReason(''); setFailureOpen(true); }}>Ghi nhận giao thất bại</Button>}
       {loadTransport && <Button variant="primary" loading={assign.isPending} disabled={!driverId || !vehicleId || drivers.isLoading || vehicles.isLoading || drivers.isError || vehicles.isError} onClick={() => setPendingAssignment({
         input: { transferId: selected.id, expectedVersion: selected.version, driverId, vehicleId },

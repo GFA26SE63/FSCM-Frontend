@@ -75,7 +75,7 @@ export function TraceLookup({ warehouses, initialCode = '', title = 'Truy xuất
     return match ? [match.code, match.name].filter(Boolean).join(' · ') : 'Chưa xác định kho';
   };
   return <Card title={title}>
-    <form className="row-wrap items-end" onSubmit={e => {
+    <form className="row-wrap" style={{ alignItems: 'flex-end' }} onSubmit={e => {
       e.preventDefault();
       const excluded = isExcludedTraceCode(input);
       setInvalidCode(excluded);

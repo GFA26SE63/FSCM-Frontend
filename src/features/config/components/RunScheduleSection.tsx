@@ -26,6 +26,8 @@ export function RunScheduleSection({ current }: { current: RunSchedule }) {
     setDispatchSlots(current.dispatchSlotsLocalTime.map((v) => v.slice(0, 5)).join(', '));
   }, [current]);
 
+  const dirty = preparationMinutes !== String(current.preparationMinutes) || bufferMinutes !== String(current.bufferMinutes)
+    || dispatchSlots !== current.dispatchSlotsLocalTime.map(v => v.slice(0, 5)).join(', ');
   const slots = normalizeSlots(dispatchSlots);
   const errors: string[] = [];
   if (!validMinutes(preparationMinutes)) {
@@ -69,9 +71,9 @@ export function RunScheduleSection({ current }: { current: RunSchedule }) {
         </Callout>
       )}
 
-      <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-        <Button variant="primary" loading={publish.isPending} onClick={submit}>
-          Lưu cấu hình thời gian nhận dự kiến
+      <div className="config-actions config-save-actions">
+        <Button variant="primary" disabled={!dirty} loading={publish.isPending} onClick={submit}>
+          Lưu
         </Button>
       </div>
     </div>

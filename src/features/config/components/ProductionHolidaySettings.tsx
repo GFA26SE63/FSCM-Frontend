@@ -93,7 +93,7 @@ function HolidayForm({ current }: { current: Awaited<ReturnType<typeof readHolid
                 setDates(rows => rows.map((row, i) => i === index ? value : row));
               }} />
           ) },
-          { header: 'Đang dùng', cell: ({ date, index }) => <ToggleSwitch hideLabel hideState label={`Áp dụng ngày nghỉ ${index + 1}`}
+          { header: 'Đang dùng', cell: ({ date, index }) => <ToggleSwitch hideLabel label={`Áp dụng ngày nghỉ ${index + 1}`}
             checked={!disabled.has(date)} disabled={save.isPending || !parseHolidayDay(date)} onChange={enabled =>
               setDisabled(current => new Set(enabled ? [...current].filter(item => item !== date) : [...current, date]))} /> },
           { header: 'Thao tác', width: '100px', cell: ({ index }) => (
@@ -114,7 +114,7 @@ function HolidayForm({ current }: { current: Awaited<ReturnType<typeof readHolid
                 { key: holidaysKey, value: value.map(parseHolidayDay) },
                 { key: disabledKey, value: value.filter(date => disabled.has(date)).map(parseHolidayDay) },
               ], { onSuccess: () => { clearRange(); bulk.clear(); } });
-            }}>Lưu cấu hình</Button>
+            }}>Lưu</Button>
         </div>
       </div>
     </Card>

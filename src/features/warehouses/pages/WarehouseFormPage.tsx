@@ -1,5 +1,5 @@
 import { can } from '@/shared/auth/permissions';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from '@/shared/router/compat';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { toApiError } from '@/shared/api/errors';
@@ -7,6 +7,7 @@ import {
   Button,
   Callout,
   Card,
+  DataTable,
   FormField,
   Input,
   Modal,
@@ -22,6 +23,7 @@ import {
   useUpdateWarehouse,
   useWarehouse,
   useWarehouseKeepers,
+  useSyncWarehouseKeepers,
   useWarehouses,
 } from '../hooks';
 import type { Warehouse, WarehouseInput } from '../types';
@@ -39,6 +41,7 @@ const defaultForm: WarehouseInput = {
   type: 'Regional',
   keeperId: null,
   keeperName: null,
+  keeperIds: [],
   capacityPallets: 280,
   minStock: 40,
   status: 'Active',
@@ -87,6 +90,7 @@ function WarehouseEditor({
   const { data: retailers = [] } = useRetailerMapPoints(true);
 
   const initialRegionId = initialWarehouse?.regionId || defaultRegionId || '';
+  const [savedWarehouse, setSavedWarehouse] = useState(initialWarehouse);
 
   const [form, setForm] = useState<WarehouseInput>(() => {
     if (initialWarehouse) {
@@ -100,6 +104,7 @@ function WarehouseEditor({
         type: initialWarehouse.type || 'Regional',
         keeperId: initialWarehouse.keeperId ?? null,
         keeperName: initialWarehouse.keeperName ?? null,
+        keeperIds: initialWarehouse.keeperIds?.length ? initialWarehouse.keeperIds : initialWarehouse.keeperId ? [initialWarehouse.keeperId] : [],
         capacityPallets: initialWarehouse.capacityPallets || 280,
         minStock: initialWarehouse.minStock ?? 30,
         status: initialWarehouse.status || 'Active',
@@ -123,18 +128,7 @@ function WarehouseEditor({
 
   const create = useCreateWarehouse();
   const update = useUpdateWarehouse();
-
-  // Link keeper if options arrive
-  useEffect(() => {
-    if (initialWarehouse && keepers.length > 0 && !form.keeperId) {
-      const match = keepers.find(
-        (k) => k.id === initialWarehouse.keeperId || k.name === initialWarehouse.keeperName,
-      );
-      if (match) {
-        setForm((prev) => ({ ...prev, keeperId: match.id, keeperName: match.name }));
-      }
-    }
-  }, [initialWarehouse, keepers, form.keeperId]);
+  const assign = useSyncWarehouseKeepers();
 
   // Coordinate picked on Map -> update lat/lng coordinates and auto reverse-geocode address
   const handleCoordPicked = useCallback(async (pickedLat: number, pickedLng: number) => {
@@ -281,7 +275,7 @@ function WarehouseEditor({
         nextErr.code = ['Bắt buộc nhập mã kho.'];
       } else if (!/^WH-[A-Z0-9]{2,6}$/.test(code)) {
         nextErr.code = ['Định dạng WH- + 2–6 ký tự chữ/số in hoa (ví dụ: WH-HM, WH-BD).'];
-      } else if (allWarehouses.some((w) => w.code.toUpperCase() === code)) {
+      } else if (!savedWarehouse && allWarehouses.some((w) => w.code.toUpperCase() === code)) {
         nextErr.code = ['Mã kho đã tồn tại.'];
       }
     }
@@ -298,7 +292,7 @@ function WarehouseEditor({
     return Object.keys(nextErr).length === 0;
   };
 
-  const busy = create.isPending || update.isPending || geocoding || reverseGeocoding;
+  const busy = create.isPending || update.isPending || assign.isPending || geocoding || reverseGeocoding;
 
   const returnTarget = useMemo(() => {
     if (edit && initialWarehouse) {
@@ -315,8 +309,9 @@ function WarehouseEditor({
   };
 
   const submit = async () => {
-    if (!validate()) return;
+    if (busy || !validate()) return;
     setGeneralError(null);
+    let warehouseSaved = false;
     try {
       const payload: WarehouseInput = {
         ...form,
@@ -327,14 +322,18 @@ function WarehouseEditor({
         type: 'Regional',
       };
 
+      const saved = savedWarehouse
+        ? await update.mutateAsync({ code: savedWarehouse.code, body: payload })
+        : await create.mutateAsync(payload);
+      setSavedWarehouse(saved);
+      warehouseSaved = true;
+      await assign.mutateAsync({ warehouseId: saved.id!, userIds: payload.keeperIds ?? [], previousUserIds: saved.keeperIds ?? [] });
       if (edit && initialWarehouse) {
-        await update.mutateAsync({ code: initialWarehouse.code, body: payload });
         toast.show(
           `Đã lưu ${payload.code} và tính lại khoảng cách tới nhà bán lẻ.`,
         );
         navigate(`/whs/${payload.code}`);
       } else {
-        await create.mutateAsync(payload);
         toast.show(
           `Đã tạo ${payload.code} và tính lại khoảng cách tới nhà bán lẻ.`,
         );
@@ -346,6 +345,10 @@ function WarehouseEditor({
       }
     } catch (e) {
       const err = toApiError(e);
+      if (warehouseSaved) {
+        setGeneralError(`Thông tin kho đã lưu, nhưng phân công thủ kho chưa hoàn tất. Vui lòng bấm Lưu để thử lại. ${err.detail ?? err.title}`);
+        return;
+      }
       if (Object.keys(err.fieldErrors).length > 0) {
         setErrors(err.fieldErrors);
       } else {
@@ -371,7 +374,6 @@ function WarehouseEditor({
       <PageHeader
         back={returnTarget}
         title={edit ? `Sửa kho ${form.code}` : 'Thêm kho mới'}
-        subtitle="Quản lý thông tin vị trí kho, vùng trực thuộc và phân công thủ kho"
         actions={
           <div style={{ display: 'flex', gap: 8 }}>
             <Button onClick={handleCancel}>
@@ -392,7 +394,7 @@ function WarehouseEditor({
       <Card title="Thông tin kho">
         <div className="form-grid cols-3">
           <FormField label="Mã kho *" error={errors.code?.[0]}>
-            {edit ? (
+            {savedWarehouse ? (
               <div className="inp readonly" style={{ fontWeight: 600 }}>
                 {form.code}
               </div>
@@ -565,31 +567,21 @@ function WarehouseEditor({
       </Card>
 
       {/* Card 2: Phân công */}
-      <Card title="Phân công" style={{ marginTop: 14 }}>
-        <div className="form-grid cols-2">
-          <FormField label="Thủ kho">
-            <Select
-              value={form.keeperName ?? ''}
-              options={[
-                { value: '', label: '— Chưa gán' },
-                ...keeperOptions.map((k) => ({
-                  value: k.name,
-                  label: `${k.name}${k.scope && k.scope !== '—' ? ` (${k.scope})` : ''}`,
-                })),
-              ]}
-              onChange={(e) => {
-                const selectedName = e.target.value || null;
-                const matched = keeperOptions.find((k) => k.name === selectedName);
-                setForm((prev) => ({
-                  ...prev,
-                  keeperId: matched?.id || null,
-                  keeperName: selectedName,
-                }));
-              }}
-            />
-          </FormField>
-        </div>
-      </Card>
+      <div style={{ marginTop: 14 }}>
+        <DataTable title="Phân công thủ kho" rows={keeperOptions} rowKey={row => row.id} urlState={false}
+          pageSize={10} searchPlaceholder="Tìm tên hoặc tài khoản thủ kho…"
+          filters={[{ label: 'Phân công', value: row => row.scope && row.scope !== '—' ? 'assigned' : 'unassigned',
+            options: [{ value: 'assigned', label: 'Đã phân công' }, { value: 'unassigned', label: 'Chưa phân công' }] }]}
+          onRowClick={row => { if (!busy) setForm(prev => ({ ...prev, keeperIds: prev.keeperIds?.includes(row.id) ? prev.keeperIds.filter(id => id !== row.id) : [...(prev.keeperIds ?? []), row.id] })); }}
+          actions={<><span className="muted">Đã chọn {form.keeperIds?.length ?? 0} thủ kho</span><Button disabled={busy || !form.keeperIds?.length} onClick={() => setForm(prev => ({ ...prev, keeperIds: [] }))}>Bỏ chọn tất cả</Button></>}
+          columns={[
+            { key: 'selected', header: 'Chọn', width: '64px', render: row => <input type="checkbox" disabled={busy} aria-label={`Gán thủ kho ${row.name}`} checked={form.keeperIds?.includes(row.id) ?? false}
+              onChange={event => setForm(prev => ({ ...prev, keeperIds: event.target.checked ? [...(prev.keeperIds ?? []), row.id] : (prev.keeperIds ?? []).filter(id => id !== row.id) }))} /> },
+            { key: 'name', header: 'Thủ kho', text: row => row.name, sortable: true },
+            { key: 'loginName', header: 'Tài khoản', text: row => row.loginName ?? '—' },
+            { key: 'scope', header: 'Kho được phân công', text: row => row.scope ?? '—' },
+          ]} />
+      </div>
 
       {/* Modal phóng to bản đồ */}
       <Modal

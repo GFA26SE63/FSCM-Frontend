@@ -1,3 +1,4 @@
+import { exportPages } from '@/shared/lib/exportPages';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@/shared/router/compat';
 import { useAuth } from '@/shared/auth/AuthContext';
@@ -8,7 +9,7 @@ import { useRestPagination, paginationQueryKeys } from '@/shared/pagination';
 import { Button,
   DataTable,
   PageHeader,
-  Select,
+  SearchSelect,
   StatusChip,
   Tabs,
   type Column,
@@ -121,6 +122,7 @@ export function AllocationRunPage() {
     {
       key: 'demand',
       header: 'Nhu cầu',
+      text: order => order.lineCount + ' SKU · ' + formatCases(order.totalCartons),
       width: '120px',
       render: (order) => (
         <>
@@ -151,6 +153,7 @@ export function AllocationRunPage() {
     {
       key: 'amount',
       header: 'Giá sau phân bổ',
+      text: order => order.officialAmount == null ? 'Chưa có giá chính thức' : formatMoney(order.officialAmount),
       width: '150px',
       align: 'right',
       render: (order) => (
@@ -189,6 +192,7 @@ export function AllocationRunPage() {
       <div role="tabpanel" className="allocation-panel" aria-label="Lịch sử xử lý" hidden={tab !== 'history'}>
         <DataTable
           title="Lịch sử xử lý đơn hàng"
+          onClear={() => { setStatusFilter(''); setSort('desc'); }}
           reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
           rows={rows}
           loading={query.isLoading || query.isFetching}
@@ -197,13 +201,16 @@ export function AllocationRunPage() {
           columns={columns}
           searchPlaceholder="Mã yêu cầu, mã PO, mã SO, nhà bán lẻ…"
           filterExtra={
-            <><Select
-              aria-label="Lọc theo trạng thái"
+            <><SearchSelect searchable={false}
+              ariaLabel="Lọc theo trạng thái"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as OrderStatusFilter)}
+              onChange={value => setStatusFilter(value as OrderStatusFilter)}
               options={STATUS_OPTIONS}
-            /><Select aria-label="Sắp xếp theo thời gian" value={sort} onChange={e => setSort(e.target.value as 'desc' | 'asc')} options={[{ value: 'desc', label: 'Mới nhất' }, { value: 'asc', label: 'Cũ nhất' }]} /></>
+            /><SearchSelect searchable={false} ariaLabel="Sắp xếp theo thời gian" value={sort} onChange={value => setSort(value as 'desc' | 'asc')} options={[{ value: 'desc', label: 'Mới nhất' }, { value: 'asc', label: 'Cũ nhất' }]} /></>
           }
+          loadExportRows={() => exportPages((page, pageSize) => fetchAllocationOrdersPage({
+            page, pageSize, search: search || undefined, status: statusFilter || undefined, sort,
+          }))}
           server={pagingProps}
           onRowClick={(order) => navigate(`/orders/${order.id}`)}
         />

@@ -23,6 +23,7 @@ import {
   QueryState,
   SimpleTable,
   StatusChip,
+  Tabs,
 } from '@/shared/ui';
 import {
   formatCases,
@@ -38,7 +39,9 @@ import { useOrder } from '../hooks';
 import { OrderTotals } from '../components/OrderTotals';
 import { DeliveryPlanPanel } from '../delivery-waves/DeliveryPlanPanel';
 import { InvoicePrintButton } from '../delivery-waves/InvoicePrintButton';
-import { OrderCartons } from '../components/OrderCartons';
+import { WarehouseCartonsDialog } from '../components/WarehouseCartonsDialog';
+import { CollectReceivableAction } from '@/features/debts/components/CollectReceivableAction';
+import { DeliveryInvoiceAction } from '../delivery-waves/DeliveryInvoiceAction';
 import { useOrderSales } from '../orderSales';
 import {
   AllocationTraceDialog,
@@ -68,20 +71,22 @@ const MLOR_SOURCES:
   };
 
 function PriceBreakdown({
-  line,
+  line, flat = false,
 }: {
-  line: OrderLine;
+  line: OrderLine; flat?: boolean;
 }) {
+  const Wrapper = flat ? 'section' : 'details';
+  const Heading = flat ? 'div' : 'summary';
   return (
-    <details
+    <Wrapper
       style={{
         borderTop:
           '1px solid var(--c-border)',
       }}
     >
-      <summary
+      <Heading
         style={{
-          cursor: 'pointer',
+          cursor: flat ? 'default' : 'pointer',
           padding: '12px 16px',
         }}
       >
@@ -102,7 +107,7 @@ function PriceBreakdown({
             ? formatMoney(officialFragmentTotal(line))
             : '—'}
         </span>
-      </summary>
+      </Heading>
 
       <SimpleTable
         compact
@@ -275,7 +280,7 @@ function PriceBreakdown({
           </b>
         </div>
       )}
-    </details>
+    </Wrapper>
   );
 }
 
@@ -292,6 +297,8 @@ function OrderBody({
   const [trace, setTrace] =
     useState(false);
 
+  const [priceTab, setPriceTab] = useState('summary');
+  const [progress, setProgress] = useState<OrderDetail['warehouseProgress'][number] | null>(null);
   const canViewTrace = can(
     user,
     'allocation.view',
@@ -324,7 +331,7 @@ function OrderBody({
       }) => (
         <>
           <PageHeader
-            back={invoiceId ? '/orders/invoices' : '/orders'}
+            back={order.parentSalesOrderId ? `/orders/${order.parentSalesOrderId}` : invoiceId ? '/orders/invoices' : '/orders'}
             title={
               `${order.parentSalesOrderId ? 'Phiếu giao hàng' : 'Đơn'} ${order.orderCode}`
             }
@@ -337,6 +344,11 @@ function OrderBody({
             actions={
               <div className="row-wrap">
                 {invoiceId && <InvoicePrintButton invoice={{ id: invoiceId, executionOrderId: order.id }} />}
+                {order.parentSalesOrderId && <>
+                  <Link className="btn" to={`/orders/${order.parentSalesOrderId}`}>Về SO tổng</Link>
+                  <DeliveryInvoiceAction orderId={order.id} />
+                </>}
+                {order.status === 'Delivered' && <CollectReceivableAction orderId={order.id} />}
                 {canViewTrace && (
                   <Button
                     onClick={() =>
@@ -481,6 +493,11 @@ function OrderBody({
             />
           </Card>
 
+          {order.parentSalesOrderId && <Tabs variant="pills" value={priceTab} onChange={setPriceTab} items={[
+            { key: 'summary', label: 'Giá trị dự kiến và phân bổ trước giao hàng' },
+            { key: 'batches', label: 'Giá theo SKU và lô khi phân bổ DO' },
+          ]} />}
+          {(!order.parentSalesOrderId || priceTab === 'summary') && <>
           <Card
             title={order.parentSalesOrderId ? 'Giá trị dự kiến và phân bổ trước giao hàng' : 'Giá dự kiến và giá chính thức'}
             flush
@@ -608,13 +625,9 @@ function OrderBody({
                 },
               ]}
             />
-          </Card>
+          </Card></>}
 
-          <Card title="Tổng tiền đơn hàng">
-            <OrderTotals order={order} />
-          </Card>
-
-          <Card
+          {(!order.parentSalesOrderId || priceTab === 'batches') && <>          <Card
             title={order.parentSalesOrderId ? 'Giá theo SKU và lô khi phân bổ DO' : 'Chi tiết giá theo SKU / lô hàng'}
             flush
           >
@@ -623,9 +636,14 @@ function OrderBody({
                 <PriceBreakdown
                   key={line.id}
                   line={line}
+                  flat={!!order.parentSalesOrderId}
                 />
               ),
             )}
+          </Card></>}
+
+          <Card title="Tổng tiền đơn hàng">
+            <OrderTotals order={order} />
           </Card>
 
           <Card
@@ -633,6 +651,7 @@ function OrderBody({
             flush
           >
             <SimpleTable
+              onRowClick={setProgress}
               rows={
                 order.warehouseProgress
               }
@@ -701,9 +720,7 @@ function OrderBody({
             />
           </Card>
 
-          <Card title="Danh sách thùng">
-            <OrderCartons orderId={order.id} />
-          </Card>
+          {progress && <WarehouseCartonsDialog orderId={order.id} progress={progress} onClose={() => setProgress(null)} />}
 
           <Card title="Lịch sử xử lý">
             <div className="timeline">

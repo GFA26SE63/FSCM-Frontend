@@ -1,3 +1,5 @@
+import { RotateCcw } from 'lucide-react';
+import { ListExcelButton } from '@/shared/ui/ListExcelButton';
 import { useState } from 'react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { errorMessage } from '@/shared/api/errors';
@@ -81,9 +83,15 @@ function RunHistory({ query, fiscalYears }: { query: UseQueryResult<PlanRun[]>; 
         onChange={event => setStatus(event.target.value)} /></FormField>
       <FormField label="Từ ngày"><Input type="date" value={from} max={to || undefined} onChange={event => setFrom(event.target.value)} /></FormField>
       <FormField label="Đến ngày"><Input type="date" value={to} min={from || undefined} onChange={event => setTo(event.target.value)} /></FormField>
-      <Button onClick={() => setParams({ status: null, period: null, from: null, to: null })}>Xóa lọc</Button>
+      <Button onClick={() => setParams({ status: null, period: null, from: null, to: null })}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
     </AdvancedFilterCard>
-    <Card title="Danh sách kế hoạch sản xuất" actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
+    <Card title="Danh sách kế hoạch sản xuất" actions={<div className="row-wrap">
+      <Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>
+      <ListExcelButton title="Danh sách kế hoạch sản xuất" disabled={query.isFetching || !rows.length}
+        headers={['Kỳ sản xuất', 'Phiên bản', 'Kỳ tham chiếu', 'Người lập', 'Ngày lập', 'Ngày công bố', 'Người duyệt', 'SKU', 'Kho', 'Số thùng', 'Trạng thái']}
+        rows={() => rows.map(r => [runLabel(r, fiscalYears), r.revision, historyLabel(r), r.createdBy, formatDateTime(r.createdAt),
+          publicationDate(r) ? formatDateTime(publicationDate(r)!) : null, r.reviewedBy, r.skuCount, r.warehouseCount, r.plannedCartons, statusLabels[r.status]])} />
+    </div>}>
     {!query.isSuccess ? <QueryNotice query={query} /> : runs.length === 0 ? <EmptyState title="Chưa có kế hoạch sản xuất" /> :
       <div className="plan-wide plan-history"><SimpleTable rows={rows} resetPageKey={[status, period, from, to].join('|')} empty="Không có kế hoạch phù hợp."
         columns={[

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { graphql } from '@/shared/api/graphql';
 import { Callout, Chip, Modal, type Tone } from '@/shared/ui';
 import { ExpandableRecord } from '@/shared/ui/ExpandableRecord';
-import { HAS_LEFT, type ExportOrder, type OrderShipmentReadiness, type ShipmentPartStatus } from '../types';
+import { type ExportOrder, type OrderShipmentReadiness, type ShipmentPartStatus } from '../types';
 import { exportStatus, type ShipmentSort } from '../exportList';
 import { ShipmentOperations } from './ShipmentOperations';
 import { OrderCartonTable, useOrderCartons } from '@/features/orders/components/OrderCartons';
@@ -87,8 +87,7 @@ export function ExportOrderDetailModal({ order, shipmentId, pickingReads = [], r
   }) : [];
 
 
-  return <Modal open={open} width={1100} title={`Chi tiết điều phối · ${order.orderCode}`} onClose={onClose}>
-      <div><Chip tone={status.tone}>{status.label}</Chip></div>
+  return <Modal open={open} width={1100} title={<span className="row-wrap" style={{ gap: 12 }}>Chi tiết điều phối · {order.orderCode}<Chip tone={status.tone}>{status.label}</Chip></span>} onClose={onClose}>
       {failed && <Callout tone="danger">Không tải được trạng thái đơn. <button type="button" onClick={retry}>Thử lại</button></Callout>}
       {loading && <p className="muted">Đang kiểm tra điều kiện xuất kho…</p>}
       {readiness && <>
@@ -105,11 +104,6 @@ export function ExportOrderDetailModal({ order, shipmentId, pickingReads = [], r
             {part.exceptionReason && <div className="dispatch-warehouse-note"><b>Ghi chú:</b> {part.exceptionReason}</div>}
           </section>)}
         </div>
-        <p className="muted small">
-          {readiness.parts.some(part => HAS_LEFT.includes(part.status))
-            ? 'Đã có phần hàng rời kho, nên không còn hủy được — phát sinh phải đi theo luồng khiếu nại.'
-            : 'Chưa có phần nào rời kho, nên vẫn hủy được theo quyền; thao tác hủy kèm tác động tới tồn giữ và tiền đã thu nằm ở màn Hủy đơn.'}
-        </p>
       </>}
     </Modal>;
 }

@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { useNavigate } from '@/shared/router/compat';
 import { Button, Callout, ConfirmDialog } from '@/shared/ui';
 import { formatDate } from '@/shared/lib';
 import { deliveryPlanApi } from './api';
 import { DeliveryWaveTable } from './DeliveryWaveTable';
-import { DeliveryWaveDetails, type DeliveryOperation } from './DeliveryWaveDetails';
+import { type DeliveryOperation } from './DeliveryWaveDetails';
 import { DeliveryDraftEditor } from './DeliveryDraftEditor';
 import { defaultDeliveryTerms, DeliveryTermsFields } from './DeliveryTermsFields';
 import { editableDeliveryWaves, mergeDraftDeliveries, splitDraftDelivery, unassignedDeliveryLines } from './planEditing';
@@ -12,16 +13,16 @@ import type { DeliveryCancellation, DeliveryPlan, DeliveryTerms, DeliveryWaveEdi
 interface Draft { base: DeliveryPlan; waves: DeliveryWaveEdit[]; note: string; terms: DeliveryTerms; dirty?: boolean;
   cancellations: DeliveryCancellation[]; disposition: string; reason: string }
 
-export function DeliveryWaveWorkspace({ plan, orderId, staff, busy, perform, onWithdrawn }: {
+export function DeliveryWaveWorkspace({ plan, orderId, staff, busy, perform }: {
   plan: DeliveryPlan; orderId: string; staff: boolean; busy: boolean; perform: DeliveryOperation;
   onWithdrawn: (code: string | null) => void;
 }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [discard, setDiscard] = useState(false);
   const [editor, setEditor] = useState<number | null>(null);
-  const [details, setDetails] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const showDetails = (wave: DeliveryPlan['waves'][number]) => navigate(wave.executionOrderId ? `/orders/${wave.executionOrderId}` : `/orders/${orderId}/waves/${wave.id}`);
   const [error, setError] = useState('');
-  const selected = plan.waves.find(w => w.id === details);
   const editable = staff && plan.planId && !['Completed', 'Withdrawn', 'Cancelled'].includes(plan.status);
   if (!draft || !editable) return <>
     {editable && <Button disabled={busy} onClick={() => {
@@ -30,11 +31,9 @@ export function DeliveryWaveWorkspace({ plan, orderId, staff, busy, perform, onW
           .map(l => ({ productId: l.productId, quantity: l.proposedCancelledQuantity })),
         disposition: plan.shortageDisposition ?? 'Backorder', reason: plan.shortageReason ?? '' }); setError('');
     }}>Điều chỉnh lịch</Button>}
-    <DeliveryWaveTable plan={{ ...plan, waves: plan.waves.filter(w => w.status !== 'Cancelled') }} onDetails={w => setDetails(w.id)} />
+    <DeliveryWaveTable plan={{ ...plan, waves: plan.waves.filter(w => w.status !== 'Cancelled') }} onDetails={showDetails} />
     {plan.waves.some(w => w.status === 'Cancelled') && <details><summary>Lịch sử đợt đã hủy ({plan.waves.filter(w => w.status === 'Cancelled').length})</summary>
-      <DeliveryWaveTable plan={{ ...plan, waves: plan.waves.filter(w => w.status === 'Cancelled') }} onDetails={w => setDetails(w.id)} /></details>}
-    {selected && <DeliveryWaveDetails plan={plan} wave={selected} orderId={orderId} staff={staff} busy={busy}
-      perform={perform} onWithdrawn={onWithdrawn} onClose={() => setDetails(null)} />}
+      <DeliveryWaveTable plan={{ ...plan, waves: plan.waves.filter(w => w.status === 'Cancelled') }} onDetails={showDetails} /></details>}
   </>;
   const pool = unassignedDeliveryLines(draft.base, draft.waves, draft.cancellations);
   const update = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch, dirty: true });

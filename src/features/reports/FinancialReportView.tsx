@@ -1,3 +1,4 @@
+import { Download, RotateCcw } from 'lucide-react';
 import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
 import { listRegionReads } from '@/shared/api/directoryReads';
 import { useEffect, useState } from 'react';
@@ -167,7 +168,7 @@ export function FinancialReportView() {
             options={[{ value: '', label: 'Tất cả' }, { value: 'Prepaid', label: 'Trả trước (Prepaid)' }, { value: 'Credit', label: 'Công nợ (Credit)' }]} />
           </label>
         )}
-        <Button onClick={clearFilters}>Xóa lọc</Button>
+        <Button onClick={clearFilters}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
       </AdvancedFilterCard>
 
       <ExportErrorCallout message={exportError} />
@@ -208,7 +209,7 @@ export function FinancialReportView() {
 
                 <Card title={tab === 'orders' ? 'Chi tiết đơn hàng & doanh thu' : tab === 'receipts' ? 'Biên nhận thực thu đã xác nhận' : 'Danh sách hoàn tiền'} actions={<div className="row-wrap">
                     <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Tải lại</Button>
-                    <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>Xuất Excel</Button>
+                    <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}><Download size={16} aria-hidden /> Xuất Excel</Button>
                   </div>}>
                   <div className="report-table">
                     {tab === 'orders' ? (
@@ -298,7 +299,7 @@ export function FinancialReportView() {
         </QueryState>
       )}
 
-      <Modal open={!!selectedOrder} width={1060} title={selectedOrder ? `Chi tiết tài chính đơn ${selectedOrder.orderCode}` : ''} onClose={() => setSelectedOrder(null)} footer={<Button onClick={() => setSelectedOrder(null)}>Đóng</Button>}>
+      <Modal open={!!selectedOrder} width={1060} title={selectedOrder ? `Chi tiết tài chính đơn ${selectedOrder.orderCode}` : ''} onClose={() => setSelectedOrder(null)} footer={<Button onClick={() => setSelectedOrder(null)} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>}>
         {selectedOrder && (
           <Fields cols={3} items={[
             { label: 'Mã đơn hàng', value: selectedOrder.orderCode },
@@ -318,7 +319,7 @@ export function FinancialReportView() {
         {selectedOrder && hasScreen(user, 'orders') && <ReportInvoiceLookup orderId={selectedOrder.orderId} orderCode={selectedOrder.orderCode} />}
       </Modal>
 
-      <Modal open={!!selectedRefund} width={760} title={selectedRefund ? `Chi tiết hoàn tiền ${selectedRefund.refundCode}` : ''} onClose={() => setSelectedRefund(null)} footer={<Button onClick={() => setSelectedRefund(null)}>Đóng</Button>}>
+      <Modal open={!!selectedRefund} width={760} title={selectedRefund ? `Chi tiết hoàn tiền ${selectedRefund.refundCode}` : ''} onClose={() => setSelectedRefund(null)} footer={<Button onClick={() => setSelectedRefund(null)} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>}>
         {selectedRefund && (
           <Fields cols={2} items={[
             { label: 'Mã hoàn tiền', value: selectedRefund.refundCode },

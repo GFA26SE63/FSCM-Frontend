@@ -113,7 +113,7 @@ function ReasonForm({ current, reload }: { current: ReturnReasonConfig; reload: 
           if (validate()) save.mutate({ version, reasons: reasons.map(row => ({
             ...row, name: row.name.trim(), options: row.options.map(option => ({ ...option, name: option.name.trim() })),
           })) });
-        }}>Lưu thay đổi</Button>
+        }}>Lưu</Button>
       </div>
     </div>
   </Card>;

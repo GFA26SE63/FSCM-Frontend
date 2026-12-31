@@ -29,7 +29,7 @@ function RetailerModelForm({ initial }: { initial: RetailerModelType[] }) {
           required maxLength={100} value={row.label} readOnly={save.isPending}
           onChange={e => update(row.code, { label: e.target.value })} /> },
         { header: 'Mã mô hình', cell: row => <code className="config-retailer-model-code">{row.code}</code> },
-        { header: 'Cho phép khai báo', cell: row => <ToggleSwitch hideLabel hideState label={`Cho phép khai báo ${row.label || row.code}`}
+        { header: 'Cho phép khai báo', cell: row => <ToggleSwitch hideLabel label={`Cho phép khai báo ${row.label || row.code}`}
           checked={row.enabled} disabled={save.isPending} onChange={enabled => update(row.code, { enabled })} /> },
         { header: 'Thao tác', width: '90px', cell: (_, index) =>
           <Button size="sm" variant="danger" disabled={save.isPending || rows.length <= 1}
@@ -45,7 +45,7 @@ function RetailerModelForm({ initial }: { initial: RetailerModelType[] }) {
           onClick={() => {
             if (validate()) save.mutate([{ key: 'retailer.model_types', value: rows.map(row => ({ ...row, label: row.label.trim() })) }]);
           }}>
-          Lưu thay đổi
+          Lưu
         </Button>
       </div>
       {adding && <FormDialog open title="Thêm mô hình nhà bán lẻ" width={480} columns={1}

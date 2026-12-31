@@ -1,3 +1,5 @@
+import { ListExcelButton } from '@/shared/ui/ListExcelButton';
+import { exportCursorPages } from '@/shared/lib/exportPages';
 import { useQuery } from '@tanstack/react-query';
 import { useWarehouseFilterOptions } from '@/features/warehouses/hooks';
 import { useWarehouseListFilters, WarehouseListFilters } from '@/features/warehouses/components/WarehouseListFilters';
@@ -44,11 +46,7 @@ export function ReplacementDispatchQueue({ tab, issueHistory = false }: { tab: '
     history, issuedOnly: issueHistory, warehouseId: filters.warehouse || null, regionId: filters.region || null,
     search: filters.search.trim().slice(0, 200) || null, status: filters.status || null,
   };
-  const shipments = useQuery({
-    queryKey: ['shipments', 'replacement-dispatches', stateKey, size, after, before, input, filters.date],
-    refetchInterval: history ? false : 15000,
-    queryFn: async () => {
-      const paging = before ? `last: ${size}, before: $cursor` : `first: ${size}, after: $cursor`;
+  const loadPage = async (paging: string, cursor: string | null) => {
       const sort = filters.date === 'oldest' ? 'ASC' : 'DESC';
       const data = await graphql<{ entities: { rows: {
         nodes: ReplacementDispatchRow[]; pageInfo: PageInfo; totalCount: number;
@@ -60,10 +58,23 @@ export function ReplacementDispatchQueue({ tab, issueHistory = false }: { tab: '
           pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
           totalCount
         } }
-      }`, { cursor: before ?? after, ...input });
+      }`, { cursor, ...input });
       return data.entities.rows;
-    },
+  };
+  const shipments = useQuery({
+    queryKey: ['shipments', 'replacement-dispatches', stateKey, size, after, before, input, filters.date],
+    refetchInterval: history ? false : 15000,
+    queryFn: () => loadPage(before ? 'last: ' + size + ', before: $cursor' : 'first: ' + size + ', after: $cursor', before ?? after),
   });
+  const exportRows = async () => {
+    const rows = await exportCursorPages(async cursor => {
+      const result = await loadPage('first: 50, after: $cursor', cursor);
+      return { rows: result.nodes, pageInfo: result.pageInfo };
+    });
+    return rows.map(row => [row.shipmentCode, filters.warehousesById.get(row.warehouseId)?.name, row.totalQuantity,
+      issueHistory ? formatInstantDateTime(row.issuedAt) : [row.driverNameSnapshot, row.plateNumberSnapshot].filter(Boolean).join(' · '),
+      PART_STATUS[row.status]?.label ?? row.status]);
+  };
   const { pagingProps } = useCursorPagination({
     stateKey, pageInfo: shipments.data?.pageInfo, totalCount: shipments.data?.totalCount,
     loading: shipments.isPending, error: shipments.error,
@@ -86,7 +97,12 @@ export function ReplacementDispatchQueue({ tab, issueHistory = false }: { tab: '
   return <>
     <WarehouseListFilters filters={filters} warehouses={warehouses} statusOptions={statusOptions}
       searchPlaceholder={issueHistory ? 'Mã phiếu hoặc mã đơn' : 'Mã phiếu, mã đơn, biển số hoặc tài xế'} warehouseLabel="Kho xuất" />
-    <Card title={issueHistory ? 'Lịch sử xuất hàng thay thế' : history ? 'Lịch sử điều phối giao bù hoặc đổi hàng' : 'Yêu cầu điều phối giao bù hoặc đổi hàng'} actions={<Button loading={shipments.isFetching} onClick={() => void shipments.refetch()}>Tải lại</Button>}>
+    <Card title={issueHistory ? 'Lịch sử xuất hàng thay thế' : history ? 'Lịch sử điều phối giao bù hoặc đổi hàng' : 'Yêu cầu điều phối giao bù hoặc đổi hàng'} actions={<div className="row-wrap">
+      <Button loading={shipments.isFetching} onClick={() => void shipments.refetch()}>Tải lại</Button>
+      <ListExcelButton title={issueHistory ? 'Lịch sử xuất hàng thay thế' : 'Điều phối giao bù hoặc đổi hàng'}
+        headers={['Mã phiếu giao', 'Kho xuất', 'Số thùng', issueHistory ? 'Thời điểm xuất' : 'Tài xế / xe', 'Trạng thái']}
+        disabled={shipments.isFetching || !shipments.data?.totalCount} rows={exportRows} />
+    </div>}>
       <QueryState query={shipments}>{page => <>
           <SimpleTable rows={page.nodes} paginate={false} onRowClick={row => setShipmentId(row.id)}
             empty={issueHistory ? 'Chưa có phiếu xuất hàng thay thế.' : history ? 'Chưa có phiếu giao hàng thay thế đã kết thúc.' : 'Chưa có phiếu giao hàng thay thế chờ hoặc đang điều phối.'}

@@ -234,7 +234,7 @@ export function WarehousesPage() {
   return (
     <>
       <PageHeader
-        title="Quản lý kho"
+        title="Kho"
         subtitle="Mô hình Vùng hoạt động → Kho thuộc vùng · Quản lý cơ sở hạ tầng lưu trữ và phân phối"
         actions={
           <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
@@ -577,7 +577,6 @@ export function WarehousesPage() {
       <Modal
         open={createModalOpen}
         title="Tạo vùng hoạt động mới"
-        subtitle="Vùng hoạt động quản lý mạng lưới các kho trực thuộc trong khu vực"
         width={560}
         onClose={() => setCreateModalOpen(false)}
         footer={
@@ -640,7 +639,7 @@ export function WarehousesPage() {
         subtitle="Vòng tròn = bán kính phục vụ 20 km quanh từng kho"
         width={1120}
         onClose={() => setNetMapOpen(false)}
-        footer={<Button onClick={() => setNetMapOpen(false)}>Đóng</Button>}
+        footer={<Button onClick={() => setNetMapOpen(false)} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {/* Controls Bar */}

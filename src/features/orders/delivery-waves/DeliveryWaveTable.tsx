@@ -1,4 +1,4 @@
-import { Button } from '@/shared/ui';
+import { Link } from 'react-router-dom';
 import { formatDate } from '@/shared/lib';
 import { billingPaymentLabel } from './billing';
 import type { DeliveryPlan, DeliveryWave } from './types';
@@ -35,18 +35,17 @@ export function DeliveryWaveTable({ plan, onDetails }: { plan: DeliveryPlan; onD
     <table className="tbl delivery-waves-table">
       <thead><tr><th scope="col">Đợt</th><th scope="col">Ngày giao dự kiến</th><th scope="col">Kho</th>
         <th scope="col">Tổng thùng</th><th scope="col">Nguồn</th><th scope="col">Booking</th><th scope="col">Trạng thái</th>
-        {plan.billing && <th scope="col">Hóa đơn / thu tiền</th>}<th scope="col">Thao tác</th></tr></thead>
+        {plan.billing && <th scope="col">Hóa đơn / thu tiền</th>}</tr></thead>
       <tbody>{plan.waves.map(wave => {
         const invoice = wave.executionOrderId ? invoices.get(wave.executionOrderId) : null;
-        return <tr key={wave.id} className={wave.status === 'Cancelled' ? 'delivery-wave-cancelled' : undefined}>
-          <td>Đợt {wave.sequence}</td><td>{wave.deliveryDate ? formatDate(wave.deliveryDate) : 'Chờ bố trí'}</td><td>{wave.warehouseCode ?? '—'}</td>
+        return <tr key={wave.id} className={wave.status === 'Cancelled' ? 'delivery-wave-cancelled' : 'clickable'} tabIndex={0} onClick={() => onDetails(wave)} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onDetails(wave); } }}>
+          <td><Link to={wave.executionOrderId ? `/orders/${wave.executionOrderId}` : `/orders/${plan.salesOrderId}/waves/${wave.id}`} onClick={event => event.stopPropagation()}>Đợt {wave.sequence}</Link></td><td>{wave.deliveryDate ? formatDate(wave.deliveryDate) : 'Chờ bố trí'}</td><td>{wave.warehouseCode ?? '—'}</td>
           <td>{wave.lines.reduce((sum, l) => sum + l.quantity, 0)}</td><td>{deliverySourceLabel(wave)}</td>
           <td>{wave.status === 'Cancelled' ? 'Đã hủy' : wave.booking?.status === 'Confirmed' ? wave.booking.reference : wave.booking?.status === 'Pending' || plan.terms?.bookingRequired ? 'Chờ booking' : 'Không yêu cầu'}</td>
           <td>{plan.billing && wave.documentCode && <div><strong>{wave.documentCode}</strong></div>}<span>{deliveryWaveStatus(plan, wave)}</span></td>
           {plan.billing && <td>{invoice
             ? <>{invoice.invoiceCode}<br />{billingPaymentLabel(invoice.paymentStatus)}</>
             : '—'}</td>}
-          <td><Button size="sm" onClick={() => onDetails(wave)} aria-label={`Chi tiết đợt ${wave.sequence}`}>Chi tiết</Button></td>
         </tr>;
       })}</tbody>
     </table>

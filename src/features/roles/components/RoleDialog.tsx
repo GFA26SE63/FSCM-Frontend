@@ -1,6 +1,6 @@
 import { useState, useMemo, type ReactNode } from 'react';
-import { Button, FormField, Input, Select, Modal, Tabs, type TabItem } from '@/shared/ui';
-import { Check, Shield, Layers, AlertCircle, ChevronDown, ChevronRight, Search, Smartphone, Monitor } from 'lucide-react';
+import { Button, FormField, Input, Select, Modal, Tabs, TextArea, type TabItem } from '@/shared/ui';
+import { Check, Shield, Layers, AlertCircle, ChevronDown, ChevronRight, Search, Smartphone } from 'lucide-react';
 import {
   ALL_SCREEN_KEYS,
   ALL_WEB_SCREEN_KEYS,
@@ -595,12 +595,11 @@ export function RoleDialog({ role, onClose, onSuccess, onDelete }: Props) {
         )}
 
         <Tabs items={tabs} value={activeTab} onChange={(tab) => setActiveTab(tab)} />
-        <p className="muted">Quyền API được tự động đồng bộ theo các màn hình đã chọn khi lưu.</p>
 
         {/* TAB 1: THÔNG TIN CHUNG */}
         {activeTab === 'general' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingTop: 8 }}>
-            <FormField label="Phạm vi nghiệp vụ" hint="Quy định phạm vi dữ liệu của tài khoản. Quyền màn hình và thao tác được cấu hình ở các tab riêng.">
+            <FormField label="Phạm vi nghiệp vụ">
               <Select value={baseRole} disabled={isEdit || busy} onChange={e => setBaseRole(e.target.value)} options={[
                 { value: 'Operator', label: 'Vận hành' }, { value: 'WarehouseKeeper', label: 'Kho được phân công' },
                 { value: 'SalesManager', label: 'Khu vực quản lý' }, { value: 'Sales', label: 'Nhóm bán hàng' },
@@ -622,11 +621,6 @@ export function RoleDialog({ role, onClose, onSuccess, onDelete }: Props) {
               label="Mã vai trò (Code)"
               required
               error={errors.code}
-              hint={
-                isEdit
-                  ? 'Mã vai trò được dùng để định danh duy nhất trong hệ thống và không thể thay đổi sau khi tạo.'
-                  : 'Mã định danh duy nhất (chữ cái không dấu, chữ số, gạch dưới). Tự động tạo theo tên vai trò.'
-              }
             >
               <Input
                 placeholder="Ví dụ: INVENTORY_STAFF, ACCOUNTANT"
@@ -640,9 +634,8 @@ export function RoleDialog({ role, onClose, onSuccess, onDelete }: Props) {
             </FormField>
 
             <FormField label="Mô tả chức năng">
-              <textarea
-                className="input"
-                style={{ width: '100%', minHeight: 90, padding: 8, resize: 'vertical' }}
+              <TextArea
+                rows={4}
                 placeholder="Mô tả trách nhiệm, phạm vi công việc và quyền hạn của vai trò này..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -650,76 +643,6 @@ export function RoleDialog({ role, onClose, onSuccess, onDelete }: Props) {
               />
             </FormField>
 
-            {/* Platform scope notice */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: 12,
-                marginTop: 4,
-              }}
-            >
-              <div
-                style={{
-                  padding: 12,
-                  backgroundColor: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: 8,
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: 10,
-                }}
-              >
-                <Monitor size={18} color="#0284c7" style={{ marginTop: 2, flexShrink: 0 }} />
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: 13, color: '#1e293b' }}>
-                    Cổng Web ({ALL_WEB_SCREEN_KEYS.length} màn hình)
-                  </div>
-                  <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-                    Dành cho Quản trị viên, Vận hành, Thủ kho và Quản lý bán hàng trên máy tính.
-                  </div>
-                </div>
-              </div>
-
-              <div
-                style={{
-                  padding: 12,
-                  backgroundColor: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: 8,
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: 10,
-                }}
-              >
-                <Smartphone size={18} color="#16a34a" style={{ marginTop: 2, flexShrink: 0 }} />
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: 13, color: '#1e293b' }}>
-                    Ứng dụng Di động ({ALL_MOBILE_SCREEN_KEYS.length} tính năng)
-                  </div>
-                  <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-                    Dành cho Nhân viên bán hàng (Sales), Đại lý (Retailer) và Thủ kho trên điện thoại.
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {role?.isSystem && (
-              <div
-                style={{
-                  padding: 12,
-                  backgroundColor: '#f0f9ff',
-                  border: '1px solid #bae6fd',
-                  borderRadius: 6,
-                  color: '#0369a1',
-                  fontSize: 13,
-                  lineHeight: 1.5,
-                }}
-              >
-                <strong>Vai trò hệ thống cốt lõi:</strong> Vai trò này được cấu hình mặc định cho luồng vận hành của hệ thống FSCM.
-                {isAdminRole && ' Quản trị viên (Admin) luôn có toàn quyền truy cập tất cả màn hình chức năng.'}
-              </div>
-            )}
           </div>
         )}
 

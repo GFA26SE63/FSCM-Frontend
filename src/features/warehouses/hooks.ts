@@ -66,6 +66,8 @@ export const useWarehouse = (code: string, canViewInventory = true) =>
     enabled: !!code,
   });
 
+export const useSyncWarehouseKeepers = () => useApiMutation(warehouseApi.syncKeepers);
+
 export const useWarehouseKeepers = (enabled = true) =>
   useQuery({
     queryKey: ['warehouses', 'keepers'],

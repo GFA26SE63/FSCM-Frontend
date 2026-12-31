@@ -8,7 +8,7 @@ import type { Shipment } from '../types';
 
 export function ReceiptCorrectionDialog({ shipmentId, onClose }: { shipmentId: string; onClose: () => void }) {
   const detail = useQuery({ queryKey: ['shipments', 'detail', shipmentId], queryFn: () => shipmentsApi.detail(shipmentId) });
-  return <Modal open title="Điều chỉnh biên nhận" onClose={onClose} footer={<Button onClick={onClose}>Đóng</Button>}>
+  return <Modal open title="Điều chỉnh biên nhận" onClose={onClose} footer={<Button onClick={onClose} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>}>
     {detail.isPending && <p>Đang tải biên nhận…</p>}
     {detail.isError && <Callout tone="danger">{errorMessage(detail.error)}</Callout>}
     {detail.data && (detail.data.receipt

@@ -17,7 +17,9 @@ export const configApi = {
     const quoteResponseWindowMinutes = values.get('quote.response_window_minutes');
     const weights = values.get('allocation.weights') as { expiry: number; distance: number; coverage: number } | undefined;
     if (!weights || !values.has('allocation.service_radius_meters')) throw new Error('Chưa có cấu hình phân bổ được công bố.');
-    return { allocation: { wE: weights.expiry, wD: weights.distance, wQ: weights.coverage },
+    return { allocationRecovery: values.get('jobs.allocation_recovery') as SystemSettings['allocationRecovery'],
+      deliveryPreparation: values.get('delivery.preparation') as SystemSettings['deliveryPreparation'],
+      allocation: { wE: weights.expiry, wD: weights.distance, wQ: weights.coverage },
       allocationCutoffTimes: values.get('allocation.cutoff_times') as string[] ?? [],
       dmaxRetailerKm: Number(values.get('allocation.service_radius_meters')) / 1000,
       orderStepCartons: Number(values.get('order.order_step_cartons') ?? 1),
@@ -37,8 +39,10 @@ export const configApi = {
       ['order.completion_grace_days', s.orderCompletionGraceDays],
       ['payment.payos_link_lifetime_minutes', s.payOsLinkLifetimeMinutes],
       ['demo.fast_scan_enabled', s.demoFastScanEnabled],
+      ['delivery.preparation', s.deliveryPreparation],
+      ['jobs.allocation_recovery', s.allocationRecovery],
     ] as const;
-    await put('/configurations/batch', { entries: entries.filter(([key]) => !keys || keys.includes(key)).map(([key, value]) => ({ key, value })) });
+    await put('/configurations/batch', { entries: entries.filter(([key, value]) => value !== undefined && (!keys || keys.includes(key))).map(([key, value]) => ({ key, value })) });
     return s;
   },
   save: async (d: ConfigDraft) => { await configApi.saveSettings(d.settings, d.keys); },

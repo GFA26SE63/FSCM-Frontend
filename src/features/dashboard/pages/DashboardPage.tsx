@@ -1,3 +1,4 @@
+import { RotateCcw } from 'lucide-react';
 import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
 import { useState, type CSSProperties } from 'react';
 import { useAuth } from '@/shared/auth/AuthContext';
@@ -45,7 +46,7 @@ function DashboardSession({ role, account }: { role: PortalRole; account: string
       {role !== 'WarehouseKeeper' && <label className="lbl">Nhóm bán hàng<SearchSelect ariaLabel="Nhóm bán hàng" placeholder="Tìm nhóm bán hàng…" value={filters.salesGroupId ?? ''}
         onChange={salesGroupId => setFilters(f => ({ ...f, salesGroupId }))}
         options={[{ value: '', label: 'Tất cả nhóm được phép xem' }, ...(options?.salesGroups ?? []).filter(g => !filters.regionId || g.regionId === filters.regionId).map(g => ({ value: g.id, label: `${g.code} · ${g.name}` }))]} /></label>}
-      <Button onClick={clearFilters}>Xóa lọc</Button>
+      <Button onClick={clearFilters}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
     </AdvancedFilterCard>
     {role !== 'SalesManager' && role !== 'WarehouseKeeper' && !!filters.warehouseId && (
       <p className="muted small" style={{ margin: '4px 0 8px' }}>

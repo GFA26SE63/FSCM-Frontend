@@ -82,7 +82,8 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
     './warehouse-work.css': {},
     '@/features/inventory/inventoryGraphql': {},
     '@/features/qr-labels/api': {},
-    react: { useState: () => {
+    react: { useState: initial => {
+      if (initial === true) return [true, () => {}];
       const index = stateIndex++;
       return [states[index], value => { states[index] = value; }];
     }, useRef: value => ({ current: value }) },
@@ -96,6 +97,9 @@ function page(states, docs = [], post = async () => ({ data: { document: { id: '
     '@/shared/api/http': { get() {}, http: { post } },
     '@/shared/api/errors': { errorMessage: e => e.message },
     '@/shared/ui': { Button: 'button', Card: 'section', Modal: 'modal', ConfirmDialog: 'confirm-dialog', PageHeader: 'header', QueryState: 'query', SimpleTable: 'table', SearchSelect: 'search-select' },
+    'lucide-react': { Download: 'download-icon' },
+    '@/shared/ui/ListExcelButton': { ListExcelButton: 'excel-button' },
+    '@/shared/lib/exportPages': {},
     '@/shared/lib/excel': { downloadExcel: async () => {} },
     '@/features/receipts/api': { receiptApi: {} }, '@/features/runpicking/pickingGraphql': { fetchPickingListPage: async () => ({ rows: [], totalCount: 0, pageInfo: {} }), PAGE_SIZES: [10, 20, 50] },
     '@/features/factory-traceability': { TraceLookup: 'trace' },
@@ -452,7 +456,7 @@ test('transfer batch search matches SKU, lot and displayed expiry without losing
   ];
   for (const search of ['SKU-1', 'BID-42 05/02/2027', '2027-02-05']) {
     const mocks = {
-      react: { useState: () => [search, () => {}] },
+      react: { useState: initial => [typeof initial === 'string' ? search : {}, () => {}] },
       'lucide-react': {},
       '@/features/warehouses/components/WarehouseRegionFilters': {},
       '@/shared/ui': { FormField: 'field', Input: 'input', SimpleTable: 'table' },
@@ -464,9 +468,43 @@ test('transfer batch search matches SKU, lot and displayed expiry without losing
     const tree = exports.TransferRequestBatches({ batches, lines, onChange: value => { lines = value; } });
     const table = all(tree, node => node.type === 'table')[0];
     assert.deepEqual(table.props.rows.map(row => row.batchId), ['A']);
-    table.props.columns.at(-1).cell(batches[0]).props.onChange({ target: { value: '2' } });
+    table.props.columns.at(-1).cell(batches[0]).props.children.props.onChange({ target: { value: '2' } });
     assert.deepEqual(lines, [{ batchId: 'B', quantity: 1 }, { batchId: 'A', quantity: 2 }]);
   }
+});
+
+test('transfer quantities allow clearing zero and show inline stock limits before submitting', () => {
+  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/features/warehouse-work/TransferRequestFields.tsx'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  const values = ['', {}];
+  let index = 0, lines = [], valid = true;
+  const mocks = {
+    react: { useState: () => { const current = index++; return [values[current], value => { values[current] = value; }]; } },
+    'lucide-react': {}, '@/features/warehouses/components/WarehouseRegionFilters': {},
+    '@/shared/ui': { FormField: 'field', Input: 'input', SimpleTable: 'table' },
+    '@/shared/lib/dates': { formatDate: String },
+  };
+  const exports = {};
+  new Function('require', 'exports', code)(name => mocks[name] ?? require(name), exports);
+  const batch = { batchId: 'batch', batchCode: 'BID-1', sku: 'SKU-1', availableQuantity: 6 };
+  const cell = () => {
+    index = 0;
+    const tree = exports.TransferRequestBatches({ batches: [batch], lines, onChange: next => { lines = next; },
+      onValidityChange: next => { valid = next; } });
+    return all(tree, node => node.type === 'table')[0].props.columns.at(-1).cell(batch);
+  };
+  cell().props.children.props.onChange({ target: { value: '0' } });
+  assert.equal(valid, false);
+  cell().props.children.props.onChange({ target: { value: '' } });
+  assert.equal(cell().props.children.props.value, '');
+  assert.equal(valid, true);
+  cell().props.children.props.onChange({ target: { value: '7' } });
+  assert.match(cell().props.error, /6 thùng khả dụng/);
+  assert.equal(valid, false);
+  cell().props.children.props.onChange({ target: { value: '2' } });
+  assert.equal(valid, true);
+  assert.deepEqual(lines, [{ batchId: 'batch', quantity: 2 }]);
 });
 
 for (const scenario of [

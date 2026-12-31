@@ -52,14 +52,13 @@ export function ProgramRetailerTable({ value, onChange, error, disabled, onBusyC
     { key: 'address', header: 'Địa chỉ', text: row => row.address || '—' },
   ];
   const selectionControls = <>
-    <div className="row-wrap" style={{ gap: 16, marginBottom: 12 }}>
+    <div className="row-wrap" style={{ gap: 16, marginTop: 16, marginBottom: 12 }}>
       <strong>Đã chọn {value.length} nhà bán lẻ</strong>
       <Button size="sm" loading={selecting} disabled={disabled || selecting} onClick={() => void selectAll()}>Chọn tất cả</Button>
       <Button size="sm" disabled={disabled || selecting || value.length === 0}
         onClick={() => { if (!busy.current) { setSelectionError(''); onChange([]); } }}>Bỏ chọn tất cả</Button>
       <Checkbox label="Chỉ hiện đã chọn" checked={selectedOnly} onChange={setSelectedOnly} />
     </div>
-    <p className="muted small">Chọn tất cả nhà bán lẻ đang hoạt động, gồm mọi trang và ngoài kết quả tìm kiếm.</p>
     {selectionError && <p className="field-err" role="alert">{selectionError}</p>}
     {error && <p className="field-err" role="alert">{error}</p>}
   </>;

@@ -1,3 +1,6 @@
+import { RotateCcw } from 'lucide-react';
+import { ListExcelButton } from '@/shared/ui/ListExcelButton';
+import { exportPages } from '@/shared/lib/exportPages';
 import { WarehouseRegionFilters } from '@/features/warehouses/components/WarehouseRegionFilters';
 import { loadQrInventory, type QrStock } from './inventoryGraphql';
 import { hasScreen } from '@/shared/auth/permissions';
@@ -6,7 +9,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { errorMessage } from '@/shared/api/errors';
-import { Button, Card, PageHeader, Pagination, QueryState, SimpleTable } from '@/shared/ui';
+import { AdvancedFilterCard, SearchSelect, Button, Card, PageHeader, Pagination, QueryState, SimpleTable } from '@/shared/ui';
 import { receiptApi } from '@/features/receipts/api';
 import { labelStatusText } from '@/features/qr-labels/types';
 import { CartonDetailsDialog } from '@/features/factory-traceability';
@@ -31,18 +34,28 @@ export function InventoryPage() {
   return <div className="carton-inventory">
     <PageHeader title="Danh sách thùng trong kho" subtitle="Theo dõi từng carton đã nhận vào FSCM, lô hàng / SKU và xác nhận nhập về Traceability." />
     <p className="row-wrap" style={{ gap: 12 }}><Link className="btn" to="/batches">Tồn và reservation theo batch</Link>{hasScreen(user, 'warehouse-inbound') && <Link className="btn" to="/warehouse-inbound">Nhập kho</Link>}</p>
-    <Card title="Danh sách QR đã nhận" actions={<Button loading={inventory.isFetching} onClick={() => void inventory.refetch()}>Tải lại</Button>}>
+    <Card title="Danh sách QR đã nhận" actions={<div className="row-wrap">
+      <Button loading={inventory.isFetching} onClick={() => void inventory.refetch()}>Tải lại</Button>
+      <ListExcelButton title="Danh sách QR đã nhận" disabled={inventory.isFetching || !inventory.data?.totalCount}
+        headers={['Mã thùng', 'Lô nhà máy', 'SKU', 'Sản phẩm', 'Kho', 'Lô tồn', 'NSX', 'HSD', 'Trạng thái', 'Phiếu nhập']}
+        rows={async () => (await exportPages((page, pageSize) => loadQrInventory({ ...filters, page, pageSize })))
+          .map(r => [r.cartonCode, r.productionBatchCode, r.sku, r.productName, r.warehouseName, r.stockBatchCode,
+            formatDate(r.productionDate), formatDate(r.expirationDate), labelStatusText(r.status), r.receiptCode])} />
+    </div>}>
       <p>Mỗi dòng là một carton. Kho và trạng thái QR phản ánh vị trí hiện tại hoặc kho xuất khi đang vận chuyển.</p>
       <p className="muted">Allocation giữ số lượng theo batch; QR “Sẵn sàng” chưa được soạn nhưng có thể thuộc batch đang giữ cho đơn. Xem tồn khả dụng ở bảng batch. Trạng thái xác nhận nhà máy không làm thay đổi tồn đã nhập.</p>
-      <form className="inventory-filters" onSubmit={e => { e.preventDefault(); setFilters(current => ({ ...current, search: search.trim(), page: 1 })); }}>
+      <AdvancedFilterCard as="form" onSubmit={e => { e.preventDefault(); setFilters(current => ({ ...current, search: search.trim(), page: 1 })); }}>
         <WarehouseRegionFilters warehouses={traceWarehouses}
           warehouseId={filters.warehouseId} regionId={filters.regionId}
           onWarehouseChange={id => changeFilter('warehouseId', id)} onRegionChange={id => changeFilter('regionId', id)} />
-        <label>Trạng thái QR <select value={filters.status} onChange={e => changeFilter('status', e.target.value)}><option value="">Tất cả</option>{['Available', 'Picked', 'InTransit', 'Delivered', 'Invalidated', 'Split'].map(s => <option key={s} value={s}>{labelStatusText(s)}</option>)}</select></label>
-        <label>Xác nhận về nhà máy <select value={filters.syncStatus} onChange={e => changeFilter('syncStatus', e.target.value)}><option value="">Tất cả</option><option value="Pending">Chờ gửi / đang thử lại</option><option value="Synced">Đã xác nhận</option><option value="Legacy">Dữ liệu cũ chưa có xác nhận</option></select></label>
+        <label className="lbl">Trạng thái QR <SearchSelect searchable={false} value={filters.status} onChange={value => changeFilter('status', value)}
+          options={[{ value: '', label: 'Tất cả' }, ...['Available', 'Picked', 'InTransit', 'Delivered', 'Invalidated', 'Split'].map(value => ({ value, label: labelStatusText(value) }))]} /></label>
+        <label className="lbl">Xác nhận về nhà máy <SearchSelect searchable={false} value={filters.syncStatus} onChange={value => changeFilter('syncStatus', value)}
+          options={[{ value: '', label: 'Tất cả' }, { value: 'Pending', label: 'Chờ gửi / đang thử lại' }, { value: 'Synced', label: 'Đã xác nhận' }, { value: 'Legacy', label: 'Dữ liệu cũ chưa có xác nhận' }]} /></label>
         <label>Tìm QR / lô hàng / SKU <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Quét CID hoặc nhập mã lô" /></label>
         <button className="btn" type="submit">Tìm kiếm</button>
-      </form>
+        <Button type="button" onClick={() => { setSearch(''); setFilters(current => ({ ...current, warehouseId: '', regionId: '', status: '', syncStatus: '', search: '', page: 1 })); }}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
+      </AdvancedFilterCard>
       {warehouses.isError && <p role="alert">Không tải được danh sách kho. Bảng QR vẫn giới hạn theo quyền của bạn. {errorMessage(warehouses.error)}</p>}
       <QueryState query={inventory}>{data => <>
         <SimpleTable paginate={false} rows={data.items} columns={[
