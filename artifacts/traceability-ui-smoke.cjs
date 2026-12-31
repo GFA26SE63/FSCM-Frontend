@@ -1,0 +1,77 @@
+const {chromium}=require('playwright');
+const fs=require('fs');
+const path=require('path');
+const assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'../../FSCM-Traceability/wwwroot');
+const id='11111111-1111-1111-1111-111111111111';
+const batch={id,code:'BID-F01-20261231-A-0001',productionLine:'A',factoryCode:'F01',productionDate:'2026-12-31',expirationDate:'2027-12-31',unitsPerCarton:12};
+const batches=Array.from({length:25},(_,i)=>({batch:{...batch,code:batch.code+'-'+i},sku:'SKU001',productName:'Sữa tươi',cartonCount:25,unitCount:300}));
+const transport={vehicles:[{id:'v1',plateNumber:'59C-123.45',vehicleType:'Xe tải',capacity:100,isActive:true}],drivers:[{id:'d1',code:'TX01',fullName:'Nguyễn Văn Ba',phone:'0901234567',licenseNumber:'GPLX01',isActive:true}]};
+(async()=>{
+ const browser=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true});
+ const page=await browser.newPage({viewport:{width:1440,height:1000}});
+ const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ await page.route('http://factory.test/**',async route=>{
+  const url=new URL(route.request().url());
+  if(url.pathname.startsWith('/api/')){
+   let data=[];
+   if(url.pathname==='/api/session')return route.fulfill({status:401,json:{}});
+   if(url.pathname==='/api/transport') data=transport;
+   if(url.pathname==='/api/standards') data={packagingSpecs:[{productId:id,sku:'SKU001',productName:'Sữa tươi',unitsPerCarton:12}],lines:[{code:'A',name:'Line A'}],lineRules:[]};
+   if(url.pathname==='/api/batches') data=batches;
+   if(url.pathname==='/api/batches/paged'){const n=Number(url.searchParams.get('page')),size=Number(url.searchParams.get('pageSize'));data={page:n,pageSize:size,totalCount:batches.length,lines:['A'],items:batches.slice((n-1)*size,n*size)};}
+   if(url.pathname==='/api/batches/'+id) data={batch,sku:'SKU001',productName:'Sữa tươi',cartonCount:25,unitCount:300,pallets:[{pallet:{receiptInspectionJson:JSON.stringify([{CartonCode:'CID-001',Disposition:'Damaged',Reason:'Móp thùng',QuarantineLocation:'Q1'}])}}]};
+   if(url.pathname.endsWith('/mapping')) data={page:Number(url.searchParams.get('page')),pageSize:Number(url.searchParams.get('pageSize')),totalCount:25,items:Array.from({length:10},(_,i)=>({cartonCode:'CID-'+String(i+1).padStart(3,'0')}))};
+   if(url.pathname==='/api/dispatches/paged') data={page:1,pageSize:10,totalCount:0,items:[]};
+   return route.fulfill({json:data});
+  }
+  const file=path.join(root,/\.[a-z]+$/i.test(url.pathname)?url.pathname:'index.html');
+  return route.fulfill({path:file});
+ });
+ async function open(url){await page.goto('http://factory.test'+url);await page.waitForFunction(()=>document.querySelector('#login')?.hidden===false);await page.evaluate(()=>signedIn({fullName:'System Administrator',email:'admin@fscm.com',role:'Admin'}));}
+ await open('/production');await page.evaluate(()=>refresh(false));
+ assert.equal(await page.locator('#production-history tbody tr').count(),10);
+ await page.locator('#production-history .factory-pager select').selectOption('20');
+ await page.waitForFunction(()=>document.querySelectorAll('#production-history tbody tr').length===20);
+ assert.equal(await page.locator('#production-history tbody tr').count(),20);
+ await page.screenshot({path:path.join(__dirname,'trace-production.png'),fullPage:true});
+ await page.evaluate(id=>openBatch(id),id);
+ assert.equal(await page.locator('#batch-cartons').isVisible(),true);
+ assert.equal(await page.locator('#mapping-results th').allTextContents().then(x=>x.join('|')),'STT|Mã thùng|In QR');
+ await page.locator('#batch-tab-inspection').click();
+ assert.equal(await page.locator('#batch-inspection').isVisible(),true);
+ await page.screenshot({path:path.join(__dirname,'trace-inspection.png'),fullPage:true});
+ await open('/master-data/transport');await page.evaluate(()=>factoryTransport.load());
+ await page.locator('#add-factory-vehicle').click();
+ const gaps=await page.locator('#transport-fields label').evaluateAll(labels=>labels.map(label=>{const input=label.querySelector('input,select');return {height:label.offsetHeight,inputHeight:input.offsetHeight,gap:getComputedStyle(label).gap};}));
+ assert.ok(gaps.every(row=>row.gap==='8px'));
+ await page.screenshot({path:path.join(__dirname,'trace-transport-form.png'),fullPage:true});
+ await open('/master-data');await page.evaluate(()=>loadProductStandards());
+ await page.locator('#standards-tab-packaging').click();await page.locator('#add-packaging').click();
+ const fields=await page.locator('#packaging-spec-form').evaluate(form=>[...form.children].map(e=>({tag:e.tagName,top:e.getBoundingClientRect().top,width:e.getBoundingClientRect().width})));
+ assert.ok(fields[1].top>fields[0].top);assert.ok(Math.abs(fields[0].width-fields[1].width)<2);
+ await page.screenshot({path:path.join(__dirname,'trace-packaging-form.png'),fullPage:true});
+ await open('/reports');
+ await page.evaluate(()=>{document.getElementById('report-detail').hidden=false;renderReportTable('report-rows','B?o c?o',['M?'],Array.from({length:55},(_,i)=>['ROW-'+i]));});
+ await page.locator('#report-rows-pager select').selectOption('20');
+ await page.waitForFunction(()=>document.querySelectorAll('#report-rows tbody tr').length===20);
+ await page.locator('#report-rows-pager button').filter({hasText:/^3$/}).click();
+ await page.waitForFunction(()=>document.querySelectorAll('#report-rows tbody tr').length===15);
+ await open('/master-data/synchronization');
+ await page.evaluate(()=>showSkuSyncStatus({lastSyncedAt:'2026-12-31T06:50:34Z',nextRunAt:'2027-01-01T05:00:00Z',lastRun:{status:'Succeeded',startedAt:'2026-12-31T06:50:34Z'}}));
+ assert.equal(await page.locator('#sku-sync-status .sync-status-item').count(),3);
+ await page.screenshot({path:path.join(__dirname,'trace-sync-status.png'),fullPage:true});
+ await open('/production-replenishments');
+ const actions=await page.locator('#btn-refresh-replenishments').evaluate(button=>({parent:button.parentElement.className,next:button.nextElementSibling.id}));
+ assert.equal(actions.parent,'row-actions');assert.equal(actions.next,'export-replenishments');
+ await open('/production-schedules');
+ const buttonStyle = async id => page.locator('#'+id).evaluate(e=>{const c=getComputedStyle(e);return {height:c.height,padding:c.padding,border:c.border,borderRadius:c.borderRadius,fontSize:c.fontSize,color:c.color};});
+ const refreshStyle=await buttonStyle('schedule-refresh');
+ await page.locator('#export-schedule').evaluate(e=>e.disabled=false);
+ assert.deepEqual(await buttonStyle('export-schedule'),refreshStyle);
+ await page.screenshot({path:path.join(__dirname,'trace-schedule-buttons.png'),fullPage:true});
+ await open('/master-data/transport');
+ assert.deepEqual(await buttonStyle('refresh-factory-transport'),refreshStyle);
+ assert.deepEqual(errors,[]);console.log('Browser smoke passed: paging, tabs, carton columns, transport spacing, packaging rows.');
+ await browser.close();
+})().catch(e=>{console.error(e);process.exit(1);});
