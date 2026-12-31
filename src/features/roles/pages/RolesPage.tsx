@@ -1,7 +1,8 @@
+import { ListExcelButton } from '@/shared/ui/ListExcelButton';
 import { SimpleTable } from '@/shared/ui';
 import { useCallback, useEffect, useState, useMemo } from 'react';
-import { AdvancedFilterCard, Button, Card, ConfirmDialog, Input, PageHeader } from '@/shared/ui';
-import { Shield, Plus, Search, Users, Layers, AlertCircle, RefreshCw, Smartphone, Monitor } from 'lucide-react';
+import { AdvancedFilterCard, Button, Card, ConfirmDialog, Input, PageHeader, Tabs } from '@/shared/ui';
+import { Shield, Plus, Search, Users, Layers, AlertCircle, RefreshCw, Smartphone, Monitor, RotateCcw } from 'lucide-react';
 import { roleApi } from '../api';
 import { RoleDialog } from '../components/RoleDialog';
 import {
@@ -206,69 +207,7 @@ export function RolesPage() {
           />
         </div>
 
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          <span style={{ fontSize: 13, color: '#64748b', marginRight: 4 }}>Nền tảng:</span>
-          <button
-            type="button"
-            onClick={() => setPlatformFilter('all')}
-            style={{
-              padding: '6px 12px',
-              fontSize: 13,
-              borderRadius: 6,
-              border: '1px solid',
-              borderColor: platformFilter === 'all' ? '#0f766e' : '#e2e8f0',
-              backgroundColor: platformFilter === 'all' ? '#f0fdfa' : '#fff',
-              color: platformFilter === 'all' ? '#0f766e' : '#475569',
-              fontWeight: platformFilter === 'all' ? 600 : 500,
-              cursor: 'pointer',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            Tất cả ({roles.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setPlatformFilter('web')}
-            style={{
-              padding: '6px 12px',
-              fontSize: 13,
-              borderRadius: 6,
-              border: '1px solid',
-              borderColor: platformFilter === 'web' ? '#0284c7' : '#e2e8f0',
-              backgroundColor: platformFilter === 'web' ? '#f0f9ff' : '#fff',
-              color: platformFilter === 'web' ? '#0284c7' : '#475569',
-              fontWeight: platformFilter === 'web' ? 600 : 500,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              transition: 'all 0.15s ease',
-            }}
-          >
-            <Monitor size={14} /> Cổng Web ({webRolesCount})
-          </button>
-          <button
-            type="button"
-            onClick={() => setPlatformFilter('mobile')}
-            style={{
-              padding: '6px 12px',
-              fontSize: 13,
-              borderRadius: 6,
-              border: '1px solid',
-              borderColor: platformFilter === 'mobile' ? '#7c3aed' : '#e2e8f0',
-              backgroundColor: platformFilter === 'mobile' ? '#f5f3ff' : '#fff',
-              color: platformFilter === 'mobile' ? '#7c3aed' : '#475569',
-              fontWeight: platformFilter === 'mobile' ? 600 : 500,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              transition: 'all 0.15s ease',
-            }}
-          >
-            <Smartphone size={14} /> Ứng dụng Di động ({mobileRolesCount})
-          </button>
-        </div>
+        <Button type="button" onClick={() => { setSearch(''); setPlatformFilter('all'); }}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
       </AdvancedFilterCard>
 
       {/* Error alert */}
@@ -296,12 +235,22 @@ export function RolesPage() {
             <Button variant="ghost" onClick={loadRoles} disabled={loading} aria-label="Tải lại">
               <RefreshCw size={16} className={loading ? 'spin' : ''} />
             </Button>
+            <ListExcelButton title="Danh sách vai trò" disabled={loading || !filteredRoles.length}
+              headers={['Mã vai trò', 'Vai trò', 'Số người dùng', 'Mô tả']}
+              rows={() => filteredRoles.map(role => [role.code, role.name, role.userCount, role.description])} />
             <Button variant="primary" onClick={handleCreateClick}>
               <Plus size={16} style={{ marginRight: 6 }} />
               Tạo vai trò mới
             </Button>
           </div>
         }>
+        <div style={{ padding: '16px 20px' }}>
+          <Tabs variant="pills" value={platformFilter} onChange={setPlatformFilter} items={[
+            { key: 'all', label: 'Tất cả', count: roles.length },
+            { key: 'web', label: 'Cổng Web', count: webRolesCount, icon: <Monitor size={14} /> },
+            { key: 'mobile', label: 'Ứng dụng Di động', count: mobileRolesCount, icon: <Smartphone size={14} /> },
+          ]} />
+        </div>
         <div className="table-responsive">
           <SimpleTable paginate onRowClick={({ role }) => handleEditClick(role)} rows={filteredRoles.map((role) => {
                   const isAdmin = role.code.toLowerCase() === 'admin';

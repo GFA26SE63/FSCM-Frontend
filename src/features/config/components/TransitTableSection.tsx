@@ -81,7 +81,7 @@ export function TransitTableSection({ current }: { current: TransitTable }) {
   const [addDraft, setAddDraft] = useState<BandDraft | null>(null);
   const publish = usePublishTransitTable();
   const history = useTransitHistory();
-  const bulk = useBulkDelete(draft, indexes => setDraft(current => current.filter((_, index) => !indexes.has(index))), { pending: publish.isPending });
+  const bulk = useBulkDelete(draft, indexes => setDraft(current => current.filter((_, index) => !indexes.has(index))), { pending: publish.isPending, inHeader: true });
 
   const errors = validateTransitTable(draft, servingKm, effectiveFrom, current.effectiveFrom);
   const draftErrors = validateTransitTable(draft, servingKm, minimumVersionDate(current.effectiveFrom), current.effectiveFrom);
@@ -131,27 +131,27 @@ export function TransitTableSection({ current }: { current: TransitTable }) {
         columns={[
           bulk.column,
           {
-            header: 'Từ (km)', width: '110px',
+            header: 'Từ (km)',
             cell: (_, i) => <Input className="inp-sm" inputMode="decimal" aria-label={`Từ km dòng ${i + 1}`} value={draft[i].minKm} onChange={(e) => set(i, { minKm: e.target.value })} />,
           },
           {
-            header: 'Đến (km)', width: '110px',
+            header: 'Đến (km)',
             cell: (_, i) => <Input className="inp-sm" inputMode="decimal" aria-label={`Đến km dòng ${i + 1}`} value={draft[i].maxKm} onChange={(e) => set(i, { maxKm: e.target.value })} />,
           },
           {
-            header: 'Soạn (phút)', width: '120px',
+            header: 'Soạn (phút)',
             cell: (_, i) => <Input className="inp-sm" inputMode="numeric" aria-label={`Thời gian soạn dòng ${i + 1}`} value={draft[i].handlingMinutes} onChange={(e) => set(i, { handlingMinutes: e.target.value })} />,
           },
           {
-            header: 'Vận chuyển (phút)', width: '150px',
+            header: 'Vận chuyển (phút)',
             cell: (_, i) => <Input className="inp-sm" inputMode="numeric" aria-label={`Thời gian vận chuyển dòng ${i + 1}`} value={draft[i].transitMinutes} onChange={(e) => set(i, { transitMinutes: e.target.value })} />,
           },
           {
-            header: 'Chi phí ước tính (VND)', width: '180px',
+            header: 'Chi phí ước tính (VND)',
             cell: (_, i) => <Input className="inp-sm" inputMode="numeric" aria-label={`Chi phí ước tính dòng ${i + 1}`} value={draft[i].cost} onChange={(e) => set(i, { cost: e.target.value })} />,
           },
           {
-            header: '', width: '60px',
+            header: 'Thao tác', width: '100px',
             cell: (_, i) => (
               <Button size="sm" variant="danger" disabled={publish.isPending} onClick={() => bulk.remove([i])}>Xoá</Button>
             ),
@@ -159,17 +159,18 @@ export function TransitTableSection({ current }: { current: TransitTable }) {
         ]}
       />
 
+      <div className="config-actions config-save-actions transit-editor-actions">
+        {bulk.actions}
+        {bulk.footerDelete}
+        <Button variant="primary" disabled={draft.length === 0 || publish.isPending} onClick={() => setPublishOpen(true)}>
+          Phát hành phiên bản mới
+        </Button>
+      </div>
       </div>
 
       {draftErrors.length > 0 && <Callout tone="warn">
         <ul>{draftErrors.map(error => <li key={error}>{error}</li>)}</ul>
       </Callout>}
-      <div className="config-actions">
-        {bulk.actions}
-        <Button variant="primary" disabled={draft.length === 0 || publish.isPending} onClick={() => setPublishOpen(true)}>
-          Phát hành phiên bản mới
-        </Button>
-      </div>
 
       <section className="transit-history" aria-label="Lịch sử bảng vận chuyển">
         <h3 className="sec">Lịch sử</h3>

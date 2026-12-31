@@ -15,22 +15,23 @@ const fields: { key: keyof PasswordResetPolicy; label: string; hint: string; min
 
 export function PasswordResetPolicyForm({ initial }: { initial: PasswordResetPolicy }) {
   const [draft, setDraft] = useState(() => Object.fromEntries(fields.map(field => [field.key, String(initial[field.key])])));
+  const dirty = fields.some(field => draft[field.key] !== String(initial[field.key]));
   const save = useSaveConfigurationEntries();
   const valid = fields.every(field => integerInRange(draft[field.key], field.min, field.max));
   const { showErrors, validate } = useSaveValidation(valid, draft);
   return <Card title="Quy tắc đặt lại mật khẩu">
     <div className="config-section-body">
-      <div className="config-fields config-fields--three">
+      <div className="config-fields config-fields--two">
         {fields.map(field => <FormField key={field.key} label={field.label} hint={`Số nguyên từ ${field.min} đến ${field.max}. ${field.hint}`}>
           <Input inputMode="numeric" value={draft[field.key]} onChange={event => setDraft({ ...draft, [field.key]: event.target.value })} />
         </FormField>)}
       </div>
       {showErrors && <Callout tone="danger">Kiểm tra các giới hạn trước khi lưu.</Callout>}
       {save.error && <Callout tone="danger">{save.error.message}</Callout>}
-      <div className="config-actions"><Button variant="primary" loading={save.isPending} onClick={() => {
+      <div className="config-actions"><Button variant="primary" disabled={!dirty} loading={save.isPending} onClick={() => {
         if (save.isPending || !validate()) return;
         save.mutate([{ key: 'auth.password_reset', value: Object.fromEntries(fields.map(field => [field.key, Number(draft[field.key])])) }]);
-      }}>Lưu quy tắc</Button></div>
+      }}>Lưu</Button></div>
     </div>
   </Card>;
 }

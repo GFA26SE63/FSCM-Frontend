@@ -1,3 +1,5 @@
+import { RotateCcw } from 'lucide-react';
+import { Link } from '@/shared/router/compat';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/shared/auth/AuthContext';
@@ -88,14 +90,14 @@ export function ReplenishmentRequestsPanel() {
         options={[{ value: '', label: 'Tất cả trạng thái' }, ...Object.entries(replenishmentStatusLabels).map(([value, label]) => ({ value, label }))]} /></label>
       <label className="lbl">Kho nhận<SearchSelect ariaLabel="Kho nhận" value={warehouse} onChange={setWarehouse} placeholder="Tất cả kho"
         options={[{ value: '', label: 'Tất cả kho' }, ...warehouses.map(value => ({ value, label: value }))]} /></label>
-      <Button type="button" onClick={() => { setSearch(''); setStatus(''); setWarehouse(''); }}>Xóa lọc</Button>
+      <Button type="button" onClick={() => { setSearch(''); setStatus(''); setWarehouse(''); }}><RotateCcw size={16} aria-hidden />Xóa lọc</Button>
     </AdvancedFilterCard>
     <Card title="Yêu cầu sản xuất bù hàng" actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
     <QueryState query={query}>{() => {
       return <div className="stack">
         <SimpleTable rows={rows} empty="Không có yêu cầu sản xuất bù phù hợp." columns={[
         { header: 'Mã yêu cầu', cell: row => row.code },
-        { header: 'Đơn / nguồn', cell: row => row.orderCode ?? 'Tạo thủ công' },
+        { header: 'Đơn / nguồn', cell: row => row.orderId ? <Link to={`/orders/${row.orderId}`}>{row.orderCode}</Link> : row.orderCode ?? 'Tạo thủ công' },
         { header: 'SKU', cell: row => `${row.sku} · ${row.productName}` },
         { header: 'Kho nhận', cell: row => row.warehouseCode },
         { header: 'Số thùng', cell: row => row.quantity },
@@ -210,8 +212,8 @@ export function ReplenishmentCreateCard() {
         placeholder="Mã đơn, SKU, tên sản phẩm…" /></label>
       <label className="lbl">Kho<SearchSelect ariaLabel="Kho" value={warehouse} onChange={setWarehouse} placeholder="Tất cả kho"
         options={[{ value: '', label: 'Tất cả kho' }, ...warehouses.map(value => ({ value, label: value }))]} /></label>
-      <Button type="button" onClick={() => { setSearch(''); setWarehouse(''); setOnlyShort(true); }}>Xóa lọc</Button>
       <ToggleSwitch label="Chỉ hiện đơn cần sản xuất" checked={onlyShort} onChange={setOnlyShort} />
+      <Button type="button" onClick={() => { setSearch(''); setWarehouse(''); setOnlyShort(true); }}><RotateCcw size={16} aria-hidden />Xóa lọc</Button>
     </AdvancedFilterCard>}
   <Card title="Tạo phiếu yêu cầu sản xuất bù" actions={<div className="row-wrap">
     {mayBatch && <Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
@@ -222,9 +224,9 @@ export function ReplenishmentCreateCard() {
       <p className="muted">Các đơn khiếu nại đang chờ giao bù hoặc đổi hàng. Tồn kho được trừ dần theo thứ tự đơn; chỉ đơn còn thiếu hàng mới chọn được.</p>
       <SimpleTable paginate={false} rows={rows} empty={all.length === 0 ? 'Chưa có ca giao bù hoặc đổi hàng nào đang chờ.' : 'Không có đơn phù hợp bộ lọc.'} columns={[
         { header: 'Chọn',
-          width: '44px', cell: row => <input type="checkbox" aria-label={`Chọn đơn ${row.orderCode}`} checked={selected.includes(row.claimId) && pickable(row)}
+          width: '70px', cell: row => <input type="checkbox" aria-label={`Chọn đơn ${row.orderCode}`} checked={selected.includes(row.claimId) && pickable(row)}
             disabled={!pickable(row) || create.isPending} onChange={() => toggle(row.claimId)} /> },
-        { header: 'Đơn hàng', cell: row => row.orderCode },
+        { header: 'Đơn hàng', cell: row => row.orderId ? <Link to={`/orders/${row.orderId}`}>{row.orderCode}</Link> : row.orderCode },
         { header: 'SKU', cell: row => `${row.sku} · ${row.productName}` },
         { header: 'Kho', cell: row => row.warehouseCode },
         { header: 'Cần giao bù', cell: row => `${row.outstanding} thùng` },

@@ -43,6 +43,5 @@ export function RoleAssignmentDialog({ user, onClose, onSaved }: {
       <Select value={role} disabled={busy || loading} options={roles.map(item => ({ value: item.code, label: `${item.name} (${item.code})` }))}
         onChange={event => setRole(event.target.value)} />
     </FormField>
-    <p className="muted">Quyền mới có hiệu lực ngay. Sau khi đổi vai trò, kiểm tra lại kho, khu vực hoặc nhà bán lẻ được phân công.</p>
   </Modal>;
 }

@@ -6,3 +6,5 @@
 .delivery-planning-table th:last-child { width: 27%; }
 .delivery-planning-table td { vertical-align: top; }
 .delivery-planning-table td p { margin: 0 0 8px; }
+.delivery-planning-actions { margin-bottom: 20px; }
+.planning-queue-filters .filter-grid > .planning-queue-search { flex: 2 1 360px; }

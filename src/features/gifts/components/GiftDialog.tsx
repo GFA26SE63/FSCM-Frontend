@@ -19,20 +19,18 @@ const integer = (value: unknown, minimum: number) => {
 
 export function GiftDialog({ gift, programs, statusError, imageFile, targetStatus, onClose, onSubmit }: Props) {
   return <FormDialog
-    open width={560} columns={2}
+    open width={900} columns={2}
     title={gift ? `Sửa quà ${gift.code}` : 'Thêm quà'}
     submitLabel="Lưu quà"
     initial={{ name: gift?.name ?? '', description: gift?.description ?? '', imageUrl: gift?.imageUrl ?? '', imageFile: imageFile ?? null,
       points: gift?.points ?? '', stock: gift?.stock ?? '', unlimited: gift ? gift.stock === null : false,
       status: targetStatus ?? gift?.status ?? 'Active', loyaltyProgramId: gift?.loyaltyProgramId ?? '' }}
     note={statusError ? <Callout tone="warn">{statusError} Quà đã tồn tại; lưu lại sẽ cập nhật quà này.</Callout>
-      : 'Điểm và lượng quà được giữ khi nhà bán lẻ gửi yêu cầu; từ chối sẽ trả lại phần đã giữ.'}
+      : undefined}
     fields={[
-      gift ? { key: 'program', type: 'info', label: 'Chương trình khách hàng thân thiết', span: 2,
-        info: () => { const p = programs.find(item => item.id === gift.loyaltyProgramId); return p ? `${p.code} · ${p.name}` : gift.loyaltyProgramId; } }
-        : { key: 'loyaltyProgramId', type: 'select', label: 'Chương trình khách hàng thân thiết', required: true, span: 2,
+      ...(!gift ? [{ key: 'loyaltyProgramId', type: 'select' as const, label: 'Chương trình', required: true, span: 2 as const,
           options: [{ value: '', label: 'Chọn chương trình khách hàng thân thiết', disabled: true },
-            ...programs.map(p => ({ value: p.id, label: `${p.code} · ${p.name}` }))] },
+            ...programs.map(p => ({ value: p.id, label: `${p.code} · ${p.name}` }))] }] : []),
       { key: 'name', label: 'Tên quà', required: true, span: 2,
         validate: value => String(value).trim().length < 2 || String(value).trim().length > 200 ? 'Tên quà từ 2 đến 200 ký tự.' : undefined },
       { key: 'description', label: 'Mô tả', type: 'textarea', span: 2 },

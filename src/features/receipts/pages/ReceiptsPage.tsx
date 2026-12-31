@@ -1,3 +1,4 @@
+import { RotateCcw } from 'lucide-react';
 import { getWarehouseIdsInRegion, WarehouseRegionFilters } from '@/features/warehouses/components/WarehouseRegionFilters';
 import { useWarehouseFilterOptions } from '@/features/warehouses/hooks';
 import { useMemo, useState } from 'react';
@@ -41,7 +42,7 @@ export function ReceiptsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const { params } = useQueryParams();
+  const { params, setParams } = useQueryParams();
 
   const after = params.get('after') ?? undefined;
   const before = after ? undefined : (params.get('before') ?? undefined);
@@ -230,6 +231,7 @@ export function ReceiptsPage() {
         <WarehouseRegionFilters warehouses={filterWarehouses} warehouseLabel="Kho nhận"
             warehouseId={warehouseId} regionId={regionId} onWarehouseChange={setWarehouseId} onRegionChange={setRegionId} />
         <label className="lbl">Thời gian tạo<Select value={activeSort?.field === 'createdAt' ? activeSort.direction : 'desc'} onChange={e => sortProps.onChange('createdAt', e.target.value as 'desc' | 'asc')} options={[{ value: 'desc', label: 'Mới nhất' }, { value: 'asc', label: 'Cũ nhất' }]} /></label>
+        <Button type="button" onClick={() => setParams({ status: null, wh: null, region: null, q: null, sort: null, after: null, before: null, page: null })}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
       </AdvancedFilterCard>
 
       <DataTable

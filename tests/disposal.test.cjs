@@ -42,7 +42,7 @@ function formHarness(search = '', extraLocks = []) {
     '@/shared/api/errors': { ApiError: class extends Error {} },
     '@/shared/ui': { Button: 'button', Callout: 'callout', Card: 'card', Checkbox: 'checkbox',
       ConfirmDialog: 'confirm', FormField: 'field', Input: 'input', PageHeader: 'header',
-      QueryState: 'query', Select: 'select', SimpleTable: 'table', TextArea: 'textarea' },
+      QueryState: 'query', AdvancedFilterCard: 'filters', SearchSelect: 'search-select', Select: 'select', SimpleTable: 'table', TextArea: 'textarea' },
     '@/shared/lib': { formatCases: String, formatDate: String, formatMoney: String },
     '@/shared/hooks/useInventoryReasonOptions': { useDisposalReasonOptions: () => ({ data: ['Hết hạn', 'Hư hỏng', 'Không đạt chất lượng', 'Thu hồi'] }) },
     '../hooks': {
@@ -82,7 +82,7 @@ function formHarness(search = '', extraLocks = []) {
   const change = (label, value) => {
     if (label === 'Kho') warehouseFilters().onWarehouseChange(value);
     else if (label === 'Vùng') warehouseFilters().onRegionChange(value);
-    else field(label).props.onChange({ target: { value } });
+    else { const control = field(label); control.props.onChange(control.type === 'search-select' ? value : { target: { value } }); }
   };
   async function confirmSubmit() {
     submit();
@@ -183,6 +183,7 @@ test('disposal detail shows the disposed pallet or carton as the main code and s
 
   let lines;
   const mocks = {
+    '@/shared/ui/ListExcelButton': { ListExcelButton: () => null },
     '@/shared/router/compat': { useParams: () => ({ code: 'HUY-TEST' }) },
     '@/shared/lib': { formatCases: String, formatDate: String, formatDateTime: String, formatMoney: String },
     '@/shared/ui': {

@@ -13,7 +13,7 @@ import {
   Callout,
   DataTable,
   PageHeader,
-  Select,
+  SearchSelect,
   Tabs,
   type Column,
 } from '@/shared/ui';
@@ -110,9 +110,9 @@ export function FleetPage() {
     <>
       <label className="lbl">
         Trạng thái
-        <Select
+        <SearchSelect searchable={false}
           value={activity}
-          onChange={(e) => setActivity(e.target.value as FleetActivity)}
+          onChange={value => setActivity(value as FleetActivity)}
           options={[
             { value: '', label: 'Tất cả' },
             { value: 'active', label: 'Hoạt động' },

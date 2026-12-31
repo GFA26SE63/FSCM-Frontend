@@ -9,6 +9,7 @@ export interface ReplenishmentRequest {
   /** Trống khi tạo thủ công, không gắn với khiếu nại. */
   claimId?: string | null;
   orderCode?: string | null;
+  orderId?: string | null;
   reason?: string | null;
   sku: string;
   productName: string;
@@ -47,6 +48,7 @@ export interface ReplenishmentOptions {
 export interface ReplenishmentShortage {
   claimId: string;
   orderCode: string;
+  orderId?: string;
   sku: string;
   productName: string;
   warehouseId: string;

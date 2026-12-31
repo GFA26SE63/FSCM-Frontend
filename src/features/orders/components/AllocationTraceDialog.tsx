@@ -171,7 +171,7 @@ export function AllocationTraceDialog({ order, open, onClose }: {
               >
                 <header>
                   <h4 id={formulaTitleId}>Cách tính điểm phân bổ</h4>
-                  <Button size="sm" onClick={() => formulaDialog.current?.close()}>Đóng</Button>
+                  <Button size="sm" onClick={() => formulaDialog.current?.close()} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>
                 </header>
                 <dl>
                   <dt>HSD</dt>

@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
+import { PageReportContext } from './PageReportContext';
 import { useNavigate } from '@/shared/router/compat';
 import { useReturnToList } from '@/shared/router/listState';
 import { Button } from './Button';
@@ -17,6 +18,7 @@ interface PageHeaderProps {
 }
 
 export function PageHeader({ title, subtitle, back, chips, actions }: PageHeaderProps) {
+  const report = useContext(PageReportContext);
   const navigate = useNavigate();
   const returnToList = useReturnToList();
   return (
@@ -32,6 +34,7 @@ export function PageHeader({ title, subtitle, back, chips, actions }: PageHeader
         {back && subtitle && <span className="page-sub">{subtitle}</span>}
       </div>
       {actions}
+      {!back && report}
     </div>
   );
 }

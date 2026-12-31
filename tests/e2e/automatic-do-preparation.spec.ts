@@ -128,10 +128,20 @@ test('Admin configures the preparation window and retry interval with range vali
   const hours = page.getByLabel('Chuẩn bị trước ngày giao (giờ)', { exact: true });
   await expect(hours).toHaveValue('24');
   await hours.fill('169');
-  const save = page.getByRole('button', { name: 'Lưu cấu hình chuẩn bị DO', exact: true });
-  await expect(save).toBeDisabled();
+  const save = page.getByRole('tabpanel', { name: 'Phân bổ đơn', exact: true }).getByRole('button', { name: 'Lưu', exact: true });
+  await expect(save).toHaveCount(1);
+  await page.getByRole('switch', { name: 'Phục hồi phân bổ bị gián đoạn' }).click();
+  await save.click();
+  await expect(page.getByText('Nhập số nguyên trong giới hạn cho phép.')).toBeVisible();
+  expect(saved).toBeUndefined();
   await hours.fill('12'); await page.getByLabel('Thử lại sau lỗi (phút)', { exact: true }).fill('30');
   await save.click();
-  await expect.poll(() => saved).toEqual({ entries: [{ key: 'delivery.preparation', value: { enabled: true, leadHours: 12, retryMinutes: 30 } }] });
+  await expect.poll(() => saved).toEqual({ entries: [
+    { key: 'allocation.weights', value: { expiry: 0.5, distance: 0.3, coverage: 0.2 } },
+    { key: 'allocation.cutoff_times', value: ['09:00', '13:00', '17:00'] },
+    { key: 'demo.fast_scan_enabled', value: false },
+    { key: 'delivery.preparation', value: { enabled: true, leadHours: 12, retryMinutes: 30 } },
+    { key: 'jobs.allocation_recovery', value: { enabled: false } },
+  ] });
   expect(errors).toEqual([]);
 });

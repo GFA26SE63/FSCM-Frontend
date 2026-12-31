@@ -1,4 +1,4 @@
-import { Modal, SimpleTable, Tabs } from '@/shared/ui';
+import { Modal, SimpleTable, Tabs, SearchSelect } from '@/shared/ui';
 import { useState } from 'react';
 
 import { errorMessage } from '@/shared/api/errors';
@@ -119,35 +119,18 @@ function AuthorizedQrLabelsPanel({
 
   return (
     <section className="card" style={{ padding: 16 }}>
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          marginBottom: 12,
-        }}
-      >
-        <div>
-          <h2 className="sec">
-            Mã QR lô hàng{batchCode ? ` · ${batchCode}` : ''}
-          </h2>
+      <h2 className="sec">Mã QR lô hàng{batchCode ? ` · ${batchCode}` : ''}</h2>
+      {hasUnassignedLock && <p role="status" className="muted">
+        Có {unassignedQuantity.toLocaleString('vi-VN')} thùng bị khóa theo số lượng của cả lô. Phiếu khóa chưa chỉ định mã thùng.
+      </p>}
 
-          <div className="muted small">
-            Tem QR được tự sinh cho toàn bộ hàng khi duyệt phiếu nhập kho. In lại dùng mã tem hiện có, không tạo thêm hàng tồn.
-            {' '}Tem đã tách giữ số lượng ban đầu để lưu lịch sử; chỉ dùng và in các tem con mới.
-          </div>
-        </div>
-
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 8,
-          }}
-        >
-
+      <div className="row-wrap" style={{ gap: 8, marginBlock: 16, alignItems: 'flex-end' }}>
+        <strong style={{ marginRight: 'auto' }}>Danh sách thùng carton</strong>
+        <label className="lbl" style={{ minWidth: 200 }}>Sắp xếp
+          <SearchSelect searchable={false} value={sort} ariaLabel="Sắp xếp thùng"
+            onChange={value => setSort(value as CartonSort)}
+            options={[{ value: 'codeAsc', label: 'Mã tem A-Z' }, { value: 'codeDesc', label: 'Mã tem Z-A' }, { value: 'status', label: 'Trạng thái' }]} />
+        </label>
           {canPrint && (
             <button
               type="button"
@@ -179,13 +162,8 @@ function AuthorizedQrLabelsPanel({
           >
             {query.isFetching ? 'Đang tải…' : 'Tải lại'}
           </button>
-        </div>
+
       </div>
-
-      {hasUnassignedLock && <p role="status" className="muted">
-        Có {unassignedQuantity.toLocaleString('vi-VN')} thùng bị khóa theo số lượng của cả lô. Phiếu khóa chưa chỉ định mã thùng.
-      </p>}
-
       {query.isPending ? (
         <p role="status">Đang tải danh sách tem…</p>
       ) : query.error ? (
@@ -214,16 +192,6 @@ function AuthorizedQrLabelsPanel({
         </div>
       ) : (
         <div className="qr-carton-list">
-          <div className="row-wrap" style={{ gap: 8, marginBottom: 12 }}>
-            <strong>Danh sách thùng carton</strong>
-            <label className="lbl" style={{ marginLeft: 'auto' }}>Sắp xếp
-              <select className="inp" value={sort} onChange={event => setSort(event.target.value as CartonSort)}>
-                <option value="codeAsc">Mã tem A-Z</option>
-                <option value="codeDesc">Mã tem Z-A</option>
-                <option value="status">Trạng thái</option>
-              </select>
-            </label>
-          </div>
           {statusTabs}
           <SimpleTable compact paginate resetPageKey={status + ':' + sort}
             rows={tableLabels.map(label => ({ label, printable: isPrintableLabel(label) }))}

@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { X } from 'lucide-react';
 import { Button } from './Button';
 import { UrlStateScope } from './urlStateScope';
 
@@ -90,7 +91,7 @@ function OpenModal({ title, subtitle, onClose, children, footer, width = 520, wi
             <div id={titleId} className="modal-title">{title}</div>
             {subtitle && <div className="muted small">{subtitle}</div>}
           </div>
-          <Button disabled={busy} onClick={dismiss} aria-label="Đóng">Đóng</Button>
+          <Button disabled={busy} onClick={dismiss} aria-label="Đóng" title="Đóng" className="modal-close"><X size={18} aria-hidden /></Button>
         </div>
         <div className="modal-bd">
           <UrlStateScope.Provider value={false}>{children}</UrlStateScope.Provider>

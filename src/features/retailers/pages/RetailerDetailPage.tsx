@@ -1,3 +1,4 @@
+import { ListExcelButton } from '@/shared/ui/ListExcelButton';
 import { DeliveryPolicyCard } from '../components/DeliveryPolicyCard';
 import { ImagePreview } from '@/shared/ui/ImagePreview';
 import { useAuth } from '@/shared/auth/AuthContext';
@@ -55,7 +56,13 @@ function DebtTab({ retailer }: { retailer: Retailer }) {
           'Chưa có thông tin'
         )}
       </Card>
-      <Card title="Đơn hàng công nợ" flush actions={<Button loading={rec.isFetching} onClick={() => void rec.refetch()}>Tải lại</Button>}>
+      <Card title="Đơn hàng công nợ" flush actions={<div className="row-wrap">
+        <Button loading={rec.isFetching} onClick={() => void rec.refetch()}>Tải lại</Button>
+        <ListExcelButton title="Đơn hàng công nợ" disabled={rec.isFetching || !rec.data?.length}
+          headers={['Mã đơn', 'Kỳ hạn', 'Ngày nhận', 'Hạn thanh toán', 'Giá trị điều chỉnh', 'Còn phải thu', 'Trạng thái']}
+          rows={() => (rec.data ?? []).map(r => [r.orderCode, r.creditTermDays, r.deliveredDate, r.dueDate,
+            r.adjustedAmount ?? r.total, r.outstandingAmount ?? r.outstanding, r.status])} />
+      </div>}>
         <QueryState query={rec}>
           {(rows) => <>
             <SimpleTable
@@ -146,7 +153,6 @@ function RetailerView({ r }: { r: Retailer }) {
       <PageHeader
         back="/retailers"
         title={r.code ? `${r.code} · ${r.name}` : r.name || 'Nhà bán lẻ'}
-        subtitle={r.address || 'Chưa có thông tin địa chỉ'}
         chips={<StatusChip domain="active" value={r.status} />}
         actions={
           (tab === 'info' && mayEdit) || mayOpenLinkedAccount || mayReview || mayDeactivate || mayReactivate ? (

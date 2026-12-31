@@ -14,7 +14,7 @@ interface Props {
 }
 
 export function VehicleDialog({ vehicle, onClose }: Props) {
-  const warehouses = useFleetWarehouses(!vehicle);
+  const warehouses = useFleetWarehouses(true);
   const create = useCreateVehicle();
   const update = useUpdateVehicle();
 
@@ -51,7 +51,8 @@ export function VehicleDialog({ vehicle, onClose }: Props) {
           },
           {
             key: 'warehouseId',
-            label: 'Kho quản lý (ID)',
+            label: 'Kho quản lý',
+            info: () => { const warehouse = warehouses.data?.find(item => item.id === vehicle!.warehouseId); return warehouse ? `${warehouse.name} · ${warehouse.code}` : warehouses.isPending ? 'Đang tải tên kho…' : 'Chưa xác định kho'; },
             type: 'info' as const,
           },
         ]
@@ -59,7 +60,8 @@ export function VehicleDialog({ vehicle, onClose }: Props) {
           {
             key: 'warehouseId',
             label: 'Kho quản lý',
-            type: 'select' as const,
+            type: 'search' as const,
+            menuMaxHeight: 120,
             required: true,
             options: [
               { value: '', label: 'Chọn kho quản lý', disabled: true },
@@ -108,12 +110,8 @@ export function VehicleDialog({ vehicle, onClose }: Props) {
       open
       title={vehicle ? `Sửa xe ${vehicle.plateNumber}` : 'Thêm xe'}
       width={640}
+      height={vehicle ? undefined : 360}
       submitLabel={vehicle ? 'Lưu thay đổi' : 'Thêm xe'}
-      note={
-        vehicle
-          ? 'Kho quản lý và biển số không thay đổi sau khi tạo.'
-          : 'Xe mới được tạo ở trạng thái hoạt động.'
-      }
       initial={
         vehicle
           ? { ...vehicle }

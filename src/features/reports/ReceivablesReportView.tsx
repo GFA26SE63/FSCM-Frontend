@@ -1,3 +1,4 @@
+import { Download, RotateCcw } from 'lucide-react';
 import { defaultDashboardDates } from '@/features/dashboard/dashboardModel';
 import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
 import { listRegionReads } from '@/shared/api/directoryReads';
@@ -142,7 +143,7 @@ export function ReceivablesReportView() {
           <input type="checkbox" checked={draft.includeSettled} onChange={e => setDraft(f => ({ ...f, includeSettled: e.target.checked }))} />
           <span>Gồm đơn đã tất toán</span>
         </label>
-        <Button onClick={clearFilters}>Xóa lọc</Button>
+        <Button onClick={clearFilters}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
       </AdvancedFilterCard>
 
       <ExportErrorCallout message={exportError} />
@@ -189,7 +190,7 @@ export function ReceivablesReportView() {
 
                 <Card title={view === 'invoices' ? `Danh sách đơn công nợ · Tính đến ${formatDate(data.asOfDate)}` : 'Tổng hợp công nợ theo Nhà bán lẻ'} actions={<div className="row-wrap">
                     <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={dateInvalid}>Tải lại</Button>
-                    <Button disabled={dateInvalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>Xuất Excel</Button>
+                    <Button disabled={dateInvalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}><Download size={16} aria-hidden /> Xuất Excel</Button>
                     {isGlobal && <Button onClick={() => navigate('/debts')}>Mở màn hình Công nợ</Button>}
                   </div>}>
                   <div className="report-table">
@@ -255,7 +256,7 @@ export function ReceivablesReportView() {
         </QueryState>
       )}
 
-      <Modal open={!!selectedInvoice} width={1060} title={selectedInvoice ? `Chi tiết công nợ · ${selectedInvoice.orderCode}` : ''} onClose={() => setSelectedInvoice(null)} footer={<Button onClick={() => setSelectedInvoice(null)}>Đóng</Button>}>
+      <Modal open={!!selectedInvoice} width={1060} title={selectedInvoice ? `Chi tiết công nợ · ${selectedInvoice.orderCode}` : ''} onClose={() => setSelectedInvoice(null)} footer={<Button onClick={() => setSelectedInvoice(null)} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>}>
         {selectedInvoice && (
           <Fields cols={3} items={[
             { label: 'Đơn hàng', value: selectedInvoice.orderCode },

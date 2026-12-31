@@ -1,6 +1,6 @@
 import { loadBatchInventory } from '@/features/inventory/inventoryGraphql';
 import { getRegionRead, listUserOptions, listRegionReads, listRetailerLocations } from '@/shared/api/directoryReads';
-import { patch, post, put } from "@/shared/api/http";
+import { del, patch, post, put } from "@/shared/api/http";
 import { graphql } from "@/shared/api/graphql";
 import { ApiError } from "@/shared/api/errors";
 import type {
@@ -296,6 +296,7 @@ function normalizeWarehouse(raw: RawWarehouse): Warehouse {
     keeperId,
     keeperName,
     keeperNames: keeperNamesOf(raw.keepers),
+    keeperIds: (raw.keepers ?? []).map(keeper => keeper.userId).filter((id): id is string => !!id),
     capacityPallets: Number(raw.capacityPallets ?? raw.capacity ?? 0),
     minStock:
       !Number.isNaN(minStockVal) && minStockVal > 0
@@ -679,7 +680,8 @@ export const warehouseApi = {
   async create(body: WarehouseInput): Promise<Warehouse> {
     const codeUpper = body.code.trim().toUpperCase();
     minStockOverrideMap.set(codeUpper, body.minStock);
-    if (body.keeperName || body.keeperId) {
+    if (body.keeperIds !== undefined) keeperOverrideMap.delete(codeUpper);
+    if (body.keeperIds === undefined && (body.keeperName || body.keeperId)) {
       keeperOverrideMap.set(codeUpper, {
         keeperId: body.keeperId ?? null,
         keeperName: body.keeperName ?? null,
@@ -704,7 +706,7 @@ export const warehouseApi = {
     );
 
     if (
-      body.keeperId &&
+      body.keeperIds === undefined && body.keeperId &&
       created.id &&
       isUuid(body.keeperId) &&
       isUuid(created.id)
@@ -722,7 +724,8 @@ export const warehouseApi = {
   async update(idOrCode: string, body: WarehouseInput): Promise<Warehouse> {
     const codeUpper = body.code.trim().toUpperCase();
     minStockOverrideMap.set(codeUpper, body.minStock);
-    keeperOverrideMap.set(codeUpper, {
+    if (body.keeperIds !== undefined) keeperOverrideMap.delete(codeUpper);
+    else keeperOverrideMap.set(codeUpper, {
       keeperId: body.keeperId ?? null,
       keeperName: body.keeperName ?? null,
     });
@@ -749,7 +752,7 @@ export const warehouseApi = {
       }),
     );
 
-    if (body.keeperId && isUuid(body.keeperId) && isUuid(target)) {
+    if (body.keeperIds === undefined && body.keeperId && isUuid(body.keeperId) && isUuid(target)) {
       try {
         await put(`/users/${body.keeperId}/scope/warehouses/${target}`);
       } catch {
@@ -758,6 +761,23 @@ export const warehouseApi = {
     }
 
     return updated;
+  },
+
+  async syncKeepers({ warehouseId, userIds, previousUserIds }: {
+    warehouseId: string; userIds: string[]; previousUserIds: string[];
+  }): Promise<void> {
+    const selected = new Set(userIds);
+    const previous = new Set(previousUserIds);
+    if (![warehouseId, ...selected, ...previous].every(isUuid)) {
+      throw new ApiError(400, 'Phân công không hợp lệ', 'Không xác định được tài khoản thủ kho hoặc kho. Vui lòng tải lại.');
+    }
+    // Add first; a failed request must not silently remove existing assignments.
+    for (const userId of selected) {
+      if (!previous.has(userId)) await put(`/users/${userId}/scope/warehouses/${warehouseId}`);
+    }
+    for (const userId of previous) {
+      if (!selected.has(userId)) await del(`/users/${userId}/scope/warehouses/${warehouseId}`);
+    }
   },
 
   async updateStatus(idOrCode: string, isActive: boolean): Promise<Warehouse> {

@@ -1,8 +1,10 @@
+import { RotateCcw } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { ApiError, errorMessage } from '@/shared/api/errors';
-import { Button, Checkbox, FormField, Input, Modal, Select, TextArea } from '@/shared/ui';
+import { Button, Checkbox, FormField, Input, Modal, AdvancedFilterCard, TextArea } from '@/shared/ui';
+import { WarehouseRegionFilters } from '@/features/warehouses/components/WarehouseRegionFilters';
 import { stocktakesApi } from './api';
 import { stocktakeAccess } from './access';
 import type { Stocktake, StocktakeCreateInput, StocktakeWarehouse } from './types';
@@ -13,6 +15,7 @@ export function CreateStocktake({ open, warehouses, onClose, onCreated }: {
   const { user } = useAuth();
   const access = stocktakeAccess(user);
   const [warehouseId, setWarehouseId] = useState('');
+  const [regionId, setRegionId] = useState('');
   const [batchIds, setBatchIds] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [search, setSearch] = useState('');
@@ -43,16 +46,18 @@ export function CreateStocktake({ open, warehouses, onClose, onCreated }: {
   const frozen = busy || !!attempt;
   const visible = (candidates.data ?? []).filter(item => `${item.batchCode} ${item.sku} ${item.productName}`.toLocaleLowerCase('vi').includes(search.toLocaleLowerCase('vi')));
   return <Modal open={open} title="Tạo phiếu kiểm kê" width={850} onClose={() => { if (!busy) onClose(); }} footer={<>
-    <Button disabled={busy} onClick={onClose}>Đóng</Button>
+    <Button disabled={busy} onClick={onClose} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>
     <Button variant="primary" loading={busy} disabled={!access.create || (!attempt && (!warehouseId || !batchIds.length || candidates.isFetching || candidates.isError))}
       onClick={() => void create()}>{attempt ? 'Thử tạo lại' : 'Tạo phiếu'}</Button>
   </>}>
     <div className="stocktake-form">
       {error && <p role="alert" className="stocktake-error">{error}</p>}
       {attempt && !busy && <p className="stocktake-warning">Yêu cầu trước có thể đã tạo phiếu. Thử tạo lại sẽ dùng cùng yêu cầu để tránh tạo trùng; thông tin đang được giữ nguyên.</p>}
-      <FormField label="Kho kiểm kê" required><Select aria-label="Kho kiểm kê" value={warehouseId} disabled={frozen}
-        placeholder="Chọn kho được phân công" options={warehouses.map(item => ({ value: item.id, label: `${item.code} · ${item.name}` }))}
-        onChange={event => { setWarehouseId(event.target.value); setBatchIds([]); setSearch(''); }} /></FormField>
+      <AdvancedFilterCard><WarehouseRegionFilters warehouses={warehouses} warehouseId={warehouseId} regionId={regionId}
+        warehouseLabel="Kho kiểm kê *" warehouseAllLabel="Chọn kho được phân công" disabled={frozen}
+        onRegionChange={setRegionId} onWarehouseChange={id => { setWarehouseId(id); setBatchIds([]); setSearch(''); }} />
+        <Button type="button" disabled={frozen} onClick={() => { setWarehouseId(''); setRegionId(''); setBatchIds([]); setSearch(''); }}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
+      </AdvancedFilterCard>
       <FormField label="Ghi chú"><TextArea value={note} maxLength={1000} disabled={frozen} onChange={event => setNote(event.target.value)} rows={2} /></FormField>
       <p>Chọn lô để chụp số tồn vật lý tại thời điểm tạo phiếu. Số tồn bao gồm hàng đã giữ và đang khóa. Đơn vị: thùng.</p>
       {!!warehouseId && !access.candidates && <p role="alert">Bạn chưa có quyền xem lô kiểm kê.</p>}

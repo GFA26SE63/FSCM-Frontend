@@ -33,8 +33,6 @@ export function ProgramDialog({ program, onClose }: Props) {
             </div>
           </FormField> };
     }),
-    { key: 'validityHint', label: '', type: 'custom', span: 2,
-      render: () => <p className="note">Ngày theo dd/mm/yyyy, giờ Việt Nam (UTC+7).</p> },
     { key: 'retailerIds', label: 'Nhà bán lẻ áp dụng', type: 'custom', span: 2,
       validate: validate('retailerIds'),
       render: (values, set, error) => <ProgramRetailerPicker value={values.retailerIds}
@@ -46,7 +44,6 @@ export function ProgramDialog({ program, onClose }: Props) {
   return <FormDialog open width={780} title={program ? `Sửa chương trình ${program.code}` : 'Tạo chương trình tích điểm'}
     submitLabel={program ? 'Lưu thay đổi' : 'Tạo chương trình'}
     initial={programInitial(program)} fields={fields}
-    note="Chương trình mới chưa được kích hoạt. Quy đổi điểm làm tròn xuống theo máy chủ."
     onClose={onClose}
     onSubmit={async (values) => {
       assertPermission(user, 'loyalty.manage');

@@ -1,3 +1,4 @@
+import { Download, RotateCcw } from 'lucide-react';
 import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
 import { PagedRows } from '@/shared/pagination/components/PagedRows';
 import { listWarehouseOptions } from '@/shared/api/directoryReads';
@@ -161,7 +162,7 @@ export function WarehouseReportPage() {
       Tải lại
     </Button>
     <Button disabled={!!invalid || !report.data || report.isFetching} loading={exporting} onClick={() => void exportExcel()}>
-      Xuất Excel
+      {!exporting && <Download size={16} aria-hidden />} Xuất Excel
     </Button>
     {canCreateTransfer && (
       <Button variant="primary" onClick={() => history.push('/warehouse-transfers/new')}>
@@ -235,7 +236,7 @@ export function WarehouseReportPage() {
           <Button onClick={() => setPickerOpen(true)} disabled={options.length === 0}>
             Chọn kho ({formatNumber(picked.length)}/{formatNumber(options.length)})
           </Button>
-          <Button onClick={() => { clearFilters(); setInitializedPick(false); setSelectedProductId(''); }}>Xóa lọc</Button>
+          <Button onClick={() => { clearFilters(); setInitializedPick(false); setSelectedProductId(''); }}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
         </div>
       </AdvancedFilterCard>
 
@@ -734,7 +735,7 @@ export function WarehouseReportPage() {
                 Tạo phiếu điều chuyển ({selectedSkuRow.transferSuggestion.fromCode} → {selectedSkuRow.transferSuggestion.toCode})
               </Button>
             )}
-            <Button onClick={() => setSelectedSkuRow(null)}>Đóng</Button>
+            <Button onClick={() => setSelectedSkuRow(null)} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>
           </div>
         }
       >
@@ -774,7 +775,7 @@ export function WarehouseReportPage() {
         title={selectedCell ? `${selectedCell.product.sku} · ${selectedCell.product.name}` : ''}
         subtitle={selectedCell ? `${selectedCell.warehouse.code} · ${selectedCell.warehouse.name} · ${formatDate(filters.fromDate)} – ${formatDate(filters.toDate)}` : undefined}
         onClose={() => setSelectedCell(null)}
-        footer={<Button onClick={() => setSelectedCell(null)}>Đóng</Button>}
+        footer={<Button onClick={() => setSelectedCell(null)} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>}
       >
         {selectedCell && (
           <div className="stack" style={{ gap: 16 }}>

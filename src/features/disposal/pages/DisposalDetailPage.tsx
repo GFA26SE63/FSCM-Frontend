@@ -1,3 +1,4 @@
+import { ListExcelButton } from '@/shared/ui/ListExcelButton';
 import { useParams } from '@/shared/router/compat';
 import { Card, Fields, PageHeader, QueryState, SimpleTable, StatusChip } from '@/shared/ui';
 import { formatCases, formatDate, formatDateTime, formatMoney } from '@/shared/lib';
@@ -42,7 +43,9 @@ export function DisposalDetailPage() {
               { label: 'Tổng SL / giá trị', value: `${formatCases(d.totalQty)} · ${formatMoney(d.totalValue)}` },
             ]} />
           </Card>
-          <Card title="Hàng đã hủy" flush>
+          <Card title="Hàng đã hủy" flush actions={<ListExcelButton title="Hàng đã hủy" disabled={!d.lines.length}
+            headers={['Đối tượng', 'Mã lô', 'SKU', 'Sản phẩm', 'HSD', 'Số lượng']}
+            rows={() => d.lines.map(line => [line.targetCode || line.batchCode, line.batchCode, line.sku, line.productName, line.expiry, line.qty])} />}>
             <SimpleTable
               rows={d.lines}
               columns={[

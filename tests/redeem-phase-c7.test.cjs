@@ -15,7 +15,7 @@ test('rewardRedemptions: literal paging, newest-first + id tiebreaker', () => {
   assert.ok(gql.includes('order: [{ createdAt: DESC }, { id: DESC }]') && gql.includes('{ id: DESC }]`'));
 });
 test('sort keys equal DataTable column keys and map to scalar fields', () => {
-  assert.ok(/code: 'id',\s*quantity: 'quantity',\s*points: 'redeemedPoints',\s*at: 'createdAt'/.test(gql));
+  assert.ok(/code: 'code',\s*quantity: 'quantity',\s*points: 'redeemedPoints',\s*at: 'createdAt'/.test(gql));
   for (const k of ['code', 'quantity', 'points', 'at']) assert.ok(page.includes(`key: '${k}'`), k);
 });
 test('screen statuses map to the server lifecycle words (Requested=Pending, Done=Completed)', () => {

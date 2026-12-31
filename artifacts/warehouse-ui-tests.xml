@@ -1,0 +1,940 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testcase name="Region deactivation blocking message complies with mandatory business rule" time="0.001617" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\action-standardization.test.cjs"/>
+	<testcase name="WarehousesPage standardizes action columns with ActionDropdown, onRowClick, and &amp;quot;Thao tác&amp;quot; header" time="0.000299" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\action-standardization.test.cjs"/>
+	<testcase name="RegionWarehousesPage standardizes action columns with ActionDropdown, onRowClick, and &amp;quot;Thao tác&amp;quot; header" time="0.000222" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\action-standardization.test.cjs"/>
+	<testcase name="RegionsPage standardizes both sales groups and areas tables with ActionDropdown, onRowClick, and &amp;quot;Thao tác&amp;quot; header" time="0.000236" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\action-standardization.test.cjs"/>
+	<testcase name="Nested detail tables provide standardized onRowClick actions" time="0.000218" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\action-standardization.test.cjs"/>
+	<testcase name="All user-facing occurrences of &amp;quot;Vùng kho&amp;quot; are replaced with &amp;quot;Vùng hoạt động&amp;quot;" time="0.000454" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\action-standardization.test.cjs"/>
+	<testcase name="UT-Warehouse Config-UTCID01/02: Admin warehouse form requires Region and sends no hierarchy or central flags" time="0.000354" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\action-standardization.test.cjs"/>
+	<testcase name="recovery report distinguishes replacement market price from protected charge and links the order by id" time="0.159968" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\allocation-recovery.test.cjs"/>
+	<testcase name="cheaper replacement links its actual refund voucher rather than reporting it as already paid" time="0.031536" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\allocation-recovery.test.cjs"/>
+	<testcase name="handling outcome does not display an invented zero-priced replacement" time="0.037596" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\allocation-recovery.test.cjs"/>
+	<testcase name="allocation page no longer displays or fetches the introductory cutoff schedule" time="0.258319" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\allocation-schedule.test.cjs"/>
+	<testcase name="allocation page splits its three blocks into URL-backed tabs" time="0.001585" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\allocation-tabs.test.cjs"/>
+	<testcase name="forgot-password submits only the normalized email to the backend contract" time="0.260391" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\auth.test.cjs"/>
+	<testcase name="changing a password replaces the tokens without changing the active session" time="0.055900" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\auth.test.cjs"/>
+	<testcase name="reset-password confirms with the emailed token and the new password" time="0.027804" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\auth.test.cjs"/>
+	<testcase name="reset-password page is public and mirrors the backend password rule" time="0.062268" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\auth.test.cjs"/>
+	<testcase name="remember-login UI never persists the password" time="0.000839" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\auth.test.cjs"/>
+	<testcase name="Google sign-in initializes once when the login button is remounted" time="0.029061" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\auth.test.cjs"/>
+	<testcase name="successful login uses the user returned with the session without a second me request" time="0.000968" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\auth.test.cjs"/>
+	<testcase name="1. UI: &amp;quot;Ngày sản xuất&amp;quot; and &amp;quot;Lô NSX&amp;quot; fields are removed from Batch Creation form" time="0.030805" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-creation.test.cjs"/>
+	<testcase name="2. Validation: required-field validations and error messages for mfg date / lot are removed" time="0.000850" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-creation.test.cjs"/>
+	<testcase name="3. Other required fields (Product, Expiration Date, Quantity) still validate strictly" time="0.000408" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-creation.test.cjs"/>
+	<testcase name="4. API Compatibility: Create request matches schema and omits unentered fields without fabricating defaults" time="0.000359" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-creation.test.cjs"/>
+	<testcase name="5. Real API Integration: receiptApi.create attaches Idempotency-Key header and posts to /goods-receipts" time="0.032789" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-creation.test.cjs"/>
+	<testcase name="6. Batch details &amp; ID generation: IdFormat.batch relies strictly on warehouse, SKU and expiration date" time="0.000445" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-creation.test.cjs"/>
+	<testcase name="7. Batch Detail &amp; Expiry Handling: formatDate gracefully formats valid dates and handles empty/default values" time="0.000498" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-creation.test.cjs"/>
+	<testcase name="8. UI Quality &amp; No Mock Data: zero simulated data or technical developer notes in Batch Creation" time="0.000640" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-creation.test.cjs"/>
+	<testcase name="carton rows are shown directly and status counts cover the entire lot" time="0.180386" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="a full Date Tracker hold shows formerly available cartons as locked in the carton list" time="0.154083" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="a two-carton hold among four available cartons shows the held quantity without assigning arbitrary QR codes" time="0.082086" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="available QR labels with an active matching pallet or carton lock display as locked" time="0.093091" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="batch QR lists loose, pallet-assigned and historical cartons together" time="0.052746" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="batch QR tabs count all seven backend statuses including split history and change only the displayed rows" time="0.073233" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="an empty status tab is empty even when other statuses have labels" time="0.107634" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="batch printing follows the status tab and never makes split labels printable" time="0.098134" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="unrecognized future statuses remain visible in All and Other" time="0.055098" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="Missing label source: latest move into Missing decides delivery vs stocktake shortage" time="0.000505" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="pending/failed QR requests do not manufacture zero-count tabs" time="0.101671" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="source A is historical after splitting and only its new B/C labels can print" time="0.000234" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="generation uses server unlabelled stock, distinct from available-to-allocate quantity" time="0.073189" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="generation blocks fractional, excessive, empty and nonpositive quantities before POST" time="0.075055" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="generation waits for fresh capacity and fails closed on missing data or zero unlabelled stock" time="0.039402" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="generation capacity comes from the authorized batch API, not a sum of historical label quantities" time="0.011510" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="RBAC: qr.view, qr.generate and qr.print conform to warehouse authorization matrix" time="0.003011" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="QR API Contract: qrLabelApi.generate calls POST /api/v1/qr-labels with Idempotency-Key and valid payload" time="0.007477" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="QR API Contract: qrLabelApi.list passes batchId and warehouseId to GraphQL" time="0.006311" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="Batch Detail Page: displays &amp;quot;Mã QR lô hàng&amp;quot; section and passes batch data to QrLabelsPanel" time="0.000583" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="QrLabelsPanel: exact section name &amp;quot;Mã QR lô hàng&amp;quot;, Vietnamese empty state, and permissions" time="0.000502" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="GenerateQrDialog: validates quantity > 0, prevents duplicate submissions and displays batch info" time="0.000481" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="BatchesPage: displays QR column with real counts, and includes QR actions" time="0.000501" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="UI Quality &amp; No Mock Data: zero fake QR identifiers, sample QR codes or technical notes" time="0.001198" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="QrLabelsPanel reads receipt-generated labels with a user-specific query cache" time="0.004269" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="Issue 2 Fix: useGenerateQrLabel adheres to useApiMutation with qr.generate and 403 standard error" time="0.002018" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="Goods Receipt Separation: Goods Receipt links to Batch Detail without embedding QR generation; Batch Detail is the exclusive QR management entry point" time="0.002293" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="Admin retains full portal access, including Batch QR Generation" time="0.001666" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="Warehouse Keeper Scoped vs Admin Global Batch QR Generation logic" time="0.000940" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testcase name="QR print layout: 100x60 mm page, 38 mm QR, original QR SVG and label data untouched, idempotent" time="0.000376" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batch-qr.test.cjs"/>
+	<testsuite name="URL persistence — source analysis" time="0.008718" disabled="0" errors="0" tests="7" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="warehouse filter uses useStringParam (URL-persisted)" time="0.001087" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="SKU filter uses useStringParam (URL-persisted)" time="0.000217" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="warehouse filter has resets page" time="0.000226" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="SKU filter has resets page" time="0.004550" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="status filter uses useEnumParam (URL-persisted)" time="0.000254" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="useStringParam is imported from listState" time="0.000179" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="no useState for warehouse or SKU filters" time="0.000480" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+	</testsuite>
+	<testsuite name="URL param reset on filter change" time="0.001849" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="setting warehouse filter clears page from URL" time="0.000431" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="setting SKU filter clears page from URL" time="0.000261" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="clearing warehouse filter removes wh param from URL" time="0.000246" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="clearing SKU filter removes sku param from URL" time="0.000296" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="combined URL restores all filters on refresh" time="0.000207" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+	</testsuite>
+	<testsuite name="invalid / unavailable filter recovery" time="0.002690" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="unknown warehouse value returns empty filtered list (no crash)" time="0.000392" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="unknown SKU value returns empty filtered list (no crash)" time="0.001560" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="unknown status value returns all rows (enum fallback to empty string)" time="0.000209" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="page beyond last page clamps to last page" time="0.000147" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="available warehouse filter value that no longer exists shows empty state gracefully" time="0.000134" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+	</testsuite>
+	<testsuite name="warehouse keeper scope" time="0.001260" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="scope filter is applied before pagination" time="0.000253" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="keeper cannot see other warehouse batches even with explicit wh filter" time="0.000194" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="admin sees all warehouses (scope not applied)" time="0.000438" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="keeper scope is now server-enforced via entities.batches (Phase C.2)" time="0.000163" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+	</testsuite>
+	<testsuite name="filter + pagination logic" time="0.003693" disabled="0" errors="0" tests="14" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="default: 20 rows per page, all batches visible on page 1 for small dataset" time="0.000290" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="warehouse filter isolates one warehouse" time="0.000139" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="SKU filter isolates one product across warehouses" time="0.000122" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="status filter: Hết hạn" time="0.000233" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="status filter: Cận hạn" time="0.000152" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="status filter: Có hàng khóa" time="0.000118" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="status filter: Đã tiêu hủy" time="0.000068" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="combined warehouse + SKU filter" time="0.000107" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="combined warehouse + status filter" time="0.000301" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="search matches batchCode" time="0.000288" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="search matches productName case-insensitively" time="0.000184" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="pagination page 2 with pageSize 2" time="0.000215" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="totalPages recalculates when filter reduces dataset" time="0.000160" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="empty dataset gives totalPages = 1 (no divide-by-zero)" time="0.000183" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+	</testsuite>
+	<testsuite name="Batch Detail back navigation" time="0.001092" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="listHref returns stored query string for /batches" time="0.000292" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="listHref falls back to base path when no memory entry" time="0.000188" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="listState exports rememberLocation and listHref" time="0.000149" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="listState exports useReturnToList for detail page back button" time="0.000118" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+	</testsuite>
+	<testsuite name="source assertions — BatchesPage.tsx" time="0.004220" disabled="0" errors="0" tests="14" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="default page size is 20" time="0.000300" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="pageSizeOptions includes 10, 20, 50" time="0.000683" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="urlState is true" time="0.000252" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="cursor prop is passed to DataTable (Phase C.2: GraphQL cursor pagination, not REST)" time="0.000175" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="server-paginated rows (not full dataset) are passed to DataTable" time="0.000170" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="QR labels map is built from useAllQrLabels (not removed)" time="0.000137" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="disposal is managed outside the batch list and lock dialogs stay attached to QR rows" time="0.000679" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="LabelPrintDialog is still wired" time="0.000177" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="available quantity, reserved quantity, locked quantity columns exist" time="0.000172" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="unified filter bar: search input is in filter bar (not only inside DataTable)" time="0.000141" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="single filter section: no custom search input outside DataTable" time="0.000118" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="single reset: clearFilters is wired to the shared advanced-filter card (onClear)" time="0.000187" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="clearFilters clears all params atomically via setParams" time="0.000174" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="display order is the server order (default HSD còn nhiều trước); no per-page in-stock regrouping" time="0.000177" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+	</testsuite>
+	<testsuite name="in-stock priority sort" time="0.002301" disabled="0" errors="0" tests="9" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="in-stock batches appear before zero-stock batches" time="0.000488" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="z2 and z4 (available > 0) appear before z1 and z3 (available = 0)" time="0.000174" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="order within in-stock group is preserved (z2 before z4, their original order)" time="0.000152" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="order within zero-stock group is preserved (z1 before z3, their original order)" time="0.000143" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="zero-stock batches remain visible (not filtered out)" time="0.000220" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="sorting applies to full filtered dataset before pagination (not per-page)" time="0.000172" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="page 2 contains zero-stock batches when page 1 filled with in-stock" time="0.000148" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="sorting uses Backend-provided availableQuantity, not onHandQuantity" time="0.000158" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="sorting with BATCHES fixture: b1(100), b2(50), b4(90) before b3(0), b5(0)" time="0.000205" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+	</testsuite>
+	<testsuite name="clear filters" time="0.000651" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="clearFilters resets all 5 params to null" time="0.000327" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+		<testcase name="clearFilters is only shown when at least one filter is active" time="0.000196" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-pagination.test.cjs"/>
+	</testsuite>
+	<testsuite name="Batch management fields" time="0.002363" disabled="0" errors="0" tests="1" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="requests shelf life and inventory status independently" time="0.001042" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+	</testsuite>
+	<testsuite name="Sort allowlist" time="0.001386" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="BATCHES_SORT_MAP contains only batchCode and expirationDate" time="0.000310" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+		<testcase name="sort excludes cross-entity fields (sku, productName, warehouseName)" time="0.000342" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+		<testcase name="default sort is expirationDate DESC (HSD còn nhiều trước), id DESC" time="0.000175" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+		<testcase name="id: DESC tiebreaker present in the user-selectable branch too" time="0.000146" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+	</testsuite>
+	<testsuite name="Filter construction" time="0.004764" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="warehouseId filter uses eq on a UUID variable" time="0.001582" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+		<testcase name="productId filter uses eq on a UUID variable" time="0.000193" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+		<testcase name="status filter uses the matching shelf life or inventory field" time="0.000226" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+		<testcase name="search combines batchCode contains with resolved product/warehouse id-in branches" time="0.000451" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+	</testsuite>
+	<testsuite name="Cursor pagination (HC0047/HC0078)" time="0.000912" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="first/last are literals in the query string, not variables" time="0.000391" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+		<testcase name="HC0078 maps to a friendly stale-cursor message" time="0.000156" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+		<testcase name="totalCount and pageInfo are required on a successful response" time="0.000135" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+	</testsuite>
+	<testsuite name="Enrichment batching (no N+1)" time="0.000964" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="fetchInventoryBalances takes an array of batch IDs in one request" time="0.000211" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+		<testcase name="fetchProductCatalog is called once (shared master data), not per batch row" time="0.000105" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+		<testcase name="BatchesPage enriches by batchId map lookup, not per-row fetches" time="0.000298" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+		<testcase name="enrichment failures degrade gracefully (swallowed, never throw)" time="0.000147" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+	</testsuite>
+	<testsuite name="Status filter and badges" time="0.000366" disabled="0" errors="0" tests="1" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="all five badges use the same status labels as the filters" time="0.000279" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+	</testsuite>
+	<testsuite name="Mutations stay REST (Phase C.2 §7)" time="0.000310" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="batchApi.createLock / releaseLock remain REST POST calls" time="0.000135" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+		<testcase name="useCreateInventoryLock / useReleaseInventoryLock hooks unchanged" time="0.000080" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+	</testsuite>
+	<testsuite name="Phase C.2.1 validation" time="0.000862" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="product catalog is cursor-paginated, not capped at 200" time="0.000164" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+		<testcase name="catalog loop keeps partial pages on failure and warns on truncation" time="0.000208" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+		<testcase name="issuable quantity matches Backend rule" time="0.000209" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+		<testcase name="page uses calculateIssuableQuantity, not raw balance.availableQuantity" time="0.000101" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+	</testsuite>
+	<testsuite name="Sort keys match DataTable column keys" time="0.000524" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="every sortable key is a real column key" time="0.000232" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+		<testcase name="order clause maps column key to Batch field with id tiebreaker" time="0.000165" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches-phase-c2.test.cjs"/>
+	</testsuite>
+	<testcase name="batch list and detail use the SKU shelf life: 90 remaining days of 90 is 100%" time="0.049644" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches.test.cjs"/>
+	<testcase name="batch percentage respects each SKU duration and stays between 0 and 100" time="0.174690" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches.test.cjs"/>
+	<testcase name="missing or invalid SKU shelf life leaves the percentage unknown" time="0.115091" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches.test.cjs"/>
+	<testcase name="inventory queries request the SKU shelf life for both list and detail" time="0.006953" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches.test.cjs"/>
+	<testcase name="only Administrator can unlock inventory; Keeper and Admin can lock" time="0.002010" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches.test.cjs"/>
+	<testcase name="expiry status maps to exact Vietnamese business labels" time="0.000315" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches.test.cjs"/>
+	<testcase name="expiry status chips map to correct UI tones" time="0.000311" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches.test.cjs"/>
+	<testcase name="batch inventory calculations preserve formula Available = Physical - Reserved - Locked" time="0.000217" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches.test.cjs"/>
+	<testcase name="inventory lock reasons map exactly to backend enum and Vietnamese labels" time="0.019556" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches.test.cjs"/>
+	<testcase name="Batch Detail Page: &amp;quot;Thông tin nhập kho&amp;quot; and &amp;quot;Danh sách carton&amp;quot; sections are completely removed" time="0.003392" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches.test.cjs"/>
+	<testcase name="Batch history shows carton transactions without a physical pallet column" time="0.001989" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches.test.cjs"/>
+	<testcase name="Batch Detail Page: Transaction type column has sufficient width and preserves exact labels and styles" time="0.001043" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches.test.cjs"/>
+	<testcase name="Batch Detail Page: Operator name column resolves through users.nameOf without raw user ID" time="0.000801" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\batches.test.cjs"/>
+	<testcase name="Branding Assets: all required branding image files exist in src/assets/branding" time="0.003064" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\branding.test.cjs"/>
+	<testcase name="Branding Favicon: public directory contains updated favicon files and index.html references favicon.png" time="0.000710" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\branding.test.cjs"/>
+	<testcase name="Branding Sidebar: displays fscm-logo with object-fit: contain and proper alt text" time="0.001108" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\branding.test.cjs"/>
+	<testcase name="Branding LoginPage: displays fscm-logo on login card with object-fit: contain and proper layout" time="0.000601" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\branding.test.cjs"/>
+	<testcase name="redemption dropdown retains lifecycle choices, permissions, pending protection and mutation payloads" time="0.348272" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\customer-actions.test.cjs"/>
+	<testcase name="approve and deliver require confirmation in dropdown and detail actions; cancel sends nothing" time="0.183798" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\customer-actions.test.cjs"/>
+	<testcase name="failed confirmation remains visible for retry and unknown legacy quantity is not invented" time="0.018165" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\customer-actions.test.cjs"/>
+	<testcase name="a stale confirmation cannot approve a different request or a changed lifecycle state" time="0.087845" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\customer-actions.test.cjs"/>
+	<testcase name="loyalty menus keep edit/status handlers and disabled expired activation; Operator gets view only" time="0.029413" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\customer-actions.test.cjs"/>
+	<testcase name="dropdown can show disabled actions without allowing their handlers to run" time="0.062827" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\customer-actions.test.cjs"/>
+	<testcase name="gift view is read-only and preserves image, description, program, zero stock and unknown redeemed total" time="0.021612" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\customer-actions.test.cjs"/>
+	<testcase name="dashboard defaults to the current Vietnam calendar year through today" time="0.029980" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\dashboard.test.cjs"/>
+	<testcase name="Admin and Operator see all report tabs; Keeper and Manager see their own reports" time="0.000802" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\dashboard.test.cjs"/>
+	<testcase name="finance merges into overview and no block appears on two tabs" time="0.001115" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\dashboard.test.cjs"/>
+	<testcase name="duplicate tiles are gone and each tab gets its own card set" time="0.000311" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\dashboard.test.cjs"/>
+	<testcase name="expiry list pages 10 batches at a time and never past what was loaded" time="0.052399" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\dashboard.test.cjs"/>
+	<testcase name="period comparison wording" time="0.000299" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\dashboard.test.cjs"/>
+	<testcase name="API forwards real dates and scope filters without accepting actor or role from the client" time="0.007594" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\dashboard.test.cjs"/>
+	<testcase name="query cache is isolated by user and role and polls only while visible" time="0.007504" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\dashboard.test.cjs"/>
+	<testcase name="API failures replace stale data with a visible error rather than zero or cached totals" time="0.017076" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\dashboard.test.cjs"/>
+	<testcase name="Keeper region grants are saved explicitly and derived region labels do not grant sibling warehouses" time="0.068967" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\dashboard.test.cjs"/>
+	<testcase name="dashboard picking link shows and expands the requested sheet, with a way back to all sheets" time="0.119702" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\dashboard.test.cjs"/>
+	<testcase name="date filters show dd/mm/yyyy and send ISO dates" time="0.013796" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\dashboard.test.cjs"/>
+	<testcase name="debt list uses the typed GraphQL receivables contract" time="0.001700" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-graphql.test.cjs"/>
+	<testsuite name="Backend contract — source analysis" time="0.003060" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="receivables uses GraphQL query (not REST GET)" time="0.001062" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="receivables query includes the UI page, page size and total count" time="0.000496" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="all required financial fields are in the GraphQL query" time="0.000223" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+	</testsuite>
+	<testsuite name="pagination logic" time="0.004742" disabled="0" errors="0" tests="6" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="default 20 rows per page" time="0.000550" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="page 2 with pageSize 2" time="0.000212" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="last page may have fewer rows" time="0.000222" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="page beyond last clamps to last page" time="0.001344" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="empty dataset gives totalPages = 1 (no divide-by-zero)" time="0.000355" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="pageSizeOptions [10, 20, 50]" time="0.000288" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+	</testsuite>
+	<testsuite name="filter logic" time="0.002311" disabled="0" errors="0" tests="11" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="search matches orderCode" time="0.000460" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="search matches retailerName" time="0.000194" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="search matches retailerCode" time="0.000156" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="search matches salesUserId" time="0.000114" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="status filter: Unpaid" time="0.000111" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="status filter: Overdue" time="0.000088" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="status filter: Paid" time="0.000093" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="status filter: Cancelled" time="0.000085" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="combined search + status filter" time="0.000093" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="no match returns empty list (not error)" time="0.000092" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="totalPages recalculates when filter reduces dataset" time="0.000089" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+	</testsuite>
+	<testsuite name="financial stats use full dataset (not filtered/paged)" time="0.002230" disabled="0" errors="0" tests="7" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="unpaid total is sum of all Unpaid rows, not just current page" time="0.000525" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="overdue total is sum of all Overdue rows" time="0.000127" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="paid count is count of Paid rows globally" time="0.000093" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="stats do not change when page filter reduces display" time="0.000174" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="overdue callout fires when any row in full dataset is Overdue" time="0.000103" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="overdue callout is hidden when no Overdue rows exist" time="0.000119" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="the overdue alert uses server totals and the page omits the summary tiles" time="0.000726" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+	</testsuite>
+	<testsuite name="URL state preservation — source analysis" time="0.001550" disabled="0" errors="0" tests="7" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="pagination uses urlState: true" time="0.000234" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="default page size is 20" time="0.000131" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="pageSizeOptions [10, 20, 50]" time="0.000124" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="status filter is URL-persisted via useEnumParam" time="0.000121" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="search is URL-persisted via useRestPagination setSearch" time="0.000185" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="combined URL restores all filters on refresh" time="0.000258" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="filter change resets page (resets: [page])" time="0.000160" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+	</testsuite>
+	<testsuite name="clear filters" time="0.000665" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="clearFilters resets status, search and page atomically" time="0.000157" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="hasActiveFilters is true when search or status is set" time="0.000201" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="Clear Filters button has Vietnamese label" time="0.000140" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+	</testsuite>
+	<testsuite name="financial data preservation" time="0.001583" disabled="0" errors="0" tests="8" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="columns include adjustedAmount (Giá trị điều chỉnh)" time="0.000197" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="columns include outstandingAmount (Còn phải thu)" time="0.000111" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="columns include refundDueAmount (Cần hoàn)" time="0.000162" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="columns include dueDate (Hạn thanh toán)" time="0.000175" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="columns include deliveredDate (Ngày giao)" time="0.000125" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="columns include status with StatusChip" time="0.000139" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="collect action uses outstandingAmount (not totalAmount/adjustedAmount)" time="0.000114" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="no independent frontend recalculation of financial amounts" time="0.000145" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+	</testsuite>
+	<testsuite name="pagination architecture — source analysis" time="0.001936" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="DataTable receives pageRows (not full rows)" time="0.000151" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="server prop is passed to receivables DataTable" time="0.000092" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="receivables uses the debounced DataTable search and both date sorts" time="0.000294" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="refund records are only listed on the dedicated Refunds screen" time="0.000437" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="totalPages is Math.max(1, ...) — no divide-by-zero" time="0.000290" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+	</testsuite>
+	<testsuite name="payment actions preserved" time="0.000973" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="collect (Ghi nhận đã thu) dialog still wired" time="0.000235" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="refund evidence and verification remain on the Refunds screens without manual creation in lists" time="0.000320" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="idempotency key is generated for collect" time="0.000127" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+		<testcase name="expectedVersion is passed for optimistic concurrency" time="0.000081" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\debts-pagination.test.cjs"/>
+	</testsuite>
+	<testcase name="grouped SKU keeps each wave price and shows backorder estimates separately from scheduled quantities" time="0.002162" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\delivery-billing.test.cjs"/>
+	<testcase name="invoice search by DO, SKU, invoice code or lot retains all the original accepted lines" time="0.000502" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\delivery-billing.test.cjs"/>
+	<testcase name="legacy order has no billing. One page status call sends repeated ids" time="0.044625" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\delivery-billing.test.cjs"/>
+	<testcase name="draft preparation retains wave identity and excludes executed/cancelled waves" time="0.218224" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\delivery-operations-editing.test.cjs"/>
+	<testcase name="removing a draft delivery returns its quantity to unassigned demand" time="0.084787" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\delivery-operations-editing.test.cjs"/>
+	<testcase name="splitting preserves original identity, total quantities and does not duplicate confirmed booking" time="0.015605" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\delivery-operations-editing.test.cjs"/>
+	<testcase name="proposed shortage cancellation remains separate from existing delivered/DO demand" time="0.040605" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\delivery-operations-editing.test.cjs"/>
+	<testcase name="over-assignment is reported as a negative balance rather than silently increasing demand" time="0.016491" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\delivery-operations-editing.test.cjs"/>
+	<testcase name="Admin action from SO detail allocates the whole queue without an order ID or version" time="0.223782" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\delivery-plan-allocate-now.test.cjs"/>
+	<testcase name="manual allocation is hidden from Operator/Retailer and after planning, disabled while running" time="0.302763" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\delivery-plan-allocate-now.test.cjs"/>
+	<testcase name="Admin queue action processes all queued orders and refreshes plans, orders and queue" time="0.236268" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\delivery-planning-queue-action.test.cjs"/>
+	<testcase name="global action is Admin-only and disabled with no queued demand or while running" time="0.107457" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\delivery-planning-queue-action.test.cjs"/>
+	<testcase name="delivery overview is a table with one row per wave and a details action" time="0.764954" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\delivery-wave-table.test.cjs"/>
+	<testcase name="splitting a delivery wave preserves each source quantity and leaves execution untouched" time="0.152390" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\delivery-waves.test.cjs"/>
+	<testcase name="one-carton wave cannot create zero quantity split lines" time="0.054542" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\delivery-waves.test.cjs"/>
+	<testcase name="mixed stock and production split into independent source groups before quantity splitting" time="0.054462" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\delivery-waves.test.cjs"/>
+	<testcase name="only stock-owned waves can prepare, respecting explicit server eligibility" time="0.015622" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\delivery-waves.test.cjs"/>
+	<testcase name="parent withdrawal is offered only before active delivery execution" time="0.024682" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\delivery-waves.test.cjs"/>
+	<testcase name="readiness deduplicates orders into batches of at most 50 and preserves failure identity" time="0.112573" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\dispatch-readiness-batches.test.cjs"/>
+	<testcase name="batch API rejects incomplete or duplicate server readiness rather than inventing status" time="0.117579" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\dispatch-readiness-batches.test.cjs"/>
+	<testcase name="uses writeOffs with literal first/last and newest-first + id tiebreaker" time="0.001766" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\disposal-phase-c4.test.cjs"/>
+	<testcase name="sort keys equal DataTable column keys and map to WriteOff scalars" time="0.000422" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\disposal-phase-c4.test.cjs"/>
+	<testcase name="search ORs writeOffCode with resolved warehouse ids; warehouse filter uses eq" time="0.000291" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\disposal-phase-c4.test.cjs"/>
+	<testcase name="item totals are one batched, cursor-looped query" time="0.000194" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\disposal-phase-c4.test.cjs"/>
+	<testcase name="method parsing mirrors Backend ReadMetadata" time="0.000406" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\disposal-phase-c4.test.cjs"/>
+	<testcase name="page is cursor-based; detail and candidates use GraphQL; create stays REST; no status/approval invented" time="0.000203" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\disposal-phase-c4.test.cjs"/>
+	<testcase name="disposal uses one list with condition-specific filters and supports the old locked URL" time="0.528723" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\disposal.test.cjs"/>
+	<testcase name="review lists only selected stock, requires a reason and submits only after the popup" time="0.069827" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\disposal.test.cjs"/>
+	<testcase name="whole expired batches cannot duplicate locked stock in either selection order" time="0.084777" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\disposal.test.cjs"/>
+	<testcase name="pending disposal cannot change the reason or return to the selection" time="0.039872" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\disposal.test.cjs"/>
+	<testcase name="disposal detail shows the disposed pallet or carton as the main code and shows its parent batch" time="0.042040" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\disposal.test.cjs"/>
+	<testcase name="Admin retains every UI action, screen and operation with an empty delegated grant list" time="0.021271" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\dynamic-rbac.test.cjs"/>
+	<testcase name="operation delegation is independent of business profile and missing grants fail closed" time="0.000862" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\dynamic-rbac.test.cjs"/>
+	<testcase name="dispatch transport reads use selected GraphQL fields and reject incomplete cursor pages" time="0.044626" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\dynamic-rbac.test.cjs"/>
+	<testcase name="one assigned warehouse has a searchable warehouse filter and excludes other warehouses from pending dispatches" time="0.259292" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-pending.test.cjs"/>
+	<testcase name="multi-warehouse selector filters pending dispatches while retaining the factory destination" time="0.063509" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-pending.test.cjs"/>
+	<testcase name="a remembered filter for a revoked warehouse does not hide arrivals at the sole assigned warehouse" time="0.040374" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-pending.test.cjs"/>
+	<testcase name="a dispatch note with two pallets is one row listing both pallets, vehicle and driver" time="0.028857" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-pending.test.cjs"/>
+	<testcase name="search matches any pallet code of a dispatch note" time="0.022897" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-pending.test.cjs"/>
+	<testcase name="dispatches with an open receipt leave the factory queue for both admin and keeper" time="0.060453" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-pending.test.cjs"/>
+	<testcase name="keeper opens one receipt for the whole dispatch note after explicit confirmation" time="0.023661" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-pending.test.cjs"/>
+	<testcase name="region filters factory dispatches and oldest compares dispatch timestamps chronologically" time="0.051211" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-pending.test.cjs"/>
+	<testcase name="factory queue warehouse options keep region names on older GraphQL schemas" time="0.026798" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-pending.test.cjs"/>
+	<testcase name="factory Excel exports the filtered queue from the list header" time="0.038593" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-pending.test.cjs"/>
+	<testcase name="older per-pallet PNKs of one dispatch note show as one history row carrying every PNK of the note" time="0.031917" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receipt-history.test.cjs"/>
+	<testcase name="a filtered-in PNK still brings its whole note; a note is open until every PNK is posted" time="0.000456" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receipt-history.test.cjs"/>
+	<testcase name="without group data (service down) every PNK keeps its own row" time="0.000318" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receipt-history.test.cjs"/>
+	<testcase name="history row opens the PNK directly, or a popup for a note received on several PNKs" time="0.074194" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receipt-history.test.cjs"/>
+	<testcase name="carton scans persist immediately and restore on reopening the same receipt line" time="0.039140" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="factory receipts link to each supplement and each supplement links back" time="0.596756" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="outbound preparation scans one physical carton per request without pallet shortcuts" time="0.415690" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="warehouse tabs mount only the work queue or the history for the selected operation" time="0.622847" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="factory GraphQL gateway failures retain their status and retry message" time="0.006178" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="Admin can resolve quarantine from the original warehouse document" time="0.127729" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="factory receipt places the supplement action next to printing in the document header" time="0.089577" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="receipt and supplement count routes open a separate scanning page" time="0.200686" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="the supplement form opens in a dialog and loads replacement dispatches on demand" time="0.032360" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="factory carton scanner only accepts codes on the selected lot and returns the canonical code" time="0.008780" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="Admin confirms cancellation of open transfer documents using the selected version" time="0.938490" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="keeper can look up a cancelled transfer in history with its scanned cartons and no export actions" time="0.394412" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="transfer issue history only offers posted or cancelled states and ignores stale filters" time="0.102566" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="inbound history ignores an old status parameter and keeps its posted receipts" time="0.090608" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="transfer batch search matches SKU, lot and displayed expiry without losing other selected batches" time="0.010453" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="transfer quantities allow clearing zero and show inline stock limits before submitting" time="0.008879" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="inbound/default/todo does not load factory integration data" time="0.105248" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="inbound/Transfer/todo does not load factory integration data" time="0.144632" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="inbound/Transfer/history does not load factory integration data" time="0.121235" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="receipts/Transfer/history does not load factory integration data" time="0.175589" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="outbound/default/todo does not load factory integration data" time="0.101812" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="issues/default/history does not load factory integration data" time="0.115259" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="transfer/default/todo does not load factory integration data" time="0.088784" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="the factory queue loads pending dispatches and both inbound tabs load receipt totals" time="0.270195" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="a dispatch-note row opens one PNK for the whole note without sending a warehouse chosen by the keeper" time="0.150949" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="legacy dispatch sources open a carton receipt without a pallet scan" time="0.076948" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="warehouse lists isolate factory, order and transfer documents with separate detail links" time="0.379431" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="creation controls follow each workflow and keep existing warehouse role boundaries" time="0.804675" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="outbound and transfer forms submit the matching request type and navigate to its own detail" time="0.128553" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="transfer receipts route to inbound and transfer picking/issues route to outbound" time="0.000228" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="transfer arrivals only offer posted issues for the receiving warehouse and create a receipt only on explicit start" time="0.162467" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="transfer receipt detail fetches saved outcomes and submits exceptions against the displayed version" time="0.053913" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="open factory receipts apply warehouse, region, and chronological sort before pagination" time="0.107083" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="transfer filters match each side of the route independently" time="0.046103" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\factory-receiving.test.cjs"/>
+	<testcase name="Portal uses the shared ToastProvider and mutations are feedback opt-in" time="0.174424" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\feedback.test.cjs"/>
+	<testcase name="dispatch sort: newest/oldest by Sales Order createdAt, stable ties" time="0.127028" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\filter-ux.test.cjs"/>
+	<testcase name="dispatch page: two order-sort options, no shipment sort, searchable warehouse and region names" time="0.001163" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\filter-ux.test.cjs"/>
+	<testcase name="transfer requests filter by dispatch status including assignments still marked approved" time="0.280898" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\filter-ux.test.cjs"/>
+	<testcase name="warehouse filter changes reset cursors and combine warehouse and region" time="0.022972" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\filter-ux.test.cjs"/>
+	<testcase name="replacement dispatch filters and ascending order go to GraphQL before cursor paging" time="0.047657" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\filter-ux.test.cjs"/>
+	<testcase name="batches page separates its page heading and the title inside the list" time="0.001814" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\filter-ux.test.cjs"/>
+	<testcase name="warehouse pages: every filter block uses the shared Bộ lọc nâng cao card" time="0.002639" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\filter-ux.test.cjs"/>
+	<testcase name="AdvancedFilterCard is a sibling of the business Card, never nested in it (AST)" time="0.071412" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\filter-ux.test.cjs"/>
+	<testcase name="financial report sends UI pagination to the server-side GraphQL report" time="0.002652" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\financial-reports.test.cjs"/>
+	<testcase name="financial report exposes orders, receipts, refunds and Excel export" time="0.000707" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\financial-reports.test.cjs"/>
+	<testcase name="vehicles and drivers use cursor paging, literal first/last, newest-first + id tiebreaker" time="0.001841" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\fleet-phase-c8.test.cjs"/>
+	<testcase name="sort keys equal DataTable column keys" time="0.000383" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\fleet-phase-c8.test.cjs"/>
+	<testcase name="search ORs the entity fields with resolved warehouse ids; filters use eq" time="0.000341" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\fleet-phase-c8.test.cjs"/>
+	<testcase name="tab switch resets cursor, sort, search and filters; only the visible tab is fetched" time="0.000289" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\fleet-phase-c8.test.cjs"/>
+	<testcase name="detail and all writes stay REST" time="0.000263" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\fleet-phase-c8.test.cjs"/>
+	<testcase name="order details retry without optional recovery fields on the older API" time="0.167910" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\flow-recovery.test.cjs"/>
+	<testcase name="order lot totals reconcile only with the recorded lock recovery adjustment" time="0.008321" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\flow-recovery.test.cjs"/>
+	<testcase name="configuration reads versioned keys and saves supported values in backend units" time="0.021781" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\flow-recovery.test.cjs"/>
+	<testcase name="shipment exception resolution sends current version and a trimmed result" time="0.030383" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\flow-recovery.test.cjs"/>
+	<testcase name="allocation explanation displays only stock known at allocation time" time="0.112847" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\flow-recovery.test.cjs"/>
+	<testcase name="gift page size applies to both forward and backward GraphQL paging" time="0.157104" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\gifts.test.cjs"/>
+	<testcase name="gift list uses server GraphQL filters/paging and derives redeemed quantities without guessing legacy data" time="0.062049" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\gifts.test.cjs"/>
+	<testcase name="new gift program lookup filters active and effective programs on the server across pages" time="0.047184" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\gifts.test.cjs"/>
+	<testcase name="editing can still resolve an inactive program already linked to a gift" time="0.034260" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\gifts.test.cjs"/>
+	<testcase name="create explicitly activates, and activation failure preserves reward identity for safe retry" time="0.054562" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\gifts.test.cjs"/>
+	<testcase name="edit preserves type/discount fields and calls deactivate separately" time="0.020555" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\gifts.test.cjs"/>
+	<testcase name="invalid gift quantities never reach the write API and missing metadata remains an error" time="0.024469" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\gifts.test.cjs"/>
+	<testcase name="gift form preserves image/description and distinguishes unlimited stock from zero" time="0.025564" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\gifts.test.cjs"/>
+	<testcase name="image upload uses multipart and keeps metadata JSON free of files" time="0.044421" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\gifts.test.cjs"/>
+	<testcase name="failed upload retains created reward identity and retry updates the same reward" time="0.025205" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\gifts.test.cjs"/>
+	<testcase name="image validation runs before metadata persistence" time="0.032735" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\gifts.test.cjs"/>
+	<testcase name="editing an uploaded image sends its stable reference rather than the signed display URL" time="0.007459" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\gifts.test.cjs"/>
+	<testcase name="managed images resolve on the GraphQL page without per-item detail reads" time="0.015212" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\gifts.test.cjs"/>
+	<testcase name="redemption actions follow backend transitions, including rejection after approval" time="0.130656" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\gifts.test.cjs"/>
+	<testcase name="loyalty card mapping preserves negative balance, balance after adjustment and source identities" time="0.025991" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\gifts.test.cjs"/>
+	<testcase name="features\batches\batchesGraphql.ts: every page/filter/sort variant has a bounded literal GraphQL structure" time="0.055327" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\graphql-cost-policy.test.cjs"/>
+	<testcase name="features\disposal\disposalGraphql.ts: every page/filter/sort variant has a bounded literal GraphQL structure" time="0.019636" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\graphql-cost-policy.test.cjs"/>
+	<testcase name="features\fleet\fleetGraphql.ts: every page/filter/sort variant has a bounded literal GraphQL structure" time="0.114698" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\graphql-cost-policy.test.cjs"/>
+	<testcase name="features\orders\ordersGraphql.ts: every page/filter/sort variant has a bounded literal GraphQL structure" time="0.056648" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\graphql-cost-policy.test.cjs"/>
+	<testcase name="features\products\productsGraphql.ts: every page/filter/sort variant has a bounded literal GraphQL structure" time="0.069028" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\graphql-cost-policy.test.cjs"/>
+	<testcase name="features\promos\promosGraphql.ts: every page/filter/sort variant has a bounded literal GraphQL structure" time="0.104960" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\graphql-cost-policy.test.cjs"/>
+	<testcase name="features\receipts\receiptsGraphql.ts: every page/filter/sort variant has a bounded literal GraphQL structure" time="0.077178" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\graphql-cost-policy.test.cjs"/>
+	<testcase name="features\redeem\redeemGraphql.ts: every page/filter/sort variant has a bounded literal GraphQL structure" time="0.128310" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\graphql-cost-policy.test.cjs"/>
+	<testcase name="features\retailers\retailersGraphql.ts: every page/filter/sort variant has a bounded literal GraphQL structure" time="0.027718" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\graphql-cost-policy.test.cjs"/>
+	<testcase name="features\runpicking\pickingGraphql.ts: every page/filter/sort variant has a bounded literal GraphQL structure" time="0.047220" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\graphql-cost-policy.test.cjs"/>
+	<testcase name="all Portal query templates avoid variable filter/sort objects and variable cursor limits" time="0.778169" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\graphql-cost-policy.test.cjs"/>
+	<testcase name="cost-shape regression rejects the original warehouse failure and variable paging/sorting" time="0.021133" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\graphql-cost-policy.test.cjs"/>
+	<testcase name="getPeriodDates returns correct dates for month, lastMonth, quarter, year" time="0.001536" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\kpi.test.cjs"/>
+	<testcase name="validateReportFilters validates date presence, chronology, future dates and UUIDs" time="0.027463" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\kpi.test.cjs"/>
+	<testcase name="safeCompletion handles target=0, negative, and overflow correctly" time="0.000280" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\kpi.test.cjs"/>
+	<testcase name="formatCompletion and completionTone return appropriate tones and Vietnamese formatting" time="0.000248" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\kpi.test.cjs"/>
+	<testcase name="readReportFilters and reportSearch maintain filter state in query string" time="0.001427" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\kpi.test.cjs"/>
+	<testcase name="RBAC: rankings.read allowed for Admin, Operator, SalesManager; denied for WarehouseKeeper, Retailer" time="0.000333" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\kpi.test.cjs"/>
+	<testcase name="RBAC: canManageKpi allowed strictly for Admin; denied for SalesManager and Operator" time="0.000242" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\kpi.test.cjs"/>
+	<testcase name="SalesManager is strictly scoped to assigned salesGroupIds" time="0.001433" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\kpi.test.cjs"/>
+	<testcase name="kpiApi.kpi executes the SalesKpis GraphQL query and correctly parses entries and orders" time="0.005799" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\kpi.test.cjs"/>
+	<testcase name="Admin reads and writes the versioned KPI setting used by the report" time="0.001381" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\kpi.test.cjs"/>
+	<testcase name="custom operational lists provide real Excel exports" time="0.003964" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\list-excel-exports.test.cjs"/>
+	<testcase name="refunds use the shared table export for existing refund records" time="0.001088" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\list-excel-exports.test.cjs"/>
+	<testcase name="batches relies on the single shared DataTable Excel control" time="0.001056" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\list-excel-exports.test.cjs"/>
+	<testcase name="features explicitly choose list columns without changing the full search/export schema" time="0.073867" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\list-presentation.test.cjs"/>
+	<testcase name="a list has one existing view action and no extra detail column or generated dialog" time="0.154916" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\list-presentation.test.cjs"/>
+	<testcase name="receipt grouping shows the newest PNK without losing pallets, quantity or mutating source order" time="0.065546" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\list-presentation.test.cjs"/>
+	<testcase name="notification pagination sends server cursor and page size without a client recipient filter" time="0.012155" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\list-presentation.test.cjs"/>
+	<testcase name="an already-paged list renders exactly one pager with the full total and 10/20/50 options" time="0.100806" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\list-presentation.test.cjs"/>
+	<testcase name="client-paged tables keep the pager in the table box and the range before the controls" time="0.056513" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\list-presentation.test.cjs"/>
+	<testcase name="server/cursor/parent-paged feature tables opt out of a second local pager" time="0.121316" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\list-presentation.test.cjs"/>
+	<testcase name="paramName namespaces table params only when a namespace is given" time="0.001590" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\list-state.test.cjs"/>
+	<testcase name="parsePage rejects invalid, negative, zero and huge values" time="0.000464" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\list-state.test.cjs"/>
+	<testcase name="isIsoDate accepts only real yyyy-MM-dd dates" time="0.002539" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\list-state.test.cjs"/>
+	<testcase name="listHref returns the last remembered list URL and falls back to the plain route" time="0.000725" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\list-state.test.cjs"/>
+	<testcase name="clearing filters on a list is remembered as the plain route" time="0.000419" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\list-state.test.cjs"/>
+	<testcase name="memory survives corrupted storage and is cleared on logout" time="0.000489" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\list-state.test.cjs"/>
+	<testcase name="memory is bounded" time="0.011070" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\list-state.test.cjs"/>
+	<testcase name="return-to-list marker is recognised only for the dedicated state" time="0.000316" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\list-state.test.cjs"/>
+	<testcase name="authenticated home is the root route and shows the main shortcuts to Admin" time="0.238241" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\login-home.test.cjs"/>
+	<testcase name="home shortcuts respect delegated screens" time="0.041814" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\login-home.test.cjs"/>
+	<testcase name="home offers notifications when no shortcuts are available" time="0.016833" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\login-home.test.cjs"/>
+	<testcase name="retailer card requests current explanation separately from the unchanged ledger note" time="0.039287" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\loyalty-programs.test.cjs"/>
+	<testcase name="editing preserves precise instants and decimal conversion rate in Vietnam time" time="0.003664" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\loyalty-programs.test.cjs"/>
+	<testcase name="validation mirrors BE ordering, optional expiry, positive rate and integer points" time="0.002252" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\loyalty-programs.test.cjs"/>
+	<testcase name="scheduled, inactive and expired are separate states; enabled does not mean in effect" time="0.000312" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\loyalty-programs.test.cjs"/>
+	<testcase name="list includes inactive programs; create/update use UUID and separate state endpoints" time="0.025272" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\loyalty-programs.test.cjs"/>
+	<testcase name="retailer picker loads all pages with pageSize 100 and propagates failed reads" time="0.024719" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\loyalty-programs.test.cjs"/>
+	<testcase name="missing program audience is not treated as an empty business result" time="0.013164" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\loyalty-programs.test.cjs"/>
+	<testcase name="loyalty page retains program management without the removed balances table or request" time="0.018901" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\loyalty-programs.test.cjs"/>
+	<testcase name="program dialog uses real retailer selection and keeps backend errors without closing" time="0.010662" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\loyalty-programs.test.cjs"/>
+	<testcase name="unchanged form preserves backend timestamp precision beyond milliseconds" time="0.000313" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\loyalty-programs.test.cjs"/>
+	<testcase name="newest-first with id tiebreaker, literal first, unread filter and totalCount" time="0.003348" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\notifications-phase-c6.test.cjs"/>
+	<testcase name="no recipient/user filter is sent from the client (server scopes to the signed-in user)" time="0.000413" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\notifications-phase-c6.test.cjs"/>
+	<testcase name="bell uses server counts, no client-side unread filtering of a full dataset" time="0.000254" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\notifications-phase-c6.test.cjs"/>
+	<testcase name="mark-read and mark-all-read use REST while badges use GraphQL" time="0.001360" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\notifications-phase-c6.test.cjs"/>
+	<testcase name="limit is validated (bounded window)" time="0.000249" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\notifications-phase-c6.test.cjs"/>
+	<testcase name="all Portal roles get a personal notification history, even when feature grants are customized" time="0.000213" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\notifications-phase-c6.test.cjs"/>
+	<testcase name="notification history preserves recipient scope, read controls, retry and deep-link navigation" time="0.000254" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\notifications-phase-c6.test.cjs"/>
+	<testcase name="bell has one scroll region, marks all with visible feedback, and opens every notification detail" time="0.014668" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\notifications-phase-c6.test.cjs"/>
+	<testcase name="report Excel keeps Vietnamese text, numbers as numbers, formulas as plain text, styled header" time="0.064445" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\operations-reports.test.cjs"/>
+	<testcase name="all overhauled report views export Excel (.xlsx) instead of CSV" time="0.002241" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\operations-reports.test.cjs"/>
+	<testcase name="report export collects all filtered records across pages and refuses inconsistent updates" time="0.002426" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\operations-reports.test.cjs"/>
+	<testcase name="report layout preserves legacy tabs and picks an available default report" time="0.000500" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\operations-reports.test.cjs"/>
+	<testcase name="only Admin and Operator may withdraw an Allocating order" time="0.001643" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\order-access.test.cjs"/>
+	<testcase name="withdraw is unavailable after allocation" time="0.001576" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\order-access.test.cjs"/>
+	<testcase name="unauthorized users cannot execute Withdraw rules" time="0.000376" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\order-access.test.cjs"/>
+	<testcase name="OrderActions renders Withdraw only for permitted role and state" time="0.032209" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\order-access.test.cjs"/>
+	<testcase name="dispatch carton lookup uses the order-scoped shipment read; waiting orders return an empty list" time="0.211959" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\order-cartons.test.cjs"/>
+	<testcase name="order details group identical SKUs by shipment, keep legacy quantities and sort carton codes" time="0.099693" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\order-cartons.test.cjs"/>
+	<testcase name="permission failures, missing payloads and mismatched shipments stay errors" time="0.112319" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\order-cartons.test.cjs"/>
+	<testcase name="only an older GraphQL schema uses the previous scoped reads during rollout" time="0.052642" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\order-cartons.test.cjs"/>
+	<testcase name="invalid order identity never reaches the backend" time="0.041620" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\order-cartons.test.cjs"/>
+	<testcase name="formatSalesName: respects display priority and role labeling, never returns raw UUID" time="0.173105" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\order-sales.test.cjs"/>
+	<testcase name="Admin: full name resolved from users API; deduplicated requests; never raw UUIDs" time="0.047449" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\order-sales.test.cjs"/>
+	<testcase name="Pending queries display loading indicator, never raw UUID" time="0.020333" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\order-sales.test.cjs"/>
+	<testcase name="Non-admin role (e.g. Operator) without users.manage permission does not call /users API" time="0.033716" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\order-sales.test.cjs"/>
+	<testcase name="OrdersPage and OrderDetailPage source files contain correct unified labels and layout" time="0.001241" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\order-sales.test.cjs"/>
+	<testcase name="OrdersPage: column spacing and rowActions width are optimized to avoid horizontal overflow" time="0.006602" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\order-sales.test.cjs"/>
+	<testcase name="URL State: PAGINATION_RESETS includes page, after, and before" time="0.002830" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="URL State: parsePageSize enforces allowed list and safe defaults" time="0.000547" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="URL State: encodeSort and decodeSort round-trip canonical format" time="0.000483" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="React Query: different filters produce different query keys" time="0.000700" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="React Query: different page sizes produce different query keys" time="0.000662" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="React Query: different cursors produce different query keys" time="0.000487" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="React Query: actor scope changes produce isolated query keys to prevent data leakage" time="0.000366" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="React Query: invalidateDomainLists targets only matching queries" time="0.000524" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="useRestPagination: generates expected interfaces and handles resets" time="0.057296" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="useCursorPagination: manages bidirectional navigation and stack modes" time="0.252819" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="useCursorPagination: valid empty page (no error) is NOT treated as stale cursor" time="0.094993" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="useCursorPagination: HC0078 error with active cursor IS stale cursor" time="0.080013" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="useCursorPagination: unknown non-HC0078 error is NOT stale cursor" time="0.140709" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="DataTable: exports all necessary pagination contracts and components" time="0.077614" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="PaginationControls: renders numbered pages and handles disabled states in REST mode" time="0.110706" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="PaginationControls: renders cursor mode with numbered page indicators (F-01)" time="0.042197" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="Pagination: REST mode renders all pages as clickable, correct record range" time="0.026704" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="Pagination: cursor mode shows non-navigable pages as disabled reference indicators" time="0.015948" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="useCursorPagination: cursor registry tracks visited pages and builds availablePages" time="0.050127" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="useCursorPagination: goToPage uses registry cursor to navigate to previously visited pages" time="0.076452" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="useCursorPagination: restored page 19 navigates backward without a populated registry" time="0.079173" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="useCursorPagination: registry resets on page size change" time="0.053645" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="useCursorPagination: goToPage(N) with no registry cursor starts sequential resolution" time="0.080129" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="useCursorPagination: goToPage uses best-known cursor as jump-off for sequential resolution" time="0.057113" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="useCursorPagination: goToPage direct-navigates registered pages and cancels prior resolution" time="0.083701" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="useCursorPagination: registry resets on search change" time="0.075502" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="useCursorPagination: registry resets on sort change" time="0.062625" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="useCursorPagination: registry effect advances resolution step by step" time="0.118805" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="PaginationControls: cursor mode renders all page indicators as clickable (no disabled)" time="0.026700" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="PaginationControls: cursor mode shows loading state when isResolving is true" time="0.047344" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\pagination-foundation.test.cjs"/>
+	<testcase name="security settings select server policy and both templates through GraphQL without client defaults" time="0.257193" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\password-security.test.cjs"/>
+	<testcase name="security form blocks invalid submissions and preserves independent email switches" time="0.386175" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\password-security.test.cjs"/>
+	<testcase name="email editor previews edits immediately and disables save again when changes are reverted" time="0.048612" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\password-security.test.cjs"/>
+	<testcase name="staging environment resumes test APK, retaining PayOS query" time="0.001188" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\payos-app-return.test.cjs"/>
+	<testcase name="production environment selects production callback and official branding" time="0.000298" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\payos-app-return.test.cjs"/>
+	<testcase name="environment normalization and default keep branding and callback aligned" time="0.000176" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\payos-app-return.test.cjs"/>
+	<testcase name="callback parameters cannot select an arbitrary scheme" time="0.000139" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\payos-app-return.test.cjs"/>
+	<testcase name="D:\6_repositories\FSCM\FSCM-Frontend\tests\phase-b-architecture.test.cjs" time="0.263800" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\phase-b-architecture.test.cjs"/>
+	<testcase name="page size is a validated literal; filters are literal structure with scalar variables (Backend cost rules)" time="0.002979" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\picking-pagination.test.cjs"/>
+	<testcase name="forward uses first/after, backward uses last/before; only used variables are declared" time="0.000478" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\picking-pagination.test.cjs"/>
+	<testcase name="Warehouse Keeper scope is always applied to the page and to the status counts" time="0.000395" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\picking-pagination.test.cjs"/>
+	<testcase name="missing pagination metadata is an error, never a made-up total" time="0.001099" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\picking-pagination.test.cjs"/>
+	<testcase name="empty page returns the real total and no extra lookups" time="0.035349" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\picking-pagination.test.cjs"/>
+	<testcase name="invalid cursor and GraphQL errors are shown as business messages, not Backend internals" time="0.000746" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\picking-pagination.test.cjs"/>
+	<testcase name="newest export orders use creation time, not code; paging does not discard older orders" time="0.021557" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\portal-followups.test.cjs"/>
+	<testcase name="dispatch labels follow the server aggregate across assignment, delivery and receipt" time="0.000403" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\portal-followups.test.cjs"/>
+	<testcase name="issued, delivering and partially received dispatches remain actionable until the server closes them" time="0.000304" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\portal-followups.test.cjs"/>
+	<testcase name="export row opens a popup retaining warehouse, pending picking, payment and operation details" time="0.150287" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\portal-followups.test.cjs"/>
+	<testcase name="export metadata requests lightweight scoped entities and refuses missing dates/orders" time="0.059864" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\portal-followups.test.cjs"/>
+	<testcase name="add offers only Category/SKU scopes without an active rule; existing scopes can still be edited" time="0.144123" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\portal-followups.test.cjs"/>
+	<testcase name="add refuses a scope created after opening the form and does not mutate or close" time="0.015683" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\portal-followups.test.cjs"/>
+	<testcase name="all occupied scopes show guidance without a submit form; inactive scopes may be added again" time="0.068913" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\portal-followups.test.cjs"/>
+	<testcase name="editing Category fixes scope, preloads ratio and never sends SKU-only hours" time="0.050417" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\portal-followups.test.cjs"/>
+	<testcase name="SKU edit preserves zero hours, enforces bounds, and leaves dialog open on backend failure" time="0.023648" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\portal-followups.test.cjs"/>
+	<testcase name="UTC and explicit offsets display the same Vietnam time, including a day/year rollover" time="0.007223" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\portal-timezone.test.cjs"/>
+	<testcase name="DateOnly, calendar arithmetic and missing dates keep their existing meaning" time="0.000560" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\portal-timezone.test.cjs"/>
+	<testcase name="Vietnam inputs round-trip to UTC without changing seconds or milliseconds" time="0.001069" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\portal-timezone.test.cjs"/>
+	<testcase name="display, date filters and refund input do not depend on the device timezone" time="0.002563" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\portal-timezone.test.cjs"/>
+	<testcase name="Published and Inactive never expose edit/price actions; Draft links to edit page" time="0.190606" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\products.test.cjs"/>
+	<testcase name="compact product menu retains status actions, navigation, permissions and pending protection" time="0.030911" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\products.test.cjs"/>
+	<testcase name="create/edit/clone/new-version routes are explicit and precede product details" time="0.100118" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\products.test.cjs"/>
+	<testcase name="price API rejects stale Published/Inactive products without sending a price write" time="0.037979" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\products.test.cjs"/>
+	<testcase name="new version uses replacement contract instead of independent clone" time="0.013351" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\products.test.cjs"/>
+	<testcase name="independent clone sends edited master data and price in one clone request" time="0.016054" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\products.test.cjs"/>
+	<testcase name="retry after partial save does not repeat successful metadata updates or duplicate a draft" time="0.013572" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\products.test.cjs"/>
+	<testcase name="new-version form is a full page prefilled from source; Published edit URL stays blocked" time="0.113287" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\products.test.cjs"/>
+	<testcase name="product image reads preserve signed URLs and missing images through GraphQL mapping" time="0.025733" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\products.test.cjs"/>
+	<testcase name="image update is a multipart command and never saves a SAS URL into product fields" time="0.053554" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\products.test.cjs"/>
+	<testcase name="date display changes preserve Vietnam datetime values, seconds and clearable expiry" time="0.060160" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\program-create.test.cjs"/>
+	<testcase name="program retailer lookup uses one filtered GraphQL page and retains contact fields and errors" time="0.085257" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\program-create.test.cjs"/>
+	<testcase name="create route precedes retailer-code detail and refuses Operator access" time="0.115421" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\program-create.test.cjs"/>
+	<testcase name="inline retailer selection persists across pages/search and can filter and unselect chosen rows" time="0.080713" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\program-create.test.cjs"/>
+	<testcase name="create page validates audience and dates, preserves payload and stays open on backend failure" time="0.077326" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\program-create.test.cjs"/>
+	<testcase name="select all reads every active GraphQL page and rejects partial or changing results" time="0.047762" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\program-create.test.cjs"/>
+	<testcase name="bulk selection commits only a complete result, blocks concurrent changes and preserves selection on failure" time="0.068764" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\program-create.test.cjs"/>
+	<testcase name="edit picker offers only active retailers without silently deleting existing inactive links" time="0.033313" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\program-create.test.cjs"/>
+	<testcase name="promotion detail batches exact selected product IDs, including inactive and rule-only IDs" time="0.237961" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promo-detail.test.cjs"/>
+	<testcase name="selected customer scope uses exact IDs and does not broaden after an inaccessible lookup" time="0.054038" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promo-detail.test.cjs"/>
+	<testcase name="all-customer pickers follow GraphQL pages and preserve active-only applied scope" time="0.055163" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promo-detail.test.cjs"/>
+	<testcase name="lookup pagination rejects duplicate rows and incomplete selected-ID responses" time="0.075517" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promo-detail.test.cjs"/>
+	<testcase name="SKU, category and customer tables keep distinct identities across loading and conditional category changes" time="0.437169" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promo-detail.test.cjs"/>
+	<testcase name="detail presents separate searchable product/customer tables with full customer fields and inactive selected products" time="0.097675" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promo-detail.test.cjs"/>
+	<testcase name="per-SKU detail renders each saved rule rather than the shared group threshold" time="0.103595" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promo-detail.test.cjs"/>
+	<testcase name="single-SKU legacy response displays its saved threshold and discount without needing campaignMode" time="0.092530" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promo-detail.test.cjs"/>
+	<testcase name="all-customer scope displays rows, while failed detail lookups hide stale rows and can be retried" time="0.120335" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promo-detail.test.cjs"/>
+	<testcase name="selection is staged across renders, Cancel does not apply, and Apply commits deduplicated IDs" time="0.258509" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promo-selection.test.cjs"/>
+	<testcase name="Apply is unavailable while loading, after a lookup error, or without loaded options" time="0.029180" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promo-selection.test.cjs"/>
+	<testcase name="bulk retailer selection includes every page, remains staged, and can be cleared" time="0.040789" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promo-selection.test.cjs"/>
+	<testcase name="promotion form has two selected tables, preserves SKU rules when adding, and submits applied customers" time="0.165287" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promo-selection.test.cjs"/>
+	<testcase name="promoApi.usage sends exact program, selected pagination and reporting window to GraphQL" time="0.266049" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promo-usage-report.test.cjs"/>
+	<testcase name="PromotionsReportView contains promotion-grouping tabs and program summary columns" time="0.000773" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promo-usage-report.test.cjs"/>
+	<testcase name="PromoDetailPage links to the authorized promotion report instead of embedding usage" time="0.000673" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promo-usage-report.test.cjs"/>
+	<testcase name="promotions query: Campaign only (parity with REST list), literal paging, descending code + id tiebreaker" time="0.001796" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promos-phase-c5.test.cjs"/>
+	<testcase name="sort keys equal DataTable column keys and map to Promotion scalars" time="0.000394" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promos-phase-c5.test.cjs"/>
+	<testcase name="status filter mirrors promoStatus: Draft > Ended > Paused > Scheduled > Running" time="0.000236" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promos-phase-c5.test.cjs"/>
+	<testcase name="search uses the server campaign search argument; page is cursor-based; detail uses GraphQL and writes stay REST" time="0.000248" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\promos-phase-c5.test.cjs"/>
+	<testcase name="role assignment sends the configured role code and rejects Admin before issuing a command" time="0.068625" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\rbac.test.cjs"/>
+	<testcase name="server grants override role defaults, preserve empty revocations and support delegated screens" time="0.008148" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\rbac.test.cjs"/>
+	<testcase name="direct guards require the selected screen, resolve legacy aliases and reject wildcard grants" time="0.032360" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\rbac.test.cjs"/>
+	<testcase name="overview shows reports granted by the server and highlights the active report" time="0.735237" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\rbac.test.cjs"/>
+	<testcase name="Admin has every portal capability while delegated roles stay scoped" time="0.001080" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\rbac.test.cjs"/>
+	<testcase name="sidebar and direct URL guard handle all Portal roles, loading and anonymous sessions" time="0.191747" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\rbac.test.cjs"/>
+	<testcase name="Operator can view loyalty but cannot open its edit form or run program mutations" time="0.036730" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\rbac.test.cjs"/>
+	<testcase name="manager territory uses scoped assignment reads and never the Admin user directory" time="0.027521" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\rbac.test.cjs"/>
+	<testcase name="revoked manager scope errors propagate instead of becoming an empty successful result" time="0.045532" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\rbac.test.cjs"/>
+	<testcase name="REST and GraphQL distinguish forbidden operations from expired sessions" time="0.023146" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\rbac.test.cjs"/>
+	<testcase name="assignment names use ID batches, preserve selection order and reject missing names" time="0.225713" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\read-model-audit.test.cjs"/>
+	<testcase name="promotion and shelf-life hooks enable only the lookup collections the screen displays" time="0.042068" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\read-model-audit.test.cjs"/>
+	<testcase name="region manager scopes are fetched in authoritative batches and failures are not displayed as empty assignments" time="0.110268" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\read-model-audit.test.cjs"/>
+	<testcase name="Admin: full name from the users API; each distinct ID requested once; never a raw ID" time="0.162170" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipt-user-names.test.cjs"/>
+	<testcase name="account name is used when the full name is missing; unresolvable → &amp;quot;Không xác định&amp;quot;" time="0.048105" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipt-user-names.test.cjs"/>
+	<testcase name="Warehouse Keeper never calls the users API (no permission) and unknown approvers show &amp;quot;Không xác định&amp;quot;" time="0.030315" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipt-user-names.test.cjs"/>
+	<testcase name="approval: pending → &amp;quot;Chưa duyệt&amp;quot;; approved without approver info → &amp;quot;Không xác định&amp;quot; (not &amp;quot;Chưa duyệt&amp;quot;)" time="0.014900" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipt-user-names.test.cjs"/>
+	<testcase name="while names are loading a neutral placeholder is shown, never the ID" time="0.064662" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipt-user-names.test.cjs"/>
+	<testcase name="pagination: default 20/page — first page shows items 1–20" time="0.005677" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="pagination: page 2 of 3 shows items 21–40" time="0.000756" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="pagination: last page shows remaining 15 items" time="0.001010" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="pagination: pageSize 10 gives 6 pages for 55 records" time="0.000882" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="pagination: pageSize 50 gives 2 pages for 55 records" time="0.000896" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="pagination: currentPage clamps to totalPages when page exceeds data after filter" time="0.000468" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="pagination: empty dataset gives totalPages=1 and empty pageRows" time="0.000292" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="filter: status=Pending shows only Pending receipts" time="0.000491" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="filter: status=Received shows only Received receipts" time="0.000396" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="filter: empty status shows all receipts" time="0.000534" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="filter: warehouse filter narrows to matching warehouse only" time="0.000529" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="filter: search matches receiptCode case-insensitively" time="0.000439" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="filter: search matches warehouseName" time="0.000671" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="filter: combined status + warehouse filters intersect" time="0.000452" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="filter: total count and totalPages recalculate after filter" time="0.000561" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="user IDs: only visible-page IDs are collected, not full dataset IDs" time="0.000604" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="user IDs: null approvedByUserId values are included (useReceiptUserNames filters nulls)" time="0.000281" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="user IDs: duplicate IDs across visible rows are deduplicated by useReceiptUserNames" time="0.000290" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="user IDs: page-turn only introduces new IDs not seen on page 1" time="0.000362" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="approvedBy: &amp;quot;Chưa duyệt&amp;quot; when approvedByUserId is null and status is Pending" time="0.192276" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="approvedBy: &amp;quot;Không xác định&amp;quot; when approvedByUserId is null but receipt is Received" time="0.043348" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="approvedBy: resolved name shown when approvedByUserId matches logged-in user" time="0.017745" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="approvedBy: never returns a raw UUID" time="0.034666" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="batch: mapReceiptListItem derives batchCount and totalQty from lines" time="0.033095" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="batch: receipt with zero lines gives batchCount=0 and totalQty=0" time="0.015689" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="ReceiptsPage source: visibleUserIds derives from pageRows, not query.data" time="0.000635" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="ReceiptsPage source: default pageSize is 20 per project convention" time="0.000509" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="ReceiptsPage source: warehouse filter resets to page 1 on change" time="0.000508" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="ReceiptsPage source: status filter uses useEnumParam with resets page" time="0.000435" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="ReceiptsPage source: Người duyệt column uses approverOf, not nameOf" time="0.000379" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="ReceiptsPage source: receipt lifecycle mutations are not modified" time="0.000410" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-pagination.test.cjs"/>
+	<testcase name="uses goodsReceipts with literal first/last, default newest-first with id tiebreaker" time="0.002132" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-phase-c3.test.cjs"/>
+	<testcase name="sort allowlist limited to Receipt scalar fields" time="0.000302" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-phase-c3.test.cjs"/>
+	<testcase name="search ORs receiptCode with resolved warehouse ids; filters use eq" time="0.000189" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-phase-c3.test.cjs"/>
+	<testcase name="line totals are one batched, cursor-looped query (no N+1)" time="0.000211" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-phase-c3.test.cjs"/>
+	<testcase name="page no longer loads the REST full collection; approve (REST write) kept" time="0.000544" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-phase-c3.test.cjs"/>
+	<testcase name="detail code lookup no longer downloads all receipts; detail uses GraphQL and writes stay REST" time="0.001821" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-phase-c3.test.cjs"/>
+	<testcase name="sort keys equal DataTable column keys (Batches regression guard)" time="0.000281" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts-phase-c3.test.cjs"/>
+	<testcase name="Goods Receipt status maps to exact Vietnamese business labels" time="0.001891" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts.test.cjs"/>
+	<testcase name="Goods Receipt status chips map to correct UI tones" time="0.000327" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts.test.cjs"/>
+	<testcase name="RBAC: Only Admin and WarehouseKeeper can create or approve Goods Receipts" time="0.001737" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts.test.cjs"/>
+	<testcase name="mapReceiptListItem calculates batchCount and totalQty accurately" time="0.023242" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts.test.cjs"/>
+	<testcase name="Receipt creation payload matches OpenAPI CreateGoodsReceiptRequest schema strictly" time="0.000412" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts.test.cjs"/>
+	<testcase name="Batch code preview follows authoritative IdFormat.batch standard" time="0.004394" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts.test.cjs"/>
+	<testcase name="Validation: reject negative quantity, missing product or expiration date without requiring mfg date or lot" time="0.000639" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts.test.cjs"/>
+	<testcase name="normalizeWarehouseOption correctly parses backend WarehouseResult with isActive boolean and keepers" time="0.035429" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts.test.cjs"/>
+	<testcase name="Warehouse authorization: Keeper is restricted to assigned warehouses; Admin accesses all active" time="0.000704" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts.test.cjs"/>
+	<testcase name="Action column UX: Displays direct [Xem] button and omits ellipsis dropdown when no secondary actions exist" time="0.000470" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts.test.cjs"/>
+	<testcase name="Dropdown selection UX: Initial state is blank placeholder and does not auto-select first warehouse or product" time="0.000308" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts.test.cjs"/>
+	<testcase name="Dropdown selection UX: Contextual preselection from query params (?warehouse=) and validation messages" time="0.000370" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts.test.cjs"/>
+	<testcase name="Goods Receipt Inventory Posting: Pending receipts do not display inventory as recorded" time="0.000254" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts.test.cjs"/>
+	<testcase name="Goods Receipt Inventory Posting: Approved receipts display backend-confirmed posting and real batches" time="0.000257" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts.test.cjs"/>
+	<testcase name="Goods Receipt Inventory Posting: Prevent misleading success message if unverified" time="0.000273" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts.test.cjs"/>
+	<testcase name="Goods Receipt Error Handling: Natural Vietnamese for conflict and validation failures" time="0.000566" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\receipts.test.cjs"/>
+	<testcase name="business codes display and search independently from the UUID used for workflow commands" time="0.155395" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\redeem-enrichment.test.cjs"/>
+	<testcase name="enrichment avoids the 1306 type-cost request and preserves all row fields and main-page metadata" time="0.053969" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\redeem-enrichment.test.cjs"/>
+	<testcase name="all group assignments are collected across pages instead of truncating after a smaller limit" time="0.057270" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\redeem-enrichment.test.cjs"/>
+	<testcase name="missing enrichment connections, metadata and broken cursor chains are errors rather than empty successful rows" time="0.133643" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\redeem-enrichment.test.cjs"/>
+	<testcase name="empty verified connections preserve no-balance semantics; an empty main page skips enrichment" time="0.036030" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\redeem-enrichment.test.cjs"/>
+	<testcase name="detail uses the same bounded enrichment and propagates permission failures" time="0.027086" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\redeem-enrichment.test.cjs"/>
+	<testcase name="rewardRedemptions: literal paging, newest-first + id tiebreaker" time="0.003073" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\redeem-phase-c7.test.cjs"/>
+	<testcase name="sort keys equal DataTable column keys and map to scalar fields" time="0.000422" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\redeem-phase-c7.test.cjs"/>
+	<testcase name="screen statuses map to the server lifecycle words (Requested=Pending, Done=Completed)" time="0.000208" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\redeem-phase-c7.test.cjs"/>
+	<testcase name="search/region/group resolve to bounded id lookups; empty search match returns no rows" time="0.000239" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\redeem-phase-c7.test.cjs"/>
+	<testcase name="page enrichment uses bounded cursor queries for page IDs (no per-row calls)" time="0.000257" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\redeem-phase-c7.test.cjs"/>
+	<testcase name="no loyalty calculation in the client; mutations stay REST" time="0.001157" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\redeem-phase-c7.test.cjs"/>
+	<testcase name="detail reads one row by id via GraphQL instead of downloading the whole list" time="0.000288" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\redeem-phase-c7.test.cjs"/>
+	<testcase name="page is cursor-based" time="0.000496" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\redeem-phase-c7.test.cjs"/>
+	<testcase name="Admin sees verification for own submitted evidence without requiring another user" time="0.226754" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\refund-admin-verification.test.cjs"/>
+	<testcase name="non-Admin self verification remains blocked, and Admin still needs evidence" time="0.196094" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\refund-admin-verification.test.cjs"/>
+	<testcase name="Rule 1 &amp; 4 &amp; 5: Create Region form does not auto-select manager even if 1 or multiple managers exist" time="0.002518" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\regions-dropdown.test.cjs"/>
+	<testcase name="Rule 2 &amp; 4 &amp; 5: Create Sales Group form does not auto-select Region even if 1 or multiple regions exist" time="0.000328" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\regions-dropdown.test.cjs"/>
+	<testcase name="Rule 3 &amp; 4 &amp; 5: Sales staff transfer does not auto-select employees or destination groups" time="0.000265" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\regions-dropdown.test.cjs"/>
+	<testcase name="Rule 8 &amp; 5: Dependent dropdowns start disabled when parent is unselected and clear on change" time="0.000194" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\regions-dropdown.test.cjs"/>
+	<testcase name="Rule 6: Edit forms retain valid saved values and do not overwrite on async reload" time="0.000216" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\regions-dropdown.test.cjs"/>
+	<testcase name="Rule 9 &amp; 10: Sales assignment excludes staff belonging to other groups and keeps current members in Edit mode" time="0.000204" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\regions-dropdown.test.cjs"/>
+	<testcase name="Rule 12: Form validations enforce natural Vietnamese messages" time="0.000251" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\regions-dropdown.test.cjs"/>
+	<testcase name="Rule 13: Region deactivation business rule restriction is preserved" time="0.000190" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\regions-dropdown.test.cjs"/>
+	<testcase name="Contextual staff preselection works from row actions and is not forced from header buttons" time="0.000253" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\regions-dropdown.test.cjs"/>
+	<testcase name="retailer and retailer account details link to one another using canonical identifiers" time="0.001134" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-account-links.test.cjs"/>
+	<testcase name="RBAC: retailers.review permission is granted strictly to Admin and Operator" time="0.003792" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-credit.test.cjs"/>
+	<testcase name="Credit grant is the authorized term-and-limit configuration, not Sales order eligibility" time="0.000870" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-credit.test.cjs"/>
+	<testcase name="Term Snapshot Preservation: modifying retailer credit terms does not mutate existing orders" time="0.000314" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-credit.test.cjs"/>
+	<testcase name="Due Date Trigger: calculated strictly from deliveredDate, never order creation date" time="0.001432" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-credit.test.cjs"/>
+	<testcase name="Source Code Integrity: CreditTermsCard, RetailerDetailPage, and OrderDetailPage implement required specifications" time="0.001461" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-credit.test.cjs"/>
+	<testcase name="Retailer Edit: &amp;quot;Sửa thông tin&amp;quot; button action in RetailerDetailPage and permission control" time="0.022545" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-edit.test.cjs"/>
+	<testcase name="Retailer Edit: retailerApi.updateDeclaration calls PUT /api/v1/retailers/{retailerId}/declaration with UUID" time="0.085471" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-edit.test.cjs"/>
+	<testcase name="Retailer Edit: retailerApi.updateDeclaration resolves 8-digit code to UUID before PUT call" time="0.040038" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-edit.test.cjs"/>
+	<testcase name="Retailer Lookups: retailerApi.areas queries regions and retailerApi.groups queries sales groups" time="0.088348" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-edit.test.cjs"/>
+	<testcase name="Retailer Form Dialog Integrity: pre-populates fields, keeps code &amp; region read-only on edit, and submits valid declaration payload" time="0.003808" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-edit.test.cjs"/>
+	<testcase name="Admin profile update uses a separate endpoint and preserves the Sales declaration API" time="0.022657" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-edit.test.cjs"/>
+	<testcase name="Retailer Hooks Integrity: profile and declaration updates retain cache invalidation" time="0.000690" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-edit.test.cjs"/>
+	<testcase name="Retailer detail reads through GraphQL and returns signed storefront image" time="0.078535" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-loading.test.cjs"/>
+	<testcase name="Retailer code lookup rejects a missing retailer without making a detail request" time="0.057256" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-loading.test.cjs"/>
+	<testcase name="Navigation Integrity: RetailersPage always passes row.id to navigate to detail" time="0.000734" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-loading.test.cjs"/>
+	<testcase name="Error State Handling: RetailerDetailPage specifies user-friendly Vietnamese messages and retry actions" time="0.000747" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-loading.test.cjs"/>
+	<testcase name="Mock Data Audit: zero mock Retailer records, hardcoded IDs or simulated responses exist in runtime code" time="0.012654" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-loading.test.cjs"/>
+	<testcase name="Shared MapDoc: VietMap Street Map tiles with the Maps key only" time="0.002216" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-map.test.cjs"/>
+	<testcase name="Shared MapDoc: 20 km radius in meters with dashed outline" time="0.000403" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-map.test.cjs"/>
+	<testcase name="Shared MapDoc: points without real coordinates are not drawn and no substitute pin is placed" time="0.000337" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-map.test.cjs"/>
+	<testcase name="Shared MapDoc: labels are HTML-escaped inside the map document" time="0.000258" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-map.test.cjs"/>
+	<testcase name="forward geocoding sends the address through GraphQL and caches the rounded coordinates" time="0.001654" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-map.test.cjs"/>
+	<testcase name="no match returns null and service failure throws" time="0.001125" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-map.test.cjs"/>
+	<testcase name="reverse geocoding sends rounded coordinates through GraphQL and reports failures" time="0.000650" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-map.test.cjs"/>
+	<testcase name="Shared Geocoding: latest-request guard rejects outdated responses" time="0.000244" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-map.test.cjs"/>
+	<testcase name="Warehouse re-exports: warehouseMap and geocoding continue to export shared functions" time="0.000712" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-map.test.cjs"/>
+	<testcase name="Retailer Detail Page: view mode displays map when coordinates exist, or &amp;quot;Chưa có vị trí trên bản đồ.&amp;quot; when missing" time="0.000696" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-map.test.cjs"/>
+	<testcase name="Retailer Form Dialog: uses AddressLocationPicker with &amp;quot;Định vị&amp;quot; and synchronized coordinates" time="0.022434" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-map.test.cjs"/>
+	<testcase name="AddressLocationPicker Component: adheres to strict UI rules and Vietnamese messaging" time="0.001639" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-map.test.cjs"/>
+	<testcase name="unchanged values, equivalent number formatting and trimmed text are not profile changes" time="0.002850" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-profile-changes.test.cjs"/>
+	<testcase name="every editable profile field participates in the comparison, including map coordinates" time="0.000541" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-profile-changes.test.cjs"/>
+	<testcase name="unchanged submit shows information without calling mutation or closing; changed submit saves normally" time="0.128633" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-profile-changes.test.cjs"/>
+	<testcase name="RBAC: retailers.edit and mlor.manage permissions conform strictly to authorization matrix" time="0.003722" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-profile.test.cjs"/>
+	<testcase name="MLOR F22-FE Resolution Hierarchy: Retailer-SKU > Retailer-Category > ProductDefault" time="0.000530" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-profile.test.cjs"/>
+	<testcase name="RetailersPage uses row navigation without an action column and review remains available in detail" time="0.000994" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-profile.test.cjs"/>
+	<testcase name="Source Code Integrity: RetailerDetailPage implements 4-group Thông tin chung, MLOR F22-FE, and Audit Timeline" time="0.000729" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-profile.test.cjs"/>
+	<testcase name="Source Code Integrity: RetailerMlorTab implements F22-FE Category &amp; SKU MLOR with Effective Resolution" time="0.001115" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-profile.test.cjs"/>
+	<testcase name="Source Code Integrity: RetailerAuditTimeline complies with architectural rule and uses official lifecycle fields" time="0.000603" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-profile.test.cjs"/>
+	<testcase name="API &amp; Hooks Integrity: retailerApi and hooks map to OpenAPI v1.0.2 contracts" time="0.001035" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-profile.test.cjs"/>
+	<testcase name="Retailer Sorting: Default &amp;quot;newest&amp;quot; sorts by createdAt DESC" time="0.002304" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-sort.test.cjs"/>
+	<testcase name="Retailer Sorting: &amp;quot;oldest&amp;quot; sorts by createdAt ASC" time="0.000364" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-sort.test.cjs"/>
+	<testcase name="Retailer Sorting: strictly uses createdAt and NEVER updatedAt" time="0.000315" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-sort.test.cjs"/>
+	<testcase name="Retailer Sorting: stable tie-breaker when createdAt is identical" time="0.015470" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-sort.test.cjs"/>
+	<testcase name="Retailer Sorting: handles missing or invalid createdAt safely" time="0.000403" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-sort.test.cjs"/>
+	<testcase name="RetailersPage preserves incoming server pagination and review navigation" time="0.001085" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\retailer-sort.test.cjs"/>
+	<testcase name="approval and physical confirmation preserve concurrency, quantity, settlement and waiver evidence" time="0.207105" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\return-requests.test.cjs"/>
+	<testcase name="Operator can request evidence but cannot choose approve or reject" time="0.166868" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\return-requests.test.cjs"/>
+	<testcase name="review blocks fractional and excessive approval quantities and preserves approved recovery method" time="0.058032" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\return-requests.test.cjs"/>
+	<testcase name="settlement is fixed by the order payment method" time="0.080640" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\return-requests.test.cjs"/>
+	<testcase name="review presents the original choice independently of the approved settlement" time="0.043626" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\return-requests.test.cjs"/>
+	<testcase name="physical confirmation accepts zero, blocks excess/future values and retains sub-minute timestamp" time="0.088313" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\return-requests.test.cjs"/>
+	<testcase name="role save contract submits screen selections without an independent API grant list" time="0.149013" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\role-dialog-ui.test.cjs"/>
+	<testcase name="screen totals exclude API permissions, duplicates and unknown screen keys" time="0.066509" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\role-dialog-ui.test.cjs"/>
+	<testcase name="RoleDialog UI layout guarantees flexShrink: 0 and accordion toggle on screen groups with dedicated Mobile tab" time="0.293830" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\role-dialog-ui.test.cjs"/>
+	<testcase name="&amp;quot;Yêu cầu nhận hàng từ nhà máy&amp;quot; can be granted in Vai trò &amp; phân quyền and is on by default for WarehouseKeeper" time="0.013937" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\role-dialog-ui.test.cjs"/>
+	<testsuite name="orderIds scope construction per role" time="0.005210" disabled="0" errors="0" tests="7" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="ScopedOrders for WarehouseKeeper scopes via PickingList.warehouseId" time="0.002247" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="ScopedOrders for Sales scopes via CreatedByUserId or SalesGroupId" time="0.000269" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="ScopedOrders for SalesManager scopes via SalesGroupId" time="0.000211" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="ScopedOrders for Retailer scopes via RetailerId" time="0.000170" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="Unknown role produces empty orderIds (deny-by-default)" time="0.000158" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="Admin bypasses ScopedOrders entirely (returns full set)" time="0.000170" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="Operator bypasses scope for non-admin entities" time="0.000221" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+	</testsuite>
+	<testsuite name="PickingList predicate — warehouse OR order scope" time="0.001706" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="PickingList predicate includes warehouse scope via warehouseIds.Contains" time="0.000322" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="PickingList scope uses the execution order and falls back to the PO sales order for legacy rows" time="0.000231" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="OR condition: PickingList visible if EITHER order or warehouse is in scope" time="0.000422" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="WarehouseKeeper orderIds are scoped to assigned warehouses" time="0.000198" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="PickingItem uses same warehouse scope as PickingList" time="0.000143" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+	</testsuite>
+	<testsuite name="scope construction — WarehouseKeeper warehouseIds" time="0.000805" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="ManagedWarehouses uses active UserWarehouseAssignment (not client-supplied)" time="0.000253" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="ManagedWarehouses also includes warehouses in assigned regions" time="0.000102" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="GetScopeAsync uses ManagedWarehouses for WarehouseKeeper" time="0.000082" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="Empty scope when WarehouseKeeper has no assignments" time="0.000097" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="Multiple assigned warehouses: warehouseIds is a list (IN clause)" time="0.000082" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+	</testsuite>
+	<testsuite name="Admin and Operator access" time="0.000486" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="Admin receives unrestricted PickingList access" time="0.000128" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="Operator receives unrestricted PickingList access (not an admin-only entity)" time="0.000093" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="SystemRoles defines exactly 6 roles" time="0.000129" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+	</testsuite>
+	<testsuite name="GraphQL authentication — entities endpoint" time="0.000480" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="[Authorize] guard on Entities() rejects unauthenticated requests" time="0.000119" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="Scope loaded from Backend DB via GetCurrentUserAsync (not client request)" time="0.000097" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="EntityQueryAccess constructed from server-sourced user data" time="0.000119" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+	</testsuite>
+	<testsuite name="Frontend comment correctness" time="0.000583" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="pickingGraphql.ts no longer says Backend does not enforce scope" time="0.000148" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="pickingGraphql.ts documents Backend enforcement" time="0.000092" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="pickingGraphql.ts documents scopeWarehouseIds as performance hint" time="0.000087" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="RunPickingPage comment updated to reflect Backend enforcement" time="0.000078" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+	</testsuite>
+	<testsuite name="warehouse dropdown — WarehouseKeeper UX" time="0.002023" disabled="0" errors="0" tests="5" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="visibleWarehouses is filtered for WarehouseKeeper using scopeLabels" time="0.000801" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="Admin sees all warehouses (no filter applied)" time="0.000240" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="Dropdown uses visibleWarehouses not warehouses.data" time="0.000186" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="warehouseId validation uses visibleWarehouses" time="0.000356" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="scopeWarehouseIds performance hint is still sent for WarehouseKeeper" time="0.000155" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+	</testsuite>
+	<testsuite name="scopeWarehouseIds performance hint" time="0.000586" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="scopeWarehouseIds adds a client-side where filter on top of Backend scope" time="0.000195" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+		<testcase name="scopeWarehouseIds is undefined for non-WarehouseKeeper roles" time="0.000123" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\runpicking-scope.test.cjs"/>
+	</testsuite>
+	<testcase name="Remember off stores the session only in sessionStorage" time="0.199313" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\session.test.cjs"/>
+	<testcase name="Remember on survives clearing sessionStorage" time="0.029989" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\session.test.cjs"/>
+	<testcase name="Rotation replaces both tokens and preserves persistence" time="0.021492" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\session.test.cjs"/>
+	<testcase name="An old refresh cannot overwrite a newer login" time="0.029974" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\session.test.cjs"/>
+	<testcase name="Logout clears session and persistent authentication" time="0.027394" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\session.test.cjs"/>
+	<testcase name="A non-remembered session is restored in a new tab without localStorage" time="0.038358" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\session.test.cjs"/>
+	<testcase name="return reasons are unique within the request type and require named, distinct handling options" time="0.001990" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\settings-validation.test.cjs"/>
+	<testcase name="holiday ranges include both endpoints, leap days and only missing dates" time="0.016880" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\settings-validation.test.cjs"/>
+	<testcase name="production planning validates fiscal years, saves closing cutoffs, and isolates unrelated job updates" time="0.050060" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\settings-validation.test.cjs"/>
+	<testcase name="fiscal year helpers match annual planning windows, partial coverage, and run labels" time="0.045425" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\settings-validation.test.cjs"/>
+	<testcase name="effective-date minimum changes at Vietnam midnight, including year boundaries" time="0.002855" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\settings-validation.test.cjs"/>
+	<testcase name="allocation weights accept exact decimal sums and reject misleading rounded sums or blanks" time="0.000669" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\settings-validation.test.cjs"/>
+	<testcase name="minutes reject blank, fractional, negative and overflowing input" time="0.000304" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\settings-validation.test.cjs"/>
+	<testcase name="transit editor rejects today and fractional minutes before submitting to API" time="0.093725" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\settings-validation.test.cjs"/>
+	<testcase name="ETA handler blocks duplicate slots and blank minutes even when invoked directly" time="0.067088" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\settings-validation.test.cjs"/>
+	<testcase name="shelf-life handler rejects overlapping tiers and today before sending a request" time="0.173242" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\settings-validation.test.cjs"/>
+	<testcase name="campaign API sends every SKU rule and activation flag in one group request" time="0.014946" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\settings-validation.test.cjs"/>
+	<testcase name="campaign form reuses its request ID after a lost response and changes it for edited input" time="0.107764" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\settings-validation.test.cjs"/>
+	<testcase name="allocation cutoffs accept one to 24 increasing minute-precision local times" time="0.000421" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\settings-validation.test.cjs"/>
+	<testcase name="assignment waits for confirmation, cancellation sends nothing, and confirmation uses the displayed selection" time="0.034782" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\shipment-assignment.test.cjs"/>
+	<testcase name="assignment offers only active same-warehouse vehicles with enough capacity" time="0.006308" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\shipment-assignment.test.cjs"/>
+	<testcase name="assignment is disabled when the warehouse has no suitable vehicle" time="0.001479" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\shipment-assignment.test.cjs"/>
+	<testcase name="assignment waits until active transport assignments are loaded" time="0.001509" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\shipment-assignment.test.cjs"/>
+	<testcase name="a driver from another warehouse cannot enable assignment" time="0.001419" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\shipment-assignment.test.cjs"/>
+	<testcase name="exception shipments are read-only in dispatch for both operators and readers" time="0.001093" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\shipment-assignment.test.cjs"/>
+	<testcase name="an issued assigned shipment can start delivery even after the order left the warehouse" time="0.002934" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\shipment-assignment.test.cjs"/>
+	<testcase name="keeper can start an assigned trip without assignment or exception-management controls" time="0.001441" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\shipment-assignment.test.cjs"/>
+	<testcase name="assigning an issued shipment leaves time to change or clear the assignment" time="0.002458" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\shipment-assignment.test.cjs"/>
+	<testcase name="dispatch reads server resource availability without requiring transfer-screen access" time="0.002231" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\shipment-busy-assignments.test.cjs"/>
+	<testcase name="order-scoped shipments query: orderId eq, newest-first + id tiebreaker, cursor loop" time="0.001526" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\shipments-phase-c9.test.cjs"/>
+	<testcase name="driver/vehicle names come from the entity snapshot columns (same as REST)" time="0.000298" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\shipments-phase-c9.test.cjs"/>
+	<testcase name="warehouse code and order code are one batched request, no per-row calls" time="0.000378" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\shipments-phase-c9.test.cjs"/>
+	<testcase name="shipment and transport reads use GraphQL while commands stay REST" time="0.000252" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\shipments-phase-c9.test.cjs"/>
+	<testsuite name="Orders sort" time="0.010064" disabled="0" errors="0" tests="11" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="default sort: createdAt DESC, id DESC" time="0.001637" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="orderCode ASC injects correct literal" time="0.000390" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="orderCode DESC injects correct literal" time="0.000215" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="stale amount sort cannot sort billing quotes by the root finalAmount" time="0.000189" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="fulfillment status applies on the server before cursor pagination and never combines with raw order status" time="0.001951" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="createdAt ASC sort" time="0.000258" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="date range uses Vietnam start and inclusive end of day" time="0.001953" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="unknown field falls back to default sort" time="0.000330" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="id: DESC tiebreaker always present" time="0.000395" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="ORDER_SORT_MAP exported keys match allowed columns" time="0.000351" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="ORDER_SORTABLE_FIELDS matches ORDER_SORT_MAP keys" time="0.000220" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+	</testsuite>
+	<testsuite name="Products sort" time="0.003426" disabled="0" errors="0" tests="9" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="default sort: SKU ASC, id ASC" time="0.000768" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="name ASC sort" time="0.000269" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="name DESC sort" time="0.000277" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="sku ASC sort" time="0.000260" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="createdAt NOT in PRODUCTS_SORT_MAP (no visible column)" time="0.000143" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="createdAt sort field falls back to default (no column, so not user-selectable)" time="0.000156" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="price sort is delegated to GraphQL before paging in either direction" time="0.000472" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="id: DESC tiebreaker always present" time="0.000339" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="sort does not affect price enrichment query" time="0.000166" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+	</testsuite>
+	<testsuite name="Picking sort" time="0.002232" disabled="0" errors="0" tests="7" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="default sort: createdAt DESC, id DESC" time="0.000640" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="pickingCode ASC sort" time="0.000230" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="pickingCode DESC sort" time="0.000167" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="createdAt ASC sort" time="0.000169" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="unknown field falls back to default" time="0.000158" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="PICKING_SORT_MAP contains only pickingCode and createdAt" time="0.000144" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="id: DESC tiebreaker always present" time="0.000252" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+	</testsuite>
+	<testsuite name="Allowlist injection safety" time="0.000566" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="LAPTOP-V23D7L07">
+		<testcase name="Orders: SQL/GraphQL injection in field name falls back to default" time="0.000263" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+		<testcase name="Products: injection in direction name falls back to default" time="0.000162" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\sorting-phase-a.test.cjs"/>
+	</testsuite>
+	<testcase name="destinations support consolidating staff from different groups and exclude inactive or unchanged destinations" time="0.002331" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\staff-transfer.test.cjs"/>
+	<testcase name="batch transfers every selected user to the same destination and retains failures for retry" time="0.001004" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\staff-transfer.test.cjs"/>
+	<testcase name="blank legacy count stays uncounted and explicit zero is preserved in the complete save payload" time="0.190071" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\stocktakes.test.cjs"/>
+	<testcase name="invalid counts and discrepancies without reasons cannot be saved" time="0.021982" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\stocktakes.test.cjs"/>
+	<testcase name="untouched QR stays uncounted; confirmation permits zero and QR totals derive from distinct identities" time="0.015003" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\stocktakes.test.cjs"/>
+	<testcase name="QR scanner recognizes only scoped carton identities and reports duplicates" time="0.015386" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\stocktakes.test.cjs"/>
+	<testcase name="QR selections retain an explicit zero when the last counted label is unchecked" time="0.038449" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\stocktakes.test.cjs"/>
+	<testcase name="refresh detail replaces edits and clears previous QR selections and quantities" time="0.009049" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\stocktakes.test.cjs"/>
+	<testcase name="stocktake actions require exact operations, keep review separate, and follow terminal states" time="0.230551" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\stocktakes.test.cjs"/>
+	<testcase name="stocktakes can be selected in roles and is a keeper and Admin default, with custom grants unchanged" time="0.017562" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\stocktakes.test.cjs"/>
+	<testcase name="factory receipts never mount the retired pallet scanner" time="0.002358" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\task-warehouse-ui-fixes.test.cjs"/>
+	<testcase name="receipt, outbound and transfer lists show carton counts without an order count" time="0.001581" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\task-warehouse-ui-fixes.test.cjs"/>
+	<testcase name="delivery dispatch follows warehouse transfers in the warehouse sidebar" time="0.000603" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\task-warehouse-ui-fixes.test.cjs"/>
+	<testcase name="transport dispatch nests delivery and transfer request/history tabs" time="0.001338" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\task-warehouse-ui-fixes.test.cjs"/>
+	<testcase name="transfer dispatch assignment sends driver, vehicle and optimistic version" time="0.006799" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\task-warehouse-ui-fixes.test.cjs"/>
+	<testcase name="loyalty report displays period net point flow (received / used) and card points balance" time="0.003346" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\task-warehouse-ui-fixes.test.cjs"/>
+	<testcase name="warehouse report loads only the warehouses the user picked" time="0.316949" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\task-warehouse-ui-fixes.test.cjs"/>
+	<testcase name="transfer products use the dispatch-scoped read and group the source issue snapshot by product" time="0.226875" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\transfer-dispatch-goods.test.cjs"/>
+	<testcase name="cartons with unknown source issue lines fail closed" time="0.017361" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\transfer-dispatch-goods.test.cjs"/>
+	<testcase name="missing scope and provider errors are surfaced" time="0.056123" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\transfer-dispatch-goods.test.cjs"/>
+	<testcase name="account history is filtered by target entity, paginated and excludes raw sensitive snapshots" time="0.054125" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\users.test.cjs"/>
+	<testcase name="history authorization failures remain errors rather than empty successful history" time="0.032130" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\users.test.cjs"/>
+	<testcase name="account history resolves distinct actor names in one lookup for the current page" time="0.024581" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\users.test.cjs"/>
+	<testcase name="account history page size is sent to GraphQL and total count stays server-provided" time="0.025361" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\users.test.cjs"/>
+	<testcase name="missing history or unusable next cursor is not treated as an empty page" time="0.076265" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\users.test.cjs"/>
+	<testcase name="history is Admin-only and renders backend audit metadata without inventing a locking reason" time="0.042315" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\users.test.cjs"/>
+	<testcase name="create-user dialog provides an accessible password visibility toggle" time="0.000723" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\users.test.cjs"/>
+	<testcase name="Vietnamese navigation preserves the new warehouse routes, document paths and role access" time="0.131217" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\vietnamese-ui.test.cjs"/>
+	<testcase name="dashboard translates server card text while preserving figures, links and unknown content" time="0.008571" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\vietnamese-ui.test.cjs"/>
+	<testcase name="Vietnamese role labels retain the authorization codes and portal role membership" time="0.004639" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\vietnamese-ui.test.cjs"/>
+	<testcase name="saved list filter URLs survive translated labels without rewriting API values or real names" time="0.000358" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\vietnamese-ui.test.cjs"/>
+	<testcase name="status translation keeps delivery distinct from financial completion and retains chip tones" time="0.019983" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\vietnamese-ui.test.cjs"/>
+	<testcase name="dashboard statuses use the document domain instead of treating all Completed codes as orders" time="0.013766" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\vietnamese-ui.test.cjs"/>
+	<testcase name="localized API errors retain machine codes, field names, original evidence and unknown business details" time="0.130754" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\vietnamese-ui.test.cjs"/>
+	<testcase name="warehouse supports multiple keeper assignments and updates only the changed memberships" time="0.284276" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-distance.test.cjs"/>
+	<testcase name="keeper assignment failures propagate and preserve existing memberships for retry" time="0.069206" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-distance.test.cjs"/>
+	<testcase name="warehouse distances convert canonical metres to rounded kilometres" time="0.062302" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-distance.test.cjs"/>
+	<testcase name="warehouse distances repair legacy metre values mislabeled as kilometres" time="0.051250" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-distance.test.cjs"/>
+	<testcase name="warehouse list uses literal filters and reads every cursor page (includeInactive=true)" time="0.188359" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-graphql-pagination.test.cjs"/>
+	<testcase name="warehouse list uses literal filters and reads every cursor page (includeInactive=false)" time="0.077614" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-graphql-pagination.test.cjs"/>
+	<testcase name="an empty GraphQL warehouse list stays empty without REST fallback" time="0.055978" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-graphql-pagination.test.cjs"/>
+	<testcase name="GraphQL errors propagate without REST fallback" time="0.031492" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-graphql-pagination.test.cjs"/>
+	<testcase name="malformed GraphQL responses reject instead of returning partial data" time="0.039608" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-graphql-pagination.test.cjs"/>
+	<testcase name="invalid cursor null rejects instead of looping or truncating" time="0.026897" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-graphql-pagination.test.cjs"/>
+	<testcase name="invalid cursor repeated rejects instead of looping or truncating" time="0.053882" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-graphql-pagination.test.cjs"/>
+	<testcase name="inventory keeps the phone menu available and closes it after navigation or Escape" time="0.013906" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-mobile-shell.test.cjs"/>
+	<testcase name="users keeps the phone menu available and closes it after navigation or Escape" time="0.002834" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-mobile-shell.test.cjs"/>
+	<testcase name="retailers keeps the phone menu available and closes it after navigation or Escape" time="0.001745" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-mobile-shell.test.cjs"/>
+	<testcase name="products keeps the phone menu available and closes it after navigation or Escape" time="0.002529" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-mobile-shell.test.cjs"/>
+	<testcase name="warehouse-outbound keeps the phone menu available and closes it after navigation or Escape" time="0.013078" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-mobile-shell.test.cjs"/>
+	<testcase name="warehouse-inbound keeps the phone menu available and closes it after navigation or Escape" time="0.003518" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-mobile-shell.test.cjs"/>
+	<testcase name="warehouse-transfers keeps the phone menu available and closes it after navigation or Escape" time="0.005856" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-mobile-shell.test.cjs"/>
+	<testcase name="warehouse-factory-requests keeps the phone menu available and closes it after navigation or Escape" time="0.005053" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-mobile-shell.test.cjs"/>
+	<testcase name="warehouse-receipts keeps the phone menu available and closes it after navigation or Escape" time="0.001779" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-mobile-shell.test.cjs"/>
+	<testcase name="warehouse-issues keeps the phone menu available and closes it after navigation or Escape" time="0.002152" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-mobile-shell.test.cjs"/>
+	<testcase name="warehouse-trace keeps the phone menu available and closes it after navigation or Escape" time="0.001732" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-mobile-shell.test.cjs"/>
+	<testcase name="FE-15: helper source matches tested logic" time="0.002466" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-phase1-bugfix.test.cjs"/>
+	<testcase name="FE-15: single, multiple and no keepers; never IDs" time="0.001272" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-phase1-bugfix.test.cjs"/>
+	<testcase name="FE-15: detail requests GraphQL keepers and shows all names; batch count without pallet tracking" time="0.005019" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-phase1-bugfix.test.cjs"/>
+	<testcase name="FE-16: outbound queue has search + status + warehouse filters, reset and page reset, as sibling card" time="0.003526" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-phase1-bugfix.test.cjs"/>
+	<testcase name="FE-16: step filter semantics (combined with search/warehouse already applied upstream)" time="0.000452" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-phase1-bugfix.test.cjs"/>
+	<testcase name="warehouse screens never request retired pallet inventory counts" time="0.001270" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-phase1-bugfix.test.cjs"/>
+	<testcase name="warehouse report: default top is 10, user choices are clamped to 1..50" time="0.000898" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-report.test.cjs"/>
+	<testcase name="warehouse report: query params carry period, top and only a chosen region" time="0.000850" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-report.test.cjs"/>
+	<testcase name="warehouse report: period validation matches the 367-day backend limit" time="0.000253" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-report.test.cjs"/>
+	<testcase name="warehouse report: stock, inbound and outbound metrics each have their own colour" time="0.000700" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-report.test.cjs"/>
+	<testcase name="warehouse report: totals and summary add up per warehouse" time="0.000536" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-report.test.cjs"/>
+	<testcase name="warehouse report: page sits in the &amp;quot;Tổng quan&amp;quot; sidebar group, Admin/Operator only, details in a popup" time="0.001429" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-report.test.cjs"/>
+	<testcase name="warehouse report: metric headers sort nhiều nhất → ít nhất → back to rank, ties by rank" time="0.000952" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-report.test.cjs"/>
+	<testcase name="warehouse report: Excel has a per-warehouse sheet with Tổng rows and colours, plus a flat sheet" time="0.947306" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-report.test.cjs"/>
+	<testcase name="warehouse report: chart + comparison matrix + transfer suggestion helpers work" time="0.002884" classname="test" file="D:\6_repositories\FSCM\FSCM-Frontend\tests\warehouse-report.test.cjs"/>
+	<!-- tests 851 -->
+	<!-- suites 39 -->
+	<!-- pass 851 -->
+	<!-- fail 0 -->
+	<!-- cancelled 0 -->
+	<!-- skipped 0 -->
+	<!-- todo 0 -->
+	<!-- duration_ms 8336.8689 -->
+</testsuites>

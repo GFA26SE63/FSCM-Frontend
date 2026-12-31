@@ -312,7 +312,7 @@
 @media (prefers-reduced-motion: reduce) {
   .transfer-request-truck { animation: none; left: calc(50% - 12px); }
 }
-.warehouse-request-note { max-width: 860px; margin-top: 24px; }
+.warehouse-request-note { width: 100%; margin-top: 24px; }
 .warehouse-request-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; padding-top: 20px; margin-top: 20px; border-top: 1px solid var(--c-border-soft); }
 
 .warehouse-carton-scanner { border: 1px solid var(--c-border-soft); border-radius: var(--radius); padding: 20px; margin: 20px 0; background: var(--c-surface-2); }
@@ -331,3 +331,7 @@
 .warehouse-pallet-codes { display: flex; flex-wrap: wrap; gap: 12px 24px; padding-left: 20px; overflow-wrap: anywhere; }
 .warehouse-pallet-panel > .lbl { max-width: 420px; margin: 16px 0; }
 @media (max-width: 767px) { .warehouse-pallet-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.picking-shortages ul { display: grid; gap: 12px; list-style: none; padding: 0; margin: 0; }
+.picking-shortages li { padding: 16px; border: 1px solid var(--c-border-soft); border-radius: var(--radius-sm); }
+.picking-shortages h3 { margin: 0; }

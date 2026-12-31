@@ -75,14 +75,14 @@ test('Rule 3 & 4 & 5: Sales staff transfer does not auto-select employees or des
     false,
     'TransferStaffDialog must not auto-select destinations[0]',
   );
-  // Placeholders
+  // Searchable, paginated selection lists replace the dropdowns.
   assert.ok(
-    regionDialogsCode.includes('placeholder="Chọn nhân viên bán hàng..."'),
-    'TransferStaffDialog must have placeholder "Chọn nhân viên bán hàng..."',
+    regionDialogsCode.includes('title="Nhân viên bán hàng" rows={staff}'),
+    'TransferStaffDialog must list staff for selection',
   );
   assert.ok(
-    regionDialogsCode.includes('placeholder="Chọn nhóm bán hàng..."'),
-    'TransferStaffDialog must have placeholder "Chọn nhóm bán hàng..."',
+    regionDialogsCode.includes('title="Nhóm đích" rows={destinations}'),
+    'TransferStaffDialog must list eligible destination groups',
   );
 });
 
@@ -94,8 +94,8 @@ test('Rule 8 & 5: Dependent dropdowns start disabled when parent is unselected a
   );
   // In TransferStaffDialog: destination groupId is disabled if !current or destinations.length === 0
   assert.ok(
-    regionDialogsCode.includes('disabled={!current || destinations.length === 0}'),
-    'TransferStaffDialog destination select must be disabled when current staff is unselected',
+    regionDialogsCode.includes('staffTransferDestinations(groupsQuery.data ?? [], selectedStaff)'),
+    'TransferStaffDialog destination list must stay empty when no staff is selected',
   );
 });
 

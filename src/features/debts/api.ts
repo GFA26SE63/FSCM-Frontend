@@ -22,6 +22,12 @@ interface ReceivablesPage {
 const fields = 'id orderId orderCode hasDeliveryInvoice invoiceCode orderStatus orderPaymentMethod retailerId retailerCode retailerName salesUserId status amount adjustedAmount confirmedAmount outstandingAmount pendingRefundAmount refundedAmount refundDueAmount creditTermDays deliveredDate dueDate paidDate collectionMethod confirmedByUserId version';
 
 export const debtApi = {
+  byOrder: async (orderId: string): Promise<Receivable> => {
+    const data = await graphql<{ orderPayment: Receivable }>(`
+      query OrderPayment($orderId: UUID!) { orderPayment(orderId: $orderId) { ${fields} } }
+    `, { orderId });
+    return data.orderPayment;
+  },
   page: async (query: ReceivablesPageQuery): Promise<ReceivablesPage> => {
     const data = await graphql<{ receivablesPage: ReceivablesPage }>(`
       query ReceivablesPage($page: Int!, $pageSize: Int!, $status: String, $search: String, $oldestFirst: Boolean!, $sortField: String) {

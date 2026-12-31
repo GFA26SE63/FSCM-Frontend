@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { exportPages } from '@/shared/lib/exportPages';
+import { debtApi } from '../api';
 import { useNavigate } from '@/shared/router/compat';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can, hasOperation } from '@/shared/auth/permissions';
@@ -8,7 +9,6 @@ import {
   Button,
   Callout,
   DataTable,
-  FormDialog,
   PageHeader,
   SearchSelect,
   StatusChip,
@@ -16,20 +16,13 @@ import {
   type Column,
 } from '@/shared/ui';
 import { formatDate, formatMoney, statusLabels } from '@/shared/lib';
-import { useCollectReceivable, useReceivables } from '../hooks';
+import { useReceivables } from '../hooks';
 import type { Receivable } from '../types';
 import { useOrderSales } from '@/features/orders/orderSales';
 import { PayOsReconciliationTable } from '../components/PayOsReconciliationTable';
 
 const RECEIVABLE_STATUSES = ['', 'Unpaid', 'PartiallyPaid', 'Paid', 'Overdue', 'Cancelled'] as const;
 type ReceivableStatusFilter = (typeof RECEIVABLE_STATUSES)[number];
-
-function canRecordTransfer(row: Receivable) {
-  if (row.orderStatus !== 'Delivered' || !row.deliveredDate || row.status === 'Cancelled') return false;
-  if (row.orderPaymentMethod === 'Credit') return row.outstandingAmount > 0 || row.confirmedAmount > 0;
-  return row.orderPaymentMethod === 'Prepaid' && row.hasDeliveryInvoice && row.outstandingAmount > 0 &&
-    (row.status === 'PartiallyPaid' || row.status === 'Overdue');
-}
 
 /** Staff monitoring and alternate confirmed-collection workflow. Retailer PayOS settlement lives on Mobile. */
 export function DebtsPage() {
@@ -48,8 +41,6 @@ export function DebtsPage() {
 }
 
 function ReceivablesTab() {
-  const { user } = useAuth();
-  const mayCollect = can(user, 'payments.collect');
   const navigate = useNavigate();
 
   const { page, pageSize, search, pagingProps: basePagingProps } = useRestPagination({
@@ -66,15 +57,11 @@ function ReceivablesTab() {
   const { setParams } = useQueryParams();
   const clearFilters = () => setParams({ status: null, q: null, sort: null, page: null });
   const sortByDue = dateSort === 'dueFar' || dateSort === 'dueNear';
-  const query = useReceivables({
+  const filters = {
     page, pageSize, status: statusFilter, search,
     sortField: sortByDue ? 'due' : 'delivered', oldestFirst: dateSort === 'oldest' || dateSort === 'dueNear',
-  });
-  const collect = useCollectReceivable();
-  const [target, setTarget] = useState<Receivable | null>(null);
-  const expectedAmount = target?.status === 'Paid' ? target.confirmedAmount : target?.outstandingAmount ?? 0;
-  const allowPartial = target?.hasDeliveryInvoice && target.status !== 'Paid' && target.outstandingAmount > 0;
-
+  } as const;
+  const query = useReceivables(filters);
   const pageRows = query.data?.items ?? [];
   const totals = query.data?.totals;
   const { salesNameOf, salesSearchTextOf } = useOrderSales(pageRows.map((row) => row.salesUserId));
@@ -83,7 +70,7 @@ function ReceivablesTab() {
   const pagingProps = { ...basePagingProps, page: query.data?.page ?? page, total: totalCount, totalPages };
 
   const columns: Column<Receivable>[] = [
-    { key: 'orderCode', header: 'Mã đơn / hóa đơn', width: '128px', render: (r) => <>
+    { key: 'orderCode', header: 'Mã đơn / hóa đơn', text: r => [r.orderCode, r.invoiceCode].filter(Boolean).join(' · '), width: '128px', render: (r) => <>
       <span className="bold">{r.orderCode}</span>
       {r.invoiceCode && <div className="muted small">{r.invoiceCode}</div>}
     </> },
@@ -129,57 +116,12 @@ function ReceivablesTab() {
         error={query.error}
         rowKey={(r) => r.orderId}
         columns={columns}
+        loadExportRows={() => exportPages((page, pageSize) => debtApi.page({ ...filters, page, pageSize }))}
         server={pagingProps}
         onRowClick={(r) => navigate(`/orders/${r.orderId}`)}
-        rowActionsWidth="150px"
-        rowActions={(r) => mayCollect && canRecordTransfer(r) ? (
-          <Button size="sm" variant="primary" onClick={() => setTarget(r)}>
-            {r.status === 'Paid' ? 'Kiểm tra hoàn tất' : 'Ghi nhận đã thu'}
-          </Button>
-        ) : null}
       />
 
-      <FormDialog
-        open={mayCollect && !!target}
-        width={540}
-        columns={1}
-        title={`Ghi nhận thu tiền · ${target?.invoiceCode ?? target?.orderCode ?? ''}`}
-        submitLabel={allowPartial ? 'Xác nhận số tiền đã thu' : 'Xác nhận đã thu đủ'}
-        initial={{ reference: '', receivedAmount: '' }}
-        fields={[
-          { key: 'info', type: 'info', label: 'Nhà bán lẻ / số tiền cần đối soát', info: () => `${target?.retailerName} · ${formatMoney(expectedAmount)}` },
-          { key: 'method', type: 'info', label: 'Hình thức thu', info: () => 'Chuyển khoản đã đối soát' },
-          { key: 'reference', label: 'Mã giao dịch ngân hàng', required: true,
-            validate: value => String(value ?? '').trim().length > 100 ? 'Mã giao dịch tối đa 100 ký tự.' : undefined },
-          { key: 'receivedAmount', type: 'number', label: 'Số tiền trên giao dịch', required: true,
-            hint: target?.orderPaymentMethod === 'Prepaid'
-              ? 'Thu phần chênh lệch còn thiếu sau khi đối chiếu tiền trả trước với hóa đơn thực nhận.'
-              : allowPartial ? 'Có thể thu một phần bằng chuyển khoản. PayOS thanh toán toàn bộ dư nợ hiện tại.' : undefined,
-            validate: value => {
-              const amount = Number(value);
-              if (allowPartial) return !Number.isFinite(amount) || amount <= 0 || amount > expectedAmount
-                ? 'Số tiền phải lớn hơn 0 và không vượt dư nợ của hóa đơn.' : undefined;
-              return amount !== expectedAmount ? 'Số tiền phải khớp khoản cần đối soát.' : undefined;
-            } },
-          { key: 'balance', type: 'info', label: 'Còn phải thu sau giao dịch',
-            visible: values => Boolean(allowPartial && Number(values.receivedAmount) > 0 && Number(values.receivedAmount) <= expectedAmount),
-            info: values => formatMoney(expectedAmount - Number(values.receivedAmount)) },
-        ]}
-        note="Chỉ xác nhận sau khi đã đối chiếu mã và số tiền giao dịch với sao kê ngân hàng."
-        onClose={() => setTarget(null)}
-        onSubmit={async (values) => {
-          if (!mayCollect || !target) return;
-          await collect.mutateAsync({
-            orderId: target.orderId,
-            collectionMethod: 'BankTransfer',
-            reference: String(values.reference).trim(),
-            receivedAmount: Number(values.receivedAmount),
-            expectedVersion: target.version,
-            operationKey: crypto.randomUUID(),
-          });
-          setTarget(null);
-        }}
-      />
+
 
     </>
   );

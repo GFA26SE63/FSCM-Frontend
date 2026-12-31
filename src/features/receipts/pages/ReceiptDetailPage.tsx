@@ -1,3 +1,4 @@
+import { ListExcelButton } from '@/shared/ui/ListExcelButton';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from '@/shared/router/compat';
@@ -176,7 +177,9 @@ export function ReceiptDetailPage() {
               />
             </Card>
 
-            <Card title="Chi tiết dòng hàng nhập" flush>
+            <Card title="Chi tiết dòng hàng nhập" flush actions={<ListExcelButton title="Chi tiết dòng hàng nhập"
+              disabled={!lines.length} headers={['SKU', 'Sản phẩm', 'Lô NSX', 'NSX', 'HSD', 'Số lượng']}
+              rows={() => lines.map(line => [line.sku, line.productName, line.sourceLotCode, line.productionDate, line.expirationDate, line.receivedQuantity])} />}>
               <SimpleTable
                 rows={lines}
                 columns={[

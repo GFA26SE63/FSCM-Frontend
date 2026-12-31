@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChartNoAxesCombined } from 'lucide-react';
+import { ChartNoAxesCombined, RotateCcw } from 'lucide-react';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { hasOperation } from '@/shared/auth/permissions';
 import { formatDateTime } from '@/shared/lib/dates';
@@ -198,7 +198,7 @@ export function RunBreakdown({ detail, editableMonths, onSubmit, draft, setDraft
         <strong className="spacer" aria-live="polite">{draft ? 'Tổng gốc' : 'Tổng'} theo bộ lọc · {formatCases(displayedTotal)}</strong>
         {(product || warehouse || month || changesOnly) && <Button size="sm" onClick={() => {
           setProduct(''); setWarehouse(''); setMonth(''); setChangesOnly(false);
-        }}>Xóa bộ lọc</Button>}
+        }}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>}
         {changeCount > 0 && <Checkbox label={'Chỉ xem dòng đã điều chỉnh (' + changeCount + ')'}
           checked={changesOnly} onChange={setChangesOnly} />}
       </div>

@@ -21,9 +21,27 @@ const load = graphql => source('features/redeem/redeemGraphql.ts', {
   '@/shared/api/graphql': { graphql }, '@/shared/api/errors': { ApiError },
 });
 const id = '11111111-1111-4111-8111-111111111111';
-const row = { id, retailerId: 'retailer', loyaltyRewardId: 'gift', redeemedPoints: 80, quantity: 2,
+const row = { id, code: 'DQ-20261123-0001', retailerId: 'retailer', loyaltyRewardId: 'gift', redeemedPoints: 80, quantity: 2,
   status: 'Pending', createdAt: '2026-11-23T00:00:00Z', updatedAt: '2026-11-23T01:00:00Z' };
 const pageInfo = { startCursor: 'start', endCursor: 'end', hasNextPage: true, hasPreviousPage: true };
+
+test('business codes display and search independently from the UUID used for workflow commands', async () => {
+  const writes = [];
+  const { normalizeRedemption, redeemApi } = source('features/redeem/api.ts', {
+    '@/shared/api/graphql': {},
+    '@/shared/api/http': { post: async url => { writes.push(url); return { ...row, rewardId: 'gift', rewardCode: 'GIFT', rewardName: 'Gift', balanceAfter: 0 }; } },
+    './redeemGraphql': {},
+  });
+  const display = normalizeRedemption({ ...row, rewardCode: 'GIFT', rewardName: 'Gift', balanceAfter: 0 });
+  assert.equal(display.code, id);
+  assert.equal(display.displayCode, 'DQ-20261123-0001');
+  await redeemApi.step({ code: display.code, step: 'approve' });
+  assert.deepEqual(writes, [`/loyalty/redemptions/${id}/approve`]);
+  const query = load(() => {}).buildRedeemPageQuery({ size: 10, searching: true, searchCode: 'dq-20261123-0001', sort: { field: 'code', direction: 'asc' } });
+  assert.equal(query.variables.searchCode, 'DQ-20261123-0001');
+  assert.match(query.query, /code: \{ contains: \$searchCode \}/);
+  assert.match(query.query, /code: ASC/);
+});
 const connection = (nodes, hasNextPage = false, endCursor = null) => ({ entities: { page: { nodes, pageInfo: { hasNextPage, endCursor } } } });
 function metadata(query) {
   if (query.includes('RedeemRetailersEnrich')) return connection([{ id: 'retailer', code: '1001', name: 'Shop', regionId: 'region' }]);
@@ -55,6 +73,8 @@ test('enrichment avoids the 1306 type-cost request and preserves all row fields 
   assert.equal(calls[0].variables.status, 'Pending');
   assert.equal(calls[0].variables.after, 'previous');
   const actual = result.rows[0];
+  assert.equal(actual.id, id);
+  assert.equal(actual.code, 'DQ-20261123-0001');
   assert.equal(actual.retailerName, 'Shop'); assert.equal(actual.retailerCode, '1001');
   assert.equal(actual.rewardCode, 'GIFT-1'); assert.equal(actual.rewardName, 'Gift');
   assert.equal(actual.heldPoints, 80); assert.equal(actual.balanceAfter, -20);

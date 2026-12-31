@@ -39,7 +39,7 @@ export function RedeemActions({ x, size = 'sm', dropdown = false }: { x: Redempt
   const confirming = confirmation?.code === x.code && actions.includes(confirmation.action) ? confirmation : null;
   return (
     <>
-      {dropdown ? <ActionDropdown showDisabledItems triggerTitle={`Thao tác yêu cầu ${x.code}`} items={actions.map(action => ({
+      {dropdown ? <ActionDropdown showDisabledItems triggerTitle={`Thao tác yêu cầu ${x.displayCode ?? x.code}`} items={actions.map(action => ({
         key: action, label: labels[action], icon: icons[action], color: action === 'reject' ? 'var(--c-danger)' : undefined,
         disabled: step.isPending, onClick: () => choose(action),
       }))} /> : actions.map(action => <Button key={action} size={size}

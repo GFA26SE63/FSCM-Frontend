@@ -55,6 +55,7 @@ test('transfer requests filter by dispatch status including assignments still ma
       '@/features/warehouses/hooks': { useWarehouseFilterOptions: () => ({ data: [] }) },
       '@/features/warehouses/components/WarehouseRegionFilters': { getRegionOptions: () => [] },
       '@/shared/pagination': { useRestPagination: () => ({ page: 1, pageSize: 10, search: '', pagingProps: {} }) }, '@/shared/api/graphql': {}, '@/shared/api/errors': {}, '@/shared/lib/dates': {},
+      '@/shared/lib/exportPages': {},
       '../api': { shipmentsApi: {} }, '../hooks': {}, '../components/ExportOrderCard': {},
       '../components/TransferDispatchGoods': {}, '../components/PickingShortageQueue': {},
       '../components/ReplacementDispatchQueue': {}, '../exportList': {},
@@ -120,6 +121,8 @@ test('replacement dispatch filters and ascending order go to GraphQL before curs
       paramName: (scope, key) => scope + '.' + key, useStringParam: () => ['', () => {}],
       useQueryParams: () => ({ params: new URLSearchParams('replacement-dispatch-history.after=cursor') }),
     },
+    '@/shared/lib/exportPages': {},
+    '@/shared/ui/ListExcelButton': { ListExcelButton: 'export-button' },
     '@/shared/ui': {}, '@/shared/lib/dates': {}, './ShipmentOperations': {},
     './ExportOrderCard': { PART_STATUS: {
       Received: { label: 'Đã nhận' }, ClosedUndelivered: { label: 'Đã chốt ngừng giao' },
@@ -147,7 +150,7 @@ test('batches page separates its page heading and the title inside the list', ()
   assert.match(b, /<PageHeader title="Quản lý lô hàng"/);
   assert.match(b, /title="Danh sách lô hàng"/);
   assert.match(b, /filterClassName="batches-filter-card"/);
-  assert.match(css, /\.batches-filter-card \.filter-grid \{ grid-template-columns: minmax\(280px, 1\.35fr\) repeat\(4, minmax\(170px, 1fr\)\) auto; \}/);
+  assert.match(css, /\.batches-filter-card \.filter-grid \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); \}/);
   assert.equal((b.match(/HSD (tăng|giảm) dần/g) || []).length, 2);
   assert.ok(!/Mặc định|Mới nhất|Cũ nhất/.test(b));
   assert.ok(!/Xóa bộ lọc/.test(b)); // single reset lives in the shared card

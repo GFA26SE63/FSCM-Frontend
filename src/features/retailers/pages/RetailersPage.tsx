@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useNavigate } from '@/shared/router/compat';
 import { useEnumParam, useQueryParams, useStringParam } from '@/shared/router/listState';
 import { useCursorPagination } from '@/shared/pagination';
@@ -23,7 +22,6 @@ import {
   type RetailerListRow,
   type RetailersPageSize,
 } from '../retailersGraphql';
-import { RetailerFormDialog } from '../components/RetailerFormDialog';
 
 const statusLabel: Record<string, string> = {
   Draft: 'Bản nháp',
@@ -48,7 +46,6 @@ export function RetailersPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { params } = useQueryParams();
-  const [createOpen, setCreateOpen] = useState(false);
   const models = useRetailerModelTypes();
   const [modelFilter, setModelFilter] = useStringParam('retailerType', { resets: PAGE_RESETS });
   const modelLabels = new Map(models.data?.map(model => [model.code, model.label]));
@@ -133,7 +130,7 @@ export function RetailersPage() {
         reloadAction={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}
         actions={
           can(user, 'retailers.create') ? (
-            <Button variant="primary" onClick={() => setCreateOpen(true)}>
+            <Button variant="primary" onClick={() => navigate('/retailers/new')}>
               + Tạo nhà bán lẻ
             </Button>
           ) : undefined
@@ -168,7 +165,6 @@ export function RetailersPage() {
           </>
         }
       />
-      {createOpen && <RetailerFormDialog open retailer={null} onClose={() => setCreateOpen(false)} />}
     </>
   );
 }

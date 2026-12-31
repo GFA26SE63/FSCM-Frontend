@@ -15,11 +15,14 @@ function render(role = 'Admin') {
   const ui = { Button: ({ children, ...props }) => React.createElement('button', props, children),
     Card: ({ children }) => React.createElement('section', null, children),
     Callout: ({ children }) => React.createElement('p', null, children),
+    Fields: ({ items }) => React.createElement('dl', null, items.map(item => React.createElement('div', {key:item.label}, item.label, ' ', item.value))),
+    StatusChip: ({value}) => React.createElement('span',null,value),
     QueryState: ({ query, children }) => children(query.data) };
   const mocks = { '@tanstack/react-query': { useQuery: () => ({ data: plan }), useQueryClient: () => ({}), useMutation: () => ({}) },
     '@/shared/auth/AuthContext': { useAuth: () => ({ user: { role } }) }, '@/shared/auth/permissions': { can: () => false },
+    '@/shared/router/compat': { useNavigate: () => () => {} },
     '@/shared/ui': ui, '@/shared/lib': { formatDate: String, formatMoney: String, formatShortDateTime: String },
-    '@/shared/api/errors': {}, '@/shared/api/http': { http: {} }, 'react-router-dom': { Link: ({ children }) => React.createElement('a', null, children) },
+    '@/shared/api/errors': {}, '@/shared/api/http': { http: {} }, 'react-router-dom': { Link: ({ children, to }) => React.createElement('a', {href:to}, children) },
     './api': { deliveryPlanApi: {} }, '@/features/allocation/deliveryPlanningApi': {}, '../api': {}, './deliveryPlan.css': {},
   };
   function load(file) {
@@ -40,9 +43,10 @@ function render(role = 'Admin') {
   return renderToStaticMarkup(React.createElement(DeliveryPlanPanel, { orderId: 'so' }));
 }
 
-test('delivery overview is a table with one row per wave and a details action', () => {
+test('delivery overview has one navigable row per wave without duplicate action buttons', () => {
   const html = render();
   assert.match(html, /<table/);
-  assert.equal((html.match(/Chi tiết đợt [12]/g) ?? []).length, 2);
+  assert.equal((html.match(/href="\/orders\/so\/waves\/w[12]"/g) ?? []).length, 2);
+  assert.doesNotMatch(html, /Thao tác|Chi tiết đợt [12]/);
   assert.match(html, /Ngày giao/); assert.match(html, /Booking/);
 });

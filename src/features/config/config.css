@@ -2,7 +2,7 @@
 .config-page > .tabs { margin-bottom: 0; }
 .config-page .config-panel { padding: 24px 0 8px; }
 .config-page .config-sections { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
-.config-page .config-sections > .card { margin: 0; }
+.config-page .config-sections > .card { margin: 0; width: 100%; }
 .config-page .config-sections .card-bd { padding: 12px 20px 20px; }
 .config-page .config-sections .card-hd { padding: 16px 20px 0; }
 .config-page .config-fields { display: grid; gap: 16px; align-items: start; min-width: 0; }
@@ -17,7 +17,17 @@
 .holiday-day-grid .btn { min-width: 0; justify-content: center; padding-inline: 0; }
 .config-page .config-fields--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .config-page .config-section-body { display: flex; flex-direction: column; gap: 16px; }
-.config-page .config-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px 0 8px; border-top: 1px solid var(--c-border-soft); }
+.config-page .config-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px 0 8px; border-top: 1px solid var(--c-border-soft); }
+.config-page .config-actions .btn-primary:disabled { background: var(--c-border); border-color: var(--c-border); color: var(--c-muted); }
+.config-page .config-select-column { margin-inline-end: auto; }
+.config-page .transit-editor-actions { padding: 16px 12px; }
+.config-page .config-email-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.config-page .config-email-columns > section { min-width: 0; }
+.config-page .config-email-columns h3 { margin: 0 0 12px; font-size: 16px; }
+.config-page .config-email-preview { padding: 16px; background: var(--c-surface-2); border: 1px solid var(--c-border-soft); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+@container (max-width: 650px) {
+  .config-page .config-email-columns { grid-template-columns: 1fr; }
+}
 .config-page .config-subtabs { padding: 16px; background: var(--c-surface); border: 1px solid var(--c-border-soft); border-radius: var(--radius); }
 .config-page .config-subtabs .pills { gap: 10px; flex-wrap: wrap; }
 .config-page .config-subtabs--scroll .pills { flex-wrap: nowrap; overflow-x: auto; padding: 4px 4px 10px; scrollbar-width: thin; }
@@ -62,7 +72,7 @@
 .config-page .config-template-notes p { margin: 6px 0; }
 .config-page .config-template-notes ul { margin: 0; padding-inline-start: 20px; }
 
-.config-page .config-retailer-models { max-width: 1060px; }
+.config-page .config-retailer-models { width: 100%; max-width: none; }
 .config-retailer-models .card-hd { gap: 12px; flex-wrap: wrap; }
 .config-retailer-models .card-hd .sec {
   color: var(--c-text);
@@ -71,9 +81,11 @@
   text-transform: none;
 }
 .config-retailer-models .tbl-wrap { border: 1px solid var(--c-border-soft); border-radius: var(--radius-sm); }
-.config-retailer-models .tbl th:nth-child(3) { width: 24%; }
+
 .config-retailer-models .tbl tbody tr:last-child td { border-bottom: 0; }
-.config-retailer-models .tbl .inp { width: 100%; }
+.config-page .tbl .inp { width: 100%; min-width: 0; }
+.config-page .tbl:has(th[title="Thao tác"]) colgroup col:last-child { width: 100px; }
+.config-page .tbl:has(th[title="Thao tác"]) colgroup col:not(:first-child, :last-child) { width: auto; }
 .config-retailer-models .config-retailer-model-code { color: var(--c-muted); }
 .config-page .config-retailer-models .config-actions { justify-content: flex-end; }
 .config-retailer-models .config-actions [role="status"] { margin-inline-end: auto; }
@@ -89,7 +101,6 @@
 .config-list-toolbar { align-items: center; margin-bottom: 12px; }
 .config-fiscal-years { border: 1px solid var(--c-border-soft); border-radius: var(--radius-sm); }
 .config-fiscal-years .tbl { min-width: 820px; }
-.config-fiscal-years .tbl th:first-child { width: 110px; }
-.config-fiscal-years .tbl th:nth-child(2),
-.config-fiscal-years .tbl th:nth-child(3) { width: 150px; }
+.config-fiscal-years .tbl th:last-child { width: 100px; }
+.config-fiscal-years .tbl th { white-space: normal; }
 .config-fiscal-years .tbl .inp { min-width: 0; }

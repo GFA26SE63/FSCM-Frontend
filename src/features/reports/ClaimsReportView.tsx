@@ -1,3 +1,4 @@
+import { Download, RotateCcw } from 'lucide-react';
 import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
 import { listRegionReads } from '@/shared/api/directoryReads';
 import { useEffect, useState } from 'react';
@@ -135,7 +136,7 @@ export function ClaimsReportView() {
           <SearchSelect placeholder="Gõ để tìm…" value={draft.status} onChange={v => setDraft(f => ({ ...f, status: v }))}
             options={[{ value: '', label: 'Tất cả' }, ...STATUSES.map(s => ({ value: s, label: labelOf(s) }))]} />
         </label>
-        <Button onClick={clearFilters}>Xóa lọc</Button>
+        <Button onClick={clearFilters}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
       </AdvancedFilterCard>
 
       <ExportErrorCallout message={exportError} />
@@ -169,7 +170,7 @@ export function ClaimsReportView() {
 
                 <Card title="Danh sách khiếu nại, trả hàng & thu hồi" actions={<div className="row-wrap">
                     <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Tải lại</Button>
-                    <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>Xuất Excel</Button>
+                    <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}><Download size={16} aria-hidden /> Xuất Excel</Button>
                   </div>}>
                   <div className="report-table">
                     <SimpleTable
@@ -220,7 +221,7 @@ export function ClaimsReportView() {
         </QueryState>
       )}
 
-      <Modal open={!!selected} width={840} title={selected ? `Chi tiết khiếu nại · ${selected.claimCode}` : ''} onClose={() => setSelected(null)} footer={<Button onClick={() => setSelected(null)}>Đóng</Button>}>
+      <Modal open={!!selected} width={840} title={selected ? `Chi tiết khiếu nại · ${selected.claimCode}` : ''} onClose={() => setSelected(null)} footer={<Button onClick={() => setSelected(null)} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>}>
         {selected && (
           <Fields cols={3} items={[
             { label: 'Mã khiếu nại', value: selected.claimCode },

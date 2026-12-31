@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from '@/shared/router/compat';
 import { useListContextRestoration } from './useListContextRestoration';
 import { Sidebar } from './Sidebar';
+import { PageReportContext } from '@/shared/ui/PageReportContext';
+import { PageReport } from './PageReport';
 import { Topbar } from './Topbar';
 
 /** Authenticated shell: sidebar (menu by role) + top bar + routed page. */
@@ -49,7 +51,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
             else setOpenMenuAt(location);
           }} />
         <div className="page" ref={pageRef} inert={drawerOpen}>
-          {children}
+          <PageReportContext.Provider value={<PageReport />}>
+            {children}
+          </PageReportContext.Provider>
         </div>
       </main>
     </div>

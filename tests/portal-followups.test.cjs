@@ -111,7 +111,7 @@ test('export row opens a popup retaining warehouse, pending picking, payment and
   assert.match(html, /chưa có — kho chưa đóng phiếu soạn/);
   assert.doesNotMatch(html, /Warehouse B still picking|chưa thanh toán đủ/);
   assert.match(html, /shipment operations/);
-  assert.match(html, /không còn hủy được/);
+  assert.doesNotMatch(html, /không còn hủy được/);
   assert.match(html, /<details class="expandable-record"><summary/);
   assert.match(html, /class="expandable-record__body"/);
   assert.doesNotMatch(html, /<details[^>]*\bopen/);

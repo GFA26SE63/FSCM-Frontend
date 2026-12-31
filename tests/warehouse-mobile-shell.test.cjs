@@ -18,6 +18,7 @@ for(const route of ['inventory','users','retailers','products','warehouse-outbou
       },
       '@/shared/router/compat':{useLocation:()=>({pathname:`/${route}/document`,search:''})},
       './useListContextRestoration':{useListContextRestoration:()=>({current:null})},
+      '@/shared/ui/PageReportContext':{PageReportContext:{Provider:'report-provider'}},'./PageReport':{PageReport:'report'},
       './Sidebar':{Sidebar:'sidebar'},'./Topbar':{Topbar:'topbar'},
     };
     const mod={exports:{}};

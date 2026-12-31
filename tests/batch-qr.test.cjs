@@ -68,6 +68,8 @@ function statusPanel({ labels, status = 'all', role = 'WarehouseKeeper', query: 
     '@/shared/ui': {
       Chip: ({ children }) => React.createElement('span', null, children),
       Modal: () => null,
+      SearchSelect: ({ value, options, onChange }) => React.createElement('select', { value, onChange: event => onChange(event.target.value) },
+        options.map(option => React.createElement('option', { key: option.value, value: option.value }, option.label))),
       Tabs: props => { state.tabs = props; return React.createElement(Tabs, props); },
       SimpleTable: props => {
         state.rows = props.rows;

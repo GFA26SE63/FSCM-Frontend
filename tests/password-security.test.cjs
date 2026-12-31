@@ -66,3 +66,32 @@ test('security form blocks invalid submissions and preserves independent email s
     } }]] : []);
   }
 });
+
+test('email editor previews edits immediately and disables save again when changes are reverted', () => {
+  const initial = { subject: 'Hello {{recipientName}}', body: 'Your code: {{otp}}' };
+  let state = initial;
+  const writes = [];
+  const Button = () => null;
+  const { EmailTemplateEditor } = load('features/config/components/EmailTemplateEditor.tsx', {
+    react: { useState: () => [state, value => { state = value; }] },
+    '../useSaveValidation': { useSaveValidation: () => ({ showErrors: false, validate: () => true }) },
+    '@/shared/ui': { Button, Callout: 'aside', Card: 'article', FormField: 'label', Input: 'input', TextArea: 'textarea' },
+  });
+  const render = () => EmailTemplateEditor({ title: 'Email', initial, variables: { recipientName: 'An', otp: '123456' },
+    requiredVariable: '{{otp}}', pending: false, onSave: value => writes.push(value) });
+  const nodes = node => !node || typeof node !== 'object' ? [] : [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)];
+  const button = tree => nodes(tree).find(node => node.type === Button);
+  let tree = render();
+  assert.equal(button(tree).props.disabled, true);
+  const sections = nodes(tree).filter(node => node.type === 'section');
+  assert.deepEqual(sections.map(node => node.props['aria-label']), ['Ghi chú', 'Bản sửa email', 'Xem trước với dữ liệu minh họa']);
+  assert.equal(nodes(tree).some(node => node.type === 'details'), false);
+  nodes(tree).find(node => node.type === 'input').props.onChange({ target: { value: 'Welcome {{recipientName}}' } });
+  tree = render();
+  assert.equal(button(tree).props.disabled, false);
+  assert.ok(JSON.stringify(tree).includes('Welcome An'));
+  button(tree).props.onClick();
+  assert.deepEqual(writes, [{ ...initial, subject: 'Welcome {{recipientName}}' }]);
+  nodes(tree).find(node => node.type === 'input').props.onChange({ target: { value: initial.subject } });
+  assert.equal(button(render()).props.disabled, true);
+});

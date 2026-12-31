@@ -1,3 +1,4 @@
+import { Download, RotateCcw } from 'lucide-react';
 import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
 import { listRegionReads } from '@/shared/api/directoryReads';
 import { useEffect, useState } from 'react';
@@ -139,7 +140,7 @@ export function PromotionsReportView() {
           <input type="checkbox" checked={draft.completedOnly} onChange={e => setDraft(f => ({ ...f, completedOnly: e.target.checked }))} />
           <span>Chỉ đơn Hoàn tất</span>
         </label>
-        <Button onClick={clearFilters}>Xóa lọc</Button>
+        <Button onClick={clearFilters}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
       </AdvancedFilterCard>
 
       <ExportErrorCallout message={exportError} />
@@ -191,7 +192,7 @@ export function PromotionsReportView() {
                 ) : (
                   <Card title="Chi tiết dòng hàng áp dụng khuyến mãi" actions={<div className="row-wrap">
                     <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Tải lại</Button>
-                    <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>Xuất Excel</Button>
+                    <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}><Download size={16} aria-hidden /> Xuất Excel</Button>
                   </div>}>
                     <div className="report-table">
                       <SimpleTable
@@ -241,7 +242,7 @@ export function PromotionsReportView() {
         </QueryState>
       )}
 
-      <Modal open={!!selected} width={820} title={selected ? `Chi tiết áp dụng · ${selected.orderCode} · ${selected.sku}` : ''} onClose={() => setSelected(null)} footer={<Button onClick={() => setSelected(null)}>Đóng</Button>}>
+      <Modal open={!!selected} width={820} title={selected ? `Chi tiết áp dụng · ${selected.orderCode} · ${selected.sku}` : ''} onClose={() => setSelected(null)} footer={<Button onClick={() => setSelected(null)} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>}>
         {selected && (
           <Fields cols={3} items={[
             { label: 'Đơn hàng', value: `${selected.orderCode} (${labelOf(selected.orderStatus)})` },

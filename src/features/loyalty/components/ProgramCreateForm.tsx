@@ -64,12 +64,10 @@ export function ProgramCreateForm({ onClose }: { onClose: () => void }) {
             </div>
           </FormField>;
         })}
-        <p className="note span-2">Ngày theo dd/mm/yyyy, giờ Việt Nam (UTC+7).</p>
       </div>
     </Card>
     <ProgramRetailerTable value={retailers} onChange={rows => { setRetailers(rows); set('retailerIds', rows.map(r => r.id)); }}
       error={errors.retailerIds} disabled={create.isPending} onBusyChange={setSelectingRetailers} />
-    <Callout>Chương trình mới chưa được kích hoạt. Quy đổi điểm làm tròn xuống theo máy chủ.</Callout>
     <div className="row-wrap" style={{ justifyContent: 'flex-end', gap: 8 }}>
       <Button disabled={create.isPending} onClick={onClose}>Hủy</Button>
       <Button variant="primary" loading={create.isPending} disabled={selectingRetailers} onClick={() => void submit()}>Tạo chương trình</Button>

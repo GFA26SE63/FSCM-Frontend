@@ -1,3 +1,4 @@
+import { Download, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { ActionDropdown, AdvancedFilterCard, Button, Callout, Card, Input, PageHeader, Pagination, QueryState, SearchSelect, SimpleTable, StatusChip } from '@/shared/ui';
@@ -43,7 +44,7 @@ export function GiftsPage() {
   };
   return (
     <>
-      <PageHeader title="Quà đổi điểm" subtitle="Khi nhà bán lẻ gửi yêu cầu, hệ thống giữ điểm và lượng quà. Từ chối sẽ trả lại phần đã giữ." />
+      <PageHeader title="Danh mục quà" />
       {notice && <Callout tone="ok">{notice}</Callout>}
       {programs.isError && <Callout tone="danger">Không tải được chương trình khách hàng thân thiết. <Button size="sm" onClick={() => void programs.refetch()}>Thử lại</Button></Callout>}
       {programs.isSuccess && programs.data.length === 0 && <Callout tone="info">Chưa có chương trình khách hàng thân thiết đang hoạt động và trong thời gian hiệu lực để thêm quà.</Callout>}
@@ -59,9 +60,9 @@ export function GiftsPage() {
           <SearchSelect searchable={false} ariaLabel="Sắp xếp quà" value={sort} onChange={value => setSort(value as typeof sort)}
             options={[{ value: 'newest', label: 'Mới nhất' }, { value: 'oldest', label: 'Cũ nhất' }, { value: 'pointsAsc', label: 'Điểm tăng dần' }, { value: 'pointsDesc', label: 'Điểm giảm dần' }]} />
         </label>
-        <div><Button onClick={() => setParams({ search: null, status: null, sort: null, page: null, after: null, before: null })}>Xóa lọc</Button></div>
+        <div><Button onClick={() => setParams({ search: null, status: null, sort: null, page: null, after: null, before: null })}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button></div>
       </AdvancedFilterCard>
-      <Card title="Danh sách quà" actions={<div className="row-wrap"><Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button><Button loading={exporting} disabled={query.isLoading || !(query.data?.items.length)} onClick={() => void exportExcel()}>Xuất Excel</Button><Button variant="primary" disabled={!programs.isSuccess || !programs.data.length} onClick={() => open(null)}>+ Thêm quà</Button></div>}>
+      <Card title="Danh sách quà" actions={<div className="row-wrap"><Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button><Button loading={exporting} disabled={query.isLoading || !(query.data?.items.length)} onClick={() => void exportExcel()}><Download size={16} aria-hidden /> Xuất Excel</Button><Button variant="primary" disabled={!programs.isSuccess || !programs.data.length} onClick={() => open(null)}>+ Thêm quà</Button></div>}>
         <QueryState query={query}>{page => {
           const current = !page.pageInfo.hasPreviousPage ? 1 : parsePage(params.get('page'));
           const firstPage = () => setParams({ page: null, after: null, before: null });

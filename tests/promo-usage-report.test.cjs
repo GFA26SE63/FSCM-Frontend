@@ -67,8 +67,10 @@ test('PromotionsReportView contains promotion-grouping tabs and program summary 
   assert.ok(source.includes('Xem đơn'));
 });
 
-test('PromoDetailPage embeds promotion usage and order list card', () => {
+test('PromoDetailPage links to the authorized promotion report instead of embedding usage', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/features/promos/pages/PromoDetailPage.tsx'), 'utf8');
-  assert.ok(source.includes('usePromoUsage'));
-  assert.ok(source.includes('Đơn hàng đã sử dụng & Hiệu quả khuyến mãi'));
+  assert.ok(!source.includes('usePromoUsage'));
+  assert.ok(!source.includes('Đơn hàng đã sử dụng & Hiệu quả khuyến mãi'));
+  assert.ok(source.includes("canAccessReport('promotions', user)"));
+  assert.ok(source.includes('/reports?kind=promotions&program='));
 });

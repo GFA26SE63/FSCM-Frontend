@@ -42,7 +42,7 @@ function RefundDetail({ refund }: { refund: Refund }) {
     <>
       <PageHeader
         back="/refunds"
-        title={`Hồ sơ hoàn · ${refund.code ?? refund.orderCode}`}
+        title={`Hồ sơ hoàn tiền · ${refund.code ?? refund.orderCode}`}
         subtitle={refund.recipient}
         chips={<RefundStatusChip status={refund.status} />}
         actions={
@@ -208,7 +208,6 @@ function EvidencePreview({ reference }: { reference: string | null }) {
       <a href={url.data} target="_blank" rel="noreferrer">
         <img src={url.data} alt="Bằng chứng chuyển tiền" style={THUMB_STYLE} />
       </a>
-      <p className="muted small" style={{ margin: '4px 0 0' }}>Bấm ảnh để xem cỡ đầy đủ. Liên kết ảnh có hạn ngắn, tải lại trang để lấy liên kết mới.</p>
     </div>
   );
 }

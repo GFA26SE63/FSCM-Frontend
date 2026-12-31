@@ -1,3 +1,6 @@
+import { RotateCcw } from 'lucide-react';
+import { ListExcelButton } from '@/shared/ui/ListExcelButton';
+import { exportCursorPages } from '@/shared/lib/exportPages';
 import { useWarehouseFilterOptions } from '@/features/warehouses/hooks';
 import { getWarehouseIdsInRegion, WarehouseRegionFilters } from '@/features/warehouses/components/WarehouseRegionFilters';
 import { useState } from 'react';
@@ -9,7 +12,7 @@ import { AdvancedFilterCard, Button, Callout, Card, Chip, PageHeader, Pagination
 import { formatCases, formatNumber, formatPercent, statusLabel } from '@/shared/lib';
 import { formatDate, formatInstantDateTime } from '@/shared/lib/dates';
 import { usePickingListPage } from '../hooks';
-import { PAGE_SIZES, PICKING_SORT_MAP, PICKING_STATUSES, type PageSize, type PickingSortField } from '../pickingGraphql';
+import { fetchPickingListPage, PAGE_SIZES, PICKING_SORT_MAP, PICKING_STATUSES, type PageSize, type PickingSortField } from '../pickingGraphql';
 import { decodeSort, encodeSort, PAGINATION_PARAM_NAMES, PAGINATION_RESETS } from '@/shared/pagination/urlSync';
 import type { PickingListRow, PickingRowItem, PickingStatus } from '../types';
 
@@ -57,6 +60,15 @@ export function RunPickingPage() {
   const warehouseId = !rawWarehouseId || !warehouses.data || visibleWarehouses.some((w) => w.id === rawWarehouseId) ? rawWarehouseId : '';
   // Backend bắt buộc scope qua EntityQueryService; danh sách ID này chỉ giúp thu hẹp truy vấn.
   const scopeWarehouseIds = getWarehouseIdsInRegion(visibleWarehouses, regionId) ?? (user?.role === 'WarehouseKeeper' ? user.scope?.warehouseIds ?? [] : undefined);
+  const exportRows = async () => {
+    const rows = await exportCursorPages(cursor => fetchPickingListPage({
+      size: 50, after: cursor ?? undefined, warehouseId: warehouseId || undefined, status,
+      pickingCode: requestedCode || undefined, scopeWarehouseIds, sort: activeSort,
+    }));
+    return rows.map(row => [row.pickingCode, row.orderCode, row.warehouseName || row.warehouseCode,
+      row.retailerName, row.items.reduce((sum, item) => sum + item.requestedQuantity, 0),
+      row.items.reduce((sum, item) => sum + item.pickedQuantity, 0), STATUS[row.status]?.label ?? row.status]);
+  };
   const lists = usePickingListPage(
     {
       size,
@@ -123,9 +135,14 @@ export function RunPickingPage() {
             { value: 'pickingCode:desc', label: 'Mã phiếu ↓ Z→A' },
           ]}
         />
+        <Button type="button" onClick={() => setParams({ warehouseId: null, region: null, status: null, sort: null, code: null, after: null, before: null, page: null })}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
       </AdvancedFilterCard>
 
-      <Card title="Danh sách phiếu soạn hàng" actions={<Button loading={lists.isFetching} onClick={() => void lists.refetch()}>Tải lại</Button>}>
+      <Card title="Danh sách phiếu soạn hàng" actions={<div className="row-wrap">
+        <Button loading={lists.isFetching} onClick={() => void lists.refetch()}>Tải lại</Button>
+        <ListExcelButton title="Danh sách phiếu soạn hàng" disabled={lists.isFetching || !data?.totalCount}
+          headers={['Mã phiếu', 'Đơn hàng', 'Kho', 'Nhà bán lẻ', 'Cần soạn', 'Đã soạn', 'Trạng thái']} rows={exportRows} />
+      </div>}>
         {lists.isPending && (
           <div className="loading">
             <span className="spinner" /> Đang tải dữ liệu…

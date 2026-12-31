@@ -134,6 +134,7 @@ test('dashboard picking link shows and expands the requested sheet, with a way b
   const page=(q)=>{requests.push(q);const r=q.pickingCode?rows.filter(x=>x.pickingCode===q.pickingCode):rows;
     return {data:{rows:r,totalCount:r.length,pageInfo:{hasNextPage:false,hasPreviousPage:false,startCursor:null,endCursor:null},statusCounts:{InProgress:0,Completed:0,Exception:0}},isPending:false,isError:false,isFetching:false};};
   const {RunPickingPage}=source('features/runpicking/pages/RunPickingPage.tsx',{
+    '@/shared/lib/exportPages':{},'@/shared/ui/ListExcelButton':{ListExcelButton:()=>null},
     '@/shared/router/compat':{useLocation:()=>({search}),useNavigate:()=>()=>{}},
     '@/shared/router/listState':{useStringParam:()=>['',()=>{}],useEnumParam:(_n,_a,fallback)=>[fallback,()=>{}],useQueryParams:()=>({params:new URLSearchParams(search),setParams:()=>{}}),parsePage:()=>1},
     '@/shared/pagination/urlSync':{decodeSort:()=>undefined,encodeSort:()=>null,PAGINATION_PARAM_NAMES:{SORT:'sort'},PAGINATION_RESETS:['after','before','page']},

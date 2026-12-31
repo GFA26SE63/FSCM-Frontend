@@ -22,6 +22,7 @@ function readSource(relPath) {
 }
 
 const pageCode = readSource('src/features/debts/pages/DebtsPage.tsx');
+const collectCode = readSource('src/features/debts/components/CollectReceivableAction.tsx');
 const apiCode = readSource('src/features/debts/api.ts');
 const refundsPage = readSource('src/features/refunds/pages/RefundsPage.tsx');
 const refundDetailPage = readSource('src/features/refunds/pages/RefundDetailPage.tsx');
@@ -82,7 +83,8 @@ describe('Backend contract — source analysis', () => {
   test('receivables query includes the UI page, page size and total count', () => {
     assert.match(apiCode, /receivablesPage\(page: \$page, pageSize: \$pageSize/);
     assert.match(apiCode, /page pageSize totalCount/);
-    assert.match(pageCode, /useReceivables\(\{\s*page, pageSize,/);
+    assert.match(pageCode, /const filters = \{\s*page, pageSize,/);
+    assert.match(pageCode, /useReceivables\(filters\)/);
   });
 
   test('all required financial fields are in the GraphQL query', () => {
@@ -335,7 +337,7 @@ describe('financial data preservation', () => {
   });
 
   test('collect action uses outstandingAmount (not totalAmount/adjustedAmount)', () => {
-    assert.ok(pageCode.includes('target?.outstandingAmount'), 'collect dialog must show outstandingAmount, not totalAmount');
+    assert.ok(collectCode.includes('target?.outstandingAmount'), 'collect dialog must show outstandingAmount, not totalAmount');
   });
 
   test('no independent frontend recalculation of financial amounts', () => {
@@ -376,9 +378,9 @@ describe('pagination architecture — source analysis', () => {
 
 describe('payment actions preserved', () => {
   test('collect (Ghi nhận đã thu) dialog still wired', () => {
-    assert.ok(pageCode.includes('mayCollect'), 'mayCollect RBAC check must be present');
-    assert.ok(pageCode.includes('Ghi nhận đã thu'), 'collect action must remain');
-    assert.ok(pageCode.includes('collect.mutateAsync'), 'collect mutation must be wired');
+    assert.ok(collectCode.includes('mayCollect'), 'mayCollect RBAC check must be present');
+    assert.ok(collectCode.includes('Ghi nhận đã thu'), 'collect action must remain');
+    assert.ok(collectCode.includes('collect.mutateAsync'), 'collect mutation must be wired');
   });
 
   test('refund evidence and verification remain on the Refunds screens without manual creation in lists', () => {
@@ -389,10 +391,10 @@ describe('payment actions preserved', () => {
   });
 
   test('idempotency key is generated for collect', () => {
-    assert.ok(pageCode.includes('operationKey: crypto.randomUUID()'), 'idempotency key must be generated');
+    assert.ok(collectCode.includes('operationKey: crypto.randomUUID()'), 'idempotency key must be generated');
   });
 
   test('expectedVersion is passed for optimistic concurrency', () => {
-    assert.ok(pageCode.includes('expectedVersion: target.version'), 'expectedVersion must use target.version');
+    assert.ok(collectCode.includes('expectedVersion: target.version'), 'expectedVersion must use target.version');
   });
 });

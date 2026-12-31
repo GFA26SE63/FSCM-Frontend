@@ -35,8 +35,6 @@ export function UserDetailPage() {
   const query = useUser(id);
   const [editing, setEditing] = useState(false);
   const [assigningRole, setAssigningRole] = useState(false);
-  const [historyUserId, setHistoryUserId] = useState<string>();
-  const showHistory = historyUserId === id;
 
   return (
     <QueryState query={query}>
@@ -148,12 +146,7 @@ export function UserDetailPage() {
             </Card>
 
             {hasOperation(auth.user, 'api:Users.List') && (
-              <>
-                <Button aria-expanded={showHistory} onClick={() => setHistoryUserId(showHistory ? undefined : id)}>
-                  {showHistory ? 'Ẩn lịch sử tài khoản' : 'Xem lịch sử tài khoản'}
-                </Button>
-                {showHistory && <UserAuditPanel key={user.id} userId={user.id} />}
-              </>
+              <UserAuditPanel key={user.id} userId={user.id} />
             )}
 
             {user.role === 'Admin' && (

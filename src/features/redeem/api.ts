@@ -3,7 +3,7 @@ import { post } from '@/shared/api/http';
 import { fetchRedemptionById } from './redeemGraphql';
 import type { RedeemStep, Redemption, RedemptionApi, RedemptionStatus } from './types';
 
-export const loadRedemptionReads = () => graphql<{ entities: { redemptionReads: RedemptionApi[] } }>(`query RedemptionReads { entities { redemptionReads { id retailerId rewardId rewardCode rewardName quantity redeemedPoints status balanceAfter clientRequestId createdAt updatedAt retailerCode retailerName heldPoints quantityIsEstimated regionId salesGroupIds } } }`, {}).then(data => data.entities.redemptionReads);
+export const loadRedemptionReads = () => graphql<{ entities: { redemptionReads: RedemptionApi[] } }>(`query RedemptionReads { entities { redemptionReads { id code retailerId rewardId rewardCode rewardName quantity redeemedPoints status balanceAfter clientRequestId createdAt updatedAt retailerCode retailerName heldPoints quantityIsEstimated regionId salesGroupIds } } }`, {}).then(data => data.entities.redemptionReads);
 
 export const redeemApi = {
   list: () => loadRedemptionReads().then((items) => items.map(normalize)),
@@ -21,6 +21,7 @@ export function normalizeRedemption(x: RedemptionApi): Redemption { return norma
 function normalize(x: RedemptionApi): Redemption {
   return {
     code: x.id,
+    displayCode: x.code || x.id,
     retailerCode: x.retailerCode ?? '—',
     retailerName: x.retailerName ?? '—',
     giftCode: x.rewardCode,

@@ -27,7 +27,7 @@ export const usePromoTargets = (promotion: PromoDetail | undefined) => {
   const enabled = !!promotion && !!user;
   return {
     products: useQuery({ queryKey: ['promos', 'applied-products', ...scope, promotion?.productIds, promotion?.productRules],
-      queryFn: () => promoApi.appliedProducts(promotion!), enabled }),
+      queryFn: async () => [...new Map((await promoApi.appliedProducts(promotion!)).map(product => [product.id, product])).values()], enabled }),
     retailers: useQuery({ queryKey: ['promos', 'applied-retailers', ...scope, promotion?.retailerIds],
       queryFn: () => promoApi.appliedRetailers(promotion!.retailerIds), enabled }),
     categories: useQuery({ queryKey: ['promos', 'applied-categories', ...scope, promotion?.categoryIds],

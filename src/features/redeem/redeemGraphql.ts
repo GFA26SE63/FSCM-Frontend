@@ -32,7 +32,7 @@ export type RedeemPageSize = (typeof REDEEM_PAGE_SIZES)[number];
 
 /** Keys are DataTable column keys; values are RewardRedemption scalar fields. */
 export const REDEEM_SORT_MAP = {
-  code: 'id',
+  code: 'code',
   quantity: 'quantity',
   points: 'redeemedPoints',
   at: 'createdAt',
@@ -69,6 +69,7 @@ export interface RedeemPageQuery {
   rewardId?: string;
   /** Exact redemption id from the search box, when it is a UUID. */
   searchId?: string;
+  searchCode?: string;
   /** True when a text search is active (decides whether an empty resolution means "no rows"). */
   searching?: boolean;
   agedBeforeIso?: string;
@@ -77,6 +78,7 @@ export interface RedeemPageQuery {
 
 interface RawRedemption {
   id: string;
+  code?: string | null;
   retailerId: string;
   loyaltyRewardId: string;
   redeemedPoints: number;
@@ -121,6 +123,11 @@ export function buildRedeemPageQuery(q: RedeemPageQuery): { query: string; varia
   }
   if (q.searching) {
     const or: string[] = [];
+    if (q.searchCode) {
+      or.push('{ code: { contains: $searchCode } }');
+      declarations.push('$searchCode: String!');
+      variables.searchCode = q.searchCode.trim().toUpperCase();
+    }
     if (q.searchId) {
       or.push('{ id: { eq: $searchId } }');
       declarations.push('$searchId: UUID!');
@@ -169,7 +176,7 @@ export function buildRedeemPageQuery(q: RedeemPageQuery): { query: string; varia
     page: rewardRedemptions(${[paging, where, order].filter(Boolean).join(', ')}) {
       totalCount
       pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
-      nodes { id retailerId loyaltyRewardId redeemedPoints quantity status createdAt updatedAt }
+      nodes { id code retailerId loyaltyRewardId redeemedPoints quantity status createdAt updatedAt }
     }
   }
 }`;
@@ -355,6 +362,7 @@ async function enrich(raw: RawRedemption[]): Promise<RedemptionApi[]> {
     const bal = loyalty.get(r.retailerId);
     return {
       id: r.id,
+      code: r.code,
       retailerId: r.retailerId,
       rewardId: r.loyaltyRewardId,
       rewardCode: reward?.code ?? '—',
@@ -399,7 +407,7 @@ export async function fetchRedemptionById(id: string): Promise<RedemptionApi> {
   const data = await graphql<{ entities: { rewardRedemptions: { nodes: RawRedemption[] | null } } }>(
     `query RedeemById($id: UUID!) {
   entities { rewardRedemptions(first: 1, where: { id: { eq: $id } }) {
-    nodes { id retailerId loyaltyRewardId redeemedPoints quantity status createdAt updatedAt } } }
+    nodes { id code retailerId loyaltyRewardId redeemedPoints quantity status createdAt updatedAt } } }
 }`,
     { id },
   );

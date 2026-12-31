@@ -21,7 +21,7 @@ export function WarehouseLookupNotice({
       open
       title={title}
       onClose={onClose}
-      footer={<Button onClick={onClose}>Đóng</Button>}
+      footer={<Button onClick={onClose} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>}
     >
       {loading ? (
         <p role="status">Đang tải danh sách kho…</p>

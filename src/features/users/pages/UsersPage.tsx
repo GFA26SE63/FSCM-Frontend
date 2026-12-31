@@ -1,3 +1,5 @@
+import { exportPages } from '@/shared/lib/exportPages';
+import { userApi } from '../api';
 import { useMemo, useState } from 'react';
 import { useNavigate } from '@/shared/router/compat';
 import { parsePage, useQueryParams } from '@/shared/router/listState';
@@ -122,6 +124,7 @@ export function UsersPage() {
         searchPlaceholder="Họ tên, email hoặc số điện thoại…"
         filterClassName="users-filter-card"
         onClear={() => setParams({ q: null, role: null, activity: null, loginLockout: null, sort: null, page: null })}
+        loadExportRows={() => exportPages((page, pageSize) => userApi.list({ ...filters, page, pageSize }))}
         server={{
           page: filters.page,
           size: filters.pageSize,

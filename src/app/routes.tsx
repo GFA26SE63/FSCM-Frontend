@@ -95,7 +95,7 @@ export const APP_ROUTES: AppRoute[] = [
     ]
   },
   { key: 'warehouse-report', label: 'Báo cáo kho vận', roles: [A, OP, WK], list: page(warehouseReport, 'WarehouseReportPage') },
-  { key: 'orders', label: 'Đơn hàng', roles: [A, OP], badge: 'orders', list: page(orders, 'OrdersPage'), sub: [{ path: 'invoices', element: page(orders, 'InvoicesPage') }, { path: ':orderId', element: page(orders, 'OrderDetailPage') }] },
+  { key: 'orders', label: 'Đơn hàng', roles: [A, OP], badge: 'orders', list: page(orders, 'OrdersPage'), sub: [{ path: 'invoices', element: page(orders, 'InvoicesPage') }, { path: ':orderId/waves/:waveId', element: page(orders, 'DeliveryWavePage') }, { path: ':orderId', element: page(orders, 'OrderDetailPage') }] },
   { key: 'allocation', label: 'Phân bổ đơn hàng', roles: [A, OP], list: page(allocation, 'AllocationRunPage'), sub: [
     { path: 'runs/:runId/trace', element: page(allocation, 'AllocationTracePage') },
     { path: 'delivery/:orderId/trace', element: page(allocation, 'DeliveryTracePage') },
@@ -122,13 +122,13 @@ export const APP_ROUTES: AppRoute[] = [
     key: 'promos', label: 'Khuyến mãi', roles: [A], list: page(promos, 'PromosPage'),
     sub: [{ path: 'new', element: page(promos, 'PromoFormPage') }, { path: ':id/edit', element: page(promos, 'PromoDraftPage') }, { path: ':id', element: page(promos, 'PromoDetailPage') }],
   },
-  { key: 'retailers', label: 'Nhà bán lẻ', roles: [A, OP], badge: 'retailers', list: page(retailers, 'RetailersPage'), sub: [{ path: ':id', element: page(retailers, 'RetailerDetailPage') }] },
+  { key: 'retailers', label: 'Nhà bán lẻ', roles: [A, OP], badge: 'retailers', list: page(retailers, 'RetailersPage'), sub: [{ path: 'new', element: page(retailers, 'RetailerCreatePage') }, { path: ':id', element: page(retailers, 'RetailerDetailPage') }] },
   { key: 'loyalty', label: 'Khách hàng thân thiết', roles: [A, OP], list: page(loyalty, 'LoyaltyPage'), sub: [
     { path: 'new', element: page(loyalty, 'ProgramCreatePage') },
     { path: ':code', element: page(loyalty, 'LoyaltyDetailPage') },
   ] },
   { key: 'redeem', label: 'Đổi quà', roles: [A, OP], badge: 'redeem', list: page(redeem, 'RedeemPage'), sub: [{ path: ':code', element: page(redeem, 'RedeemDetailPage') }] },
-  { key: 'gifts', label: 'Danh mục quà đổi điểm', roles: [A], list: page(gifts, 'GiftsPage') },
+  { key: 'gifts', label: 'Danh mục quà', roles: [A], list: page(gifts, 'GiftsPage') },
   { key: 'regions', label: 'Khu vực & nhóm bán hàng', roles: [A, SM], list: page(regions, 'RegionsPage'), sub: [{ path: ':code', element: page(regions, 'GroupDetailPage') }] },
   { key: 'cats', label: 'Danh mục sản phẩm', roles: [A], list: page(categories, 'CategoriesPage'), sub: [{ path: ':code', element: page(categories, 'CategoryDetailPage') }] },
   { key: 'catmlor', label: 'Yêu cầu HSD tối thiểu theo danh mục sản phẩm', roles: [A], list: page(categories, 'CategoryMlorPage') },

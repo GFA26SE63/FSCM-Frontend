@@ -1,3 +1,4 @@
+import { Download, RotateCcw } from 'lucide-react';
 import { PagedRows } from '@/shared/pagination/components/PagedRows';
 import { useCurrentTime } from '@/shared/hooks';
 import { ShelfLifeDialog } from '../components/ShelfLifeDialog';
@@ -40,7 +41,7 @@ export function BatchPromoPage() {
     } finally { setExporting(false); }
   };
   const activeQuery = tab === 'current' ? current : history;
-  const actions = <div className="row-wrap"><Button loading={activeQuery.isFetching} onClick={() => void activeQuery.refetch()}>Tải lại</Button><Button loading={exporting} disabled={!tables.length} onClick={() => void exportExcel()}>Xuất Excel</Button><Button variant="primary" onClick={() => setEdit(true)}>Công bố phiên bản mới</Button></div>;
+  const actions = <div className="row-wrap"><Button loading={activeQuery.isFetching} onClick={() => void activeQuery.refetch()}>Tải lại</Button><Button loading={exporting} disabled={!tables.length} onClick={() => void exportExcel()}><Download size={16} aria-hidden /> Xuất Excel</Button><Button variant="primary" onClick={() => setEdit(true)}>Công bố phiên bản mới</Button></div>;
   return (
     <>
       <PageHeader title="Giảm giá theo HSD" subtitle="Bảng giảm theo khoảng % HSD còn lại, áp dụng theo SKU hoặc danh mục sau khi lô hàng đã được chọn." />
@@ -50,7 +51,7 @@ export function BatchPromoPage() {
           <SearchSelect searchable={false} value={scope} onChange={value => setScope(value as typeof scope)}
             options={[{ value: 'all', label: 'Tất cả' }, { value: 'Sku', label: 'Theo SKU' }, { value: 'Category', label: 'Theo danh mục' }]} />
         </label>
-        <Button onClick={() => setScope('all')}>Xóa lọc</Button>
+        <Button onClick={() => setScope('all')}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
       </AdvancedFilterCard>
       {tab === 'current' ? <TableCard actions={actions} table={currentVersion} loading={current.isLoading} /> : <History actions={actions} tables={historyVersions} loading={history.isLoading} />}
       {edit && <ShelfLifeDialog initial={table?.tiers ?? []} currentFrom={table?.effectiveFrom} onClose={() => setEdit(false)} />}

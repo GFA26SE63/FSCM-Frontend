@@ -1,3 +1,4 @@
+import { Download, RotateCcw } from 'lucide-react';
 import { useRememberedFilters } from '@/shared/hooks/useRememberedFilters';
 import { listWarehouseOptions } from '@/shared/api/directoryReads';
 import { useEffect, useState } from 'react';
@@ -201,7 +202,7 @@ export function FulfillmentReportView() {
           </label>
         )}
         <label className="lbl">Tìm kiếm<input className="inp" placeholder="Mã phiếu, đơn, tài xế, biển số..." value={draft.search} onChange={e => setDraft(f => ({ ...f, search: e.target.value }))} /></label>
-        <Button onClick={clearFilters}>Xóa lọc</Button>
+        <Button onClick={clearFilters}><RotateCcw size={16} aria-hidden /> Xóa lọc</Button>
       </AdvancedFilterCard>
 
       <ExportErrorCallout message={exportError} />
@@ -241,7 +242,7 @@ export function FulfillmentReportView() {
                     : 'Theo dõi lệnh luân chuyển giữa các kho'
                 } actions={<div className="row-wrap">
                     <Button onClick={() => void query.refetch()} loading={query.isFetching} disabled={!!invalid}>Tải lại</Button>
-                    <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}>Xuất Excel</Button>
+                    <Button disabled={!!invalid || !query.data || query.isFetching} loading={exporting} onClick={() => void exportExcel()}><Download size={16} aria-hidden /> Xuất Excel</Button>
                   </div>}>
                   <div className="report-table">
                     {tab === 'shipments' ? (

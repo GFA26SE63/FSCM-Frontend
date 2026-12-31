@@ -80,21 +80,30 @@ const promotion = { id: 'promo', code: 'KM-001', name: 'Demo', campaignMode: 'Pr
 function renderDetail(p = promotion, overrides = {}) {
   const tables = [];
   const actions = [];
+  const tableKeys = [];
   const targets = Object.fromEntries(Object.entries({ products, retailers: customers, categories: [] }).map(([key, data]) =>
     [key, { data, refetch() {}, ...overrides[key] }]));
   const wrap = ({ title, children, actions: buttons }) => React.createElement('section', null, title, buttons, children);
   const { PromoDetailPage } = load('features/promos/pages/PromoDetailPage.tsx', {
     './promoDetail.css': {},
+    '@/shared/auth/AuthContext': { useAuth: () => ({ user: { role: 'Admin' } }) },
+    '@/shared/auth/permissions': { hasScreen: () => true },
+    '@/features/reports/reportLayout': { canAccessReport: () => true },
     '@/shared/pagination': { useRestPagination: ({ initialSort }) => ({ page: 1, pageSize: 10, sort: initialSort }) },
     '@/shared/router/listState': { paramName: (prefix, key) => prefix + '.' + key, useStringParam: () => ['', () => {}] },
     '@/shared/router/compat': { useParams: () => ({ id: p.id }), useNavigate: () => () => {} },
+    '@/shared/lib/exportPages': {}, '../api': { promoApi: {} },
     '../hooks': { usePromo: () => ({ data: p }), usePromoTargets: () => targets,
       usePausePromo: () => ({}), useActivatePromo: () => ({}),
       usePromoUsage: () => ({ data: { items: [], totalCount: 0, summary: { appliedOrderCount: 0, totalQuantity: 0, totalDiscountAmount: 0 } }, isLoading: false }) },
     '../status': { promoStatus: () => 'Running' },
     '@/shared/lib': { ...load('shared/lib/format.ts'), ...load('shared/lib/dates.ts'), statusLabel: (_, value) => value, statusLabels: { order: { Completed: 'Hoàn tất' } } },
     '@/shared/ui': {
-      QueryState: ({ query, children }) => children(query.data), Card: wrap, PageHeader: wrap,
+      QueryState: ({ query, children }) => {
+        const view = children(query.data);
+        tableKeys.push(...React.Children.toArray(view.props.children).filter(child => child.props?.columns).map(child => child.key));
+        return view;
+      }, Card: wrap, PageHeader: wrap,
       Callout: ({ children }) => React.createElement('p', null, children), StatusChip: () => null,
       Fields: ({ items }) => React.createElement('dl', null, items.map(item => React.createElement('div', { key: item.label }, item.label, ': ', item.value))),
       Button: props => { actions.push(props); return React.createElement('button', null, props.children); },
@@ -108,12 +117,29 @@ function renderDetail(p = promotion, overrides = {}) {
       },
     },
   });
-  return { html: renderToStaticMarkup(React.createElement(PromoDetailPage)), tables, actions };
+  return { html: renderToStaticMarkup(React.createElement(PromoDetailPage)), tables, actions, tableKeys };
 }
+
+test('SKU, category and customer tables keep distinct identities across loading and conditional category changes', () => {
+  const withoutCategories = renderDetail();
+  const withCategories = renderDetail({ ...promotion, categoryIds: ['category'] });
+  const loading = renderDetail({ ...promotion, categoryIds: ['category'] }, { products: { data: undefined, isLoading: true } });
+  assert.equal(withCategories.tableKeys.length, 3);
+  assert.equal(new Set(withCategories.tableKeys).size, 3);
+  assert.deepEqual(loading.tableKeys, withCategories.tableKeys);
+  assert.equal(withoutCategories.tableKeys[0], withCategories.tableKeys[0]);
+  assert.equal(withoutCategories.tableKeys[1], withCategories.tableKeys[2]);
+  for (const rendered of [withoutCategories, withCategories, loading]) {
+    assert.equal(rendered.tables.filter(table => table.title === 'Danh sách SKU áp dụng').length, 1);
+  }
+});
 
 test('detail presents separate searchable product/customer tables with full customer fields and inactive selected products', () => {
   const { html, tables } = renderDetail();
-  assert.equal(tables.length, 3);
+  assert.equal(tables.length, 2);
+  assert.equal(tables[0].title, 'Danh sách SKU áp dụng');
+  assert.ok(html.includes('Báo cáo khuyến mãi'));
+  assert.ok(!html.includes('Đơn hàng đã sử dụng &amp; Hiệu quả khuyến mãi'));
   assert.equal(tables[0].rows.length, 2);
   assert.ok(tables.slice(0, 2).every(table => table.pageSize === 5 && table.searchPlaceholder));
   assert.ok(tables[0].matchesSearch(products[0], 'SUA TUOI'));

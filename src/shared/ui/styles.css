@@ -272,10 +272,10 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; table-lay
 .filter-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; align-items: end; }
 /* Give the Orders search field extra room while keeping all seven controls in one desktop row. */
 .orders-filter-card .filter-grid { grid-template-columns: minmax(300px, 1.45fr) repeat(5, minmax(0, 1fr)) auto; }
-/* Batch management has five filter fields plus reset; keep them in one desktop row. */
-.batches-filter-card .filter-grid { grid-template-columns: minmax(280px, 1.35fr) repeat(4, minmax(170px, 1fr)) auto; }
-.batches-filter-card .toggle-switch { grid-column: 1 / -2; }
-.batches-filter-card .toggle-switch-state { display: none; }
+/* Keep all eight batch controls in two balanced desktop rows. */
+.card.filter-card.batches-filter-card .filter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.batches-filter-card .toggle-switch { grid-column: auto; }
 /* Replenishment request popup: label/value rows so SKU and reason are easy to scan. */
 .replenishment-detail { display: grid; grid-template-columns: 120px 1fr; gap: 8px 12px; margin: 0; padding: 12px 14px; background: var(--c-bg, #f6f8f7); border-radius: 8px; }
 .replenishment-detail dt { color: var(--c-muted); font-size: 12.5px; }
@@ -283,7 +283,6 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; table-lay
 /* Replenishment requests: search + selects + reset in one desktop row; the toggle sits below without its on/off text. */
 .replenishment-filter-card .filter-grid { grid-template-columns: minmax(280px, 1.35fr) repeat(2, minmax(170px, 1fr)) auto; }
 .replenishment-filter-card .toggle-switch { grid-column: 1 / -1; }
-.replenishment-filter-card .toggle-switch-state { display: none; }
 .warehouse-list-filter-card .filter-grid { grid-template-columns: minmax(235px, 1.55fr) repeat(4, minmax(0, 1fr)); }
 
 /* page */
@@ -333,6 +332,7 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; table-lay
 .modal-ft { padding: 12px 20px; border-top: 1px solid var(--c-border-soft); display: flex; justify-content: flex-end; gap: 8px; background: var(--c-surface); border-radius: 0 0 14px 14px; }
 .modal:focus { outline: none; }
 .modal-hd, .modal-ft { flex-shrink: 0; }
+.btn.modal-close { width: 38px; padding: 0; flex: none; font-size: 22px; }
 .modal-hd .spacer { min-width: 0; overflow-wrap: anywhere; }
 .modal-ft { flex-wrap: wrap; }
 .modal-bd > * { flex-shrink: 0; min-width: 0; }
@@ -391,12 +391,12 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; table-lay
 .readonly { background: var(--c-surface-2); }
 
 @media (max-width: 1500px) {
-  .batches-filter-card .filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .card.filter-card.batches-filter-card .filter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 1150px) {
   .filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .orders-filter-card .filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .batches-filter-card .filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .card.filter-card.batches-filter-card .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .warehouse-list-filter-card .filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -408,7 +408,7 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; table-lay
   .form-grid > .span-2, .form-grid > .span-3 { grid-column: 1 / -1; }
   .fields, .fields.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
   .orders-filter-card .filter-grid { grid-template-columns: 1fr; }
-  .batches-filter-card .filter-grid { grid-template-columns: 1fr; }
+  .card.filter-card.batches-filter-card .filter-grid { grid-template-columns: 1fr; }
   .batches-filter-card .toggle-switch { grid-column: 1 / -1; }
   .warehouse-list-filter-card .filter-grid { grid-template-columns: 1fr; }
   .tabs { flex-wrap: wrap; }
@@ -492,7 +492,6 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; table-lay
 .toggle-switch-control:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 3px; }
 .toggle-switch-control:disabled { opacity: .5; cursor: not-allowed; }
 .toggle-switch-label { color: var(--c-text); }
-.toggle-switch-state { color: var(--c-muted); font-size: 12px; font-weight: 600; }
 
 .category-tree-filters { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 8px; }
 .debts-filter-card .filter-grid { grid-template-columns: minmax(340px, 2fr) repeat(3, minmax(145px, 1fr)) auto; }

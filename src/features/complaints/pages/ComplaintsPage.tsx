@@ -3,14 +3,12 @@ import { useNavigate } from '@/shared/router/compat';
 import { Button, DataTable, PageHeader, SearchSelect, StatusChip, type Column } from '@/shared/ui';
 import { DATE_SORT_OPTIONS, formatDateTime, sortByDate, statusLabel, statusLabels, type DateSortOrder } from '@/shared/lib';
 import { useComplaints } from '../hooks';
-import { ResolveDialog } from '../components/ResolveDialog';
 import type { Complaint } from '../types';
 import { complaintStatusCode, requestTypeLabel } from '../types';
 
 export function ComplaintsPage() {
   const navigate = useNavigate();
   const query = useComplaints();
-  const [resolving, setResolving] = useState<string | null>(null);
   const [dateSort, setDateSort] = useState<DateSortOrder>('newest');
   const columns: Column<Complaint>[] = [
     { key: 'code', header: 'Mã', width: '130px', render: (c) => <span className="bold">{c.code}</span> },
@@ -42,12 +40,7 @@ export function ComplaintsPage() {
         filters={[{ label: 'Trạng thái', options: [...new Set(Object.values(statusLabels.complaint))], value: (c) => statusLabel('complaint', complaintStatusCode(c)) },
           {label:'Loại yêu cầu',options:['Khiếu nại đơn hàng','Trả hàng','Thu hồi hàng hỏng'],value:c=>requestTypeLabel(c.requestType)}]}
         onRowClick={(c) => navigate(`/complaints/${c.code}`)}
-        rowActionsWidth="110px"
-        rowActions={(c) => (
-          c.status === 'Open' ? <Button size="sm" variant="primary" onClick={() => setResolving(c.code)}>Xử lý</Button> : null
-        )}
       />
-      <ResolveDialog code={resolving} onClose={() => setResolving(null)} />
     </>
   );
 }

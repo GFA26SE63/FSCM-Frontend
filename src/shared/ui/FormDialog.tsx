@@ -17,6 +17,7 @@ export interface FormFieldDef {
   hint?: ReactNode;
   span?: 1 | 2 | 3;
   options?: (string | SelectOption)[];
+  menuMaxHeight?: number;
   readOnly?: boolean | ((values: FormValues) => boolean);
   /** Update dependent fields together with this field. */
   onValueChange?: (value: unknown) => FormValues;
@@ -42,7 +43,9 @@ interface FormDialogProps {
   note?: ReactNode;
   danger?: boolean;
   width?: number;
+  height?: number | string;
   columns?: 1 | 2 | 3;
+  inline?: boolean;
 }
 
 const isEmpty = (v: unknown) => v === undefined || v === null || String(v).trim() === '' || (Array.isArray(v) && v.length === 0);
@@ -51,7 +54,7 @@ const isEmpty = (v: unknown) => v === undefined || v === null || String(v).trim(
  * Schema-driven form in a modal – required / number validation with the prototype wording
  * ("Bắt buộc nhập.", "Phải là số."), server field errors (ProblemDetails.errors) mapped back to fields.
  */
-export function FormDialog({ open, title, subtitle, fields, initial, submitLabel, onClose, onSubmit, note, danger, width = 720, columns = 2 }: FormDialogProps) {
+export function FormDialog({ open, title, subtitle, fields, initial, submitLabel, onClose, onSubmit, note, danger, width = 720, height, columns = 2, inline = false }: FormDialogProps) {
   const [values, setValues] = useState<FormValues>(initial);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -116,23 +119,15 @@ export function FormDialog({ open, title, subtitle, fields, initial, submitLabel
     }
   };
 
-  return (
-    <Modal
-      open={open}
-      title={title}
-      subtitle={subtitle}
-      busy={busy}
-      onClose={onClose}
-      width={width}
-      footer={
+  const footer = (
         <>
           <Button disabled={busy} onClick={onClose}>Hủy</Button>
           <Button variant={danger ? 'danger-solid' : 'primary'} loading={busy} onClick={submit}>
             {submitLabel}
           </Button>
         </>
-      }
-    >
+  );
+  const content = <>
       {tried && errCount > 0 && <div className="callout callout-danger">Còn {errCount} trường chưa hợp lệ – kiểm tra các ô báo đỏ bên dưới.</div>}
       {generalError && <div className="callout callout-danger">{generalError}</div>}
       <div className={`form-grid cols-${columns}`} style={columns === 1 ? { gridTemplateColumns: '1fr' } : undefined}>
@@ -181,15 +176,15 @@ export function FormDialog({ open, title, subtitle, fields, initial, submitLabel
                     );
                   })}
                 </div>
-                {err ? <span className="field-err">{err}</span> : f.hint ? <span className="field-hint">{f.hint}</span> : null}
+                {err ? <span className="field-err">{err}</span> : null}
               </div>
             );
           }
           const readOnly = typeof f.readOnly === 'function' ? f.readOnly(values) : f.readOnly;
           return (
-            <FormField key={f.key} label={f.label} required={f.required} error={err} hint={f.hint} span={span}>
+            <FormField key={f.key} label={f.label} required={f.required} error={err} span={span}>
               {type === 'search' ? (
-                <SearchSelect value={values[f.key] ?? ''} options={f.options ?? []} invalid={!!err} disabled={readOnly} placeholder={f.placeholder} onChange={(v) => set(f.key, v)} />
+                <SearchSelect value={values[f.key] ?? ''} options={f.options ?? []} menuMaxHeight={f.menuMaxHeight} invalid={!!err} disabled={readOnly} placeholder={f.placeholder} onChange={(v) => set(f.key, v)} />
               ) : type === 'select' ? (
                 <Select value={values[f.key] ?? ''} options={f.options ?? []} invalid={!!err} disabled={readOnly} onChange={(e) => set(f.key, e.target.value)} />
               ) : type === 'textarea' ? (
@@ -211,6 +206,14 @@ export function FormDialog({ open, title, subtitle, fields, initial, submitLabel
         })}
       </div>
       {note && <p className="note">{note}</p>}
+    </>;
+  if (inline) return open && <section className="card"><div className="card-bd">
+    {content}
+    <div className="row-wrap" style={{ justifyContent: 'flex-end', marginTop: 24, gap: 8 }}>{footer}</div>
+  </div></section>;
+  return (
+    <Modal open={open} title={title} subtitle={subtitle} busy={busy} onClose={onClose} width={width} height={height} footer={footer}>
+      {content}
     </Modal>
   );
 }

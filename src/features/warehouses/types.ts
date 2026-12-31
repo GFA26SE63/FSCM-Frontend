@@ -38,6 +38,7 @@ export interface Warehouse {
   keeperName: string | null;
   /** Every assigned keeper (REST WarehouseResult.Keepers). */
   keeperNames?: string[];
+  keeperIds?: string[];
   capacityPallets: number;
   minStock: number;
   isActive?: boolean;
@@ -90,6 +91,7 @@ export interface WarehouseInput {
   type?: WarehouseType;
   keeperId?: string | null;
   keeperName: string | null;
+  keeperIds?: string[];
   capacityPallets: number;
   minStock: number;
   status: WarehouseStatus;

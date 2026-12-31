@@ -14,7 +14,7 @@ interface Props {
 }
 
 export function DriverDialog({ driver, onClose }: Props) {
-  const warehouses = useFleetWarehouses(!driver);
+  const warehouses = useFleetWarehouses(true);
   const create = useCreateDriver();
   const update = useUpdateDriver();
 
@@ -51,7 +51,8 @@ export function DriverDialog({ driver, onClose }: Props) {
           },
           {
             key: 'warehouseId',
-            label: 'Kho quản lý (ID)',
+            label: 'Kho quản lý',
+            info: () => { const warehouse = warehouses.data?.find(item => item.id === driver!.warehouseId); return warehouse ? `${warehouse.name} · ${warehouse.code}` : warehouses.isPending ? 'Đang tải tên kho…' : 'Chưa xác định kho'; },
             type: 'info' as const,
           },
         ]
@@ -59,7 +60,7 @@ export function DriverDialog({ driver, onClose }: Props) {
           {
             key: 'warehouseId',
             label: 'Kho quản lý',
-            type: 'select' as const,
+            type: 'search' as const,
             required: true,
             options: [
               { value: '', label: 'Chọn kho quản lý', disabled: true },
@@ -115,11 +116,6 @@ export function DriverDialog({ driver, onClose }: Props) {
       title={driver ? `Sửa tài xế ${driver.code}` : 'Thêm tài xế'}
       width={640}
       submitLabel={driver ? 'Lưu thay đổi' : 'Thêm tài xế'}
-      note={
-        driver
-          ? 'Kho quản lý và mã tài xế không thay đổi sau khi tạo.'
-          : 'Tài xế là bản ghi danh mục, không tạo tài khoản đăng nhập.'
-      }
       initial={
         driver
           ? { ...driver }

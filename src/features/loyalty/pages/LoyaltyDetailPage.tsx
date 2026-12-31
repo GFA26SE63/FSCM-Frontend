@@ -1,3 +1,4 @@
+import { ListExcelButton } from '@/shared/ui/ListExcelButton';
 import { useParams } from '@/shared/router/compat';
 import { Button, Callout, Card, Chip, Fields, PageHeader, QueryState, SimpleTable, StatusChip } from '@/shared/ui';
 import { Link } from 'react-router-dom';
@@ -29,7 +30,11 @@ export function LoyaltyDetailPage() {
               { label: 'Hạn điểm', value: l.pointsExpireOn ? formatInstantDate(l.pointsExpireOn) : 'Không hết hạn' },
             ]} />
           </Card>
-          <Card title="Sổ điểm" flush actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
+          <Card title="Sổ điểm" flush actions={<div className="row-wrap">
+            <Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>
+            <ListExcelButton title="Sổ điểm" disabled={!l.ledger.length} headers={['Ngày', 'Nội dung', 'Lý do hiện tại', 'Loại', 'Điểm']}
+              rows={() => l.ledger.map(e => [formatInstantDate(e.date), e.description, e.currentReason, kindLabel[e.kind] ?? e.kind, e.points])} />
+          </div>}>
             <SimpleTable
               rows={l.ledger}
               empty="Chưa phát sinh điểm."
@@ -50,12 +55,16 @@ export function LoyaltyDetailPage() {
               ]}
             />
           </Card>
-          <Card title="Yêu cầu đổi quà" flush actions={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>}>
+          <Card title="Yêu cầu đổi quà" flush actions={<div className="row-wrap">
+            <Button loading={query.isFetching} onClick={() => void query.refetch()}>Tải lại</Button>
+            <ListExcelButton title="Yêu cầu đổi quà" disabled={!l.redemptions.length} headers={['Mã', 'Quà', 'Điểm', 'Ngày yêu cầu', 'Trạng thái']}
+              rows={() => l.redemptions.map(x => [x.displayCode ?? x.code, x.giftName, x.points, formatInstantDate(x.requestedAt), x.status])} />
+          </div>}>
             <SimpleTable
               rows={l.redemptions}
               empty="Chưa có yêu cầu đổi quà."
               columns={[
-                { header: 'Mã', cell: (x) => <Link to={`/redeem/${encodeURIComponent(x.code)}`}>{x.code}</Link> },
+                { header: 'Mã', cell: (x) => <Link to={`/redeem/${encodeURIComponent(x.code)}`}>{x.displayCode ?? x.code}</Link> },
                 { header: 'Quà', cell: (x) => `${x.giftCode} · ${x.giftName}` },
                 { header: 'Điểm', align: 'right', cell: (x) => formatNumber(x.points) },
                 { header: 'Ngày yêu cầu', cell: (x) => formatInstantDate(x.requestedAt) },

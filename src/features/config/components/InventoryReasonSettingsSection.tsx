@@ -20,6 +20,7 @@ function LockReasonsForm({ initial }: { initial: StockLockReasonOption[] }) {
   const [removed, setRemoved] = useState<StockLockReasonOption[]>([]);
   const [rows, setRows] = useState<LockRow[]>(() => initial.filter(reason => reason.code !== 'Other' && !reason.archived)
     .map(reason => ({ id: nextId(), label: reason.label, code: reason.code, enabled: reason.enabled, saved: true })));
+  const dirty = removed.length > 0 || JSON.stringify(rows.map(({ code, label, enabled }) => ({ code, label: label.trim(), enabled }))) !== JSON.stringify(initial.filter(reason => reason.code !== 'Other' && !reason.archived).map(({ code, label, enabled }) => ({ code, label, enabled })));
   const save = useSaveConfigurationEntries();
   const patch = (id: number, change: Partial<LockRow>) => setRows(cur => cur.map(row => row.id === id ? { ...row, ...change } : row));
   const labels = rows.map(row => row.label.trim());
@@ -42,12 +43,12 @@ function LockReasonsForm({ initial }: { initial: StockLockReasonOption[] }) {
     <div className="config-section-body">
       <SimpleTable paginate={false} rows={rows} empty="Chưa có lý do nào." columns={[
         bulk.column,
-        { header: '#', width: '48px', cell: (_row, index) => index + 1 },
+        { header: 'STT', cell: (_row, index) => index + 1 },
         { header: 'Lý do', cell: row => <Input aria-label="Lý do khóa hàng" value={row.label} disabled={save.isPending}
           invalid={showErrors} onChange={event => patch(row.id, { label: event.target.value })} /> },
-        { header: 'Đang dùng', width: '120px', cell: row => <ToggleSwitch hideLabel hideState label={`Áp dụng lý do ${row.label.trim() || 'mới'}`} checked={row.enabled} disabled={save.isPending}
+        { header: 'Đang dùng', cell: row => <ToggleSwitch hideLabel label={`Áp dụng lý do ${row.label.trim() || 'mới'}`} checked={row.enabled} disabled={save.isPending}
           onChange={enabled => patch(row.id, { enabled })} /> },
-        { header: '', width: '80px', cell: (_, index) => <Button size="sm" variant="danger" disabled={save.isPending}
+        { header: 'Thao tác', width: '100px', cell: (_, index) => <Button size="sm" variant="danger" disabled={save.isPending}
           onClick={() => bulk.remove([index])}>Xóa</Button> },
       ]} />
       {bulk.actions}
@@ -55,7 +56,7 @@ function LockReasonsForm({ initial }: { initial: StockLockReasonOption[] }) {
       {save.error && <Callout tone="danger">{save.error.message}</Callout>}
       <div className="config-actions config-save-actions">
         {bulk.footerDelete}
-        <Button variant="primary" loading={save.isPending}
+        <Button variant="primary" disabled={!dirty} loading={save.isPending}
           onClick={() => {
             if (!validate()) return;
             save.mutate([{ key: 'inventory.lock_reasons', value: [
@@ -75,6 +76,7 @@ function SimpleReasonsForm({ initial, title, configKey, noun, reserveOther = tru
   initial: ReasonSetting[]; title: string; configKey: string; noun: string; reserveOther?: boolean;
 }) {
   const [rows, setRows] = useState(() => initial.map(reason => ({ id: nextId(), value: reason.label, enabled: reason.enabled })));
+  const dirty = rows.length !== initial.length || rows.some((row, index) => row.value.trim() !== initial[index]?.label || row.enabled !== initial[index]?.enabled);
   const save = useSaveConfigurationEntries();
   const patch = (id: number, change: Partial<{ value: string; enabled: boolean }>) =>
     setRows(cur => cur.map(item => item.id === id ? { ...item, ...change } : item));
@@ -93,12 +95,12 @@ function SimpleReasonsForm({ initial, title, configKey, noun, reserveOther = tru
     <div className="config-section-body">
       <SimpleTable paginate={false} rows={rows} empty="Chưa có lý do nào." columns={[
         bulk.column,
-        { header: '#', width: '48px', cell: (_row, index) => index + 1 },
+        { header: 'STT', cell: (_row, index) => index + 1 },
         { header: 'Lý do', cell: row => <Input aria-label={title} value={row.value} disabled={save.isPending}
           invalid={showErrors} onChange={event => patch(row.id, { value: event.target.value })} /> },
-        { header: 'Đang dùng', width: '120px', cell: row => <ToggleSwitch hideLabel hideState label={`Áp dụng lý do ${row.value.trim() || 'mới'}`} checked={row.enabled} disabled={save.isPending}
+        { header: 'Đang dùng', cell: row => <ToggleSwitch hideLabel label={`Áp dụng lý do ${row.value.trim() || 'mới'}`} checked={row.enabled} disabled={save.isPending}
           onChange={enabled => patch(row.id, { enabled })} /> },
-        { header: '', width: '80px', cell: (_, index) => <Button size="sm" variant="danger" disabled={save.isPending}
+        { header: 'Thao tác', width: '100px', cell: (_, index) => <Button size="sm" variant="danger" disabled={save.isPending}
           onClick={() => bulk.remove([index])}>Xóa</Button> },
       ]} />
       {bulk.actions}
@@ -106,7 +108,7 @@ function SimpleReasonsForm({ initial, title, configKey, noun, reserveOther = tru
       {save.error && <Callout tone="danger">{save.error.message}</Callout>}
       <div className="config-actions config-save-actions">
         {bulk.footerDelete}
-        <Button variant="primary" loading={save.isPending}
+        <Button variant="primary" disabled={!dirty} loading={save.isPending}
           onClick={() => {
             if (validate()) save.mutate([{ key: configKey, value: reasons }]);
           }}>
@@ -130,7 +132,7 @@ function ComplaintImageLimitForm({ initial }: { initial: number }) {
       {!valid && <Callout tone="danger">Nhập số nguyên từ 1 trở lên.</Callout>}
       {save.error && <Callout tone="danger">{save.error.message}</Callout>}
       <div className="config-actions">
-        <Button variant="primary" loading={save.isPending} disabled={!valid}
+        <Button variant="primary" loading={save.isPending} disabled={!valid || value === String(initial)}
           onClick={() => save.mutate([{ key: 'complaint.max_evidence_images', value: limit }])}>Lưu</Button>
       </div>
     </div>

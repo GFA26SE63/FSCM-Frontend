@@ -88,7 +88,7 @@ export function ShelfLifeDialog({ initial, currentFrom, onClose }: { initial: Sh
     } catch { /* Keep inputs and display the mutation error. */ }
   };
 
-  return <Modal open title="Công bố bảng giảm theo HSD" width={1000} onClose={onClose} footer={<>
+  return <Modal open title="Công bố bảng giảm theo HSD" width={1400} onClose={onClose} footer={<>
     <Button disabled={publish.isPending} onClick={onClose}>Hủy</Button><Button variant="primary" loading={publish.isPending} onClick={save}>Công bố</Button>
   </>}>
     <div className="stack-sm">
@@ -139,8 +139,8 @@ export function ShelfLifeDialog({ initial, currentFrom, onClose }: { initial: Sh
           <thead>
             <tr>
               <th style={{ width: 44, textAlign: 'center' }}>#</th>
-              <th style={{ width: 130 }}>Phạm vi</th>
-              <th style={{ minWidth: 240 }}>Sản phẩm / Nhóm hàng áp dụng</th>
+              <th style={{ width: 170 }}>Phạm vi</th>
+              <th style={{ minWidth: 340 }}>Sản phẩm / Nhóm hàng áp dụng</th>
               <th style={{ width: 200 }}>HSD còn lại (%)</th>
               <th style={{ width: 230 }}>Kiểu &amp; Mức giảm</th>
               <th style={{ width: 70, textAlign: 'center' }}>Thao tác</th>
@@ -198,7 +198,7 @@ export function ShelfLifeDialog({ initial, currentFrom, onClose }: { initial: Sh
                           setPickerTarget({ index: originalIndex, scope: tier.scope });
                         }}
                       >
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 210 }}>
+                        <span title={label} style={{ whiteSpace: 'nowrap', flex: 1 }}>
                           {label || (tier.scope === 'Sku' ? '— Nhấn để chọn sản phẩm —' : '— Nhấn để chọn nhóm hàng —')}
                         </span>
                         <span style={{ fontSize: 11, color: 'var(--c-primary, #14655B)', fontWeight: 600, marginLeft: 4 }}>Chọn ▾</span>
@@ -270,7 +270,7 @@ export function ShelfLifeDialog({ initial, currentFrom, onClose }: { initial: Sh
           title={pickerTarget.scope === 'Sku' ? 'Chọn sản phẩm áp dụng giảm giá' : 'Chọn nhóm hàng áp dụng giảm giá'}
           subtitle={pickerTarget.scope === 'Sku' ? 'Tìm kiếm nhanh theo mã SKU hoặc tên sản phẩm' : 'Tìm kiếm nhanh theo mã hoặc tên nhóm hàng'}
           onClose={() => setPickerTarget(null)}
-          footer={<Button onClick={() => setPickerTarget(null)}>Đóng</Button>}
+          footer={<Button onClick={() => setPickerTarget(null)} aria-label="Đóng" title="Đóng" className="modal-close"><span aria-hidden="true">×</span></Button>}
         >
           <div className="stack-sm">
             <Input

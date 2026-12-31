@@ -569,13 +569,6 @@ export function UserDialog({ user, onClose }: Props) {
               </p>
             )}
 
-            {user?.role === 'Retailer' && (
-              <p className="muted">
-                Đổi nhà bán lẻ cần bỏ liên kết cũ rồi
-                gán liên kết mới. Nếu lỗi giữa chừng,
-                lưu lại để hoàn tất.
-              </p>
-            )}
           </fieldset>
         )}
 

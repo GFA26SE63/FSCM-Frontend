@@ -35,7 +35,6 @@ export function FactoryReceiptHistory<T extends HistoryDoc>({ rows, whName, stat
       title={shown ? `Phiếu xuất nhà máy ${shown.group?.dispatchCode ?? ''}`.trim() : ''}
       subtitle={shown ? `${shown.docs.length} phiếu nhập kho · ${shown.group?.pallets.length ?? 0} dòng hàng` : undefined}
       onClose={() => setShown(null)}
-      footer={<button className="btn" onClick={() => setShown(null)}>Đóng</button>}
     >
       {shown && <div className="stack" style={{ gap: 16 }}>
         <Fields cols={3} items={[

@@ -55,7 +55,7 @@ test('admin edits the reason tree and handles stale versions without overwriting
   await page.getByRole('tab', { name: 'Xử lý hàng' }).click();
   await page.getByRole('tab', { name: 'Lý do hoàn hàng' }).click();
   const panel = page.getByRole('tabpanel', { name: 'Lý do hoàn hàng' });
-  const save = panel.getByRole('button', { name: 'Lưu thay đổi' });
+  const save = panel.getByRole('button', { name: 'Lưu', exact: true });
   await expect(save).toBeDisabled();
   await panel.getByRole('switch', { name: 'Áp dụng lý do Thiếu hàng' }).click();
   await panel.getByRole('button', { name: 'Thêm lý do' }).click();
