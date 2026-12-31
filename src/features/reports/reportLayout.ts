@@ -17,6 +17,7 @@ export const REPORT_TITLES: Record<ReportKind, string> = {
   claims: 'Báo cáo khiếu nại',
   fulfillment: 'Báo cáo vận tải',
   'inventory-risk': 'Báo cáo hủy hàng',
+  'production-variance': 'Đối chiếu kế hoạch sản xuất',
 };
 
 const REPORT_OPERATIONS: Record<ReportKind, string> = {
@@ -28,6 +29,7 @@ const REPORT_OPERATIONS: Record<ReportKind, string> = {
   claims: 'api:BusinessReports.Claims',
   fulfillment: 'api:BusinessReports.Fulfillment',
   'inventory-risk': 'api:BusinessReports.InventoryRisk',
+  'production-variance': 'api:BusinessReports.ProductionVariance',
 };
 
 const ALIAS_MAP: Record<string, { kind: ReportKind; initialTab?: string }> = {
@@ -41,6 +43,7 @@ const ALIAS_MAP: Record<string, { kind: ReportKind; initialTab?: string }> = {
   fulfillment: { kind: 'fulfillment' },
   'inventory-risk': { kind: 'inventory-risk' },
   disposals: { kind: 'inventory-risk', initialTab: 'disposals' },
+  'production-variance': { kind: 'production-variance' },
 };
 
 export function normalizeReportKind(requested: string | null, user: CurrentUser | null): { kind: ReportKind; initialTab?: string } {

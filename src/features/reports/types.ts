@@ -6,7 +6,8 @@ export type ReportKind =
   | 'loyalty'
   | 'claims'
   | 'fulfillment'
-  | 'inventory-risk';
+  | 'inventory-risk'
+  | 'production-variance';
 
 export interface PagedList<T> {
   items: T[];
@@ -627,5 +628,129 @@ export interface InventoryRiskReportResult {
   expiry: PagedList<ExpiryActionBatchItem>;
   locks: PagedList<InventoryLockReportItem>;
   disposals: PagedList<DisposalReportItem>;
+  notes: string[];
+}
+
+// 8. Production plan vs actual variance
+export type ProductionVarianceStatus = 'short' | 'on_target' | 'over' | 'unscheduled' | 'unavailable';
+
+export interface ProductionVarianceSummary {
+  scheduledCartons: number;
+  actualScheduledCartons: number | null;
+  actualSupplementalCartons: number | null;
+  actualTotalCartons: number | null;
+  varianceCartons: number | null;
+  fulfillmentPercent: number | null;
+  dispatchedFromFactoryCartons: number | null;
+  receivedAtWarehouseCartons: number | null;
+  packedAtFactoryCartons: number | null;
+  shortSkuCount: number | null;
+  onTargetSkuCount: number | null;
+  overSkuCount: number | null;
+  unscheduledSkuCount: number | null;
+}
+
+export interface ProductionVarianceSkuRow {
+  productId: string;
+  sku: string;
+  productName: string;
+  scheduledCartons: number;
+  actualScheduledCartons: number | null;
+  actualSupplementalCartons: number | null;
+  actualTotalCartons: number | null;
+  varianceCartons: number | null;
+  fulfillmentPercent: number | null;
+  dispatchedCartons: number | null;
+  receivedCartons: number | null;
+  packedCartons: number | null;
+  status: ProductionVarianceStatus;
+}
+
+export interface ProductionVarianceDateRow {
+  date: string;
+  productId: string;
+  sku: string;
+  productName: string;
+  scheduledCartons: number;
+  actualScheduledCartons: number | null;
+  actualSupplementalCartons: number | null;
+  actualTotalCartons: number | null;
+  varianceCartons: number | null;
+  fulfillmentPercent: number | null;
+  dispatchedCartons: number | null;
+  receivedCartons: number | null;
+  packedCartons: number | null;
+  status: ProductionVarianceStatus;
+}
+
+export interface ProductionVarianceLineSummary {
+  productionLine: string;
+  productionLineName: string;
+  scheduledCartons: number;
+  actualScheduledCartons: number | null;
+  actualSupplementalCartons: number | null;
+  actualTotalCartons: number | null;
+  varianceCartons: number | null;
+  fulfillmentPercent: number | null;
+  packedCartons: number | null;
+  dispatchedCartons: number | null;
+  receivedCartons: number | null;
+  status: ProductionVarianceStatus;
+}
+
+export interface ProductionVarianceLineRow {
+  productionLine: string;
+  productionLineName: string;
+  productId: string;
+  sku: string;
+  productName: string;
+  scheduledCartons: number;
+  actualScheduledCartons: number | null;
+  actualSupplementalCartons: number | null;
+  actualTotalCartons: number | null;
+  varianceCartons: number | null;
+  fulfillmentPercent: number | null;
+  packedCartons: number | null;
+  dispatchedCartons: number | null;
+  receivedCartons: number | null;
+  status: ProductionVarianceStatus;
+}
+
+export interface ProductionVarianceWarehouseRow {
+  warehouseId: string;
+  warehouseCode: string;
+  warehouseName: string;
+  productId: string;
+  sku: string;
+  productName: string;
+  scheduledForWarehouseCartons: number;
+  dispatchedScheduledCartons: number | null;
+  dispatchedSupplementalCartons: number | null;
+  dispatchedTotalCartons: number | null;
+  receivedScheduledCartons: number | null;
+  receivedSupplementalCartons: number | null;
+  receivedTotalCartons: number | null;
+  inTransitCartons: number | null;
+  warehouseVarianceCartons: number | null;
+  warehouseFulfillmentPercent: number | null;
+  status: ProductionVarianceStatus;
+}
+
+export interface ProductionVarianceLineOption {
+  code: string;
+  name: string;
+}
+
+export interface ProductionVarianceReportResult {
+  fromDate: string;
+  toDate: string;
+  factoryAvailable: boolean;
+  summary: ProductionVarianceSummary;
+  bySku: ProductionVarianceSkuRow[];
+  byDate: ProductionVarianceDateRow[];
+  lineSummaries: ProductionVarianceLineSummary[];
+  byLine: ProductionVarianceLineRow[];
+  byWarehouse: ProductionVarianceWarehouseRow[];
+  availableLines: ProductionVarianceLineOption[];
   notes: string[];
 }

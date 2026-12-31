@@ -6,6 +6,7 @@ import { FinancialReportView } from './FinancialReportView';
 import { FulfillmentReportView } from './FulfillmentReportView';
 import { InventoryRiskReportView } from './InventoryRiskReportView';
 import { PickingLotDifferenceReportView } from './PickingLotDifferenceReportView';
+import { ProductionVarianceReportView } from './ProductionVarianceReportView';
 import { LoyaltyReportView } from './LoyaltyReportView';
 import { PromotionsReportView } from './PromotionsReportView';
 import { ReceivablesReportView } from './ReceivablesReportView';
@@ -43,5 +44,7 @@ export function OperationsReportsPage() {
       return <FulfillmentReportView key="fulfillment" />;
     case 'inventory-risk':
       return <InventoryRiskReportView key={`risk-${initialTab ?? 'default'}`} initialTab={initialTab} />;
+    case 'production-variance':
+      return <ProductionVarianceReportView key="production-variance" />;
   }
 }
